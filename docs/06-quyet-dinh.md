@@ -8,7 +8,7 @@
 | D2 | 26/11 | Sản phẩm là **web app**, mobile-first | Chạy trên mọi máy, giám khảo mở link là dùng | Extension, app di động, bot Zalo, chặn ở màn thanh toán ví |
 | D3 | 26/11 | Đầu vào: dán link hoặc gõ câu hỏi (giọng nói là phụ) | Nhanh nhất cho người dùng | Chụp màn hình (chậm), chỉ dán link (hạn chế) |
 | D4 | 26/11 | Tên tạm: **TuTin** | Đội chọn | Soi, Khoan Đã, Đáng Mua?, Hỏi Đã, Mua Khôn |
-| D5 | 26/11 | Nguồn dữ liệu: Shopee Affiliate, Accesstrade (TikTok Shop), Tiki API công khai, web chính hãng qua tìm kiếm web | Cách hợp lệ duy nhất để có dữ liệu Shopee / TikTok | Cào trang sàn (vi phạm điều khoản, dễ bị chặn) |
+| D5 | 26/11 | Nguồn dữ liệu: Shopee Affiliate, Accesstrade (TikTok Shop), endpoint công khai (không chính thức) của Tiki, nhà bán lẻ lớn qua tìm kiếm web | Cách hợp lệ duy nhất để có dữ liệu Shopee / TikTok | Cào trang sàn (vi phạm điều khoản, dễ bị chặn) |
 | D6 | 26/11 | Tự viết vòng lặp agent trên Claude Messages API, chạy trong Next.js | Kiểm soát độ trễ và SSE; key affiliate ở server mình; ít phần beta | Managed Agents (thêm phí runtime, khó tối ưu độ trễ), Python riêng (thêm 1 dịch vụ để deploy) |
 | D7 | 26/11 | Model `claude-opus-5-5`, chỉnh độ sâu bằng `effort` | Model mặc định hiện tại, tool use tốt; chỉnh chi phí/độ trễ bằng effort trước khi đổi model | — (đổi model chỉ khi đo thấy cần) |
 | D8 | 26/11 | Soi review: Tiki soi chi tiết; Shopee/TikTok so điểm trên sàn với review độc lập | API affiliate không trả nội dung review | Cào review |
@@ -16,4 +16,11 @@
 | D10 | 26/11 | Luật cứng sau LLM: có tín hiệu lừa đảo mức nặng thì không được "Nên mua"; nguồn không hợp lệ thì bị loại | Tiền bạc và an toàn không giao hoàn toàn cho LLM | Tin hoàn toàn đầu ra LLM |
 | D11 | 26/11 | Kiếm tiền bằng affiliate, xếp hạng không dùng dữ liệu hoa hồng, ghi rõ trên giao diện | Có mô hình kinh doanh mà vẫn đứng về phía người mua | Quảng cáo, thu phí người dùng |
 | D12 | 26/11 | Không đăng nhập; email chỉ xin khi đặt canh giá | Giám khảo dùng ngay; ít dữ liệu cá nhân | Tài khoản người dùng |
-| D13 | 26/11 | Tài liệu dự án để trong repo (`/docs`), Jira giữ backlog | Một nguồn sự thật đi cùng code | Chỉ Confluence |
+| D13 | 26/11 | Tài liệu dự án để trong repo (`/docs`); Jira giữ backlog và có epic E0 trỏ tới tài liệu | Một nguồn sự thật đi cùng code; đồng đội theo dõi được trên Jira | Chỉ Confluence |
+| D14 | 26/11 | "Có nguồn" được kiểm bằng code: chỉ giữ URL mà công cụ thật sự trả về; thời điểm do server ghi; giá phải có trong dữ liệu công cụ hoặc trang đã đọc | LLM có thể bịa URL; con số trên slide phải đúng | Chỉ kiểm có trường `url` |
+| D15 | 26/11 | Đường găng chỉ dùng đọc link + Tiki + web_search / web_fetch; affiliate là phần bổ sung, thiếu key thì tự tắt | Duyệt affiliate có thể không kịp; demo không được phụ thuộc | Đặt Shopee / TikTok affiliate trên đường găng |
+| D16 | 26/11 | Đội 2 người: chuyển 2.3, 2.4, 2.6, 3.2 sang Sprint 2; 6.3 lên Sprint 1; nâng 1.5, 7.1, 7.2 lên Highest; 3.3, 3.6 sang BE; mọi task Medium sang Backlog | Sprint 1 cũ 59 SP, quá tải; vai AI gánh 28 SP | Giữ kế hoạch cũ |
+| D17 | 26/11 | Tech stack: Next.js + TS + Tailwind + shadcn/ui, Zod, Drizzle + Postgres, Railway (app + DB + cron), Resend, Vitest, pnpm | Ít thành phần nhất cho 2 người / 8 ngày; Railway chạy liên tục, có cron | Vercel (giới hạn thời gian hàm / cron tùy gói), Prisma, Redis, LangChain |
+| D18 | 26/11 | Gọi người bán tier 2 là "nhà bán lẻ lớn", không gọi "chính hãng"; đổi `review_ao` thành `review_dang_ngo` (Tiki) và `review_lech` (sàn khác); bỏ "shop mới" | Không khẳng định điều không chứng minh được; tránh rủi ro pháp lý | Câu chữ cũ |
+| D19 | 26/11 | Ưu tiên và sprint do Jira / 07-backlog quyết định; PRD quyết định tính năng nào có / không | Tránh hai nơi cùng quyết một việc | PRD giữ cả ưu tiên |
+| D20 | 26/11 | Giám khảo dùng link có `?code=` (bỏ giới hạn theo IP); có hạn mức chi phí mỗi ngày | Nhiều giám khảo có thể dùng chung mạng; tránh hết tiền API khi chấm | Chỉ giới hạn theo IP |

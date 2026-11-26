@@ -1,6 +1,6 @@
 # 04 · Kế hoạch đánh giá – TuTin
 
-> Phiên bản 1.0 · 26/11/2026 · Người giữ: PM (dữ liệu) + AI (script)
+> Phiên bản 1.1 · 26/11/2026 · Người giữ: người làm Web & hồ sơ (dữ liệu) + người làm Agent (script)
 > Số liệu ở đây là số liệu đưa vào slide. Không có trong báo cáo đánh giá thì không ghi lên slide.
 
 ## 1. Bộ đánh giá (SAA-14)
@@ -12,10 +12,16 @@
 | Điện tử (tai nghe, sạc, điện thoại) | 8 | ≥ 2 món có hàng nhái giá rẻ |
 | Mỹ phẩm | 6 | ≥ 1 món nghi giả |
 | Thực phẩm chức năng | 6 | ≥ 3 món quảng cáo chữa bệnh |
-| Gia dụng | 6 | ≥ 2 món có web chính hãng rẻ hơn sàn |
+| Gia dụng | 6 | ≥ 2 món có nhà bán lẻ lớn bán rẻ hơn sàn |
 | Câu hỏi tư vấn (chế độ B) | 4 | Có ngân sách, có món mơ hồ |
 
-Tổng cộng ít nhất **5 món có dấu hiệu lừa đảo / review ảo** và ít nhất **8 món chính hãng rõ ràng** (để đo báo nhầm).
+Tổng cộng ít nhất **5 món có dấu hiệu lừa đảo / review đáng ngờ** và ít nhất **8 món chính hãng rõ ràng** (để đo báo nhầm).
+
+**Chia tập:** 20 món để phát triển (được xem, chỉnh prompt theo) + **10 món giữ lại** (không ai xem trong lúc chỉnh; chỉ chạy ở mốc 02/12 và trước khi khóa slide). Số liệu lên slide lấy từ 10 món giữ lại và ghi rõ n.
+
+**Bản tối thiểu:** 10 món (gồm 3 món lừa đảo) xong trong 27/11 để người làm Agent có dữ liệu thử; đủ 30 món trước 29/11.
+
+**So khớp (SAA-21):** mỗi món thẩm định có thêm 1–2 "bẫy": cùng tên nhưng khác phiên bản / dung tích / combo, gắn nhãn `same_item: false`.
 
 Mỗi món ghi:
 ```json
@@ -25,9 +31,11 @@ Mỗi món ghi:
   "category": "tpcn",
   "expected_verdict": "dung_mua",
   "expected_scam_codes": ["hua_chua_benh"],
-  "known_cheaper": [{"seller": "…", "url": "…", "price_vnd": 0}],
+  "split": "dev",
+  "known_cheaper": [{"seller": "…", "url": "…", "price_vnd": 0, "same_item": true}],
+  "traps": [{"url": "…", "same_item": false, "why": "bản 128GB, món gốc 256GB"}],
   "notes": "Vì sao kỳ vọng như vậy, kèm link chứng minh",
-  "labeled_by": "PM",
+  "labeled_by": "B",
   "labeled_at": "2026-11-27"
 }
 ```
@@ -37,20 +45,21 @@ Hai người gán nhãn độc lập cho các món khó; không thống nhất t
 
 | Chỉ số | Cách tính | Ngưỡng |
 |---|---|---|
-| Kết luận đúng | `verdict == expected_verdict` (coi `can_nhac` ↔ `chua_du_du_lieu` là lệch nhẹ, tính riêng) | ≥ 80% |
-| Bắt lừa đảo (recall) | Món lừa đảo có ≥ 1 tín hiệu mức nặng/vừa đúng | 5/5 |
+| Kết luận đúng | `verdict == expected_verdict` trên 26 món thẩm định (4 câu tư vấn chấm riêng, không tính vào đây); `can_nhac` ↔ `chua_du_du_lieu` ghi là lệch nhẹ | ≥ 80% |
+| Bắt lừa đảo (recall) | Món lừa đảo có ≥ 1 tín hiệu mức nặng/vừa đúng | Tất cả (≥ 5 món) |
 | Báo nhầm | Món chính hãng bị `dung_mua` hoặc có tín hiệu mức nặng | 0 |
 | Có nguồn | Giá / lý do có `url` hợp lệ trên tổng số | 100% |
-| Link sống | Link trong `cheaper` trả HTTP 200 | ≥ 95% |
-| So khớp đúng | Gợi ý `cheaper` đúng mẫu/phiên bản (người kiểm tay) | ≥ 80% |
+| Link sống | Link trong `cheaper` mở được (HTTP 2xx/3xx; trang sàn chặn bot thì kiểm tay) | ≥ 95% |
+| So khớp đúng | `match_product` đúng nhãn `same_item` trên các cặp thật + bẫy | ≥ 80%, và 0 bẫy lọt vào `cheaper` |
 | Độ trễ | p50 / p90 thời gian tới `result` | ≤ 25 / ≤ 45 giây |
-| Chi phí | USD mỗi lượt (từ `usage` trả về) | Ghi lại, không có ngưỡng |
+| Chi phí | USD mỗi lượt (từ `usage` trả về) và mỗi lần chạy cả bộ | Ghi lại; dùng để đặt hạn mức chi phí (SAA-46) |
 
 ## 3. Cách chạy (SAA-47)
 
-- `npm run eval` → chạy cả 30 món (song song tối đa 3), ghi `/eval/reports/<ngày-giờ>.json` + bảng tóm tắt markdown.
-- Chạy mỗi khi đổi prompt, đổi công cụ, hoặc trước mỗi mốc (29/11, 02/12, trước khi quay video).
-- So sánh với lần chạy trước; chỉ số giảm thì không merge thay đổi đó.
+- `pnpm eval` (mặc định tập dev) / `pnpm eval --split holdout` → chạy song song tối đa 3, ghi `/eval/reports/<ngày-giờ>.json` + bảng tóm tắt markdown (không commit report, chỉ commit bản tóm tắt dùng cho slide).
+- Chạy tập dev khi đổi prompt hoặc công cụ, và ở các mốc 29/11, 01/12. Chạy tập giữ lại ở mốc 02/12 và trước khi khóa slide.
+- So với lần chạy trước: kết luận đúng giảm ≥ 2 món, hoặc có thêm 1 lần báo nhầm / 1 giá không nguồn → không merge thay đổi đó.
+- Mỗi lần chạy cả bộ tốn tiền API: ghi chi phí vào báo cáo; không chạy tự động theo lịch.
 - Giá thay đổi theo thời gian: `known_cheaper` chỉ dùng để kiểm "có tìm ra nơi đó không", không so giá chính xác.
 
 ## 4. Thử với người thật (nếu kịp, ngoài Jira)
