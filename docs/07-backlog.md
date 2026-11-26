@@ -1,8 +1,8 @@
 # 07 · Backlog – TuTin (bản đã đưa lên Jira SAA)
 
 Project: TuTin · Loại: Scrum · Issue type: Epic + Task
-Sprint 1: 26/11 – 29/11 (19 task, 51 SP) · Sprint 2: 30/11 – 03/12, nộp bài (18 task, 46 SP) · Sprint 3: 04/12 – 11/12, chỉ khi vào top 5 (3 task, 5 SP) · Backlog: 8 task, 14 SP
-Đội 2 người (cập nhật 26/11): các task Medium chuyển sang Backlog, chỉ làm khi dư thời gian. Cột Vai trò là loại việc, không phải người.
+Sprint 1: 26/11 – 29/11 (23 task, 61 SP) · Sprint 2: 30/11 – 03/12, nộp bài (18 task, 39 SP) · Sprint 3: 04/12 – 11/12, chỉ khi vào top 5 (3 task, 5 SP) · Backlog: 15 task, 35 SP
+Đội 2 người (cập nhật 26/11): A làm E1–E9 + 10.0; B (đồng đội) làm E10. Task Medium và 7 task High (2.3, 2.4, 2.6, 3.2, 4.2, 4.5, 6.6) ở Backlog, chỉ làm khi dư thời gian. Cột Vai trò là loại việc, không phải người.
 Vai trò: [AI] agent & phân tích · [BE] backend & dữ liệu · [FE] giao diện · [PM] sản phẩm & hồ sơ
 Ưu tiên: Highest = bắt buộc cho demo · High = nên có · Medium = làm nếu kịp · Low = để backlog
 SP = story point (1, 2, 3, 5)
@@ -32,17 +32,17 @@ Vòng lặp: Hiểu nhu cầu → Lập kế hoạch → Gọi công cụ → T�
 |---|---|---|---|---|---|---|
 | 2.1 | Tool đọc link: nhận link Shopee / TikTok / Lazada / Tiki (cả link rút gọn) → sàn, mã sản phẩm, tên | Đúng với 10 link của spike 1.2 | BE | Highest | 2 | 1 |
 | 2.2 | Tool Tiki: thông tin sản phẩm + review | Trả giá, điểm, danh sách review có ngày | BE | High | 2 | 1 |
-| 2.3 | Tool Shopee (Affiliate API): tìm theo từ khóa / mã sản phẩm | Trả giá, điểm, số đã bán, shop Mall hay không. Thiếu key thì tự tắt. Phụ thuộc 1.1 | BE | High | 3 | 2 |
-| 2.4 | Tool TikTok Shop (Accesstrade): tìm theo từ khóa | Trả giá, số đã bán, link. Thiếu key thì tự tắt. Phụ thuộc 1.1 | BE | High | 3 | 2 |
+| 2.3 | Tool Shopee (Affiliate API): tìm theo từ khóa / mã sản phẩm | Trả giá, điểm, số đã bán, shop Mall hay không. Thiếu key thì tự tắt. Phụ thuộc 1.1 | BE | High | 3 | Backlog |
+| 2.4 | Tool TikTok Shop (Accesstrade): tìm theo từ khóa | Trả giá, số đã bán, link. Thiếu key thì tự tắt. Phụ thuộc 1.1 | BE | High | 3 | Backlog |
 | 2.5 | Tool tìm kiếm và đọc trang web, ưu tiên danh sách web chính hãng (Điện Máy Xanh, FPT Shop, CellphoneS, Hasaki, Long Châu…) | Lấy được giá kèm link nguồn và thời điểm | AI | Highest | 2 | 1 |
-| 2.6 | Tool tìm review độc lập: YouTube, Tinhte, VOZ, báo | Trả tối đa 5 nguồn kèm tóm tắt khen/chê; làm bằng web_search + web_fetch | AI | High | 3 | 2 |
+| 2.6 | Tool tìm review độc lập: YouTube, Tinhte, VOZ, báo | Trả tối đa 5 nguồn kèm tóm tắt khen/chê; làm bằng web_search + web_fetch | AI | High | 3 | Backlog |
 | 2.7 | So khớp "cùng một món" giữa các nơi bán (mẫu, phiên bản, dung tích, combo) | Đúng ≥ 80% trên bộ đánh giá 1.5 | AI | Highest | 5 | 1 |
 
 ## EPIC 3 – Bộ não agent
 | # | Task | Tiêu chí xong | Vai trò | Ưu tiên | SP | Sprint |
 |---|---|---|---|---|---|---|
 | 3.1 | Vòng lặp agent: Claude tool use, lập kế hoạch trước khi hành động, giới hạn số bước và thời gian | Chạy hết bộ đánh giá không treo; mỗi lượt ≤ 45 giây | AI | Highest | 5 | 1 |
-| 3.2 | Hỏi lại khi thiếu thông tin (tối đa 1 câu, kèm gợi ý trả lời nhanh) | Đầu vào mơ hồ (tên chung chung, link không đọc được tên) → hỏi đúng 1 câu + nút Bỏ qua; đủ ý → không hỏi | AI | High | 2 | 2 |
+| 3.2 | Hỏi lại khi thiếu thông tin (tối đa 1 câu, kèm gợi ý trả lời nhanh) | Đầu vào mơ hồ (tên chung chung, link không đọc được tên) → hỏi đúng 1 câu + nút Bỏ qua; đủ ý → không hỏi | AI | High | 2 | Backlog |
 | 3.3 | Bước tự kiểm chứng: loại giá/nhận định không có nguồn; giá rẻ hơn phải đối chiếu được | Kiểm bằng code: URL phải do công cụ trả về; giá phải có trong dữ liệu công cụ / trang đã đọc; 0 giá không có nguồn hợp lệ trên bộ đánh giá | BE | Highest | 3 | 1 |
 | 3.4 | Tự chọn độ sâu theo giá trị món (món rẻ kiểm tra nhanh, món đắt kiểm tra sâu) | Món < 200k xong ≤ 15 giây | AI | Medium | 2 | Backlog |
 | 3.5 | Phát tiến trình theo thời gian thực (SSE): mỗi bước agent thành một sự kiện cho giao diện | Giao diện nhận được kế hoạch và từng bước | BE | Highest | 3 | 1 |
@@ -52,10 +52,10 @@ Vòng lặp: Hiểu nhu cầu → Lập kế hoạch → Gọi công cụ → T�
 | # | Task | Tiêu chí xong | Vai trò | Ưu tiên | SP | Sprint |
 |---|---|---|---|---|---|---|
 | 4.1 | Kết luận Nên mua / Cân nhắc / Đừng mua + 3 lý do ngắn | Khớp kết quả kỳ vọng ≥ 80% trên bộ đánh giá | AI | Highest | 2 | 1 |
-| 4.2 | Soi review: Tiki soi chi tiết (review dồn ngày, chung chung, lặp lại); sàn khác so điểm trên sàn với review độc lập | Có "điểm sau khi bỏ review đáng ngờ" (Tiki) hoặc "review ngoài sàn nói gì" | AI | High | 5 | 2 |
+| 4.2 | Soi review: Tiki soi chi tiết (review dồn ngày, chung chung, lặp lại); sàn khác so điểm trên sàn với review độc lập | Có "điểm sau khi bỏ review đáng ngờ" (Tiki) hoặc "review ngoài sàn nói gì" | AI | High | 5 | Backlog |
 | 4.3 | Dấu hiệu lừa đảo: luật + LLM (hứa chữa khỏi bệnh, giá thấp bất thường, shop mới / ít đánh giá, đòi chuyển khoản ngoài sàn) | Bắt được 5/5 món lừa đảo trong bộ đánh giá; không báo nhầm món chính hãng | AI | Highest | 3 | 1 |
 | 4.4 | Chỗ mua rẻ hơn mà uy tín: xếp hạng theo giá và độ tin cậy (Mall, chính hãng, điểm) | Mỗi gợi ý có link, giá, thời điểm, lý do uy tín | AI | Highest | 3 | 1 |
-| 4.5 | Gợi ý 2–3 món thay thế tốt hơn (chất lượng hoặc giá) | Mỗi món có lý do so sánh rõ ràng | AI | High | 3 | 2 |
+| 4.5 | Gợi ý 2–3 món thay thế tốt hơn (chất lượng hoặc giá) | Mỗi món có lý do so sánh rõ ràng | AI | High | 3 | Backlog |
 | 4.6 | Chế độ tư vấn "tôi cần mua X, khoảng Y tiền" → 3 lựa chọn đã thẩm định | 5 câu mẫu ra kết quả hợp lý | AI | Medium | 3 | Backlog |
 
 ## EPIC 5 – Hành động thay người dùng
@@ -75,7 +75,7 @@ Vòng lặp: Hiểu nhu cầu → Lập kế hoạch → Gọi công cụ → T�
 | 6.3 | Thẻ kết quả: kết luận, 3 lý do, mở rộng chi tiết, danh sách nguồn | Đúng thiết kế; xem tốt trên điện thoại 360px | FE | Highest | 3 | 1 |
 | 6.4 | Nhập bằng giọng nói (tiếng Việt) | Chạy trên Chrome; trình duyệt khác ẩn nút | FE | Medium | 1 | Backlog |
 | 6.5 | PWA + nút "Chia sẻ" từ app khác trên Android | Từ Shopee bấm Chia sẻ → mở TuTin với link | FE | Medium | 2 | Backlog |
-| 6.6 | Ưu tiên điện thoại, tùy chọn chữ lớn, tương phản tốt | Lighthouse Accessibility ≥ 90 | FE | High | 2 | 2 |
+| 6.6 | Ưu tiên điện thoại, tùy chọn chữ lớn, tương phản tốt | Lighthouse Accessibility ≥ 90 | FE | High | 2 | Backlog |
 | 6.7 | Trạng thái lỗi / không tìm thấy / hết lượt dùng, lời nhắn dễ hiểu | Mỗi lỗi có hướng dẫn bước tiếp theo | FE | High | 1 | 2 |
 
 ## EPIC 7 – Vận hành & chất lượng
@@ -101,3 +101,19 @@ Vòng lặp: Hiểu nhu cầu → Lập kế hoạch → Gọi công cụ → T�
 | 9.1 | Kịch bản demo trực tiếp + video dự phòng | Tập 3 lần, mỗi lần ≤ thời gian quy định | PM | High | 2 | 3 |
 | 9.2 | Bộ câu hỏi và trả lời (báo nhầm, nguồn dữ liệu, kiếm tiền, mở rộng) | Ít nhất 15 câu | PM | High | 2 | 3 |
 | 9.3 | Theo dõi uptime và reset dữ liệu trong thời gian chấm | Có lịch trực | BE | High | 1 | 3 |
+
+## EPIC 10 – Thử đồ đúng kích thước (TryOn) · B làm, trừ 10.0
+Hợp đồng: [02-kien-truc.md](02-kien-truc.md) mục 14. Không nằm trên đường găng; bật / tắt bằng `TRYON_ENABLED`.
+| # | Task | Tiêu chí xong | Vai trò | Ưu tiên | SP | Sprint |
+|---|---|---|---|---|---|---|
+| 10.0 | [A] Điểm nối cho TryOn: `product.category`, `product.image_urls`, lưu bằng chứng 24h + `getCheckEvidence()`, chỗ gắn `<TryOnEntry>`, công tắc `TRYON_ENABLED` | Đúng mục 14.3; B gọi được với dữ liệu thật | BE | High | 2 | 1 |
+| 10.1 | Spike nhận dạng tư thế trên trình duyệt + hiệu chỉnh tỉ lệ theo chiều cao | Đo sai số trên 3 người; chọn cách làm | FE | High | 2 | 1 |
+| 10.2 | API `POST /api/tryon/size-info` → `SizeInfo` | Mọi con số có trong bằng chứng; thiếu thì `khong_co_kich_thuoc` | AI | High | 3 | 1 |
+| 10.3 | Tạo hồ sơ cơ thể: chụp / tải ảnh, chiều cao, chỉnh 2 chấm, lưu qua `LocalProfileStore` | Chạy trên Safari iOS + Chrome Android | FE | High | 3 | 1 |
+| 10.4 | Tách nền ảnh sản phẩm | Ảnh nền trắng tách sạch; có chỉnh tay; đã kiểm giấy phép thư viện | FE | High | 2 | 2 |
+| 10.5 | Đặt đồng hồ, kính, túi đúng tỉ lệ (neo cổ tay / mắt / vai) | Sai số ≤ 10% theo bài kiểm ở 04 mục 5 | FE | High | 3 | 2 |
+| 10.6 | Đặt quần áo đúng tỉ lệ (neo vai – hông), đổi size | Chiều dài / rộng đúng bảng size; ghi "không mô phỏng độ ôm" | FE | High | 3 | 2 |
+| 10.7 | Đặt giày đúng tỉ lệ (neo bàn chân) | Chiều dài bàn chân đúng size | FE | Medium | 1 | 2 |
+| 10.8 | Trang thử đồ + nút từ thẻ kết quả + trạng thái lỗi | Đúng 03 mục 3.7 | FE | High | 2 | 2 |
+| 10.9 | Quyền riêng tư: lời nhắc, nút xóa dữ liệu, ảnh không rời máy | Tab Network không có request chứa ảnh | FE | High | 1 | 2 |
+| 10.10 | Kiểm độ chính xác + báo cáo bật / tắt | Đủ 4 bài kiểm ở 04 mục 5; kết luận bật / tắt trước 12:00 02/12 | AI | High | 2 | 2 |

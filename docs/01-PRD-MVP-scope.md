@@ -1,11 +1,11 @@
 # 01 · PRD & phạm vi MVP – TuTin
 
-> Phiên bản 1.1 · 26/11/2026 · Người giữ: người làm Web & hồ sơ
+> Phiên bản 1.2 · 26/11/2026 · Người giữ: A (phần lõi); mục TryOn: B
 > File này quyết định **tính năng nào có, tính năng nào không** (mục 7). **Ưu tiên và sprint** của từng task do Jira / [07-backlog.md](07-backlog.md) quyết định. Muốn đổi phạm vi: sửa file này, ghi vào [06-quyet-dinh.md](06-quyet-dinh.md), sửa Jira, trong cùng một PR.
 
 ## 1. Một câu mô tả
 
-**TuTin là agent đứng về phía người mua: dán link hoặc gõ tên món, TuTin tự đi tìm trên các sàn và nhà bán lẻ lớn, đọc review, rồi trả lời "có nên mua không, mua ở đâu rẻ mà uy tín, có món nào tốt hơn không", và tiếp tục canh giá giúp bạn.**
+**TuTin là agent đứng về phía người mua: dán link hoặc gõ tên món, TuTin tự đi tìm trên các sàn và nhà bán lẻ lớn, đọc review, rồi trả lời "có nên mua không, mua ở đâu rẻ mà uy tín, có món nào tốt hơn không", cho bạn **thử món đó lên ảnh của mình đúng kích thước**, và tiếp tục canh giá giúp bạn.**
 
 **Chủ đề dự thi:** Trợ lý AI (agent hiểu nhu cầu và hành động thay người dùng) + Chống lừa đảo (phát hiện dấu hiệu lừa đảo khi mua online).
 **Đối tượng:** người mua online ở Việt Nam, đặc biệt người lớn tuổi dễ tin quảng cáo và con cháu của họ (mục 3).
@@ -57,12 +57,15 @@
 - Dán link **Shopee / TikTok Shop / Lazada / Tiki** (cả link rút gọn), hoặc gõ tên món → TuTin chạy → thẻ kết quả.
 - Link Tiki: có đủ giá + review. Link Shopee / TikTok / Lazada: TuTin lấy tên sản phẩm từ link hoặc trang, rồi tìm theo tên. Dữ liệu trên sàn (giá, điểm, đã bán) chỉ đầy đủ khi đã có key affiliate. Không đọc được tên thì TuTin hỏi người dùng gõ tên.
 
+**C. Thử lên người đúng kích thước** (module TryOn, đồng đội làm – epic E10)
+Từ thẻ kết quả của đồng hồ, kính, túi, quần áo, giày → bấm "Thử lên người" → lần đầu chụp / tải ảnh toàn thân + nhập chiều cao → TuTin đặt ảnh sản phẩm lên người đúng tỉ lệ theo kích thước shop ghi, đổi size để so. Shop không ghi kích thước thì báo không mô phỏng được. Ảnh không rời máy người dùng (MVP). Hợp đồng: [02](02-kien-truc.md) mục 14.
+
 **B. Tư vấn mua** (Backlog, chỉ làm nếu dư thời gian – SAA-33)
 "Mình cần máy lọc không khí cho phòng 20m², khoảng 3 triệu" → hỏi lại tối đa 1 câu → 3 lựa chọn đã thẩm định.
 
 ## 7. Phạm vi MVP
 
-Nhóm dưới đây khớp với ưu tiên trên Jira (cập nhật 26/11, đội 2 người). Nếu trễ, cắt theo [05-ke-hoach.md](05-ke-hoach.md) mục 6. Không bao giờ cắt **Must**.
+Nhóm dưới đây khớp với ưu tiên trên Jira (cập nhật 26/11: đội 2 người, đồng đội làm riêng module TryOn). Nếu trễ, cắt theo [05-ke-hoach.md](05-ke-hoach.md) mục 6. Không bao giờ cắt **Must**.
 
 ### Must (Highest) – thiếu là không nộp
 - Đăng ký affiliate (SAA-10); spike nguồn dữ liệu (SAA-11); repo + staging từ ngày đầu (SAA-12); bộ đánh giá (SAA-14)
@@ -74,17 +77,15 @@ Nhóm dưới đây khớp với ưu tiên trên Jira (cập nhật 26/11, độ
 - Production chạy liên tục ít nhất tới hết 11/12 (SAA-48); đủ 4 hồ sơ nộp (SAA-50..54)
 
 ### Should (High)
-- Database (SAA-13); Tiki (SAA-16); Shopee Affiliate, TikTok qua Accesstrade (SAA-17, 18 – chỉ khi được duyệt); review độc lập (SAA-20)
-- Hỏi lại khi thiếu thông tin (SAA-23)
-- Soi review (SAA-29); 2–3 món thay thế (SAA-32)
+- Database (SAA-13); Tiki (SAA-16)
 - **Canh giá + email** (SAA-34): hành động thay người dùng rõ nhất, nên ưu tiên đầu trong nhóm này
-- Link kết quả gửi qua Zalo (SAA-36)
-- Chữ lớn, tương phản (SAA-44); trạng thái lỗi (SAA-45)
+- Link kết quả gửi qua Zalo (SAA-36); trạng thái lỗi (SAA-45)
+- **Thử lên người đúng kích thước** (epic E10, đồng đội làm): đồng hồ, kính, túi, quần áo; giày là Medium. Chỉ bật trong bản nộp khi đạt tiêu chí [02](02-kien-truc.md) mục 14.7, không thì tắt bằng `TRYON_ENABLED`
 
-### Could (Medium) – Backlog, chỉ làm khi Must + Should xong
-- Tự chọn độ sâu theo giá trị món (SAA-25); chế độ tư vấn (SAA-33)
-- Soạn câu hỏi gửi shop (SAA-35); link affiliate tới nơi mua tốt nhất (SAA-37)
-- Giọng nói (SAA-42); PWA + nút Chia sẻ từ Android (SAA-43); trang xem nhật ký agent (SAA-49)
+### Could – Backlog, chỉ làm khi Must + Should xong
+- Shopee Affiliate, TikTok qua Accesstrade (SAA-17, 18); review độc lập (SAA-20); hỏi lại (SAA-23); soi review (SAA-29); món thay thế (SAA-32); chữ lớn (SAA-44). Các task này vốn là High, chuyển Backlog vì chỉ còn một người làm phần lõi
+- Tự chọn độ sâu (SAA-25); chế độ tư vấn (SAA-33); câu hỏi gửi shop (SAA-35); link affiliate (SAA-37)
+- Giọng nói (SAA-42); PWA + nút Chia sẻ (SAA-43); trang xem nhật ký agent (SAA-49)
 
 ### Won't (không làm trong cuộc thi)
 | Không làm | Lý do |
@@ -97,6 +98,9 @@ Nhóm dưới đây khớp với ưu tiên trên Jira (cập nhật 26/11, độ
 | Cào dữ liệu trang sàn, Google Shopping | Vi phạm điều khoản, dễ bị chặn |
 | Báo cáo shop lừa đảo tới sàn (SAA-38) | Low, Backlog |
 | Người thân duyệt đơn | Ý tưởng của bản cũ; không khớp luồng "phân vân trước khi mua" |
+| Ảnh AI "mặc thử", AR / 3D qua camera trực tiếp | AI không đúng kích thước thực; AR / 3D quá sức trong 8 ngày |
+| Mô phỏng độ ôm, co giãn, form dáng | Ảnh 2D theo chiều cao không đo được vòng ngực / eo; chỉ hiện chiều dài, chiều rộng |
+| Lưu ảnh / số đo trên server | Chưa chốt (Q7); MVP chỉ lưu trên máy người dùng |
 
 ## 8. TuTin "hành động thay người dùng" ở đâu
 
@@ -107,8 +111,9 @@ Nhóm dưới đây khớp với ưu tiên trên Jira (cập nhật 26/11, độ
 | Tự lập kế hoạch, tự chọn công cụ | Màn "TuTin đang làm" hiện kế hoạch trước; mỗi món ra kế hoạch khác nhau | SAA-22, 40 (Must) |
 | Tự kiểm chứng | Bước "Đối chiếu nguồn", dòng "đã loại 2 giá không có nguồn" | SAA-24 (Must) |
 | Minh bạch | Mọi giá có link + thời điểm; danh sách nguồn ở cuối thẻ | SAA-41 (Must) |
-| Hỏi lại khi thiếu | Một câu hỏi kèm nút trả lời nhanh, không phải form | SAA-23 (Should) |
+| Hỏi lại khi thiếu | Một câu hỏi kèm nút trả lời nhanh, không phải form | SAA-23 (Could) |
 | Hành động tiếp | Canh giá và báo qua email; gửi người thân; mở nơi mua tốt nhất | SAA-34, 36 (Should) |
+| Thử giúp | Đặt món lên ảnh người dùng đúng kích thước, đổi size để so | E10 (Should, có công tắc tắt) |
 | Tự chọn độ sâu | Món 50k xong nhanh, món 15 triệu kiểm tra kỹ hơn | SAA-25 (Could) |
 | Soạn câu hỏi cho shop | 3 câu hỏi theo loại hàng, sao chép 1 chạm | SAA-35 (Could) |
 
@@ -121,6 +126,7 @@ Nhóm dưới đây khớp với ưu tiên trên Jira (cập nhật 26/11, độ
 5. **Nói "dấu hiệu", không kết tội.** Không khẳng định shop lừa đảo hay vi phạm pháp luật.
 6. **Hoa hồng không ảnh hưởng xếp hạng.** Ghi rõ trên giao diện.
 7. **Không dùng logo, tên hay giao diện MoMo** khi chưa được ban tổ chức cho phép. Che tên shop thật trong video và slide.
+8. **Ảnh và số đo cơ thể không rời máy người dùng** (MVP). Người dùng xóa được bất cứ lúc nào.
 
 ## 10. Kiếm tiền và lộ trình (để trả lời giám khảo)
 
@@ -134,7 +140,9 @@ Nhóm dưới đây khớp với ưu tiên trên Jira (cập nhật 26/11, độ
 |---|---|---|
 | Shopee Affiliate / Accesstrade duyệt chậm hoặc từ chối | Cao | Đường găng không dùng affiliate ([02](02-kien-truc.md) mục 7.1); spike ngày 27/11 |
 | Hạn nộp chưa xác nhận (có thể 03/12) | Cao | Lập kế hoạch theo 03/12; xác nhận trên trang chính thức |
-| Đội chỉ 2 người, khối lượng lớn | Cao | Medium đã chuyển Backlog; thứ tự cắt ở [05](05-ke-hoach.md) mục 6 |
+| Một người làm toàn bộ phần lõi (đồng đội làm TryOn) | Cao | Chuyển thêm 7 task Should sang Backlog; thứ tự cắt ở [05](05-ke-hoach.md) mục 6; TryOn có công tắc tắt |
+| TryOn sai kích thước (góc chụp, khoảng cách) hoặc shop không ghi kích thước | Cao | Hiệu chỉnh theo chiều cao + chỉnh tay; tiêu chí sai số ≤ 10%; thiếu kích thước thì không mô phỏng; ghi rõ "gần đúng" |
+| Dữ liệu cá nhân (ảnh toàn thân) | Trung bình | Xử lý trên trình duyệt, không gửi server; có nút xóa; chốt Q7 trước khi lưu lên server |
 | Agent chậm hơn 45 giây | Trung bình | Giới hạn 5 vòng, dừng tìm ở giây 28, chạy song song, cache, fast mode khi chấm |
 | Báo nhầm "lừa đảo" món chính hãng | Trung bình | Luật cứng; kiểm trên bộ đánh giá; câu chữ "dấu hiệu" |
 | So khớp sai mẫu / phiên bản → "rẻ hơn" sai | Trung bình | Chỉ gợi ý khi `match_product = chac_chan`; hiện rõ tên mẫu và phân loại |
@@ -145,12 +153,13 @@ Nhóm dưới đây khớp với ưu tiên trên Jira (cập nhật 26/11, độ
 
 | # | Câu hỏi | Ai trả lời | Hạn |
 |---|---|---|---|
-| Q1 | Hạn nộp chính thức là ngày nào? | Người làm Web & hồ sơ | 27/11 |
-| Q2 | Ban tổ chức có cấp AWS / Bedrock không? | Người làm Web & hồ sơ | 27/11 |
+| Q1 | Hạn nộp chính thức là ngày nào? | A | 27/11 |
+| Q2 | Ban tổ chức có cấp AWS / Bedrock không? | A | 27/11 |
 | Q3 | Ai giữ vai trò nào ([05](05-ke-hoach.md) mục 2)? | Cả đội | 26/11 |
 | Q4 | API key Claude, ngân sách, hạn mức chi | Trưởng nhóm | 26/11 |
 | Q5 | Shopee Affiliate VN có cho dùng Open API không? | Kết quả SAA-10, SAA-11 | 28/11 |
-| Q6 | Tên miền cho production + email | Người làm Web & hồ sơ | 30/11 |
+| Q6 | Tên miền cho production + email | A | 30/11 |
+| Q7 | Có lưu ảnh / số đo trên server không? (kéo theo: màn đồng ý, xóa dữ liệu, định danh người dùng, pháp lý) | Cả đội | 29/11 |
 
 ## Nguồn
 - [Gần 98% thị trường TMĐT nằm trong tay hai nền tảng – VnBusiness](https://vnbusiness.vn/gan-98-thi-truong-tmdt-nam-trong-tay-hai-nen-tang-nguoi-thu-ba-con-cho.html)

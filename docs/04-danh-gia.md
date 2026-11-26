@@ -1,6 +1,6 @@
 # 04 · Kế hoạch đánh giá – TuTin
 
-> Phiên bản 1.1 · 26/11/2026 · Người giữ: người làm Web & hồ sơ (dữ liệu) + người làm Agent (script)
+> Phiên bản 1.2 · 26/11/2026 · Người giữ: A; mục 5: B
 > Số liệu ở đây là số liệu đưa vào slide. Không có trong báo cáo đánh giá thì không ghi lên slide.
 
 ## 1. Bộ đánh giá (SAA-14)
@@ -65,3 +65,14 @@ Hai người gán nhãn độc lập cho các món khó; không thống nhất t
 ## 4. Thử với người thật (nếu kịp, ngoài Jira)
 
 5 người (ít nhất 2 người trên 50 tuổi), mỗi người tự dùng 1 món họ đang phân vân. Ghi: có hiểu kết luận không, có bấm hành động nào không, một câu nhận xét. Lấy 1–2 câu trích dẫn cho slide (xin phép trước).
+
+## 5. Đánh giá module Thử đồ (E10, B làm)
+
+| Bài kiểm | Cách làm | Ngưỡng |
+|---|---|---|
+| Sai số tỉ lệ | 3 người (chiều cao khác nhau) chụp ảnh cầm tờ A4 (29,7 cm) và thẻ ngân hàng (8,56 cm); so kích thước vật trên ảnh với kích thước TuTin tính | ≤ 10% |
+| Trích kích thước | 10 sản phẩm thật (≥ 2 mỗi ngành hàng) đã gán nhãn kích thước tay, lưu ở `/eval/tryon-products.json` | ≥ 80% đúng, 0 số không có trong trang |
+| Không có kích thước | 3 sản phẩm shop không ghi kích thước | 3/3 báo "không mô phỏng được" |
+| Quyền riêng tư | Mở tab Network khi tạo hồ sơ và thử đồ | Không có request nào chứa ảnh |
+
+Kết quả ghi vào báo cáo chung; đây là căn cứ quyết định bật / tắt `TRYON_ENABLED` lúc 12:00 ngày 02/12.

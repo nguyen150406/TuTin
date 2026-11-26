@@ -1,6 +1,6 @@
 # 02 · Kiến trúc kỹ thuật – TuTin
 
-> Phiên bản 1.1 · 26/11/2026 · Người giữ: người làm Agent (AI + BE)
+> Phiên bản 1.2 · 26/11/2026 · Người giữ: người làm Agent (AI + BE)
 > Phạm vi tính năng lấy từ [01-PRD-MVP-scope.md](01-PRD-MVP-scope.md). File này chỉ nói **làm thế nào**. Đổi hợp đồng (mục 5, 8) thì sửa file này trong cùng PR với code.
 
 ## 1. Tổng quan
@@ -18,6 +18,7 @@ Next.js (TypeScript), một dịch vụ chạy liên tục trên Railway
    │                        shopee_search*, tiktok_search*, match_product, submit_result
    ├─ Kiểm chứng (code): danh sách URL đã thấy, giá, so khớp, luật lừa đảo, luật kết luận
    ├─ /r/[id]           trang kết quả chia sẻ + ảnh xem trước (next/og)
+   ├─ /thu/[checkId]    thử đồ đúng kích thước (module TryOn, mục 14; bật bằng TRYON_ENABLED)
    ├─ /api/watch        đặt / hủy canh giá
    └─ /api/cron/watches gọi bởi Railway cron mỗi 6 giờ (có mã bí mật)
 Postgres (Railway): checks · check_steps · watches · usage_daily · rate_limits
@@ -129,6 +130,8 @@ interface CheckResult {
   product: {
     name: string;
     platform: "shopee" | "tiktok" | "lazada" | "tiki" | "khac";
+    category: "quan_ao" | "giay" | "dong_ho" | "kinh" | "tui" | "khac";   // dùng cho TryOn (mục 14)
+    image_urls?: string[];
     url?: string;
     price?: Price;
     rating?: number;
@@ -260,7 +263,7 @@ Câu chữ hiển thị luôn là **"dấu hiệu"**, không kết tội shop. K
 
 | Bảng | Cột chính |
 |---|---|
-| `checks` | `id`, `cache_key`, `mode`, `input`, `status`, `state` (hội thoại khi chờ trả lời), `result`, `verdict`, `created_at`, `cache_until` (24h), `duration_ms`, `cost_usd` |
+| `checks` | `id`, `cache_key`, `mode`, `input`, `status`, `state` (hội thoại khi chờ trả lời), `result`, `verdict`, `evidence` (nội dung trang đã đọc, xóa sau 24h; dùng cho TryOn mục 14.3), `created_at`, `cache_until` (24h), `duration_ms`, `cost_usd` |
 | `check_steps` | `check_id`, `seq`, `tool`, `input`, `output_summary`, `urls_seen`, `status`, `ms` |
 | `watches` | `id`, `check_id`, `email`, `target_vnd`, `targets` (URL tier 1–3 tìm được lúc kiểm tra), `status` (active / hit / cancelled / expired), `last_checked_at`, `notified_at`, `cancel_token`, `expires_at` |
 | `usage_daily` | `day`, `checks`, `cost_usd` |
@@ -307,11 +310,122 @@ Câu chữ hiển thị luôn là **"dấu hiệu"**, không kết tội shop. K
   /api/watch
   /api/cron/watches
   /r/[id]             trang chia sẻ + opengraph-image
+  /thu/[checkId]      [TryOn – B] trang thử đồ
+  /api/tryon/*        [TryOn – B]
+/components/tryon     [TryOn – B]
+/lib/tryon            [TryOn – B] hiệu chỉnh, điểm neo, vẽ, ProfileStore
 /lib/agent            runner, prompt, kiểm chứng, luật lừa đảo, luật kết luận
-/lib/schema           Zod: CheckResult, AdviceResult, sự kiện SSE
+/lib/schema           Zod: CheckResult, AdviceResult, sự kiện SSE, tryon.ts (dùng chung)
 /lib/tools            parse_link, tiki, shopee, tiktok, match_product
 /lib/db               Drizzle schema + migration
 /eval                 products.json, script chạy, reports/ (không commit)
 /docs                 tài liệu này
 .env.example
 ```
+
+## 14. Module Thử đồ đúng kích thước (TryOn) – hợp đồng giữa hai người
+
+> Người làm: **đồng đội (B)**, toàn quyền bên trong module. Người làm phần còn lại (A) chỉ chạm vào các điểm nối ghi ở 14.3. Đổi bất kỳ kiểu dữ liệu nào trong mục này phải được **cả hai đồng ý** và sửa file này trong cùng PR.
+
+### 14.1 Làm gì
+
+Người dùng có ảnh toàn thân + chiều cao → TuTin đặt ảnh sản phẩm lên người **đúng tỉ lệ theo kích thước shop ghi** (đồng hồ, kính, túi, quần áo, giày). Có nút đổi size để thấy khác biệt.
+
+**Giới hạn phải ghi rõ trên giao diện:** mô phỏng 2D gần đúng theo chiều cao; không mô phỏng độ co giãn, form dáng, độ ôm. Shop không ghi kích thước thì **không mô phỏng** (không đoán), đúng nguyên tắc "không chắc thì nói không chắc".
+
+### 14.2 Ranh giới code
+
+| Thuộc về B (TryOn) | Thuộc về A | Dùng chung (đổi phải cả hai đồng ý) |
+|---|---|---|
+| `/app/thu/[checkId]` (trang thử đồ) | Mọi thứ còn lại | `/lib/schema/tryon.ts` (SizeInfo, BodyProfile…) |
+| `/app/api/tryon/*` | | `CheckResult.product.category`, `.image_urls` |
+| `/components/tryon/*`, `/lib/tryon/*` | | Hàm `getCheckEvidence()` (A viết, B gọi) |
+
+Bật / tắt cả module bằng biến môi trường `TRYON_ENABLED`. Tắt thì nút "Thử lên người" không hiện, phần lõi không bị ảnh hưởng. **Bản nộp không được phụ thuộc vào module này**: 12:00 ngày 02/12 chưa đạt tiêu chí 14.7 thì tắt.
+
+### 14.3 Điểm nối (A cung cấp cho B)
+
+1. **`CheckResult.product` thêm 2 trường** (A điền trong agent):
+   ```ts
+   category: "quan_ao" | "giay" | "dong_ho" | "kinh" | "tui" | "khac";
+   image_urls?: string[];   // ảnh sản phẩm lấy từ dữ liệu công cụ hoặc og:image, đã kiểm có trong bằng chứng
+   ```
+2. **Bằng chứng của lượt kiểm tra** (server, lưu 24h cùng `checks`):
+   ```ts
+   getCheckEvidence(checkId: string): Promise<{
+     product_url?: string;
+     pages: { url: string; text: string; fetched_at: string }[];   // nội dung trang đã đọc (web_fetch, Tiki, affiliate)
+     structured: Record<string, unknown>[];                         // dữ liệu có cấu trúc từ công cụ
+   } | null>
+   ```
+3. **Chỗ gắn trên thẻ kết quả:** A render `<TryOnEntry result={CheckResult} />` (component do B viết) ngay dưới 3 lý do, chỉ khi `TRYON_ENABLED` và `category !== "khac"`.
+
+A **không** gọi API của B; B **không** sửa agent hay thẻ kết quả. Trước khi A xong 14.3, B dùng dữ liệu mẫu đúng schema.
+
+### 14.4 API của B
+
+`POST /api/tryon/size-info` · body `{check_id}` → `SizeInfo` (cache theo `check_id`).
+
+```ts
+type TryOnCategory = "quan_ao" | "giay" | "dong_ho" | "kinh" | "tui";
+
+type Dimensions =
+  | { kind: "quan_ao"; length_cm?: number; chest_width_cm?: number; shoulder_cm?: number; waist_width_cm?: number; hip_width_cm?: number; inseam_cm?: number }
+  | { kind: "giay";    foot_length_cm: number }
+  | { kind: "dong_ho"; case_diameter_mm: number; strap_width_mm?: number }
+  | { kind: "kinh";    frame_width_mm: number; lens_height_mm?: number }
+  | { kind: "tui";     width_cm: number; height_cm: number; depth_cm?: number; strap_drop_cm?: number };
+
+interface SizeInfo {
+  category: TryOnCategory;
+  variants: { label: string; dims: Dimensions }[];   // mỗi size / phân loại một dòng; quần áo đo trải phẳng
+  source_url: string;                                 // phải là một URL trong getCheckEvidence()
+  confidence: "cao" | "vua" | "thap";
+  unavailable_reason?: "khong_co_kich_thuoc" | "khong_ho_tro_nganh_hang";
+}
+```
+
+**Luật (giống mục 6):** mỗi con số trong `variants` phải xuất hiện trong `pages[].text` của bằng chứng; không có thì bỏ. Không còn variant nào → `unavailable_reason = "khong_co_kich_thuoc"`. B được dùng Claude (cùng SDK, model và cách cấu hình ở mục 4, ép định dạng bằng `output_config.format`) để trích bảng size, nhưng kiểm chứng phải bằng code.
+
+### 14.5 Dữ liệu cá nhân (chạy trên trình duyệt)
+
+```ts
+interface BodyProfile {
+  height_cm: number;
+  photo: Blob;                                        // ảnh toàn thân, đứng thẳng, chính diện
+  calibration: {
+    px_per_cm: number;
+    head_top: { x: number; y: number };               // người dùng chỉnh được
+    heel: { x: number; y: number };
+    landmarks?: Record<string, { x: number; y: number }>;   // cổ tay, mắt, vai, hông, bàn chân
+  };
+  created_at: string;
+}
+
+interface ProfileStore {                              // đổi cách lưu = đổi lớp này, không đổi chỗ khác
+  load(): Promise<BodyProfile | null>;
+  save(p: BodyProfile): Promise<void>;
+  clear(): Promise<void>;
+}
+```
+
+- **MVP: `LocalProfileStore`** (IndexedDB). Ảnh và số đo **không gửi lên server**; nhận dạng tư thế và vẽ đều chạy trên trình duyệt.
+- **Nếu sau này chọn lưu trên server** (Q7 trong PRD): cần màn hình đồng ý riêng, nút xóa dữ liệu, thời hạn lưu, mã hóa khi lưu, và một định danh người dùng. Đối chiếu Luật Bảo vệ dữ liệu cá nhân và Nghị định 13/2023/NĐ-CP (người làm hồ sơ kiểm lại điều khoản). Khi đó viết thêm `ServerProfileStore`; hợp đồng 14.3–14.4 giữ nguyên.
+
+### 14.6 Gợi ý kỹ thuật (B quyết định)
+
+- Nhận dạng tư thế trên trình duyệt: MediaPipe Tasks Vision (Pose / Face / Hand Landmarker, chạy WASM).
+- Hiệu chỉnh: `px_per_cm = khoảng cách đỉnh đầu → gót chân (px) / chiều cao (cm)`. Đỉnh đầu không có trong điểm mốc của Pose nên cho người dùng chạm chỉnh.
+- Điểm neo: đồng hồ → cổ tay; kính → hai mắt; túi → vai hoặc hông; quần áo → vai và hông; giày → bàn chân.
+- Tách nền ảnh sản phẩm: đa số ảnh sàn nền trắng, nên lọc nền đơn giản + cho chỉnh tay. Thư viện tách nền nào cũng phải **kiểm giấy phép** trước khi dùng.
+- Vẽ: Canvas (hoặc react-konva). Ảnh xuất ra chỉ lưu trên máy, trừ khi người dùng tự chia sẻ.
+- Hướng dẫn chụp: cả người trong khung, đứng thẳng, điện thoại ngang thắt lưng, cách 2–3 m.
+
+### 14.7 Tiêu chí bật trong bản nộp
+
+| Tiêu chí | Ngưỡng |
+|---|---|
+| Sai số kích thước khi đặt vật biết trước (tờ A4 29,7 cm, thẻ ngân hàng 8,56 cm) lên ảnh của 3 người | ≤ 10% |
+| Trích kích thước đúng trên 10 sản phẩm đã gán nhãn | ≥ 80%, 0 số bịa |
+| Chạy trên Safari iOS và Chrome Android | Đạt |
+| Ảnh không rời máy (kiểm bằng tab Network) | Đạt |
