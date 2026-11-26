@@ -7,13 +7,14 @@
 
 | File | Trả lời câu hỏi | Người giữ |
 |---|---|---|
-| [01-PRD-MVP-scope.md](01-PRD-MVP-scope.md) | Làm gì, cho ai, vì sao; cái gì **không** làm | Web & hồ sơ |
-| [02-kien-truc.md](02-kien-truc.md) | Làm thế nào: agent, công cụ, schema, SSE, dữ liệu | Agent |
-| [03-ux.md](03-ux.md) | Màn hình, trạng thái, câu chữ | Web & hồ sơ |
+| [01-PRD-MVP-scope.md](01-PRD-MVP-scope.md) | Làm gì, cho ai, vì sao; cái gì **không** làm | A; mục TryOn: B |
+| [02-kien-truc.md](02-kien-truc.md) | Làm thế nào: agent, công cụ, schema, SSE, dữ liệu; hợp đồng TryOn (mục 14) | A; mục 14: cả hai |
+| [03-ux.md](03-ux.md) | Màn hình, trạng thái, câu chữ | A; mục 3.7: B |
 | [04-danh-gia.md](04-danh-gia.md) | Đo đúng/sai thế nào; số liệu nào được lên slide | Cả hai |
-| [05-ke-hoach.md](05-ke-hoach.md) | Mốc, sprint, đường găng, định nghĩa "Xong", thứ tự cắt | Web & hồ sơ |
+| [05-ke-hoach.md](05-ke-hoach.md) | Mốc, sprint, đường găng, định nghĩa "Xong", thứ tự cắt | A |
 | [06-quyet-dinh.md](06-quyet-dinh.md) | Đã chọn gì, vì sao, bỏ phương án nào | Cả đội |
-| [07-backlog.md](07-backlog.md) | 9 epic, 48 task, tiêu chí xong (bản gốc của Jira SAA) | Web & hồ sơ |
+| [07-backlog.md](07-backlog.md) | 10 epic, 59 task, tiêu chí xong (bản gốc của Jira SAA) | A |
+| [08-van-hanh.md](08-van-hanh.md) | Nhánh → CI → staging → production; Jira tự chuyển trạng thái; bí mật; giám sát; xử lý sự cố | A |
 
 ## Quy tắc giữ tài liệu thống nhất
 

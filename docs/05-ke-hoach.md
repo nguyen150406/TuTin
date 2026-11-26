@@ -82,6 +82,7 @@ Shopee / TikTok affiliate (SAA-17, 18) và TryOn (E10) **không** nằm trên đ
 
 - Nhánh `main` luôn deploy được; làm việc trên nhánh `saa-<số>-<mô-tả>` (vd `saa-15-parse-link`).
 - Commit / PR ghi mã task: `SAA-15: đọc link rút gọn Shopee`.
+- Jira tự chuyển trạng thái: tạo nhánh → In Progress, mở PR → In Review, merge → Done. Chi tiết CI / CD / vận hành ở [08-van-hanh.md](08-van-hanh.md).
 - Không commit `.env`, key, dữ liệu cá nhân, báo cáo đánh giá thô.
 
 ## 9. Hồ sơ nộp (đối chiếu đề thi)

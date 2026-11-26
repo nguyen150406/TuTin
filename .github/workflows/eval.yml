@@ -1,0 +1,39 @@
+# Chạy bộ đánh giá agent bằng tay (tốn tiền API) – docs/04-danh-gia.md, docs/08-van-hanh.md mục 3.
+name: eval
+
+on:
+  workflow_dispatch:
+    inputs:
+      split:
+        description: "dev hoặc holdout"
+        required: true
+        default: dev
+        type: choice
+        options: [dev, holdout]
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Chạy eval
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SPLIT: ${{ inputs.split }}
+        run: pnpm eval --split "$SPLIT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-report-${{ inputs.split }}-${{ github.run_number }}
+          path: eval/reports/
+          if-no-files-found: warn
