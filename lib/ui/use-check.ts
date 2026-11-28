@@ -32,7 +32,8 @@ export function useCheck() {
     stopPolling();
     const since = Date.now();
     const again = () => {
-      if (Date.now() - since > POLL_GIVE_UP_MS) {
+      // Mất mạng thì chờ tiếp (màn tiến trình đã báo), chỉ bỏ cuộc khi có mạng mà lượt vẫn không xong.
+      if (!offline() && Date.now() - since > POLL_GIVE_UP_MS) {
         polling.current = undefined;
         dispatch({ type: "fail", code: "lau_qua", message: "Hỏi lại quá lâu" });
       } else polling.current = setTimeout(tick, POLL_MS);
