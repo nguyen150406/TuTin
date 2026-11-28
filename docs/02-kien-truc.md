@@ -40,7 +40,7 @@ Postgres (Render): checks · usage_daily · rate_limits (· watches khi làm SAA
 | DB | Postgres + Drizzle ORM | Nhẹ, type-safe, migration bằng SQL | Prisma (nặng hơn); Redis (Postgres đủ cho cache + rate limit) |
 | Hosting | **Render gói free** (D28): web service + Postgres, cấu hình trong `render.yaml`; cron chạy bằng GitHub Actions | Miễn phí đến hết cuộc thi; là server Node thật nên giữ được kết nối SSE 45 giây; ngủ sau 15 phút thì chống bằng uptime monitor (08 mục 4) | Railway (tài khoản đã hết dùng thử, phải trả gói Hobby); Vercel (giới hạn thời gian chạy hàm và cron tùy gói, rủi ro với SSE dài) |
 | Email | Resend + tên miền đã xác minh | API đơn giản; cần tên miền riêng mới gửi được cho người ngoài | SMTP Gmail (dễ vào spam) |
-| Ảnh xem trước | `next/og` + font tiếng Việt đóng gói kèm (vd Be Vietnam Pro) | Không có font thì dấu tiếng Việt bị lỗi | — |
+| Ảnh xem trước | `next/og` + Be Vietnam Pro đóng gói trong `assets/fonts` | Không có font thì dấu tiếng Việt bị lỗi. `htmlLimitedBots: /.*/` trong `next.config.ts` để thẻ og luôn nằm trong `<head>` (trình xem trước link của Zalo không có trong danh sách bot mặc định của Next) | — |
 | Test | Vitest cho code (parse_link, kiểm chứng, luật); script đánh giá chạy bằng `tsx` | Nhanh, cùng ngôn ngữ | — |
 | Theo dõi | Uptime monitor miễn phí (vd UptimeRobot) + bảng `check_steps` | Đủ cho cuộc thi | Sentry, Datadog (chưa cần) |
 

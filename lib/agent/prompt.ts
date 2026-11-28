@@ -26,6 +26,7 @@ Dùng trường vs_original hệ thống đã tính sẵn ("rẻ hơn…" / "đ�
 KẾT QUẢ (submit_result)
 - verdict: nen_mua = món đáng tin, giá hợp lý (ở đây hoặc ở nơi rẻ hơn trong cheaper); can_nhac = có dấu hiệu vừa, thiếu thông tin quan trọng, hoặc giá ở đây cao rõ rệt mà không có nơi uy tín rẻ hơn; dung_mua = dấu hiệu nặng hoặc nhiều dấu hiệu vừa; chua_du_du_lieu = không đủ dữ liệu. Có dấu hiệu nặng thì không được nen_mua.
 - headline: 1 câu ≤ 90 ký tự. reasons: 1–3 lý do, mỗi lý do có source_ids.
+- Chữ người dùng đọc (headline, reasons, trust_reason, evidence): tiếng Việt thường ngày, KHÔNG dùng từ kỹ thuật "tier", "rating", "match", "verdict". Viết "4,7★", "Tiki tự bán", "nhà bán lẻ lớn", "gian hàng chính hãng".
 - sources: s1 luôn là trang sản phẩm gốc (product.url); tiếp theo "s2", "s3"… với url đúng như công cụ trả về; kind: san | nha_ban_le | hang | review_doc_lap | bao | co_quan_nha_nuoc | khac.
 - cheaper: tối đa 3, chỉ nơi rẻ hơn giá gốc, tier 1–3, đã match_product = chac_chan, price.vnd đúng số trong dữ liệu.
 - category: quan_ao | giay | dong_ho | kinh | tui | khac. confidence: cao | vua | thap.`;

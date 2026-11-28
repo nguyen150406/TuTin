@@ -91,14 +91,6 @@ export function CheckApp() {
   const [draft, setDraft] = useState("");
   const [startedAt, setStartedAt] = useState<number | undefined>(undefined);
 
-  useEffect(() => {
-    // Link giám khảo ?code=…: proxy.ts đã lưu cookie, bỏ mã khỏi thanh địa chỉ.
-    const url = new URL(window.location.href);
-    if (url.searchParams.has("code")) {
-      url.searchParams.delete("code");
-      window.history.replaceState(null, "", url);
-    }
-  }, []);
 
   const begin = (input: string) => {
     setStartedAt(Date.now());
@@ -111,6 +103,22 @@ export function CheckApp() {
     setStartedAt(undefined);
     reset();
   };
+
+  useEffect(() => {
+    // Link giám khảo ?code=…: proxy.ts đã lưu cookie, bỏ mã khỏi thanh địa chỉ.
+    // ?q=<link> (nút "Kiểm tra lại" trên trang chia sẻ /r/[id]) → chạy kiểm tra luôn.
+    const url = new URL(window.location.href);
+    const q = url.searchParams.get("q")?.trim();
+    if (url.searchParams.has("code") || url.searchParams.has("q")) {
+      url.searchParams.delete("code");
+      url.searchParams.delete("q");
+      window.history.replaceState(null, "", url);
+    }
+    // Địa chỉ trang chỉ đọc được trên trình duyệt (sau khi gắn) → bắt đầu lượt kiểm trong effect.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (q && !url.searchParams.has("id")) begin(q.slice(0, 2000));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy một lần khi mở trang
+  }, []);
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-1 flex-col px-5 pb-12 pt-4">
@@ -131,7 +139,11 @@ export function CheckApp() {
           <ResultCard result={state.result} onRecheck={() => {
               const again = state.input ?? (state.result?.mode === "tham_dinh" ? state.result.product.url : undefined);
               if (again) begin(again);
-            }} onNew={() => goHome()} onRetryByName={() => goHome("")} />
+            }}
+            onNew={() => goHome()}
+            onRetryByName={() => goHome("")}
+            shareUrl={state.checkId ? `${window.location.origin}/r/${state.checkId}` : undefined}
+          />
         )}
         {state.phase === "error" && (
           <ErrorView
