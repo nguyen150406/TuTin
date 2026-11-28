@@ -10,7 +10,7 @@ import { ResultCard } from "./result-card";
 
 export function SharedView({ id, result, checkedAt, tryOn = false, watch = false }: { id: string; result: CheckResult; checkedAt: number; tryOn?: boolean; watch?: boolean }) {
   const at = new Date(checkedAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" });
-  const again = result.product.url ? `/?q=${encodeURIComponent(result.product.url)}` : "/";
+  const again = `/?q=${encodeURIComponent(result.product.url ?? result.product.name)}`;
   const go = (href: string) => window.location.assign(href);
   return (
     <div className="mx-auto flex w-full max-w-lg flex-1 flex-col px-5 pb-12 pt-4">

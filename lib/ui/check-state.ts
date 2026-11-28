@@ -128,8 +128,8 @@ export const ERROR_TEXT: Record<string, ErrorText> = {
   het_luot: { title: "Bạn đã dùng hết lượt kiểm hôm nay.", next: "Món đã có người kiểm trong 24 giờ qua vẫn xem được ngay, như các ví dụ dưới đây. Món mới thì bạn quay lại vào ngày mai nhé.", examples: true },
   qua_tai: { title: "TuTin đang quá tải.", next: "Bạn thử lại sau ít phút. Trong lúc chờ, các món đã kiểm tra vẫn xem được ngay.", retry: true, examples: true },
   loi_he_thong: { title: "Có lỗi phía TuTin, không phải do bạn.", next: "Bạn thử lại nhé.", retry: true },
-  // Người dùng gõ tên món (chưa có chế độ tư vấn theo tên – SAA-33): xin link.
-  khong_co_link: { title: "TuTin cần link sản phẩm để kiểm tra.", next: "Bạn mở món hàng trên Shopee, Lazada, Tiki hoặc TikTok Shop, bấm Chia sẻ → Sao chép liên kết rồi dán vào đây.", clearInput: true },
+  // Chữ không có link và quá ngắn để tìm theo tên (vd "abc"): xin link hoặc tên đầy đủ hơn.
+  khong_co_link: { title: "TuTin chưa biết bạn muốn kiểm tra món nào.", next: "Bạn dán link sản phẩm, hoặc gõ tên đủ hãng và mẫu (vd: Redmi Buds 6 Play).", clearInput: true },
   khong_tim_thay_luot: { title: "Lượt kiểm này đã hết hạn.", next: "Bấm Thử lại để TuTin kiểm tra lại từ đầu nhé.", retry: true },
   loi_dau_vao: { title: "TuTin chưa hiểu nội dung này.", next: "Bạn dán link sản phẩm vào ô bên trên nhé.", clearInput: true },
   mat_mang: { title: "Điện thoại đang mất mạng.", next: "Bạn kiểm tra Wi-Fi hoặc 4G rồi bấm Thử lại nhé.", retry: true },

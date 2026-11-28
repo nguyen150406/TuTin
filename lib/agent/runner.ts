@@ -1,7 +1,7 @@
 import type { CheckResult } from "@/lib/schema/check";
 import type { CheckEvent, ErrorCode, PlanStep, StepStatus } from "@/lib/schema/events";
 import { LlmError, type LlmClient, type Message, type ToolCall, type ToolChoice, type Usage } from "@/lib/llm";
-import { LinkError, needsName, parseLink, type ParsedLink } from "@/lib/tools/parse-link";
+import { LinkError, nameOnlyLink, needsName, parseLink, type ParsedLink } from "@/lib/tools/parse-link";
 import { searchWeb, type SearchHit } from "@/lib/tools/search-web";
 import { Ledger, type CheckEvidence } from "./ledger";
 import { matchProduct, normalize } from "./match";
@@ -184,9 +184,14 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   try {
     link = await (deps.parseLink ?? ((t: string) => parseLink(t)))(input.text);
   } catch (e) {
-    linkDone("error");
-    if (e instanceof LinkError) return fail("link_khong_ho_tro", e.message);
-    return fail("loi_he_thong", "Không đọc được link");
+    // Không có link mà giống tên món → tìm theo tên (PRD mục 6A: "dán link hoặc gõ tên món").
+    const byName = e instanceof LinkError && e.code === "khong_co_link" ? nameOnlyLink(input.text) : undefined;
+    if (!byName) {
+      linkDone("error");
+      if (e instanceof LinkError) return fail("link_khong_ho_tro", e.message);
+      return fail("loi_he_thong", "Không đọc được link");
+    }
+    link = byName;
   }
 
   const nameHint = input.nameHint?.trim() || undefined;
@@ -196,7 +201,7 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
     emit({ event: "done", data: {} });
     return outcome("ask");
   }
-  linkDone("done", platformLabel(link.platform));
+  linkDone("done", link.name_only ? "Tìm theo tên bạn gõ" : platformLabel(link.platform));
   const cacheKey = cacheKeyOf(link, nameHint);
 
   // Đã kiểm món này trong 24h → trả luôn (nhanh, không tốn lượt model). Giờ đọc nguồn giữ nguyên để người dùng biết.
@@ -214,9 +219,10 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   emit({ event: "plan", data: { steps: PLAN } });
 
   const ledger = new Ledger();
-  ledger.addUrl(link.canonical_url, nameHint ?? link.name_guess);
+  // Gõ tên (không có link): không có trang gốc nào để làm nguồn.
+  if (!link.name_only) ledger.addUrl(link.canonical_url, nameHint ?? link.name_guess);
   let productName = nameHint ?? link.name_guess;
-  const toolDeps: ToolDeps = { ledger, productName, originalUrl: link.canonical_url, impl: deps.tools, budget };
+  const toolDeps: ToolDeps = { ledger, productName, originalUrl: link.name_only ? undefined : link.canonical_url, impl: deps.tools, budget };
 
   const runTool = async (label: string, planStep: string, run: () => Promise<ToolOutput>) => {
     const done = step(label, planStep);
@@ -238,7 +244,7 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
     original = out?.content;
     originalMeta = out?.meta;
     productName = nameHint ?? (out?.content as { name?: string } | undefined)?.name ?? productName;
-  } else if (link.platform === "lazada" || link.platform === "khac") {
+  } else if (!link.name_only && (link.platform === "lazada" || link.platform === "khac")) {
     const out = await runTool(readPageTool.label({ url: link.canonical_url }), "p1", () => readPageTool.run({ url: link.canonical_url }, toolDeps));
     original = out?.content;
     const c = out?.content as { product?: { name?: string }; title?: string } | undefined;
@@ -302,7 +308,8 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   // Tiki: URL chuẩn từ API có thể khác đường dẫn người dùng dán.
   const origOffer = ledger.offer(link.canonical_url) ?? (link.platform === "tiki" ? [...ledger.offers.values()].find((o) => o.source === "tiki") : undefined);
   const ruleSignals: RuleSignal[] = scamRules({
-    name: [productName, link.name_guess].filter(Boolean).join(" · "),
+    // Tên người dùng tự gõ không phải lời người bán → không soi (vd gõ "viên uống chữa khỏi tiểu đường").
+    name: link.name_only ? "" : [productName, link.name_guess].filter(Boolean).join(" · "),
     text: originalMeta?.description ?? (link.platform === "tiki" ? undefined : ledger.pages.get(Ledger.key(link.canonical_url))),
     tier: origOffer?.tier,
     price: origOffer?.price_vnd,
@@ -415,7 +422,7 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   // ---- Bước 2: kiểm chứng + trả kết quả ----
   const verifyDone = step("Kiểm tra lại bằng chứng", "p4");
   const productImages = ledger.images.get(Ledger.key(link.canonical_url)) ?? (origOffer ? ledger.images.get(Ledger.key(origOffer.url)) : undefined);
-  const vopts = { platform: link.platform, productUrl: link.canonical_url, ruleSignals, productImages };
+  const vopts = { platform: link.platform, productUrl: link.canonical_url || undefined, ruleSignals, productImages };
   const check = (input: SubmitInput | undefined) => {
     try {
       return verify(input ?? fallbackInput(link, productName, ledger, offers), ledger, { ...vopts, partial: !input || hitHard });
@@ -460,7 +467,7 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
     submitted: Boolean(submitted),
     error: swallowed,
     cacheKey,
-    evidence: ledger.evidenceDump(origOffer?.url ?? link.canonical_url),
+    evidence: ledger.evidenceDump(origOffer?.url ?? (link.canonical_url || undefined)),
   });
 
   // ---- chạy một lời gọi công cụ của model ----
@@ -553,6 +560,7 @@ function repairMessage(notes: VerifyNote[]): string {
 
 /** Khóa cache: sàn + mã sản phẩm (hoặc URL chuẩn); kèm tên người dùng gõ khi link không có tên. */
 export function cacheKeyOf(link: ParsedLink, nameHint?: string): string {
+  if (link.name_only) return `ten:${normalize(link.name_guess ?? "")}`;
   const base = `${link.platform}:${link.item_id ?? Ledger.key(link.canonical_url)}`;
   return nameHint ? `${base}:${normalize(nameHint)}` : base;
 }
@@ -573,14 +581,16 @@ function firstMessage(
   const info = {
     product: {
       platform: link.platform,
-      url: link.canonical_url,
+      url: link.canonical_url || undefined,
       name,
       name_from_user: nameHint,
       data: original,
       note:
-        link.platform === "shopee" || link.platform === "tiktok"
-          ? "Không đọc được trang Shopee/TikTok: chỉ có tên. Giá gốc chưa biết – không tự đoán giá gốc, không điền product.price."
-          : undefined,
+        link.name_only
+          ? "Người dùng chỉ gõ tên, không có link: không có trang gốc. Không điền product.url / product.price. Tên mơ hồ (nhiều mẫu khác nhau) hoặc không tìm được nguồn → chua_du_du_lieu. Món quảng cáo công dụng chữa bệnh: tìm trang bán / quảng cáo để soi dấu hiệu."
+          : link.platform === "shopee" || link.platform === "tiktok"
+            ? "Không đọc được trang Shopee/TikTok: chỉ có tên. Giá gốc chưa biết – không tự đoán giá gốc, không điền product.price."
+            : undefined,
     },
     other_sellers: offers,
     // Code đã phát hiện; hệ thống tự gắn vào scam_signals (nguồn s1), model chỉ cần dùng khi kết luận.
@@ -604,7 +614,7 @@ function firstMessage(
 function fallbackInput(link: ParsedLink, name: string | undefined, ledger: Ledger, offers: OfferBrief[]): SubmitInput {
   const offer = ledger.offer(link.canonical_url);
   const fmt = (n: number) => n.toLocaleString("de-DE");
-  const sources: SubmitInput["sources"] = ledger.has(link.canonical_url) ? [{ id: "s1", title: name ?? "Trang sản phẩm", url: link.canonical_url, kind: "san" }] : [];
+  const sources: SubmitInput["sources"] = link.canonical_url && ledger.has(link.canonical_url) ? [{ id: "s1", title: name ?? "Trang sản phẩm", url: link.canonical_url, kind: "san" }] : [];
   const reasons: SubmitInput["reasons"] = offer?.price_vnd ? [{ text: `Giá ở đây ${fmt(offer.price_vnd)} đ`, source_ids: ["s1"] }] : [];
   const cheaper: SubmitInput["cheaper"] = [];
   for (const o of offers) {
@@ -621,7 +631,7 @@ function fallbackInput(link: ParsedLink, name: string | undefined, ledger: Ledge
       name: offer?.name ?? name ?? "Sản phẩm",
       platform: link.platform,
       category: "khac",
-      url: link.canonical_url,
+      url: link.canonical_url || undefined,
       price: offer?.price_vnd ? { vnd: offer.price_vnd } : undefined,
       rating: offer?.rating,
       rating_count: offer?.review_count,

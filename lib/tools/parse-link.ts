@@ -16,6 +16,8 @@ export type ParsedLink = {
   input_url: string;
   /** Link rút gọn đã mở được. */
   resolved: boolean;
+  /** Người dùng gõ tên món, không có link (PRD mục 6A): không có trang gốc, chỉ tìm theo tên. */
+  name_only?: boolean;
 };
 
 /** Các tên miền link rút gọn được phép mở (đi theo chuyển hướng). */
@@ -164,6 +166,17 @@ export async function parseLink(text: string, opts: Pick<SafeFetchOptions, "fetc
   const parsed = parseProductUrl(finalUrl);
   if (!parsed) throw new LinkError("Link này không phải trang một sản phẩm", "link_khong_ho_tro");
   return { ...parsed, input_url: input, resolved };
+}
+
+/**
+ * Chữ không có link nhưng giống tên một món (≥ 2 từ hoặc có chữ + số, 4–200 ký tự) → tìm theo tên.
+ * Quá ngắn / chỉ ký hiệu → undefined (giao diện xin link).
+ */
+export function nameOnlyLink(text: string): ParsedLink | undefined {
+  const name = text.replace(/\s+/g, " ").trim();
+  if (name.length < 4 || name.length > 200 || !/\p{L}/u.test(name)) return undefined;
+  if (name.split(" ").length < 2 && !(/\d/.test(name) && /\p{L}/u.test(name))) return undefined;
+  return { platform: "khac", canonical_url: "", name_guess: name, input_url: "", resolved: false, name_only: true };
 }
 
 /** Có cần hỏi người dùng tên sản phẩm không (TikTok / Shopee không có tên trong link). */

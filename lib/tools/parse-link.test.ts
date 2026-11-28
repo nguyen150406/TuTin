@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assertPublicUrl, FetchError, isPrivateAddress, safeFetch } from "./http";
-import { extractUrl, LinkError, needsName, parseLink, parseProductUrl } from "./parse-link";
+import { extractUrl, LinkError, nameOnlyLink, needsName, parseLink, parseProductUrl } from "./parse-link";
 
 // Link thật từ spike SAA-11 (scripts/spike/links.json). Không gọi mạng: fetch / DNS được giả lập.
 const publicDns = (async () => [{ address: "93.184.216.34", family: 4 }]) as never;
@@ -119,5 +119,16 @@ describe("http an toàn (chặn SSRF)", () => {
     await expect(assertPublicUrl("https://evil.example", privateDns)).rejects.toBeInstanceOf(FetchError);
     const toMeta = fakeFetch({ "https://ok.example/": { status: 302, location: "http://169.254.169.254/" } });
     await expect(safeFetch("https://ok.example/", { fetchImpl: toMeta, resolve: publicDns })).rejects.toMatchObject({ code: "dia_chi_noi_bo" });
+  });
+});
+
+describe("gõ tên không có link", () => {
+  it("đủ dài / có hãng + mẫu → tìm theo tên; quá ngắn → không", () => {
+    expect(nameOnlyLink("  Viên uống hạ đường huyết  ")).toMatchObject({ platform: "khac", name_only: true, name_guess: "Viên uống hạ đường huyết", canonical_url: "" });
+    expect(nameOnlyLink("iPhone16")?.name_only).toBe(true);
+    expect(nameOnlyLink("abc")).toBeUndefined();
+    expect(nameOnlyLink("tainghe")).toBeUndefined();
+    expect(nameOnlyLink("123 456")).toBeUndefined();
+    expect(nameOnlyLink("x".repeat(201) + " y")).toBeUndefined();
   });
 });
