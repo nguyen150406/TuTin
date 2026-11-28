@@ -83,6 +83,11 @@ export function ResultCard({
   const order = new Map(result.sources.map((s, i) => [s.id, i + 1]));
   const p = result.product;
   const best = result.cheaper[0];
+  /** Giờ đọc giá của một nguồn (SAA-31: mỗi chỗ rẻ hơn có thời điểm). */
+  const at = (sourceId: string) => {
+    const s = result.sources.find((x) => x.id === sourceId);
+    return s ? hhmm(s.fetched_at) : undefined;
+  };
   const [shared, setShared] = useState(false);
 
   const share = async () => {
@@ -211,6 +216,9 @@ export function ResultCard({
                     {TIER_LABEL[c.tier]}
                     {p.price && p.price.vnd > c.price.vnd ? ` · rẻ hơn ${vnd(p.price.vnd - c.price.vnd)}` : ""}
                     {c.price.variant ? ` · ${c.price.variant}` : ""}
+                  </p>
+                  <p className="text-base text-stone-600">
+                    {[c.trust_reason.toLowerCase() !== TIER_LABEL[c.tier].toLowerCase() && c.trust_reason, at(c.source_id) && `giá lúc ${at(c.source_id)}`].filter(Boolean).join(" · ")}
                   </p>
                   <a href={c.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-11 items-center gap-1 text-base font-semibold text-teal-800 underline underline-offset-2">
                     Mở trang <IconExternal className="size-4" />
