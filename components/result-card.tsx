@@ -28,7 +28,7 @@ const KIND_LABEL: Record<Source["kind"], string> = {
 
 const SEVERITY_LABEL = { nang: "Nặng", vua: "Vừa", nhe: "Nhẹ" } as const;
 
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" }); // cố định giờ VN: trang /r/[id] render cả ở server (UTC)
 
 function Refs({ ids, order }: { ids: string[]; order: Map<string, number> }) {
   const nums = ids.map((id) => order.get(id)).filter((n): n is number => n !== undefined);
@@ -58,7 +58,20 @@ function Section({ title, children, defaultOpen = false }: { title: string; chil
   );
 }
 
-export function ResultCard({ result, onRecheck, onNew, onRetryByName }: { result: CheckResult; onRecheck: () => void; onNew: () => void; onRetryByName: () => void }) {
+export function ResultCard({
+  result,
+  onRecheck,
+  onNew,
+  onRetryByName,
+  shareUrl,
+}: {
+  result: CheckResult;
+  onRecheck: () => void;
+  onNew: () => void;
+  onRetryByName: () => void;
+  /** Link trang chia sẻ /r/[id] (SAA-36); không có thì dùng địa chỉ hiện tại. */
+  shareUrl?: string;
+}) {
   const ui = VERDICT_UI[result.verdict];
   const order = new Map(result.sources.map((s, i) => [s.id, i + 1]));
   const p = result.product;
@@ -67,7 +80,7 @@ export function ResultCard({ result, onRecheck, onNew, onRetryByName }: { result
 
   const share = async () => {
     const text = `TuTin kiểm tra "${p.name}": ${ui.label}. ${result.headline}`;
-    const url = window.location.href;
+    const url = shareUrl ?? window.location.href;
     try {
       if (navigator.share) await navigator.share({ title: "TuTin", text, url });
       else {
@@ -165,6 +178,13 @@ export function ResultCard({ result, onRecheck, onNew, onRetryByName }: { result
       )}
 
       {primary}
+      {/* Nút chính không phải chia sẻ (Nên mua / Chưa đủ dữ liệu) → vẫn cho gửi người thân */}
+      {(result.verdict === "nen_mua" || result.verdict === "chua_du_du_lieu") && (
+        <button type="button" onClick={share} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-teal-700 px-6 text-lg font-semibold text-teal-800 hover:bg-teal-50">
+          <IconShare className="size-5" />
+          {shared ? "Đã sao chép, dán vào Zalo nhé" : "Gửi người thân xem"}
+        </button>
+      )}
 
       {/* Phần mở rộng */}
       <div className="mt-2">

@@ -1,4 +1,4 @@
-import type { AnyResult, Platform } from "@/lib/schema/check";
+import type { AnyResult, Platform, Verdict } from "@/lib/schema/check";
 import type { CheckEvent, ErrorCode, PlanStep, StepStatus } from "@/lib/schema/events";
 
 // Trạng thái màn hình một lượt kiểm (SAA-39/40/41), dựng từ sự kiện SSE hoặc từ GET /api/check/[id].
@@ -128,6 +128,8 @@ const PLATFORM_HOSTS: [RegExp, Platform][] = [
   [/(^|\.)lazada\.vn$/i, "lazada"],
   [/(^|\.)(tiki\.vn|ti\.ki)$/i, "tiki"],
 ];
+
+export const VERDICT_LABEL: Record<Verdict, string> = { nen_mua: "Nên mua", can_nhac: "Cân nhắc", dung_mua: "Đừng mua", chua_du_du_lieu: "Chưa đủ dữ liệu" };
 
 export const PLATFORM_LABEL: Record<Platform, string> = { shopee: "Shopee", tiktok: "TikTok Shop", lazada: "Lazada", tiki: "Tiki", khac: "Trang bán hàng" };
 
