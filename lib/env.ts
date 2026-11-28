@@ -30,6 +30,9 @@ export const envSchema = z.object({
     .optional()
     .transform((v) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : [])),
   DAILY_SPEND_CAP_USD: z.coerce.number().positive().default(5),
+  // Giới hạn lượt chạy agent mỗi ngày (giờ VN); lượt trả từ cache không tính (docs/02 mục 11).
+  CHECKS_PER_IP_PER_DAY: z.coerce.number().int().nonnegative().default(15),
+  CHECKS_PER_CODE_PER_DAY: z.coerce.number().int().nonnegative().default(100),
   TRYON_ENABLED: bool.default(false),
 });
 

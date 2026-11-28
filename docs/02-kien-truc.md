@@ -22,7 +22,7 @@ Next.js (TypeScript), một web service trên Render (gói free, D28)
    ├─ /thu/[checkId]    thử đồ đúng kích thước (module TryOn, mục 14; bật bằng TRYON_ENABLED)
    ├─ /api/watch        đặt / hủy canh giá
    └─ /api/cron/watches gọi bởi workflow GitHub Actions theo lịch, mỗi 6 giờ (có mã bí mật)
-Postgres (Render): checks · check_steps · watches · usage_daily · rate_limits
+Postgres (Render): checks · usage_daily · rate_limits (· watches khi làm SAA-34)
 * chỉ bật khi có key affiliate
 ```
 
@@ -285,10 +285,10 @@ Câu chữ hiển thị luôn là **"dấu hiệu"**, không kết tội shop. K
 |---|---|
 | `checks` (có từ SAA-13) | `id`, `cache_key`, `mode`, `input`, `answer` (tên người dùng gõ khi được hỏi), `status`, `verdict`, `result`, `events` (mọi sự kiện SSE – dựng lại màn khi quay lại), `trace` (nhật ký vòng model), `duration_ms`, `rounds`, `tokens_in`, `tokens_out`, `created_at`, `updated_at`, `cache_until` (24h). *Chưa có:* `evidence` cho TryOn (mục 14.3) |
 | `watches` | `id`, `check_id`, `email`, `target_vnd`, `targets` (URL tier 1–3 tìm được lúc kiểm tra), `status` (active / hit / cancelled / expired), `last_checked_at`, `notified_at`, `cancel_token`, `expires_at` |
-| `usage_daily` | `day`, `checks`, `cost_usd` |
-| `rate_limits` | `ip_hash`, `day`, `count` |
+| `usage_daily` (có từ SAA-46) | `day` (giờ VN), `checks` (lượt chạy agent), `cached_checks`, `tokens_in`, `tokens_out`, `searches`, `cost_usd` (ước tính, `lib/limits/cost.ts`) |
+| `rate_limits` (có từ SAA-46) | `key` (`ip:<băm>` – không lưu IP thật – hoặc `code:<mã giám khảo>`), `day`, `count` |
 
-- Bảng `check_steps` của bản đầu được thay bằng cột `events` + `trace` trong `checks` (một lượt ≈ 20 sự kiện, đọc một lần là đủ dựng màn). `watches`, `usage_daily`, `rate_limits` thêm khi làm SAA-34 / SAA-46.
+- Bảng `check_steps` của bản đầu được thay bằng cột `events` + `trace` trong `checks` (một lượt ≈ 20 sự kiện, đọc một lần là đủ dựng màn). `watches` thêm khi làm SAA-34.
 - Schema: `lib/db/schema.ts` (Drizzle). Đổi schema → `pnpm db:generate` sinh SQL vào `drizzle/` (commit kèm); server tự áp migration khi khởi động (`instrumentation.ts`, vì Render free không có preDeploy).
 - Lưu lúc lượt dừng (`ask` / `done` / `error`); lượt đang chạy chỉ ở bộ nhớ. Không có `DATABASE_URL` → app vẫn chạy (không cache, mất lịch sử khi khởi động lại).
 - Cache: chỉ kết quả agent chạy đủ (không `partial`, khác `chua_du_du_lieu`) mới được dùng lại; khóa = `sàn:mã` (+ tên người dùng gõ). Runner tra sau khi đọc link (nên link rút gọn cũng trúng cache), trúng thì phát một `step` "Dùng kết quả TuTin đã kiểm tra gần đây" + `result`, không gọi model.
@@ -311,9 +311,11 @@ Câu chữ hiển thị luôn là **"dấu hiệu"**, không kết tội shop. K
 | Kết quả p50 / p90 | ≤ 25 / ≤ 45 giây (dùng **p90** ở mọi nơi) |
 | Món < 200k | ≤ 15 giây (khi làm SAA-25) |
 | Đã có cache | ≤ 1 giây |
-| Lượt mỗi IP mỗi ngày | 15; lượt trả từ cache không tính |
-| Giám khảo | Link trong hướng dẫn 1 trang có `?code=…` → lưu cookie, bỏ giới hạn theo IP (nhiều giám khảo có thể dùng chung một mạng) |
-| Hạn mức chi phí | `usage_daily.cost_usd` vượt ngưỡng → chỉ trả kết quả đã lưu + thông báo `qua_tai`. Đặt thêm hạn mức chi trên tài khoản nhà cung cấp LLM và Tavily |
+| Lượt mỗi IP mỗi ngày | 15 (`CHECKS_PER_IP_PER_DAY`); chỉ tính lượt có gọi model / tìm kiếm – trả từ cache, hỏi tên, link lỗi không tính (giữ chỗ lúc bắt đầu, trả lại khi lượt không chạy agent) |
+| Giám khảo | Link trong hướng dẫn 1 trang có `/?code=…` → `proxy.ts` lưu cookie httpOnly 30 ngày, trang tự bỏ `code` khỏi thanh địa chỉ. Lượt tính theo mã (100/ngày, `CHECKS_PER_CODE_PER_DAY`), không theo IP (nhiều giám khảo có thể chung mạng). Xóa mã khỏi `JUDGE_CODES` = thu hồi ngay |
+| Hạn mức chi phí | `usage_daily.cost_usd` ≥ `DAILY_SPEND_CAP_USD` → mọi người (cả giám khảo) chỉ nhận kết quả đã lưu; không có cache thì `qua_tai`. Chi phí ước tính theo giá trả phí kể cả khi dùng gói free (trần an toàn, không phải hóa đơn); model lạ tính giá cao. Đặt thêm hạn mức chi trên tài khoản nhà cung cấp LLM và Tavily |
+| Hết lượt / chạm hạn mức | Không chặn ở cửa: runner vẫn đọc link và tra cache, có thì trả ngay, không có mới báo `het_luot` / `qua_tai` |
+| IP | `true-client-ip` → phần đầu `X-Forwarded-For` (Render nối thêm chứ không xóa header client gửi, nên client có thể giả để né giới hạn IP; hạn mức chi vẫn chặn). Kho giới hạn lỗi (DB chết) → vẫn cho chạy, ghi log `limit_store_failed` |
 | Ví dụ "Thử nhanh" | Cron làm nóng cache mỗi ngày |
 
 ## 12. Bảo mật và pháp lý

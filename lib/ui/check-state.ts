@@ -113,8 +113,8 @@ export function sourcesSeen(steps: StepView[]): number {
 export const ERROR_TEXT: Record<string, { title: string; next: string }> = {
   link_khong_ho_tro: { title: "TuTin chưa đọc được link này.", next: "Bạn thử dán link trang sản phẩm (Shopee, Lazada, Tiki, TikTok Shop) hoặc link nhà bán lẻ." },
   khong_tim_thay: { title: "Không tìm thấy món này ở đâu khác.", next: "Bạn thử tên ngắn hơn nhé." },
-  het_luot: { title: "Bạn đã dùng hết lượt hôm nay.", next: "Quay lại vào ngày mai nhé." },
-  qua_tai: { title: "TuTin đang quá tải.", next: "Bạn thử lại sau ít phút, hoặc xem các ví dụ có sẵn." },
+  het_luot: { title: "Bạn đã dùng hết lượt kiểm hôm nay.", next: "Món đã có người kiểm trong 24 giờ qua vẫn xem được ngay. Món mới thì bạn quay lại vào ngày mai nhé." },
+  qua_tai: { title: "TuTin đang quá tải.", next: "Bạn thử lại sau ít phút, hoặc xem các ví dụ có sẵn. Món đã có người kiểm trong 24 giờ qua vẫn xem được ngay." },
   loi_he_thong: { title: "Có lỗi phía TuTin, không phải do bạn.", next: "Bạn thử lại nhé." },
   // Người dùng gõ tên món (chưa có chế độ tư vấn theo tên – SAA-29/30): xin link.
   khong_co_link: { title: "TuTin cần link sản phẩm để kiểm tra.", next: "Bạn mở món hàng trên Shopee, Lazada, Tiki hoặc TikTok Shop, bấm Chia sẻ → Sao chép liên kết rồi dán vào đây." },

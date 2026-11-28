@@ -1,9 +1,9 @@
-import { index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { AnyResult } from "@/lib/schema/check";
 import type { CheckEvent } from "@/lib/schema/events";
 
 // Bảng Postgres (SAA-13, docs/02 mục 9). Đổi file này → `pnpm db:generate` để sinh migration trong drizzle/.
-// Các bảng watches / usage_daily / rate_limits thêm khi làm SAA-34 / SAA-46.
+// Bảng watches thêm khi làm SAA-34.
 
 export const checks = pgTable(
   "checks",
@@ -33,6 +33,33 @@ export const checks = pgTable(
     cache_until: timestamp("cache_until", { withTimezone: true }),
   },
   (t) => [index("checks_cache_idx").on(t.cache_key, t.cache_until)],
+);
+
+/** Dùng mỗi ngày (giờ Việt Nam) – hạn mức chi DAILY_SPEND_CAP_USD (SAA-46, docs/02 mục 11). */
+export const usage_daily = pgTable("usage_daily", {
+  /** "2026-12-01" theo giờ Việt Nam. */
+  day: text("day").primaryKey(),
+  /** Lượt chạy agent (gọi model). */
+  checks: integer("checks").notNull().default(0),
+  /** Lượt trả từ cache. */
+  cached_checks: integer("cached_checks").notNull().default(0),
+  tokens_in: integer("tokens_in").notNull().default(0),
+  tokens_out: integer("tokens_out").notNull().default(0),
+  searches: integer("searches").notNull().default(0),
+  /** Chi phí ước tính theo bảng giá trong lib/limits/cost.ts. */
+  cost_usd: doublePrecision("cost_usd").notNull().default(0),
+  updated_at: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Đếm lượt theo khóa mỗi ngày: "ip:<băm>" (không lưu IP thật) hoặc "code:<mã giám khảo>". */
+export const rate_limits = pgTable(
+  "rate_limits",
+  {
+    key: text("key").notNull(),
+    day: text("day").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.day] })],
 );
 
 export type CheckRow = typeof checks.$inferSelect;

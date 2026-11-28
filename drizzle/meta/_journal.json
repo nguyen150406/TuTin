@@ -8,6 +8,13 @@
       "when": 1795889404869,
       "tag": "0000_khoi_tao",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795890022379,
+      "tag": "0001_gioi_han",
+      "breakpoints": true
     }
   ]
 }

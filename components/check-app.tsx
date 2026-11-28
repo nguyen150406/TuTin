@@ -91,6 +91,15 @@ export function CheckApp() {
   const [draft, setDraft] = useState("");
   const [startedAt, setStartedAt] = useState<number | undefined>(undefined);
 
+  useEffect(() => {
+    // Link giám khảo ?code=…: proxy.ts đã lưu cookie, bỏ mã khỏi thanh địa chỉ.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("code")) {
+      url.searchParams.delete("code");
+      window.history.replaceState(null, "", url);
+    }
+  }, []);
+
   const begin = (input: string) => {
     setStartedAt(Date.now());
     setDraft(input);
