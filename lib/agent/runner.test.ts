@@ -1,0 +1,300 @@
+import { describe, expect, it } from "vitest";
+import { LlmError, type ChatRequest, type ChatResponse, type LlmClient, type ToolCall } from "@/lib/llm";
+import type { CheckEvent } from "@/lib/schema/events";
+import type { SearchHit } from "@/lib/tools/search-web";
+import type { TikiProduct } from "@/lib/tools/tiki";
+import { pickRetailers, runCheck, searchQuery, shortQuery, type RunDeps } from "./runner";
+import { compare, pricesInText } from "./tools";
+
+const TIKI = "https://tiki.vn/tai-nghe-redmi-buds-6-play-p279323604.html";
+const FPT = "https://fptshop.com.vn/phu-kien/tai-nghe-redmi-buds-6-play";
+const CPS = "https://cellphones.com.vn/tai-nghe-redmi-buds-6-play.html";
+
+const tikiProduct = async (): Promise<TikiProduct> => ({
+  id: "279323604",
+  name: "Tai nghe Bluetooth Xiaomi Redmi Buds 6 Play",
+  url: TIKI,
+  price_vnd: 302000,
+  rating: 4.8,
+  review_count: 120,
+  seller: { name: "Tiki Trading", official: true },
+  authentic: true,
+  in_stock: true,
+  reviews: [],
+  review_days: {},
+  fetched_at: new Date().toISOString(),
+});
+
+const HITS: SearchHit[] = [
+  { title: "Tai nghe Redmi Buds 6 Play", url: FPT, snippet: "", domain: "fptshop.com.vn", tier: 2, seller: "FPT Shop" },
+  { title: "Tai nghe Redmi Buds 6 Play", url: CPS, snippet: "", domain: "cellphones.com.vn", tier: 2, seller: "CellphoneS" },
+];
+
+const PAGES: Record<string, { name: string; price?: number; text: string }> = {
+  [FPT]: { name: "Tai nghe Bluetooth Xiaomi Redmi Buds 6 Play", price: 269000, text: "Giá 269.000 ₫" },
+  [CPS]: { name: "Tai nghe Xiaomi Redmi Buds 6 Play", text: "Redmi Buds 6 Play\nGiá 275.000 ₫\nBảo hành 12 tháng" },
+};
+
+const tools: RunDeps["tools"] = {
+  tikiProduct,
+  searchWeb: async () => HITS,
+  tikiSearch: async () => [],
+  readPage: async (url) => {
+    const p = PAGES[url] ?? { name: "Trang khác", text: "" };
+    return { url, status: 200, title: p.name, product: p.price ? { name: p.name, price_vnd: p.price } : undefined, text: p.text, fetched_at: new Date().toISOString() };
+  },
+};
+
+let callSeq = 0;
+const call = (name: string, args: unknown): ToolCall => ({ id: `c${++callSeq}`, name, arguments: JSON.stringify(args) });
+
+/** Model giả: trả lần lượt các lượt gọi công cụ đã soạn sẵn, ghi lại request. */
+function fakeLlm(turns: (ToolCall[] | Error)[], onChat?: () => void): LlmClient & { requests: ChatRequest[] } {
+  const requests: ChatRequest[] = [];
+  let i = 0;
+  return {
+    provider: "groq",
+    model: "fake",
+    parallelTools: false,
+    requests,
+    async chat(req): Promise<ChatResponse> {
+      onChat?.();
+      requests.push(structuredClone({ ...req, signal: undefined }));
+      const t = turns[Math.min(i++, turns.length - 1)];
+      if (t instanceof Error) throw t;
+      return {
+        message: { role: "assistant", content: "", tool_calls: t.length ? t : undefined },
+        stop: t.length ? "tool_calls" : "end",
+        usage: { input_tokens: 100, output_tokens: 20 },
+        model: "fake",
+        ms: 1,
+      };
+    },
+  };
+}
+
+const SUBMIT = call("submit_result", {
+  product: { name: "Redmi Buds 6 Play", platform: "tiki", category: "khac", url: TIKI, price: { vnd: 302000 } },
+  verdict: "nen_mua",
+  headline: "Tiki tự bán, FPT Shop đang rẻ hơn 33.000 đ",
+  reasons: [
+    { text: "Tiki Trading bán, có nhãn chính hãng", source_ids: ["s1"] },
+    { text: "FPT Shop bán 269.000 đ", source_ids: ["s2"] },
+  ],
+  scam_signals: [],
+  cheaper: [
+    { seller: "CellphoneS", tier: 2, price: { vnd: 275000 }, url: CPS, trust_reason: "Nhà bán lẻ lớn", source_id: "s3" },
+    { seller: "FPT Shop", tier: 2, price: { vnd: 269000 }, url: FPT, trust_reason: "Nhà bán lẻ lớn", source_id: "s2" },
+  ],
+  alternatives: [],
+  sources: [
+    { id: "s1", title: "Tiki", url: TIKI, kind: "san" },
+    { id: "s2", title: "FPT Shop", url: FPT, kind: "nha_ban_le" },
+    { id: "s3", title: "CellphoneS", url: CPS, kind: "nha_ban_le" },
+  ],
+  confidence: "cao",
+});
+
+async function run(llm: LlmClient, text = `Xem giúp ${TIKI}`, extra: Partial<RunDeps> = {}, nameHint?: string) {
+  const events: CheckEvent[] = [];
+  const out = await runCheck({ text, nameHint }, (e) => events.push(e), { llm, tools, ...extra });
+  return { out, events, types: events.map((e) => e.event) };
+}
+
+const resultOf = (events: CheckEvent[]) => {
+  const e = events.find((x) => x.event === "result");
+  if (e?.event !== "result" || e.data.mode !== "tham_dinh") throw new Error("không có kết quả thẩm định");
+  return e.data;
+};
+
+describe("runCheck (SAA-22)", () => {
+  it("gom bằng chứng bằng code, model nộp ngay ở vòng 1, kiểm chứng giữ đúng chỗ rẻ hơn", async () => {
+    const llm = fakeLlm([[SUBMIT]]);
+    const { out, events, types } = await run(llm);
+    expect(out.status).toBe("result");
+    expect(out.submitted).toBe(true);
+    expect(out.rounds).toBe(1);
+    expect(types[0]).toBe("step");
+    expect(types.indexOf("plan")).toBeLessThan(types.indexOf("result"));
+    expect(types.slice(-2)).toEqual(["result", "done"]);
+    const r = resultOf(events);
+    expect(r.verdict).toBe("nen_mua");
+    expect(r.partial).toBe(false);
+    expect(r.cheaper.map((c) => c.price.vnd)).toEqual([269000, 275000]);
+    expect(r.product.seller_tier).toBe(1);
+    // Tin nhắn đầu có dữ liệu Tiki + nhà bán lẻ đã so khớp; giá CPS đọc từ chữ trang.
+    const first = llm.requests[0].messages[0].content;
+    expect(first).toContain("302000");
+    expect(first).toContain('"match":"chac_chan"');
+    expect(first).toContain("275.000 ₫");
+    expect(first).toContain("rẻ hơn sản phẩm gốc 33.000 đ");
+    expect(llm.requests[0].toolChoice).toBe("auto");
+    // Mọi bước đều gắn plan_step_id.
+    expect(events.every((e) => e.event !== "step" || e.data.plan_step_id)).toBe(true);
+  });
+
+  it("link Shopee không có tên → hỏi người dùng, không gọi model", async () => {
+    const llm = fakeLlm([[SUBMIT]]);
+    const { out, events } = await run(llm, "https://shopee.vn/product/123/456");
+    expect(out.status).toBe("ask");
+    expect(events.find((e) => e.event === "ask")).toBeTruthy();
+    expect(llm.requests).toHaveLength(0);
+  });
+
+  it("Shopee có tên người dùng gõ → tìm nhà bán lẻ theo tên, không đọc trang Shopee", async () => {
+    const seen: string[] = [];
+    const llm = fakeLlm([[SUBMIT]]);
+    const { out } = await run(llm, "https://shopee.vn/product/123/456", { tools: { ...tools, readPage: async (u, o) => (seen.push(u), tools!.readPage!(u, o)) } }, "Redmi Buds 6 Play");
+    expect(seen.some((u) => u.includes("shopee"))).toBe(false);
+    expect(out.result?.product.platform).toBe("shopee"); // sàn lấy từ link, không tin model
+    expect(llm.requests[0].messages[0].content).toContain("Giá gốc chưa biết");
+  });
+
+  it("link không hỗ trợ → lỗi link_khong_ho_tro", async () => {
+    const { out, events } = await run(fakeLlm([[SUBMIT]]), "không có link nào");
+    expect(out.status).toBe("error");
+    const err = events.find((e) => e.event === "error");
+    expect(err?.event === "error" && err.data.code).toBe("link_khong_ho_tro");
+  });
+
+  it("đầu vào sai mẫu → trả lỗi cho model; model không nộp → nhắc rồi trả kết quả dở", async () => {
+    const llm = fakeLlm([[call("read_page", { url: "khong-phai-url" })], [], []]);
+    const { out, events } = await run(llm);
+    expect(out.submitted).toBe(false);
+    const toolMsg = llm.requests[1].messages.find((m) => m.role === "tool" && m.name === "read_page");
+    expect(toolMsg?.role === "tool" && toolMsg.is_error).toBe(true);
+    expect(llm.requests[2].messages.at(-1)?.content).toContain("submit_result");
+    const r = resultOf(events);
+    expect(r.verdict).toBe("chua_du_du_lieu");
+    expect(r.partial).toBe(true);
+    expect(r.product.price?.vnd).toBe(302000);
+  });
+
+  it("read_page URL bịa (chưa có trong sổ) bị từ chối", async () => {
+    const llm = fakeLlm([[call("read_page", { url: "https://evil.example/x" })], [SUBMIT]]);
+    await run(llm);
+    const toolMsg = llm.requests[1].messages.find((m) => m.role === "tool" && m.name === "read_page");
+    expect(toolMsg?.role === "tool" && toolMsg.is_error).toBe(true);
+  });
+
+  it("match_product không tin tên model tự ghi cho URL server chưa đọc", async () => {
+    const OTHER = "https://www.thegioididong.com/tai-nghe/redmi-buds-6-pro";
+    const llm = fakeLlm([
+      [call("search_web", { query: "Redmi Buds 6 Pro" })],
+      [call("match_product", { candidate_url: OTHER, candidate_name: "Tai nghe Bluetooth Xiaomi Redmi Buds 6 Play" })],
+      [SUBMIT],
+    ]);
+    await run(llm, TIKI, {
+      tools: { ...tools, searchWeb: async () => [{ title: "Tai nghe Redmi Buds 6 Pro", url: OTHER, snippet: "", domain: "thegioididong.com", tier: 2, seller: "Thế Giới Di Động" }] },
+    });
+    const reply = llm.requests[2].messages.at(-1);
+    expect(reply?.role === "tool" && reply.content).toContain("khac_mon"); // so bằng tiêu đề server thấy, không bằng tên model ghi
+  });
+
+  it("hết lượt search_web (tính cả bước 0) → trả lỗi cho model", async () => {
+    const s = call("search_web", { query: "Redmi Buds 6 Play" });
+    const llm = fakeLlm([[s], [s], [SUBMIT]]);
+    await run(llm, TIKI, { limits: { searchMax: 2 } });
+    const replies = llm.requests[2].messages.filter((m) => m.role === "tool");
+    expect(replies.map((m) => m.role === "tool" && Boolean(m.is_error))).toEqual([false, true]);
+  });
+
+  it("hết số vòng → buộc submit_result", async () => {
+    const s = call("tiki_search", { keyword: "Redmi Buds 6 Play" });
+    const llm = fakeLlm([[s], [s], [SUBMIT]]);
+    const { out } = await run(llm, TIKI, { limits: { maxRounds: 2 } });
+    expect(llm.requests[2].toolChoice).toEqual({ name: "submit_result" });
+    expect(llm.requests[2].messages.at(-1)?.content).toContain("Hết thời gian");
+    expect(out.submitted).toBe(true);
+  });
+
+  it("model chậm, quá mốc cứng → dừng, trả kết quả dở", async () => {
+    let t = 0;
+    const llm = fakeLlm([[call("tiki_search", { keyword: "Redmi" })]], () => (t += 20_000));
+    const { out, events } = await run(llm, TIKI, { now: () => t });
+    expect(out.submitted).toBe(false);
+    expect(resultOf(events).partial).toBe(true);
+    expect(llm.requests.length).toBeLessThanOrEqual(3);
+  });
+
+  it("nhà cung cấp từ chối lời gọi sai schema → báo model sửa, không bỏ lượt", async () => {
+    const llm = fakeLlm([new LlmError("Lời gọi công cụ sai mẫu: thiếu scam_signals", "sai_mau_cong_cu"), [SUBMIT]]);
+    const { out } = await run(llm);
+    expect(out.submitted).toBe(true);
+    expect(llm.requests[1].messages.at(-1)?.content).toContain("thiếu scam_signals");
+  });
+
+  it("submit_result thiếu mảng rỗng (scam_signals, cheaper, alternatives) vẫn nhận", async () => {
+    const args = JSON.parse(SUBMIT.arguments);
+    delete args.scam_signals;
+    delete args.alternatives;
+    const { out } = await run(fakeLlm([[call("submit_result", args)]]));
+    expect(out.submitted).toBe(true);
+    expect(out.result?.scam_signals).toEqual([]);
+  });
+
+  it("429 → chờ rồi thử lại một lần", async () => {
+    const llm = fakeLlm([new LlmError("chậm lại", "gioi_han_toc_do", 1), [SUBMIT]]);
+    const waits: number[] = [];
+    const { out } = await run(llm, TIKI, { sleep: async (ms) => void waits.push(ms) });
+    expect(waits).toEqual([1000]);
+    expect(out.submitted).toBe(true);
+  });
+
+  it("lỗi model khi đã có dữ liệu → kết quả dở thay vì lỗi trắng", async () => {
+    const { out } = await run(fakeLlm([new LlmError("hỏng", "loi_api")]));
+    expect(out.status).toBe("result");
+    expect(out.result?.verdict).toBe("chua_du_du_lieu");
+    expect(out.error).toContain("hỏng");
+    // Kết quả dở vẫn có nơi bán uy tín đã gom bằng code (đã qua verify).
+    expect(out.result?.cheaper.map((c) => c.seller)).toEqual(["FPT Shop"]);
+    expect(out.result?.partial).toBe(true);
+  });
+
+  it("lỗi model mà không có dữ liệu gì → sự kiện error qua_tai", async () => {
+    const { out, events } = await run(
+      fakeLlm([new LlmError("429", "gioi_han_toc_do", 30)]),
+      "https://shopee.vn/product/1/2",
+      { tools: { ...tools, searchWeb: async () => [] }, sleep: async () => {} },
+      "Món lạ",
+    );
+    expect(out.status).toBe("error");
+    const err = events.find((e) => e.event === "error");
+    expect(err?.event === "error" && err.data.code).toBe("qua_tai");
+  });
+});
+
+describe("searchQuery / pricesInText", () => {
+  it("bỏ chữ quảng cáo khỏi tên để tìm kiếm", () => {
+    expect(searchQuery("Tai nghe Bluetooth True Wireless Redmi Buds 6 Play - Hàng Chính Hãng")).toBe("Tai nghe Bluetooth True Wireless Redmi Buds 6 Play");
+    expect(searchQuery("[Freeship] Nồi chiên không dầu Tefal EY401D15 4.2L Hàng chính hãng")).toBe("Nồi chiên không dầu Tefal EY401D15 4.2L");
+    expect(searchQuery("Kem chống nắng La Roche-Posay Anthelios 50ml | Bảo hành 12 tháng")).toBe("Kem chống nắng La Roche-Posay Anthelios 50ml");
+    expect(searchQuery("abc")).toBe("abc");
+  });
+
+  it("câu tìm ngắn và so giá tính sẵn", () => {
+    expect(shortQuery("Tai nghe Bluetooth True Wireless Redmi Buds 6 Play")).toBe("Redmi Buds 6 Play");
+    expect(shortQuery("Redmi Buds 6 Play")).toBe("Redmi Buds 6 Play");
+    expect(compare(269000, 302000)).toBe("rẻ hơn sản phẩm gốc 33.000 đ (-11%)");
+    expect(compare(4990000, 2836000)).toBe("đắt hơn sản phẩm gốc 2.154.000 đ (+76%)");
+    expect(compare(302000, 302000)).toBe("bằng giá sản phẩm gốc");
+    expect(compare(undefined, 302000)).toBeUndefined();
+  });
+
+  it("lấy các con số giống giá trong chữ trang", () => {
+    expect(pricesInText("Giá 275.000 ₫, trước 1,290,000đ. Mã 2024. Còn 275.000 ₫")).toEqual(["275.000 ₫", "1,290,000đ"]);
+  });
+});
+
+describe("pickRetailers", () => {
+  it("chỉ lấy tier 1–2, mỗi nơi một trang, bỏ trang gốc", () => {
+    const hits: SearchHit[] = [
+      { title: "a", url: "https://shopnho.vn/x", snippet: "", domain: "shopnho.vn" },
+      { title: "b", url: FPT, snippet: "", domain: "fptshop.com.vn", tier: 2, seller: "FPT Shop" },
+      { title: "c", url: `${FPT}-2`, snippet: "", domain: "fptshop.com.vn", tier: 2, seller: "FPT Shop" },
+      { title: "d", url: "https://www.mi.com/vn/x", snippet: "", domain: "mi.com", tier: 1, seller: "Xiaomi" },
+      { title: "e", url: CPS, snippet: "", domain: "cellphones.com.vn", tier: 2, seller: "CellphoneS" },
+    ];
+    expect(pickRetailers(hits, CPS, 3).map((h) => h.seller)).toEqual(["Xiaomi", "FPT Shop"]);
+  });
+});

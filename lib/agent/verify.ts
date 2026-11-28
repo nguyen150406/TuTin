@@ -1,0 +1,148 @@
+import { z } from "zod";
+import { Alternative, Category, Cheaper, CheckResult, LIMITS, Platform, Product, ScamSignal, Source } from "@/lib/schema/check";
+import { Ledger } from "./ledger";
+
+// Bước tự kiểm chứng bằng code (SAA-24, docs/02 mục 6). Chạy sau khi agent gọi submit_result.
+
+/**
+ * Đầu vào submit_result: như CheckResult nhưng server tự điền mode, partial, fetched_at.
+ * Mảng có thể rỗng thì cho bỏ trống (mặc định []): model hay quên, và Groq từ chối cả lời gọi nếu thiếu trường bắt buộc.
+ */
+export const SubmitInput = CheckResult.omit({ mode: true, partial: true, sources: true }).extend({
+  // Sàn do server biết từ link; loại hàng không rõ thì "khac".
+  product: Product.extend({ platform: Platform.optional(), category: Category.default("khac") }),
+  sources: z.array(Source.omit({ fetched_at: true })),
+  scam_signals: z.array(ScamSignal).default([]),
+  cheaper: z.array(Cheaper).default([]),
+  alternatives: z.array(Alternative).default([]),
+});
+export type SubmitInput = z.infer<typeof SubmitInput>;
+
+export type VerifyNote = { rule: string; detail: string };
+
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boolean; platform?: Platform; productUrl?: string } = {}): { result: CheckResult; notes: VerifyNote[] } {
+  const notes: VerifyNote[] = [];
+  const note = (rule: string, detail: string) => notes.push({ rule, detail });
+
+  // Bước 2 – nguồn: chỉ giữ URL công cụ đã trả về; fetched_at do server ghi.
+  const sources = input.sources
+    .filter((s) => {
+      const ok = ledger.has(s.url);
+      if (!ok) note("nguon", `Bỏ nguồn không do công cụ trả về: ${s.url}`);
+      return ok;
+    })
+    .map((s) => ({ ...s, fetched_at: ledger.fetchedAt(s.url)! }));
+  const validIds = new Set(sources.map((s) => s.id));
+  const keepIds = (ids: string[]) => ids.filter((id) => validIds.has(id));
+
+  // Giá sản phẩm gốc: phải chứng minh được bằng URL sản phẩm.
+  // Sàn và URL sản phẩm gốc do server biết từ link: không để model đổi.
+  const product = { ...input.product, platform: opts.platform ?? input.product.platform ?? "khac", url: opts.productUrl ?? input.product.url };
+  if (product.price && !(product.url && ledger.priceProven(product.url, product.price.vnd))) {
+    note("gia", `Bỏ giá sản phẩm ${product.price.vnd} vì không có trong dữ liệu đã đọc`);
+    delete product.price;
+  }
+  if (product.url && !ledger.has(product.url)) delete product.url;
+  if (product.url) {
+    const tier = ledger.offer(product.url)?.tier;
+    if (tier) product.seller_tier = tier;
+  }
+
+  // Bước 3, 4 – chỗ rẻ hơn: URL có trong sổ, giá chứng minh được, so khớp chắc chắn, tier ≤ 3 do server tính, rẻ hơn giá gốc.
+  const cheaper: Cheaper[] = [];
+  for (const c of input.cheaper) {
+    if (!ledger.has(c.url)) {
+      note("re_hon", `Bỏ ${c.url}: URL không do công cụ trả về`);
+      continue;
+    }
+    if (!ledger.priceProven(c.url, c.price.vnd)) {
+      note("re_hon", `Bỏ ${c.url}: giá ${c.price.vnd} không có trong dữ liệu đã đọc`);
+      continue;
+    }
+    if (ledger.match(c.url) !== "chac_chan") {
+      note("re_hon", `Bỏ ${c.url}: chưa so khớp chắc chắn là cùng món`);
+      continue;
+    }
+    const tier = ledger.offer(c.url)?.tier;
+    if (!tier || tier > 3) {
+      note("re_hon", `Bỏ ${c.url}: không xác định được người bán uy tín`);
+      continue;
+    }
+    if (product.price && c.price.vnd >= product.price.vnd) {
+      note("re_hon", `Bỏ ${c.url}: không rẻ hơn giá gốc`);
+      continue;
+    }
+    const sid = sources.find((s) => Ledger.key(s.url) === Ledger.key(c.url))?.id ?? c.source_id;
+    if (!validIds.has(sid)) {
+      note("re_hon", `Bỏ ${c.url}: thiếu nguồn`);
+      continue;
+    }
+    cheaper.push({ ...c, tier: tier as 1 | 2 | 3, source_id: sid });
+  }
+  cheaper.sort((a, b) => a.tier - b.tier || a.price.vnd - b.price.vnd);
+
+  // Bước 5 – lý do, dấu hiệu, món thay thế: bỏ mục không còn nguồn hợp lệ.
+  const reasons = input.reasons.map((r) => ({ ...r, source_ids: keepIds(r.source_ids) })).filter((r) => r.source_ids.length > 0);
+  const scam_signals: ScamSignal[] = input.scam_signals.map((s) => ({ ...s, source_ids: keepIds(s.source_ids) })).filter((s) => s.source_ids.length > 0);
+  const alternatives = input.alternatives
+    .map((a) => ({ ...a, source_ids: keepIds(a.source_ids), url: a.url && ledger.has(a.url) ? a.url : undefined }))
+    .filter((a) => a.source_ids.length > 0)
+    .map((a) => (a.price && !(a.url && ledger.priceProven(a.url, a.price.vnd)) ? { ...a, price: undefined } : a));
+  const review_insight = input.review_insight ? { ...input.review_insight, source_ids: keepIds(input.review_insight.source_ids) } : undefined;
+
+  // Bước 7 – giá thấp bất thường: ≥ 3 giá đã kiểm chứng ở tier 1–2 của cùng món, giá gốc < 50% trung vị.
+  const refPrices = [...ledger.offers.values()].filter(
+    (o) => o.price_vnd && o.tier && o.tier <= 2 && ledger.match(o.url) === "chac_chan" && (!product.url || Ledger.key(o.url) !== Ledger.key(product.url)),
+  );
+  if (product.price && refPrices.length >= 3 && !scam_signals.some((s) => s.code === "gia_thap_bat_thuong")) {
+    const med = median(refPrices.map((o) => o.price_vnd!));
+    if (product.price.vnd < med * 0.5) {
+      const ref = sources.find((s) => refPrices.some((o) => Ledger.key(o.url) === Ledger.key(s.url)));
+      if (ref) {
+        scam_signals.push({
+          code: "gia_thap_bat_thuong",
+          severity: "vua",
+          evidence: `Giá ${product.price.vnd.toLocaleString("de-DE")} đ thấp hơn 50% giá trung vị ${Math.round(med).toLocaleString("de-DE")} đ ở nhà bán lẻ lớn`,
+          source_ids: [ref.id],
+        });
+      }
+    }
+  }
+
+  // Bước 6 – kết luận.
+  let verdict = input.verdict;
+  const severe = scam_signals.some((s) => s.severity === "nang");
+  if (severe && verdict === "nen_mua") {
+    note("ket_luan", "Có dấu hiệu nặng: hạ nen_mua → can_nhac");
+    verdict = "can_nhac";
+  }
+  if (reasons.length === 0 && !severe && verdict !== "chua_du_du_lieu") {
+    note("ket_luan", "Không còn lý do có nguồn → chua_du_du_lieu");
+    verdict = "chua_du_du_lieu";
+  }
+
+  const partial = opts.partial ?? false;
+  const headline = [...input.headline].slice(0, LIMITS.headlineMaxChars).join("");
+  const result = CheckResult.parse({
+    mode: "tham_dinh",
+    partial,
+    product,
+    verdict,
+    headline,
+    reasons: reasons.slice(0, LIMITS.reasonsMax),
+    scam_signals,
+    review_insight: review_insight && review_insight.source_ids.length ? review_insight : undefined,
+    cheaper: cheaper.slice(0, LIMITS.cheaperMax),
+    alternatives: alternatives.slice(0, LIMITS.alternativesMax),
+    seller_questions: input.seller_questions,
+    sources,
+    confidence: partial || verdict === "chua_du_du_lieu" ? "thap" : input.confidence,
+  });
+  return { result, notes };
+}
