@@ -12,7 +12,7 @@ Link này có mã riêng cho Ban giám khảo, được 100 lượt kiểm mỗi
 
 ## TuTin làm gì
 
-Bạn dán link một món hàng. Khoảng 10–20 giây sau, TuTin cho biết **nên mua, cân nhắc hay đừng mua**, kèm 3 lý do. TuTin cũng chỉ **nơi bán uy tín rẻ hơn** và các **dấu hiệu đáng ngờ**. Câu nào cũng có nguồn bấm mở được.
+Bạn dán link một món hàng, hoặc gõ tên món. Khoảng 10–20 giây sau, TuTin cho biết **nên mua, cân nhắc hay đừng mua**, kèm 3 lý do. TuTin cũng chỉ **nơi bán uy tín rẻ hơn** và các **dấu hiệu đáng ngờ**. Câu nào cũng có nguồn bấm mở được.
 
 ## 3 cách thử nhanh
 
@@ -22,7 +22,7 @@ Bạn dán link một món hàng. Khoảng 10–20 giây sau, TuTin cho biết *
 
 **2. Dán link từ app Shopee, TikTok Shop, Lazada hoặc Tiki**
 Trong app, mở một món, bấm **Chia sẻ → Sao chép liên kết**, rồi dán vào TuTin và bấm Kiểm tra.
-→ Màn hình hiện từng bước TuTin đang làm. Với link Shopee và TikTok Shop, TuTin hỏi tên món một lần, vì hai sàn này chặn đọc tự động. Bạn gõ tên ngắn, ví dụ "Redmi Buds 6 Play".
+→ Màn hình hiện từng bước TuTin đang làm. Với link Shopee và TikTok Shop, TuTin hỏi tên món một lần, vì hai sàn này chặn đọc tự động. Bạn gõ tên ngắn, ví dụ "Redmi Buds 6 Play". Không có link thì gõ thẳng tên món, đủ hãng và mẫu.
 
 **3. Món có dấu hiệu đáng ngờ**
 Dán link: ⟨link món thực phẩm chức năng quảng cáo chữa bệnh⟩

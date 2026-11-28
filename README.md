@@ -1,6 +1,6 @@
 # TuTin
 
-Trợ lý mua sắm đứng về phía người mua. Bạn dán link sản phẩm (Tiki, Lazada, Shopee, TikTok Shop hoặc web nhà bán lẻ). Khoảng 10–20 giây sau, TuTin trả lời ba câu:
+Trợ lý mua sắm đứng về phía người mua. Bạn dán link sản phẩm (Tiki, Lazada, Shopee, TikTok Shop hoặc web nhà bán lẻ), hoặc gõ tên món. Khoảng 10–20 giây sau, TuTin trả lời ba câu:
 
 - **Có nên mua không?** Nên mua / Cân nhắc / Đừng mua, kèm 3 lý do ngắn.
 - **Mua ở đâu rẻ mà uy tín?** Chỉ lấy nhà bán lẻ lớn hoặc gian hàng chính hãng, có link và giá đọc được lúc kiểm.
@@ -22,7 +22,7 @@ link ──► đọc link ──► gom bằng chứng (code) ──► luật 
           / tên món    đọc trang, so khớp         chuyển khoản…      cần thêm dữ liệu)       nguồn, sửa giá sai
 ```
 
-1. **Đọc link.** Tiki đọc qua API. Lazada và web nhà bán lẻ đọc trang. Shopee và TikTok Shop chặn đọc tự động, nên TuTin hỏi tên món một lần (docs/06, D30).
+1. **Đọc link.** Tiki đọc qua API. Lazada và web nhà bán lẻ đọc trang. Shopee và TikTok Shop chặn đọc tự động, nên TuTin hỏi tên món một lần (docs/06, D30). Gõ tên không kèm link thì TuTin tìm theo tên.
 2. **Gom bằng chứng bằng code, chưa gọi model.** Tìm món ở các nhà bán lẻ lớn, đọc giá trên trang, so khớp "cùng một món" theo dung tích, phiên bản, combo (`lib/agent/match.ts`).
 3. **Luật dấu hiệu lừa đảo chạy bằng code** (`lib/agent/scam-rules.ts`). Dấu hiệu luật tìm ra luôn có trong kết quả, model không bỏ được. Có dấu hiệu nặng thì không bao giờ kết luận "Nên mua".
 4. **Model viết kết luận** từ bằng chứng đã gom. Model được gọi thêm công cụ khi cần (tìm web, đọc trang, so khớp), có giới hạn số vòng và thời gian.
