@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { detectPlatform, PLATFORM_LABEL, planStatus, sourcesSeen, type PlanItemStatus, type UiState } from "@/lib/ui/check-state";
 import { IconAlert, IconCheck } from "./icons";
 
@@ -44,6 +44,17 @@ function Marker({ status }: { status: PlanItemStatus }) {
   );
 }
 
+/** Trạng thái mạng của trình duyệt (sự kiện online / offline). Lúc dựng ở server coi như có mạng. */
+function subscribeOnline(cb: () => void): () => void {
+  window.addEventListener("online", cb);
+  window.addEventListener("offline", cb);
+  return () => {
+    window.removeEventListener("online", cb);
+    window.removeEventListener("offline", cb);
+  };
+}
+const useOnline = () => useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+
 /** startedAt không có khi mở lại trang bằng ?id=… → tính giờ từ lúc màn này hiện. */
 export function Progress({ state, startedAt }: { state: UiState; startedAt?: number }) {
   const [t0] = useState(() => startedAt ?? Date.now());
@@ -56,6 +67,7 @@ export function Progress({ state, startedAt }: { state: UiState; startedAt?: num
   const rows = planStatus(state);
   const platform = state.input ? detectPlatform(state.input) : undefined;
   const seen = sourcesSeen(state.steps);
+  const online = useOnline();
 
   return (
     <section className="flex flex-col gap-5" aria-live="polite">
@@ -97,7 +109,13 @@ export function Progress({ state, startedAt }: { state: UiState; startedAt?: num
         {seen > 0 ? `Đã xem ${seen} nguồn · ` : ""}
         {seconds} giây
       </p>
-      {now - t0 > SLOW_MS && <p className="text-base text-stone-600">Món này cần kiểm tra kỹ, gần xong rồi.</p>}
+      {!online && (
+        <p role="status" className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-lg text-amber-900">
+          <IconAlert className="mt-1 size-5 shrink-0" />
+          Điện thoại đang mất mạng. TuTin vẫn kiểm tra tiếp, có mạng lại là thấy kết quả.
+        </p>
+      )}
+      {online && now - t0 > SLOW_MS && <p className="text-base text-stone-600">Món này cần kiểm tra kỹ, gần xong rồi.</p>}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
+import { MessagePage } from "@/components/message-page";
 import { SharedView } from "@/components/shared-view";
 import { env } from "@/lib/env";
 import { loadShared } from "@/lib/check/shared";
@@ -29,15 +29,7 @@ async function Shared({ params }: { params: PageProps<"/r/[id]">["params"] }) {
   const { id } = await params;
   const shared = await loadShared(id);
   if (!shared) {
-    return (
-      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-5 pt-16">
-        <h1 className="text-2xl font-bold text-stone-900">Không tìm thấy kết quả này</h1>
-        <p className="text-lg text-stone-700">Link có thể bị sai, hoặc lượt kiểm chưa xong. Bạn dán link sản phẩm để TuTin kiểm tra lại nhé.</p>
-        <Link href="/" className="flex min-h-14 items-center justify-center rounded-2xl bg-teal-700 px-6 text-lg font-semibold text-white hover:bg-teal-800">
-          Về trang chủ
-        </Link>
-      </main>
-    );
+    return <MessagePage title="Không tìm thấy kết quả này">Link có thể bị sai, hoặc lượt kiểm chưa xong. Bạn dán link sản phẩm để TuTin kiểm tra lại nhé.</MessagePage>;
   }
   return <SharedView id={shared.id} result={shared.result} checkedAt={shared.checkedAt} tryOn={env().TRYON_ENABLED} />;
 }

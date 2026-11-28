@@ -9,6 +9,10 @@ import { INITIAL, reduce, type ViewLike } from "./check-state";
 // để quay lại trang vẫn thấy tiến trình / kết quả, không chạy lại từ đầu.
 
 const POLL_MS = 2000;
+/** Hỏi lại quá lâu mà lượt vẫn "đang chạy" (server treo / khởi động lại) → báo lỗi có nút Thử lại. Runner tự dừng ở mốc cứng ~90 giây. */
+export const POLL_GIVE_UP_MS = 4 * 60_000;
+
+const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
 export function useCheck() {
   const [state, dispatch] = useReducer(reduce, INITIAL);
@@ -26,18 +30,28 @@ export function useCheck() {
 
   const poll = useCallback((id: string) => {
     stopPolling();
+    const since = Date.now();
+    const again = () => {
+      if (Date.now() - since > POLL_GIVE_UP_MS) {
+        polling.current = undefined;
+        dispatch({ type: "fail", code: "lau_qua", message: "Hỏi lại quá lâu" });
+      } else polling.current = setTimeout(tick, POLL_MS);
+    };
     const tick = async () => {
       try {
         const res = await fetch(`/api/check/${id}`, { cache: "no-store" });
         if (res.status === 404) {
+          polling.current = undefined;
           dispatch({ type: "fail", code: "khong_tim_thay_luot", message: "Lượt kiểm này đã hết hạn" });
           return;
         }
+        if (!res.ok) return again(); // 5xx khi server đang khởi động lại: hỏi tiếp
         const view = (await res.json()) as ViewLike;
         dispatch({ type: "view", view });
-        if (view.status === "running") polling.current = setTimeout(tick, POLL_MS);
+        if (view.status === "running") again();
+        else polling.current = undefined;
       } catch {
-        polling.current = setTimeout(tick, POLL_MS); // mất mạng: thử lại
+        again(); // mất mạng: lượt vẫn chạy trên server, hỏi tiếp khi có mạng
       }
     };
     void tick();
@@ -52,7 +66,9 @@ export function useCheck() {
         const res = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         if (!res.ok || !res.body) {
           const err = (await res.json().catch(() => ({}))) as { code?: string; message?: string };
-          dispatch({ type: "fail", code: err.code ?? "loi_he_thong", message: err.message ?? `HTTP ${res.status}` });
+          // Trả lời câu hỏi cho lượt đã hết hạn (server khởi động lại / quá 1 giờ) → API trả 404 khong_tim_thay.
+          const code = res.status === 404 && body.check_id ? "khong_tim_thay_luot" : (err.code ?? "loi_he_thong");
+          dispatch({ type: "fail", code, message: err.message ?? `HTTP ${res.status}` });
           return;
         }
         const reader = res.body.getReader();
@@ -76,7 +92,7 @@ export function useCheck() {
         if (!finished && id) poll(id); // luồng đứt giữa chừng
       } catch {
         if (id) poll(id);
-        else dispatch({ type: "fail", code: "loi_he_thong", message: "Không gửi được yêu cầu" });
+        else dispatch({ type: "fail", code: offline() ? "mat_mang" : "loi_he_thong", message: "Không gửi được yêu cầu" });
       } finally {
         streaming.current = false;
       }

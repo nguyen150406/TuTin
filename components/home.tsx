@@ -73,22 +73,29 @@ export function Home({ onSubmit, initial = "" }: { onSubmit: (input: string) => 
         </button>
       </form>
 
-      <div>
-        <h2 className="text-base font-semibold text-stone-700">Thử nhanh</h2>
-        <ul className="mt-2 flex flex-col gap-2">
-          {EXAMPLES.map((ex) => (
-            <li key={ex.url}>
-              <button
-                type="button"
-                onClick={() => onSubmit(ex.url)}
-                className="flex min-h-12 w-full items-center rounded-xl border border-stone-200 bg-white px-4 py-2 text-left text-base text-stone-800 hover:border-teal-600 hover:bg-teal-50"
-              >
-                {ex.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <Examples onPick={onSubmit} />
     </section>
+  );
+}
+
+/** 3 ví dụ Thử nhanh – dùng ở trang chủ và màn lỗi hết lượt / quá tải (docs/03 mục 4). */
+export function Examples({ onPick }: { onPick: (url: string) => void }) {
+  return (
+    <div>
+      <h2 className="text-base font-semibold text-stone-700">Thử nhanh</h2>
+      <ul className="mt-2 flex flex-col gap-2">
+        {EXAMPLES.map((ex) => (
+          <li key={ex.url}>
+            <button
+              type="button"
+              onClick={() => onPick(ex.url)}
+              className="flex min-h-12 w-full items-center rounded-xl border border-stone-200 bg-white px-4 py-2 text-left text-base text-stone-800 hover:border-teal-600 hover:bg-teal-50"
+            >
+              {ex.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
