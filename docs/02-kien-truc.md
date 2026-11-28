@@ -10,7 +10,7 @@ Trình duyệt (điện thoại)
    │  POST /api/check  →  luồng text/event-stream (đọc bằng fetch + ReadableStream)
    │  GET  /api/check/[id]  →  trạng thái + kết quả (khi mất kết nối)
    ▼
-Next.js (TypeScript), một dịch vụ chạy liên tục trên Railway
+Next.js (TypeScript), một web service trên Render (gói free, D28)
    ├─ Tiền xử lý (code): parse_link → cache → Tiki (nếu là link Tiki)
    ├─ Agent runner ──► Claude Messages API (tool use, streaming)
    │                     ├─ web_search, web_fetch (chạy phía Anthropic)
@@ -20,8 +20,8 @@ Next.js (TypeScript), một dịch vụ chạy liên tục trên Railway
    ├─ /r/[id]           trang kết quả chia sẻ + ảnh xem trước (next/og)
    ├─ /thu/[checkId]    thử đồ đúng kích thước (module TryOn, mục 14; bật bằng TRYON_ENABLED)
    ├─ /api/watch        đặt / hủy canh giá
-   └─ /api/cron/watches gọi bởi Railway cron mỗi 6 giờ (có mã bí mật)
-Postgres (Railway): checks · check_steps · watches · usage_daily · rate_limits
+   └─ /api/cron/watches gọi bởi workflow GitHub Actions theo lịch, mỗi 6 giờ (có mã bí mật)
+Postgres (Render): checks · check_steps · watches · usage_daily · rate_limits
 * chỉ bật khi có key affiliate
 ```
 
@@ -36,7 +36,7 @@ Postgres (Railway): checks · check_steps · watches · usage_daily · rate_limi
 | LLM | Claude API qua `@anthropic-ai/sdk` (SDK chính thức) | Tool use, web search có sẵn, streaming | LangChain, Vercel AI SDK (thêm lớp trung gian, không cần) |
 | Schema | Zod: một schema dùng cho công cụ, kiểm chứng và giao diện | Một nguồn sự thật cho hợp đồng AI ↔ FE | Viết type tay ở nhiều nơi |
 | DB | Postgres + Drizzle ORM | Nhẹ, type-safe, migration bằng SQL | Prisma (nặng hơn); Redis (Postgres đủ cho cache + rate limit) |
-| Hosting | **Railway**: app + Postgres + cron trong một chỗ, chạy liên tục | Không ngủ, giữ được kết nối SSE 45 giây, có cron | Vercel (giới hạn thời gian chạy hàm và cron tùy gói, rủi ro với SSE dài); gói miễn phí có ngủ |
+| Hosting | **Render gói free** (D28): web service + Postgres, cấu hình trong `render.yaml`; cron chạy bằng GitHub Actions | Miễn phí đến hết cuộc thi; là server Node thật nên giữ được kết nối SSE 45 giây; ngủ sau 15 phút thì chống bằng uptime monitor (08 mục 4) | Railway (tài khoản đã hết dùng thử, phải trả gói Hobby); Vercel (giới hạn thời gian chạy hàm và cron tùy gói, rủi ro với SSE dài) |
 | Email | Resend + tên miền đã xác minh | API đơn giản; cần tên miền riêng mới gửi được cho người ngoài | SMTP Gmail (dễ vào spam) |
 | Ảnh xem trước | `next/og` + font tiếng Việt đóng gói kèm (vd Be Vietnam Pro) | Không có font thì dấu tiếng Việt bị lỗi | — |
 | Test | Vitest cho code (parse_link, kiểm chứng, luật); script đánh giá chạy bằng `tsx` | Nhanh, cùng ngôn ngữ | — |
@@ -275,7 +275,7 @@ Câu chữ hiển thị luôn là **"dấu hiệu"**, không kết tội shop. K
 ## 10. Canh giá (SAA-34)
 
 1. Người dùng nhập giá mong muốn + email → tạo `watches`, lưu sẵn các URL tier 1–3 đã tìm được. Email đầu tiên xác nhận đã bật, kèm link hủy (chống việc nhập email người khác).
-2. Railway cron gọi `POST /api/cron/watches` (header mã bí mật) mỗi 6 giờ. Khóa `pg_try_advisory_lock` để không chạy chồng.
+2. Workflow GitHub Actions theo lịch gọi `POST /api/cron/watches` (header mã bí mật) mỗi 6 giờ. Khóa `pg_try_advisory_lock` để không chạy chồng.
 3. Mỗi watch: đọc lại giá ở các URL đã lưu bằng Tiki / affiliate / fetch trang (**không chạy cả vòng agent**). Có giá ≤ mục tiêu → chạy `match_product` → `chac_chan` mới gửi email (giá, nơi bán, link, thời điểm) → `status = hit`.
 4. Giới hạn: 3 watch đang bật mỗi email, 200 watch toàn hệ thống, hết hạn sau 30 ngày.
 5. Demo: nút "chạy canh giá ngay" trong trang quản trị (mã quản trị) để quay video.
