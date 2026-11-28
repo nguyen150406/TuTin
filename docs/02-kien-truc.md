@@ -114,6 +114,8 @@ Hiểu nhu cầu → Lập kế hoạch → Gọi công cụ → Tự kiểm ch�
 
 ## 5. Hợp đồng dữ liệu (Zod là nguồn gốc; đây là bản đọc)
 
+Code: `lib/schema/check.ts` (kết quả), `lib/schema/events.ts` (sự kiện SSE + hàm mã hóa / tách), `lib/schema/fixtures.ts` (dữ liệu mẫu cho giao diện).
+
 ```ts
 type Verdict = "nen_mua" | "can_nhac" | "dung_mua" | "chua_du_du_lieu";
 type TrustTier = 1 | 2 | 3;   // xem mục 7.2; mức 4 không bao giờ được gợi ý
