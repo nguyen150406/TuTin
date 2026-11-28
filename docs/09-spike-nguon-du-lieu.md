@@ -1,6 +1,6 @@
 # 09 · Spike nguồn dữ liệu (SAA-11) – TuTin
 
-> Phiên bản 1.0 · 28/11/2026 · Người giữ: A
+> Phiên bản 1.1 · 28/11/2026 (theo D29: LLM không gắn nhà cung cấp, tìm kiếm tự làm) · Người giữ: A
 > Trả lời: mỗi nguồn lấy được gì, nhanh hay chậm, giới hạn ra sao; nguồn nào là chính, nguồn nào dự phòng.
 > Chạy lại: `node scripts/spike/sources.mts` (danh sách link trong `scripts/spike/links.json`).
 
@@ -9,7 +9,7 @@
 - 13 link thật: 3 Shopee, 2 Lazada, 2 Tiki, 1 TikTok Shop, 5 trang nhà bán lẻ lớn (Thế Giới Di Động, FPT Shop, CellphoneS, Điện Máy Xanh, Guardian).
 - Gọi từ máy ở Việt Nam bằng `fetch` thường, User-Agent trình duyệt, **gọi tuần tự, nghỉ 1 giây**. Không vượt captcha, không gọi API nội bộ của sàn (đúng D5 và 02 mục 12).
 - Mỗi link ghi: mã HTTP, thời gian, có bị chặn không, tên lấy từ URL, tên / giá / điểm lấy từ trang (thẻ `og:title`, dữ liệu `ld+json` loại `Product`, chữ trên trang).
-- **Chưa thử được:** `web_search` / `web_fetch` của Claude (chưa có API key, xem mục 4), API affiliate (SAA-10 chưa nộp đơn), link rút gọn từ app (chưa có link thật, xem mục 5).
+- **Chưa thử được:** API tìm kiếm (Tavily) + LLM Groq (chưa có key, xem mục 4), API affiliate (SAA-10 chưa nộp đơn), link rút gọn từ app (chưa có link thật, xem mục 5).
 
 ## 2. Kết quả (28/11/2026)
 
@@ -43,16 +43,15 @@ Ghi chú:
 |---|---|---|
 | Hiểu món người dùng dán | `parse_link`: tên từ URL (Shopee, Tiki, Lazada) + `ld+json` / `og:title` khi trang đọc được (Lazada, nhà bán lẻ) | Hỏi người dùng (`ask`): TikTok, Shopee `/product/…`, link không nhận ra |
 | Giá + review trên sàn | Tiki API (chỉ khi link là Tiki hoặc tìm thấy trên Tiki) | Shopee / TikTok qua affiliate khi được duyệt (SAA-17, 18, Backlog) |
-| Chỗ bán khác, uy tín hơn | `web_search` tìm trang nhà bán lẻ lớn → đọc trang lấy giá | Tiki search (`/api/v2/products?q=`) |
+| Chỗ bán khác, uy tín hơn | `search_web` (Tavily, lọc tên miền tier 1–2) tìm trang nhà bán lẻ lớn → `read_page` lấy giá | Tiki search (`/api/v2/products?q=`) |
 | Đọc giá trên trang nhà bán lẻ | `ld+json` `Product` (FPT Shop, CellphoneS, Điện Máy Xanh: có giá + điểm) | Chữ trên trang (Thế Giới Di Động); trang bị chặn (Guardian) thì bỏ, không đoán |
 
-**Đề xuất cho đội duyệt (chưa sửa 02):**
-1. **Thêm công cụ của mình `read_product_page(url)`** (chạy trên server): tải trang nhà bán lẻ, trả tên / giá / điểm từ `ld+json`. Lý do:
+**Đã chốt (D29, D30, đã sửa 02 mục 4 và 7):**
+1. **Công cụ của mình `read_page(url)`** (chạy trên server): tải trang, có `ld+json` thì trả tên / giá / điểm, không có thì trả chữ trang đã làm sạch. Lý do:
    - Nhanh (0,2–0,5 s).
    - Giá là dữ liệu có cấu trúc, qua thẳng bước kiểm chứng giá (02 mục 6).
-   - Đọc được cả giá nằm trong dữ liệu trang mà `web_fetch` có thể bỏ qua (Lazada).
-
-   `web_fetch` của Claude giữ làm dự phòng cho trang không có `ld+json`. Chỉ gọi tới tên miền trong danh sách tier 1–2.
+   - Đọc được cả giá nằm trong dữ liệu trang (Lazada `pdt_price`).
+   - Model nào cũng dùng được (D29), không cần `web_fetch` của Anthropic.
 2. **Bỏ Guardian khỏi danh sách đọc trang**, chỉ dùng kết quả tìm kiếm có link, hoặc thay bằng nhà bán lẻ mỹ phẩm khác đọc được. Hasaki và Long Châu: trang tìm kiếm trả 403 / 404, trang sản phẩm chưa thử.
 3. **Shopee không đọc trang.** Chỉ lấy mã + tên từ URL; số liệu trên Shopee để trống cho tới khi có affiliate. Đúng D15: demo không phụ thuộc affiliate.
 
@@ -60,7 +59,8 @@ Ghi chú:
 
 | Việc | Cần gì | Ai |
 |---|---|---|
-| Đo `web_search` + `web_fetch` của Claude trên 5 món (tìm ra trang nhà bán lẻ nào, mất bao lâu, tốn bao nhiêu) | `ANTHROPIC_API_KEY` trong `.env.local` (không dán vào chat). Chi phí ước tính dưới 1 USD | A |
+| Đo Tavily trên 5 món: tìm ra trang nhà bán lẻ tier 1–2 nào, mất bao lâu, tốn bao nhiêu lượt | `SEARCH_API_KEY` (Tavily, miễn phí 1.000 lượt/tháng) trong `.env.local` (không dán vào chat) | A |
+| Đo Groq free: số token một lượt kiểm, thời gian, có đụng giới hạn token mỗi phút không | `GROQ_API_KEY` trong `.env.local`. Làm cùng SAA-22 khi có vòng agent | A |
 | Thử link rút gọn: `s.shopee.vn`, `vt.tiktok.com`, `s.lazada.vn`, `ti.ki` | 3–5 link chia sẻ thật từ app điện thoại | Bất kỳ ai |
 | Affiliate Shopee / Accesstrade | Nộp đơn SAA-10 (đang To Do) | PM |
 

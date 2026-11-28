@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { parseEnv } from "./env";
+import { llmModel, parseEnv } from "./env";
 
 describe("parseEnv", () => {
   it("chạy được khi không đặt biến nào (tính năng phụ tự tắt)", () => {
     const env = parseEnv({});
     expect(env.TRYON_ENABLED).toBe(false);
-    expect(env.CLAUDE_EFFORT).toBe("low");
+    expect(env.LLM_PROVIDER).toBe("groq");
+    expect(env.LLM_EFFORT).toBe("low");
+    expect(env.SEARCH_PROVIDER).toBe("tavily");
     expect(env.JUDGE_CODES).toEqual([]);
     expect(env.ANTHROPIC_API_KEY).toBeUndefined();
   });
@@ -33,7 +35,16 @@ describe("parseEnv", () => {
     );
   });
 
+  it("chọn model mặc định theo nhà cung cấp, LLM_MODEL đè lên", () => {
+    expect(llmModel(parseEnv({}))).toBe("openai/gpt-oss-120b");
+    expect(llmModel(parseEnv({ LLM_PROVIDER: "anthropic" }))).toBe("claude-opus-5-5");
+    expect(llmModel(parseEnv({ LLM_MODEL: "llama-3.3-70b-versatile" }))).toBe(
+      "llama-3.3-70b-versatile",
+    );
+  });
+
   it("báo lỗi rõ khi giá trị sai", () => {
-    expect(() => parseEnv({ CLAUDE_EFFORT: "max" })).toThrow(/CLAUDE_EFFORT/);
+    expect(() => parseEnv({ LLM_EFFORT: "max" })).toThrow(/LLM_EFFORT/);
+    expect(() => parseEnv({ LLM_PROVIDER: "openai" })).toThrow(/LLM_PROVIDER/);
   });
 });

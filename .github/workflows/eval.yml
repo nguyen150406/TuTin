@@ -28,7 +28,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Chạy eval
         env:
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'groq' }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SEARCH_API_KEY: ${{ secrets.SEARCH_API_KEY }}
           SPLIT: ${{ inputs.split }}
         run: pnpm eval --split "$SPLIT"
       - uses: actions/upload-artifact@v4

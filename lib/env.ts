@@ -11,9 +11,15 @@ export const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   APP_URL: z.url().optional(),
   DATABASE_URL: z.url().optional(),
+  // LLM không gắn nhà cung cấp (D29, docs/02 mục 4). Để trống LLM_MODEL = mặc định của nhà cung cấp.
+  LLM_PROVIDER: z.enum(["groq", "anthropic"]).default("groq"),
+  LLM_MODEL: z.string().min(1).optional(),
+  LLM_EFFORT: z.enum(["low", "medium", "high"]).default("low"),
+  GROQ_API_KEY: z.string().min(1).optional(),
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
-  CLAUDE_EFFORT: z.enum(["low", "medium", "high"]).default("low"),
-  CLAUDE_FAST_MODE: bool.default(false),
+  // Công cụ search_web (docs/02 mục 7).
+  SEARCH_PROVIDER: z.enum(["tavily", "exa"]).default("tavily"),
+  SEARCH_API_KEY: z.string().min(1).optional(),
   CRON_SECRET: z.string().min(16).optional(),
   RESEND_API_KEY: z.string().min(1).optional(),
   EMAIL_FROM: z.string().min(3).optional(),
@@ -42,6 +48,16 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
     throw new Error(`Biến môi trường không hợp lệ – ${issues}`);
   }
   return result.data;
+}
+
+// Model mặc định khi không đặt LLM_MODEL. Model cho bản nộp chốt ngày 01/12 (D29).
+export const DEFAULT_MODEL: Record<Env["LLM_PROVIDER"], string> = {
+  groq: "openai/gpt-oss-120b",
+  anthropic: "claude-opus-5-5",
+};
+
+export function llmModel(e: Env): string {
+  return e.LLM_MODEL ?? DEFAULT_MODEL[e.LLM_PROVIDER];
 }
 
 let cached: Env | undefined;

@@ -56,7 +56,7 @@ App này chỉ hiển thị; việc chuyển trạng thái vẫn do workflow ở
 
 Quy ước cho SAA-12 để CI chạy được:
 - `package.json` có `"packageManager": "pnpm@<phiên bản>"` và các script `lint`, `typecheck` (`tsc --noEmit`), `test` (`vitest run`), `build`, `eval`, `db:migrate`.
-- Test trong CI **không gọi API thật** (Claude, Tiki, Resend): dùng dữ liệu mẫu đúng schema ở 02.
+- Test trong CI **không gọi API thật** (LLM, Tavily, Tiki, Resend): dùng dữ liệu mẫu đúng schema ở 02.
 - Biến môi trường được kiểm bằng Zod lúc khởi động; CI đặt `SKIP_ENV_VALIDATION=1` khi build.
 
 **Bảo vệ nhánh `main`** (bật sau khi SAA-12 xong, không bật trước để còn đẩy tài liệu): Settings → Branches → Add rule cho `main`: bắt buộc PR, bắt buộc check `ci` xanh, 1 người duyệt, cấm force-push. Nếu GitHub báo cần gói Pro cho repo private thì giữ thành quy ước của đội.
@@ -65,7 +65,7 @@ Quy ước cho SAA-12 để CI chạy được:
 
 Toàn bộ cấu hình nằm trong `render.yaml` (Blueprint): một web service `tutin` + Postgres `tutin-db`, cùng vùng Singapore.
 
-**Tạo lần đầu (chủ repo, làm một lần):** render.com → đăng nhập bằng GitHub → **New → Blueprint** → cho Render quyền đọc repo `TuTin` → chọn nhánh `main` → điền `ANTHROPIC_API_KEY`, `JUDGE_CODES` khi được hỏi (để trống được, thêm sau) → **Apply**. Render tự tạo DB, gắn `DATABASE_URL`, sinh `CRON_SECRET`, build và cấp địa chỉ `https://tutin-xxxx.onrender.com`.
+**Tạo lần đầu (chủ repo, làm một lần):** render.com → đăng nhập bằng GitHub → **New → Blueprint** → cho Render quyền đọc repo `TuTin` → chọn nhánh `main` → điền `GROQ_API_KEY`, `SEARCH_API_KEY`, `JUDGE_CODES` khi được hỏi (để trống được, thêm sau) → **Apply**. Render tự tạo DB, gắn `DATABASE_URL`, sinh `CRON_SECRET`, build và cấp địa chỉ `https://tutin-xxxx.onrender.com`.
 
 | Mục | Cách làm trên Render free |
 |---|---|
@@ -93,18 +93,20 @@ Bí mật chỉ nằm ở Render (service `tutin` → Environment) và GitHub Se
 | Biến | Dùng cho | Render | GitHub |
 |---|---|---|---|
 | `DATABASE_URL` | Postgres | ✓ (Blueprint tự gắn) | |
-| `ANTHROPIC_API_KEY` | Agent | ✓ | ✓ (chỉ cho eval, key riêng) |
+| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_EFFORT` | Chọn nhà cung cấp / model / độ sâu không cần sửa code (02 mục 4) | ✓ | ✓ (cho eval) |
+| `GROQ_API_KEY` | Agent khi `LLM_PROVIDER=groq` | ✓ | ✓ (chỉ cho eval, key riêng) |
+| `ANTHROPIC_API_KEY` | Agent khi `LLM_PROVIDER=anthropic` | nếu dùng | nếu dùng |
+| `SEARCH_PROVIDER`, `SEARCH_API_KEY` | Công cụ `search_web` (mặc định Tavily) | ✓ | ✓ (cho eval) |
 | `APP_URL` | Link chia sẻ, email | tự lấy từ `RENDER_EXTERNAL_URL`; đặt khi có tên miền riêng | ✓ (biến, cho workflow cron) |
 | `CRON_SECRET` | Bảo vệ API cron | ✓ (Blueprint tự sinh) | ✓ (chép từ Render, cho workflow cron) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Email canh giá | ✓ | |
 | `JUDGE_CODES` | Mã `?code=` cho giám khảo | ✓ | |
 | `DAILY_SPEND_CAP_USD` | Hạn mức chi mỗi ngày | `5`, nâng theo ngân sách | |
 | `TRYON_ENABLED` | Công tắc TryOn | `false`; bật khi module xong, quyết định cuối 02/12 | |
-| `CLAUDE_EFFORT`, `CLAUDE_FAST_MODE` | Chỉnh độ sâu / bật fast mode không cần sửa code (02 mục 3) | ✓ | |
 | `SHOPEE_*`, `ACCESSTRADE_*` | Affiliate (nếu được duyệt) | tùy | |
 | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` | Mục 2.1 | | ✓ |
 
-- Dùng **key Claude riêng** cho Render và cho eval trên GitHub, mỗi key đặt hạn mức chi trên Console, để chạy eval không ăn hết tiền của bản giám khảo dùng.
+- Dùng **key LLM riêng** cho Render và cho eval trên GitHub (gói free của Groq tính giới hạn theo tổ chức, nên eval chạy cùng tổ chức sẽ ăn vào hạn mức của bản giám khảo dùng; nếu được thì tạo tổ chức riêng cho eval). Key trả phí thì đặt hạn mức chi trên trang nhà cung cấp.
 - Lộ key → thu hồi ngay trên trang của nhà cung cấp, tạo key mới, cập nhật Render / GitHub. Không chỉ xóa khỏi git.
 
 ## 6. Giám sát
@@ -128,9 +130,9 @@ Không thêm Sentry hay công cụ giám sát riêng trong MVP: log Render + b�
 | Sự cố | Làm ngay |
 |---|---|
 | Trang không mở | Mở `/api/health` (lần đầu có thể chờ khoảng 1 phút nếu app đang ngủ); vẫn lỗi thì Render → Rollback bản trước; xem tab Logs |
-| Agent chậm hoặc lỗi hàng loạt | Bật fast mode / hạ `effort` qua biến môi trường; kiểm trạng thái API Claude; các ví dụ "Thử nhanh" vẫn trả từ cache |
+| Agent chậm hoặc lỗi hàng loạt | Xem log có lỗi 429 (hết giới hạn tốc độ) không; hạ `LLM_EFFORT`, hoặc đổi `LLM_PROVIDER` / `LLM_MODEL` qua biến môi trường; kiểm trang trạng thái của nhà cung cấp; các ví dụ "Thử nhanh" vẫn trả từ cache |
 | Hết tiền / chạm hạn mức | Nâng hạn mức trên Console và `DAILY_SPEND_CAP_USD`; trong lúc chờ, app tự trả kết quả đã lưu (`qua_tai`) |
 | TryOn lỗi | Đặt `TRYON_ENABLED=false`, redeploy; phần lõi không bị ảnh hưởng |
-| Nguồn dữ liệu (Tiki, trang bán lẻ) đổi cấu trúc | Agent vẫn chạy bằng web_search / web_fetch; ghi lỗi, sửa sau |
+| Nguồn dữ liệu (Tiki, trang bán lẻ) đổi cấu trúc | `read_page` tự lùi về đọc chữ trang; agent chọn nguồn khác qua `search_web`; ghi lỗi, sửa sau |
 
 Mỗi ngày trong tuần chấm có một người trực (ghi tên trong nhóm chat), tối xem log + chi phí 5 phút.
