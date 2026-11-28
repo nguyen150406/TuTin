@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Alternative, Category, Cheaper, CheckResult, LIMITS, Platform, Product, ScamSignal, Source } from "@/lib/schema/check";
 import { Ledger } from "./ledger";
+import type { RuleSignal } from "./scam-rules";
 
 // Bước tự kiểm chứng bằng code (SAA-24, docs/02 mục 6). Chạy sau khi agent gọi submit_result.
 
@@ -26,7 +27,7 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boolean; platform?: Platform; productUrl?: string } = {}): { result: CheckResult; notes: VerifyNote[] } {
+export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boolean; platform?: Platform; productUrl?: string; ruleSignals?: RuleSignal[] } = {}): { result: CheckResult; notes: VerifyNote[] } {
   const notes: VerifyNote[] = [];
   const note = (rule: string, detail: string) => notes.push({ rule, detail });
 
@@ -111,6 +112,27 @@ export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boo
           evidence: `Giá ${product.price.vnd.toLocaleString("de-DE")} đ thấp hơn 50% giá trung vị ${Math.round(med).toLocaleString("de-DE")} đ ở nhà bán lẻ lớn`,
           source_ids: [ref.id],
         });
+      }
+    }
+  }
+
+  // Dấu hiệu code bắt bằng luật (SAA-30): luôn có trong kết quả, nguồn là trang sản phẩm gốc.
+  if (opts.ruleSignals?.length && product.url) {
+    let src = sources.find((s) => Ledger.key(s.url) === Ledger.key(product.url!));
+    if (!src && ledger.fetchedAt(product.url)) {
+      src = { id: `s${sources.length + 1}`, title: product.name, url: product.url, kind: "san", fetched_at: ledger.fetchedAt(product.url)! };
+      while (sources.some((s) => s.id === src!.id)) src.id = `${src.id}b`;
+      sources.unshift(src);
+    }
+    if (src) {
+      for (const r of opts.ruleSignals) {
+        const i = scam_signals.findIndex((s) => s.code === r.code);
+        if (i >= 0) {
+          // Giữ mức nặng hơn giữa luật và model.
+          const rank = { nhe: 0, vua: 1, nang: 2 } as const;
+          const severity = rank[r.severity] > rank[scam_signals[i].severity] ? r.severity : scam_signals[i].severity;
+          scam_signals[i] = { ...scam_signals[i], severity, source_ids: [...new Set([...scam_signals[i].source_ids, src.id])] };
+        } else scam_signals.push({ ...r, source_ids: [src.id] });
       }
     }
   }

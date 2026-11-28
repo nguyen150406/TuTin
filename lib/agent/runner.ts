@@ -6,6 +6,7 @@ import { searchWeb, type SearchHit } from "@/lib/tools/search-web";
 import { Ledger } from "./ledger";
 import { matchProduct, normalize } from "./match";
 import { NUDGE_SUBMIT, SYSTEM_PROMPT, TIME_UP_MESSAGE } from "./prompt";
+import { scamRules, type RuleSignal } from "./scam-rules";
 import { compare, findTool, pricesInText, readPageTool, stripNulls, tikiProductTool, toolDefs, toolErrorMessage, type ToolDeps, type ToolOutput } from "./tools";
 import { verify, type SubmitInput, type VerifyNote } from "./verify";
 
@@ -229,9 +230,11 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
 
   // ---- Bước 0b: sản phẩm gốc ----
   let original: unknown;
+  let originalMeta: ToolOutput["meta"];
   if (link.platform === "tiki" && link.item_id) {
     const out = await runTool("Đọc thông tin trên Tiki", "p1", () => tikiProductTool.run({ product_id: link.item_id! }, toolDeps));
     original = out?.content;
+    originalMeta = out?.meta;
     productName = nameHint ?? (out?.content as { name?: string } | undefined)?.name ?? productName;
   } else if (link.platform === "lazada" || link.platform === "khac") {
     const out = await runTool(readPageTool.label({ url: link.canonical_url }), "p1", () => readPageTool.run({ url: link.canonical_url }, toolDeps));
@@ -292,8 +295,24 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
     }
   }
 
+  // ---- Bước 0d: dấu hiệu lừa đảo bằng luật (SAA-30) ----
+  const scamDone = step("Soi dấu hiệu lừa đảo", "p3");
+  // Tiki: URL chuẩn từ API có thể khác đường dẫn người dùng dán.
+  const origOffer = ledger.offer(link.canonical_url) ?? (link.platform === "tiki" ? [...ledger.offers.values()].find((o) => o.source === "tiki") : undefined);
+  const ruleSignals: RuleSignal[] = scamRules({
+    name: [productName, link.name_guess].filter(Boolean).join(" · "),
+    text: originalMeta?.description ?? (link.platform === "tiki" ? undefined : ledger.pages.get(Ledger.key(link.canonical_url))),
+    tier: origOffer?.tier,
+    price: origOffer?.price_vnd,
+    reviewCount: origOffer?.review_count,
+    reviews: originalMeta?.reviews,
+    refPrices: offers.filter((o) => o.match === "chac_chan" && o.tier && o.tier <= 2 && o.price_vnd).map((o) => o.price_vnd!),
+  });
+  scamDone("done", ruleSignals.length ? `Phát hiện ${ruleSignals.length} dấu hiệu` : "Chưa thấy dấu hiệu rõ ràng");
+  if (ruleSignals.length) trace.push(`luật: ${ruleSignals.map((r) => r.code).join(", ")}`);
+
   // ---- Bước 1: model ----
-  const messages: Message[] = [{ role: "user", content: firstMessage(input.text, link, productName, nameHint, original, offers) }];
+  const messages: Message[] = [{ role: "user", content: firstMessage(input.text, link, productName, nameHint, original, offers, ruleSignals) }];
   const tools = toolDefs();
   let submitted: SubmitInput | undefined;
   let nudged = false;
@@ -393,7 +412,7 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
 
   // ---- Bước 2: kiểm chứng + trả kết quả ----
   const verifyDone = step("Kiểm tra lại bằng chứng", "p4");
-  const vopts = { platform: link.platform, productUrl: link.canonical_url };
+  const vopts = { platform: link.platform, productUrl: link.canonical_url, ruleSignals };
   const check = (input: SubmitInput | undefined) => {
     try {
       return verify(input ?? fallbackInput(link, productName, ledger, offers), ledger, { ...vopts, partial: !input || hitHard });
@@ -532,7 +551,15 @@ function platformLabel(p: ParsedLink["platform"]): string {
   return { shopee: "Shopee", tiktok: "TikTok Shop", lazada: "Lazada", tiki: "Tiki", khac: "Trang bán hàng" }[p];
 }
 
-function firstMessage(text: string, link: ParsedLink, name: string | undefined, nameHint: string | undefined, original: unknown, offers: OfferBrief[]): string {
+function firstMessage(
+  text: string,
+  link: ParsedLink,
+  name: string | undefined,
+  nameHint: string | undefined,
+  original: unknown,
+  offers: OfferBrief[],
+  ruleSignals: RuleSignal[] = [],
+): string {
   const info = {
     product: {
       platform: link.platform,
@@ -546,6 +573,8 @@ function firstMessage(text: string, link: ParsedLink, name: string | undefined, 
           : undefined,
     },
     other_sellers: offers,
+    // Code đã phát hiện; hệ thống tự gắn vào scam_signals (nguồn s1), model chỉ cần dùng khi kết luận.
+    system_scam_signals: ruleSignals.length ? ruleSignals : undefined,
   };
   return [
     "Người dùng muốn kiểm tra sản phẩm này trước khi mua.",

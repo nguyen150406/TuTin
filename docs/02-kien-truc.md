@@ -225,7 +225,7 @@ Sprint 1 chỉ dựa vào: `parse_link` + Tiki + `search_web` / `read_page` trê
 | `tiktok_search` | agent (nếu có key) | `keyword` | giá, đã bán, link | SAA-18 |
 | `submit_result` | agent → runner | `CheckResult` | (kết thúc vòng lặp) | SAA-27 |
 
-`scam_rules` là module code chạy ở bước kiểm chứng, không phải công cụ.
+`scam_rules` (`lib/agent/scam-rules.ts`, SAA-30) là module code, không phải công cụ: chạy sau khi gom bằng chứng (trước vòng model), kết quả đưa vào tin nhắn đầu (`system_scam_signals`) và verify luôn gắn lại vào `scam_signals` (nguồn = trang sản phẩm gốc), model không bỏ được.
 
 **Về `read_page`:** chặn SSRF (chỉ `https`, chỉ tên miền công khai, không IP nội bộ, theo tối đa 3 lần chuyển hướng), timeout 8 giây, tối đa 2 MB, User-Agent ghi rõ, không vượt captcha / Cloudflare: trang bị chặn trả lỗi để agent chọn nguồn khác. Shopee và TikTok không đọc trang (spike: trang trống hoặc bị chặn).
 
@@ -246,13 +246,13 @@ Danh sách tier 2 để trong file cấu hình, người làm Web & hồ sơ duy
 
 | Mã | Mức | Phát hiện bằng |
 |---|---|---|
-| `hua_chua_benh` | nặng | LLM + từ khóa ("chữa khỏi", "thay thuốc", "dứt điểm") với thực phẩm chức năng. Nguồn tham chiếu: quy định quảng cáo thực phẩm bảo vệ sức khỏe phải ghi "không phải là thuốc" (Nghị định 15/2018/NĐ-CP – người làm hồ sơ kiểm lại điều khoản) |
-| `chuyen_khoan_ngoai_san` | nặng | LLM đọc mô tả: đòi chuyển khoản, liên hệ Zalo riêng |
+| `hua_chua_benh` | nặng | Luật trên tên + mô tả người bán (Tiki: mô tả từ API; Lazada / trang khác: chữ trang): "chữa khỏi / dứt điểm / tận gốc", "khỏi hẳn / 100%", "chữa / đẩy lùi / đánh bay + tên bệnh nặng", "thay thế thuốc", "cam kết khỏi"; có cả mẫu không dấu cho tên lấy từ đường dẫn Shopee. Bỏ qua câu phủ định ("không có tác dụng thay thế thuốc chữa bệnh" là câu bắt buộc trên nhãn) và "(hỗ trợ) điều trị bệnh X" (cách viết phổ biến trên hàng thật: soi 48 món nhóm sức khỏe trên Tiki, `scripts/live/scam-rules.live.ts`). + LLM. Nguồn tham chiếu: quy định quảng cáo thực phẩm bảo vệ sức khỏe phải ghi "không phải là thuốc" (Nghị định 15/2018/NĐ-CP – người làm hồ sơ kiểm lại điều khoản) |
+| `chuyen_khoan_ngoai_san` | nặng | Luật: "chuyển khoản trước", "đặt hàng / thanh toán qua Zalo / Facebook", "mua ngoài sàn", "inbox Zalo để được giá", số Zalo trong mô tả (bỏ câu phủ định) + LLM |
 | `gia_thap_bat_thuong` | vừa | Code (mục 6 bước 7) |
-| `it_danh_gia_gia_cao` | vừa | Code: shop tier 4, < 50 đánh giá, giá ≥ 1 triệu |
-| `review_dang_ngo` | vừa | Chỉ Tiki: review dồn vào vài ngày, nội dung lặp / chung chung |
+| `it_danh_gia_gia_cao` | nhẹ (model nâng lên vừa nếu kèm dấu hiệu khác) | Luật: shop tier 4, < 50 đánh giá, giá ≥ 1 triệu. Hạ từ "vừa" vì trên Tiki nhiều cửa hàng hãng / y tế thật cũng chưa có đánh giá |
+| `review_dang_ngo` | vừa | Luật (Tiki): ≥ 3 review giống hệt nhau. LLM: review dồn vào vài ngày, chung chung |
 | `review_lech` | nhẹ | Điểm trên sàn cao nhưng review độc lập chê nhiều (không kết luận là review ảo) |
-| `tu_nhan_chinh_hang` | vừa | LLM: tự nhận "chính hãng" nhưng tier 4 và giá thấp hơn nhiều tier 1–2 |
+| `tu_nhan_chinh_hang` | vừa | Luật: tự nhận "chính hãng", tier 4, giá < 60% trung vị ≥ 2 giá tier 1–2 cùng món. + LLM |
 | `thieu_thong_tin` | nhẹ | Không có thông số, bảo hành, xuất xứ |
 
 Câu chữ hiển thị luôn là **"dấu hiệu"**, không kết tội shop. Không có công cụ nào cho biết tuổi của shop, nên không dùng "shop mới".

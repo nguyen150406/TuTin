@@ -47,7 +47,13 @@ export function pricesInText(text: string, max = 3): string[] {
   return [...out];
 }
 
-export type ToolOutput = { content: unknown; detail?: string; isError?: boolean };
+export type ToolOutput = {
+  content: unknown;
+  detail?: string;
+  isError?: boolean;
+  /** Dữ liệu cho code (luật dấu hiệu lừa đảo), không gửi cho model. */
+  meta?: { description?: string; reviews?: string[] };
+};
 
 type Tool<S extends z.ZodType> = {
   name: string;
@@ -95,6 +101,7 @@ export const tikiProductTool = tool({
         review_days: p.review_days,
         reviews: p.reviews.slice(0, 6).map((r) => ({ rating: r.rating, date: r.date.slice(0, 10), purchased: r.purchased, text: r.content.slice(0, 120) })),
       },
+      meta: { description: p.description, reviews: p.reviews.map((r) => r.content) },
     };
   },
 });

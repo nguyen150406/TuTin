@@ -166,6 +166,32 @@ describe("runCheck (SAA-22)", () => {
     expect(out.searches).toBeGreaterThan(0);
   });
 
+  it("luật bắt dấu hiệu lừa đảo (SAA-30): báo model, gắn vào kết quả dù model bỏ sót, không cho nen_mua", async () => {
+    const scamTools: RunDeps["tools"] = {
+      ...tools,
+      tikiProduct: async () => ({
+        ...(await tikiProduct()),
+        seller: { name: "Shop Thảo Dược", official: false },
+        description: "Viên uống thảo dược giúp chữa khỏi tiểu đường sau 30 ngày, thay thế hoàn toàn thuốc tây.",
+      }),
+    };
+    const llm = fakeLlm([[SUBMIT]]); // model không nêu dấu hiệu nào, kết luận nen_mua
+    const { out, events } = await run(llm, TIKI, { tools: scamTools });
+    expect(llm.requests[0].messages[0].content).toContain("system_scam_signals");
+    const r = resultOf(events);
+    expect(r.scam_signals.map((x) => x.code)).toContain("hua_chua_benh");
+    expect(r.scam_signals[0].source_ids).toEqual(["s1"]);
+    expect(r.verdict).not.toBe("nen_mua");
+    expect(out.trace.join(" ")).toContain("luật: hua_chua_benh");
+    const scamStep = events.find((e) => e.event === "step" && e.data.label === "Soi dấu hiệu lừa đảo" && e.data.status === "done");
+    expect(scamStep?.event === "step" && scamStep.data.detail).toBe("Phát hiện 1 dấu hiệu");
+  });
+
+  it("món chính hãng bình thường: không có dấu hiệu từ luật", async () => {
+    const { events } = await run(fakeLlm([[SUBMIT]]));
+    expect(resultOf(events).scam_signals).toEqual([]);
+  });
+
   it("khóa cache: sàn + mã; kèm tên người dùng gõ khi có", () => {
     const base = { canonical_url: "https://shopee.vn/product/1/2", input_url: "", resolved: false } as const;
     expect(cacheKeyOf({ ...base, platform: "shopee", item_id: "1.2" })).toBe("shopee:1.2");
