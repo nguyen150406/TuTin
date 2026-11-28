@@ -243,7 +243,7 @@ Câu chữ hiển thị luôn là **"dấu hiệu"**, không kết tội shop. K
 
 **Gọi:** `POST /api/check` với `{input}` hoặc `{check_id, answer}` (trả lời câu hỏi). Phản hồi là `text/event-stream`. Client đọc bằng `fetch` + `ReadableStream` (EventSource không gửi được POST).
 
-**Cấu hình route:** `export const runtime = "nodejs"`, `export const dynamic = "force-dynamic"`; header `Content-Type: text/event-stream`, `Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no`; gửi dòng chú thích `: ping` mỗi 15 giây.
+**Cấu hình route:** Next.js 16 bật `cacheComponents`, nên **không** dùng `export const dynamic` (build sẽ lỗi) và không cần `runtime` (mặc định nodejs). Handler POST luôn chạy theo request; handler GET đọc DB (vd `/api/check/[id]`) gọi `await connection()` từ `next/server` trước khi đọc. Header `Content-Type: text/event-stream`, `Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no`; gửi dòng chú thích `: ping` mỗi 15 giây.
 
 | `event` | `data` | Khi nào |
 |---|---|---|

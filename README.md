@@ -8,6 +8,21 @@ Dự án dự thi MoMo Tech Contest 2026 (chủ đề: Trợ lý AI, Chống l�
 
 Bắt đầu từ [docs/README.md](docs/README.md). Phạm vi MVP: [docs/01-PRD-MVP-scope.md](docs/01-PRD-MVP-scope.md).
 
-## Trạng thái
+## Chạy trên máy
 
-Đang khởi tạo. Backlog: Jira project `SAA`.
+Cần Node ≥ 24 và pnpm (`corepack enable pnpm`).
+
+```bash
+pnpm install
+cp .env.example .env.local   # điền key nếu có; để trống thì tính năng đó tắt
+pnpm dev                     # http://localhost:3000
+```
+
+| Lệnh | Việc |
+|---|---|
+| `pnpm lint` / `pnpm typecheck` / `pnpm test` | Kiểm tra giống CI |
+| `pnpm build && pnpm start` | Chạy bản production |
+
+Next.js 16 có thay đổi lớn so với các bản cũ: đọc [AGENTS.md](AGENTS.md) và tài liệu trong `node_modules/next/dist/docs/` trước khi viết route / cache.
+
+Quy trình nhánh, CI, deploy: [docs/08-van-hanh.md](docs/08-van-hanh.md). Backlog: Jira project `SAA`.

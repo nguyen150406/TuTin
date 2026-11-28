@@ -10,3 +10,8 @@ coverage/
 .DS_Store
 .vercel/
 eval/reports/
+next-env.d.ts
+*.tsbuildinfo
+*.pem
+.pnpm-debug.log*
+/build
