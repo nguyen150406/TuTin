@@ -75,7 +75,7 @@ Hiểu nhu cầu → Lập kế hoạch → Gọi công cụ → Tự kiểm ch�
 | Giới hạn | Giá trị |
 |---|---|
 | Số vòng gọi model | tối đa 4, rồi ép `submit_result` (món < 200k: ít hơn, khi làm SAA-25) |
-| `max_tokens` mỗi lần gọi | 1.536 (Groq tính cả số này vào giới hạn token/phút) |
+| `max_tokens` mỗi lần gọi | Groq 1.536 (giữ câu trả lời gọn); Claude 8.000 (thinking tính vào `max_tokens`) |
 | Thời gian tìm kiếm | đến giây 28 thì runner chèn tin nhắn hệ thống "hết giờ, gọi submit_result với dữ liệu đang có" |
 | Hạn chót | giây 42 chưa có `submit_result` → trả `result` với `partial: true` từ dữ liệu đã kiểm chứng |
 | Timeout mỗi công cụ của mình | 8 giây; lỗi → `tool_result` có `is_error`, agent tự chọn đường khác |

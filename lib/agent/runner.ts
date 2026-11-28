@@ -29,7 +29,7 @@ export type RunLimits = {
   readMax: number;
   /** Số nhà bán lẻ đọc sẵn ở bước 0. */
   prefetchOffers: number;
-  /** max_tokens cho mỗi lần gọi model (Groq tính cả số này vào giới hạn token/phút). */
+  /** max_tokens mỗi lần gọi Groq (giữ câu trả lời gọn). Claude dùng mặc định của bộ chuyển vì thinking tính vào max_tokens. */
   maxTokens: number;
 };
 
@@ -290,7 +290,7 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
       let res;
       try {
         res = await withTimeout(
-          deps.llm.chat({ system: SYSTEM_PROMPT, messages, tools, toolChoice, maxTokens: limits.maxTokens, signal: abort.signal }),
+          deps.llm.chat({ system: SYSTEM_PROMPT, messages, tools, toolChoice, maxTokens: deps.llm.provider === "groq" ? limits.maxTokens : undefined, signal: abort.signal }),
           Math.max(limits.hardMs - elapsed(), 1000),
         );
       } catch (e) {
