@@ -1,0 +1,85 @@
+import { and, desc, eq, gt } from "drizzle-orm";
+import type { Db } from "@/lib/db";
+import { checks } from "@/lib/db/schema";
+import type { CheckResult } from "@/lib/schema/check";
+import type { CheckRecord } from "./store";
+
+// Lưu lượt kiểm vào Postgres (SAA-13). Kho bộ nhớ (store.ts) vẫn lo phát SSE trực tiếp;
+// repo lưu lúc lượt dừng (ask / done / error) để: tra cache 24h, GET sau khi khởi động lại, trả lời ask sau deploy.
+
+export const CACHE_MS = 24 * 60 * 60 * 1000;
+
+export type SaveExtra = {
+  cacheKey?: string;
+  /** Kết quả đủ tốt để dùng lại 24h (không partial, có kết luận). */
+  cacheable?: boolean;
+  trace?: string[];
+  durationMs?: number;
+  rounds?: number;
+  tokensIn?: number;
+  tokensOut?: number;
+};
+
+export interface CheckRepo {
+  save(r: CheckRecord, extra?: SaveExtra): Promise<void>;
+  load(id: string): Promise<CheckRecord | undefined>;
+  /** Kết quả còn hạn cache cho khóa này (mới nhất). */
+  findCached(key: string, now?: Date): Promise<{ id: string; result: CheckResult } | undefined>;
+}
+
+export function dbRepo(db: Db): CheckRepo {
+  return {
+    async save(r, extra = {}) {
+      const result = [...r.events].reverse().find((e) => e.event === "result");
+      const res = result?.event === "result" ? result.data : undefined;
+      const row = {
+        id: r.id,
+        input: r.input,
+        answer: r.answer ?? null,
+        status: r.status,
+        mode: res?.mode ?? "tham_dinh",
+        verdict: res?.mode === "tham_dinh" ? res.verdict : null,
+        result: res ?? null,
+        events: r.events,
+        cache_key: extra.cacheKey ?? null,
+        cache_until: extra.cacheable && extra.cacheKey ? new Date(r.updated_at + CACHE_MS) : null,
+        trace: extra.trace ?? null,
+        duration_ms: extra.durationMs ?? null,
+        rounds: extra.rounds ?? null,
+        tokens_in: extra.tokensIn ?? null,
+        tokens_out: extra.tokensOut ?? null,
+        created_at: new Date(r.created_at),
+        updated_at: new Date(r.updated_at),
+      };
+      const update: Partial<typeof row> = { ...row };
+      delete update.id;
+      delete update.created_at;
+      await db.insert(checks).values(row).onConflictDoUpdate({ target: checks.id, set: update });
+    },
+
+    async load(id) {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return undefined; // cột uuid: chuỗi lạ làm Postgres báo lỗi
+      const [row] = await db.select().from(checks).where(eq(checks.id, id)).limit(1);
+      if (!row) return undefined;
+      return {
+        id: row.id,
+        input: row.input,
+        answer: row.answer ?? undefined,
+        status: row.status as CheckRecord["status"],
+        events: row.events,
+        created_at: row.created_at.getTime(),
+        updated_at: row.updated_at.getTime(),
+      };
+    },
+
+    async findCached(key, now = new Date()) {
+      const [row] = await db
+        .select({ id: checks.id, result: checks.result })
+        .from(checks)
+        .where(and(eq(checks.cache_key, key), gt(checks.cache_until, now)))
+        .orderBy(desc(checks.updated_at))
+        .limit(1);
+      return row?.result?.mode === "tham_dinh" ? { id: row.id, result: row.result } : undefined;
+    },
+  };
+}

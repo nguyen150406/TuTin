@@ -4,7 +4,7 @@ import { LlmError, type LlmClient, type Message, type ToolCall, type ToolChoice,
 import { LinkError, needsName, parseLink, type ParsedLink } from "@/lib/tools/parse-link";
 import { searchWeb, type SearchHit } from "@/lib/tools/search-web";
 import { Ledger } from "./ledger";
-import { matchProduct } from "./match";
+import { matchProduct, normalize } from "./match";
 import { NUDGE_SUBMIT, SYSTEM_PROMPT, TIME_UP_MESSAGE } from "./prompt";
 import { compare, findTool, pricesInText, readPageTool, stripNulls, tikiProductTool, toolDefs, toolErrorMessage, type ToolDeps, type ToolOutput } from "./tools";
 import { verify, type SubmitInput, type VerifyNote } from "./verify";
@@ -58,6 +58,8 @@ export type RunDeps = {
   limits?: Partial<RunLimits>;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
+  /** Tra kết quả đã lưu còn hạn (24h) theo khóa cacheKeyOf; lỗi tra cache coi như không có. */
+  cache?: (key: string) => Promise<CheckResult | undefined>;
 };
 
 export type RunOutcome = {
@@ -74,6 +76,10 @@ export type RunOutcome = {
   error?: string;
   /** Nhật ký từng vòng model: công cụ đã gọi hoặc lỗi (ghi log / check_steps, xem lại khi đánh giá). */
   trace: string[];
+  /** Khóa cache của sản phẩm (có sau khi đọc được link). */
+  cacheKey?: string;
+  /** Kết quả lấy từ cache, không chạy agent. */
+  cached?: boolean;
 };
 
 type Emit = (e: CheckEvent) => void;
@@ -175,6 +181,19 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
     return outcome("ask");
   }
   linkDone("done", platformLabel(link.platform));
+  const cacheKey = cacheKeyOf(link, nameHint);
+
+  // Đã kiểm món này trong 24h → trả luôn (nhanh, không tốn lượt model). Giờ đọc nguồn giữ nguyên để người dùng biết.
+  if (deps.cache) {
+    const hit = await deps.cache(cacheKey).catch(() => undefined);
+    if (hit) {
+      const at = hit.sources[0]?.fetched_at;
+      step("Dùng kết quả TuTin đã kiểm tra gần đây", "p1")("done", at ? `lúc ${new Date(at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}` : undefined);
+      emit({ event: "result", data: hit });
+      emit({ event: "done", data: {} });
+      return outcome("result", { result: hit, submitted: false, cacheKey, cached: true });
+    }
+  }
   emit({ event: "plan", data: { steps: PLAN } });
 
   const ledger = new Ledger();
@@ -396,7 +415,7 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   verifyDone("done", verified.notes.length ? `Đã bỏ ${verified.notes.length} chi tiết thiếu bằng chứng` : repaired ? "Đã viết lại cho khớp bằng chứng" : "Đủ bằng chứng");
   emit({ event: "result", data: verified.result });
   emit({ event: "done", data: {} });
-  return outcome("result", { result: verified.result, notes: verified.notes, submitted: Boolean(submitted), error: swallowed });
+  return outcome("result", { result: verified.result, notes: verified.notes, submitted: Boolean(submitted), error: swallowed, cacheKey });
 
   // ---- chạy một lời gọi công cụ của model ----
   async function runToolCall(call: ToolCall): Promise<Message> {
@@ -484,6 +503,12 @@ function repairMessage(notes: VerifyNote[]): string {
     ...notes.slice(0, 8).map((n) => `- ${n.detail}`),
     "Gọi submit_result lại: headline, reasons, verdict, cheaper chỉ dựa trên phần còn lại; không nhắc tới nơi bán / giá đã bị bỏ. Không gọi công cụ khác.",
   ].join("\n");
+}
+
+/** Khóa cache: sàn + mã sản phẩm (hoặc URL chuẩn); kèm tên người dùng gõ khi link không có tên. */
+export function cacheKeyOf(link: ParsedLink, nameHint?: string): string {
+  const base = `${link.platform}:${link.item_id ?? Ledger.key(link.canonical_url)}`;
+  return nameHint ? `${base}:${normalize(nameHint)}` : base;
 }
 
 function platformLabel(p: ParsedLink["platform"]): string {

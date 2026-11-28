@@ -23,6 +23,7 @@ pnpm dev                     # http://localhost:3000
 | `pnpm lint` / `pnpm typecheck` / `pnpm test` | Kiểm tra giống CI |
 | `pnpm test:live` | Thử công cụ với mạng thật (Tiki, Tavily, trang bán lẻ); cần key trong `.env.local`, không chạy trong CI |
 | `pnpm build && pnpm start` | Chạy bản production |
+| `pnpm db:generate` | Sinh migration SQL vào `drizzle/` sau khi sửa `lib/db/schema.ts` (server tự áp khi khởi động). Không có `DATABASE_URL` thì app vẫn chạy, chỉ mất cache 24h và lịch sử |
 
 Next.js 16 có thay đổi lớn so với các bản cũ: đọc [AGENTS.md](AGENTS.md) và tài liệu trong `node_modules/next/dist/docs/` trước khi viết route / cache.
 

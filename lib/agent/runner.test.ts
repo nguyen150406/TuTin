@@ -3,7 +3,7 @@ import { LlmError, type ChatRequest, type ChatResponse, type LlmClient, type Too
 import type { CheckEvent } from "@/lib/schema/events";
 import type { SearchHit } from "@/lib/tools/search-web";
 import type { TikiProduct } from "@/lib/tools/tiki";
-import { pickRetailers, runCheck, searchQuery, shortQuery, type RunDeps } from "./runner";
+import { cacheKeyOf, pickRetailers, runCheck, searchQuery, shortQuery, type RunDeps } from "./runner";
 import { compare, pricesInText } from "./tools";
 
 const TIKI = "https://tiki.vn/tai-nghe-redmi-buds-6-play-p279323604.html";
@@ -131,6 +131,25 @@ describe("runCheck (SAA-22)", () => {
     expect(llm.requests[0].toolChoice).toBe("auto");
     // Mọi bước đều gắn plan_step_id.
     expect(events.every((e) => e.event !== "step" || e.data.plan_step_id)).toBe(true);
+  });
+
+  it("có kết quả trong cache 24h → trả luôn, không gọi model / công cụ", async () => {
+    const llm = fakeLlm([[SUBMIT]]);
+    const keys: string[] = [];
+    const cached = { ...(await run(fakeLlm([[SUBMIT]]))).out.result! };
+    const { out, types } = await run(llm, TIKI, { cache: async (k) => (keys.push(k), cached) });
+    expect(keys).toEqual(["tiki:279323604"]);
+    expect(out.cached).toBe(true);
+    expect(llm.requests).toHaveLength(0);
+    expect(types.slice(-2)).toEqual(["result", "done"]);
+    expect(types).not.toContain("plan");
+  });
+
+  it("khóa cache: sàn + mã; kèm tên người dùng gõ khi có", () => {
+    const base = { canonical_url: "https://shopee.vn/product/1/2", input_url: "", resolved: false } as const;
+    expect(cacheKeyOf({ ...base, platform: "shopee", item_id: "1.2" })).toBe("shopee:1.2");
+    expect(cacheKeyOf({ ...base, platform: "shopee", item_id: "1.2" }, "Redmi Buds 6 Play")).toBe("shopee:1.2:redmi buds 6 play");
+    expect(cacheKeyOf({ ...base, platform: "khac", canonical_url: "https://fptshop.com.vn/x?utm_source=a" })).toBe("khac:https://fptshop.com.vn/x");
   });
 
   it("link Shopee không có tên → hỏi người dùng, không gọi model", async () => {

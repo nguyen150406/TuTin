@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return Response.json({ code: "loi_dau_vao", message: "Cần {input} (≤ 2.000 ký tự) hoặc {check_id, answer}" }, { status: 400 });
   }
-  const started = startCheck(parsed.data);
+  const started = await startCheck(parsed.data);
   if ("error" in started) {
     return Response.json({ code: started.error.code, message: started.error.message }, { status: started.error.status });
   }
