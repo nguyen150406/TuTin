@@ -85,7 +85,7 @@ function ErrorView({ code, input, onRetry, onNew, onPick }: { code?: string; inp
       </button>
       {t.examples && (
         <div className="mt-2">
-          <Examples onPick={onPick} />
+          <Examples onPick={onPick} ready />
         </div>
       )}
     </section>

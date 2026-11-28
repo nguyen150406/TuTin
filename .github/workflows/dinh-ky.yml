@@ -1,7 +1,8 @@
-# Canh giá (SAA-34, docs/02 mục 10): gọi POST /api/cron/watches mỗi 6 giờ.
+# Việc định kỳ mỗi 6 giờ: canh giá (SAA-34, docs/02 mục 10 – POST /api/cron/watches) và làm nóng cache
+# cho ví dụ Thử nhanh (POST /api/cron/warm – món hết cache 24h thì chạy lại một lượt).
 # Cần trong Settings → Secrets and variables → Actions: secret CRON_SECRET (giống biến trên Render) và variable APP_URL
 # (vd https://tutin.onrender.com). Chưa đặt thì job bỏ qua, không báo lỗi.
-name: canh-gia
+name: dinh-ky
 
 on:
   schedule:
@@ -19,9 +20,9 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - name: Gọi lượt canh giá
+      - name: Canh giá và làm nóng ví dụ
         env:
           APP_URL: ${{ vars.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
@@ -32,4 +33,6 @@ jobs:
           fi
           # Render free ngủ sau 15 phút: gọi /api/health trước để đánh thức (tối đa ~1 phút).
           curl -fsS --retry 6 --retry-delay 10 --retry-all-errors -o /dev/null "$APP_URL/api/health"
-          curl -fsS --max-time 300 -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/watches?force=$FORCE"
+          # Canh giá trả 503 khi chưa có key email – không chặn bước làm nóng.
+          curl -sS --max-time 300 -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/watches?force=$FORCE"; echo
+          curl -fsS --max-time 400 -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/warm"; echo

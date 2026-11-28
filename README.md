@@ -8,6 +8,8 @@ Trợ lý mua sắm đứng về phía người mua. Bạn dán link sản phẩ
 
 Mỗi câu trong kết quả đều có nguồn bấm được. Thiếu bằng chứng thì TuTin nói "chưa đủ dữ liệu", không đoán.
 
+Sau đó TuTin làm tiếp việc thay bạn: **canh giá** (đặt giá mong muốn, TuTin kiểm lại mỗi 6 giờ và gửi email khi có nơi uy tín bán rẻ hơn) và **gửi người thân xem** (link riêng, có ảnh xem trước khi dán vào Zalo).
+
 Dự án dự thi MoMo Tech Contest 2026, chủ đề Trợ lý AI và Chống lừa đảo.
 
 > **Link chạy thật:** _(điền khi deploy xong – SAA-48)_. Giám khảo dùng link có `?code=…` để có nhiều lượt hơn.
@@ -27,6 +29,8 @@ link ──► đọc link ──► gom bằng chứng (code) ──► luật 
 5. **Kiểm chứng bằng code** (`lib/agent/verify.ts`). Mọi URL phải nằm trong sổ bằng chứng. Giá phải khớp dữ liệu đọc được hoặc có trong chữ trang. "Uy tín" do server xếp hạng, không lấy từ lời model. Câu nào không qua thì bị bỏ, model được viết lại một lần.
 
 Màn hình hiện từng bước theo thời gian thực (SSE). Đóng tab hay mất mạng thì lượt kiểm vẫn chạy trên server và kết quả hiện khi mở lại. Kết quả có link riêng `/r/<id>` để gửi người thân qua Zalo, kèm ảnh xem trước tiếng Việt.
+
+Canh giá chạy theo lịch bằng workflow GitHub Actions `dinh-ky.yml`. Workflow này cũng làm nóng cache cho các ví dụ Thử nhanh. Cần secret `CRON_SECRET` và variable `APP_URL` trong GitHub.
 
 Chi tiết: [docs/02-kien-truc.md](docs/02-kien-truc.md).
 
@@ -55,7 +59,7 @@ cp .env.example .env.local   # điền key; để trống thì tính năng đó 
 pnpm dev                     # http://localhost:3000
 ```
 
-Cần tối thiểu `GROQ_API_KEY` (miễn phí tại console.groq.com) và `SEARCH_API_KEY` (Tavily, miễn phí 1.000 lượt/tháng). Không có `DATABASE_URL` thì app vẫn chạy, nhưng cache, link chia sẻ và bộ đếm lượt chỉ nằm trong bộ nhớ, mất khi khởi động lại. Giải thích từng biến: [docs/08-van-hanh.md](docs/08-van-hanh.md) mục 5.
+Cần tối thiểu `GROQ_API_KEY` (miễn phí tại console.groq.com) và `SEARCH_API_KEY` (Tavily, miễn phí 1.000 lượt/tháng). Canh giá cần thêm `DATABASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL`; thiếu thì nút canh giá không hiện. Không có `DATABASE_URL` thì app vẫn chạy, nhưng cache, link chia sẻ và bộ đếm lượt chỉ nằm trong bộ nhớ, mất khi khởi động lại. Giải thích từng biến: [docs/08-van-hanh.md](docs/08-van-hanh.md) mục 5.
 
 | Lệnh | Việc |
 |---|---|
@@ -78,6 +82,7 @@ Deploy: Render (gói free) theo `render.yaml`. Quy trình nhánh, CI, deploy: [d
 | `lib/llm/` | Lớp LLM không gắn nhà cung cấp (Groq / Anthropic), chuyển model khi 429 |
 | `lib/check/` | Chạy lượt kiểm nền, kho sự kiện, lưu Postgres, cache 24 giờ, bằng chứng cho thử đồ |
 | `lib/limits/` | Giới hạn lượt, trần chi phí, ước tính chi phí |
+| `lib/watch/`, `lib/mail.ts` | Canh giá: chọn nơi canh, đọc lại giá, gửi email (Resend) |
 | `lib/db/`, `drizzle/` | Schema Drizzle và migration |
 | `eval/`, `lib/eval/`, `scripts/eval/` | Bộ đánh giá |
 | `docs/` | PRD, kiến trúc, UX, đánh giá, kế hoạch, quyết định ([docs/README.md](docs/README.md)) |
