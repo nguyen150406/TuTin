@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { detectPlatform, ERROR_TEXT } from "@/lib/ui/check-state";
+import { errorView } from "@/lib/ui/check-state";
 import { useCheck } from "@/lib/ui/use-check";
-import { Home } from "./home";
+import { Examples, Home } from "./home";
 import { IconAlert } from "./icons";
 import { Progress } from "./progress";
 import { ResultCard } from "./result-card";
@@ -64,23 +64,30 @@ function Ask({ question, onAnswer, onSkip }: { question: string; onAnswer: (t: s
   );
 }
 
-function ErrorView({ code, onRetry, onNew }: { code: string; onRetry?: () => void; onNew: () => void }) {
-  const t = ERROR_TEXT[code] ?? ERROR_TEXT.loi_he_thong;
+function ErrorView({ code, input, onRetry, onNew, onPick }: { code?: string; input?: string; onRetry: () => void; onNew: (keep: string) => void; onPick: (url: string) => void }) {
+  const t = errorView(code, input);
   return (
-    <section className="flex flex-col gap-4" role="alert">
-      <p className="flex items-center gap-2 text-xl font-bold text-stone-900">
-        <IconAlert className="size-7 text-amber-700" />
-        {t.title}
-      </p>
-      <p className="text-lg text-stone-700">{t.next}</p>
-      {onRetry && (
+    <section className="flex flex-col gap-4">
+      <div role="alert" className="flex flex-col gap-2">
+        <p className="flex items-center gap-2 text-xl font-bold text-stone-900">
+          <IconAlert className="size-7 shrink-0 text-amber-700" />
+          {t.title}
+        </p>
+        <p className="text-lg text-stone-700">{t.next}</p>
+      </div>
+      {t.retry && (
         <button type="button" onClick={onRetry} className="min-h-14 rounded-2xl bg-teal-700 px-6 text-lg font-semibold text-white hover:bg-teal-800">
           Thử lại
         </button>
       )}
-      <button type="button" onClick={onNew} className="min-h-12 rounded-2xl border-2 border-stone-300 px-6 text-lg font-semibold text-stone-800 hover:bg-stone-100">
+      <button type="button" onClick={() => onNew(t.clearInput ? "" : (input ?? ""))} className="min-h-12 rounded-2xl border-2 border-stone-300 px-6 text-lg font-semibold text-stone-800 hover:bg-stone-100">
         Nhập link khác
       </button>
+      {t.examples && (
+        <div className="mt-2">
+          <Examples onPick={onPick} />
+        </div>
+      )}
     </section>
   );
 }
@@ -148,11 +155,7 @@ export function CheckApp({ tryOn = false }: { tryOn?: boolean }) {
           />
         )}
         {state.phase === "error" && (
-          <ErrorView
-            code={state.error?.code === "link_khong_ho_tro" && state.input && !detectPlatform(state.input) ? "khong_co_link" : String(state.error?.code ?? "loi_he_thong")}
-            onRetry={state.input && state.error?.code !== "link_khong_ho_tro" ? () => begin(state.input!) : undefined}
-            onNew={() => goHome(state.error?.code === "link_khong_ho_tro" ? "" : (state.input ?? ""))}
-          />
+          <ErrorView code={state.error?.code} input={state.input} onRetry={() => state.input && begin(state.input)} onNew={goHome} onPick={begin} />
         )}
       </main>
     </div>

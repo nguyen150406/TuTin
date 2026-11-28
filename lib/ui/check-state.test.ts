@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_EVENTS, SAMPLE_NEN_MUA } from "@/lib/schema/fixtures";
-import type { CheckEvent } from "@/lib/schema/events";
-import { detectPlatform, fromView, INITIAL, planStatus, reduce, sourcesSeen, type UiState } from "./check-state";
+import { ErrorCode, type CheckEvent } from "@/lib/schema/events";
+import { detectPlatform, ERROR_TEXT, errorView, fromView, INITIAL, planStatus, reduce, sourcesSeen, type UiState } from "./check-state";
 
 const PLAN = [
   { id: "p1", label: "Đọc thông tin sản phẩm" },
@@ -108,5 +108,31 @@ describe("detectPlatform", () => {
     expect(detectPlatform("https://www.lazada.vn/products/x-i1.html")).toBe("lazada");
     expect(detectPlatform("https://fptshop.com.vn/x")).toBe("khac");
     expect(detectPlatform("nồi chiên không dầu")).toBeUndefined();
+  });
+});
+
+describe("errorView (SAA-45)", () => {
+  it("mọi mã lỗi server có lời nhắn + bước tiếp theo, câu ngắn", () => {
+    for (const code of ErrorCode.options) expect(ERROR_TEXT[code], code).toBeDefined();
+    for (const [k, t] of Object.entries(ERROR_TEXT)) {
+      expect(t.title.split(/\s+/).length, k).toBeLessThanOrEqual(20);
+      expect(t.next.length, k).toBeGreaterThan(0);
+    }
+  });
+
+  it("mã lạ → lỗi hệ thống; chữ không có link → xin link; link sàn sai dạng → giữ link_khong_ho_tro", () => {
+    expect(errorView("gi_do_la", "https://tiki.vn/x").key).toBe("loi_he_thong");
+    expect(errorView(undefined, undefined).key).toBe("loi_he_thong");
+    expect(errorView("link_khong_ho_tro", "tai nghe redmi").key).toBe("khong_co_link");
+    expect(errorView("link_khong_ho_tro", "https://shopee.vn/danh-muc").key).toBe("link_khong_ho_tro");
+  });
+
+  it("Thử lại chỉ khi lỗi tạm thời và còn chữ đã dán; hết lượt / quá tải hiện ví dụ; lỗi link xóa chữ cũ", () => {
+    expect(errorView("qua_tai", "https://tiki.vn/x")).toMatchObject({ retry: true, examples: true });
+    expect(errorView("het_luot", "https://tiki.vn/x")).toMatchObject({ retry: false, examples: true });
+    expect(errorView("loi_he_thong", undefined).retry).toBe(false);
+    expect(errorView("mat_mang", "https://tiki.vn/x").retry).toBe(true);
+    expect(errorView("link_khong_ho_tro", "https://shopee.vn/danh-muc")).toMatchObject({ retry: false, clearInput: true });
+    expect(errorView("khong_tim_thay_luot", "https://tiki.vn/x").retry).toBe(true);
   });
 });

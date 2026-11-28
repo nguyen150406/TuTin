@@ -110,17 +110,42 @@ export function sourcesSeen(steps: StepView[]): number {
 }
 
 /** Lời nhắn lỗi theo docs/03 mục 4. */
-export const ERROR_TEXT: Record<string, { title: string; next: string }> = {
-  link_khong_ho_tro: { title: "TuTin chưa đọc được link này.", next: "Bạn thử dán link trang sản phẩm (Shopee, Lazada, Tiki, TikTok Shop) hoặc link nhà bán lẻ." },
-  khong_tim_thay: { title: "Không tìm thấy món này ở đâu khác.", next: "Bạn thử tên ngắn hơn nhé." },
-  het_luot: { title: "Bạn đã dùng hết lượt kiểm hôm nay.", next: "Món đã có người kiểm trong 24 giờ qua vẫn xem được ngay. Món mới thì bạn quay lại vào ngày mai nhé." },
-  qua_tai: { title: "TuTin đang quá tải.", next: "Bạn thử lại sau ít phút, hoặc xem các ví dụ có sẵn. Món đã có người kiểm trong 24 giờ qua vẫn xem được ngay." },
-  loi_he_thong: { title: "Có lỗi phía TuTin, không phải do bạn.", next: "Bạn thử lại nhé." },
-  // Người dùng gõ tên món (chưa có chế độ tư vấn theo tên – SAA-29/30): xin link.
-  khong_co_link: { title: "TuTin cần link sản phẩm để kiểm tra.", next: "Bạn mở món hàng trên Shopee, Lazada, Tiki hoặc TikTok Shop, bấm Chia sẻ → Sao chép liên kết rồi dán vào đây." },
-  khong_tim_thay_luot: { title: "Lượt kiểm này đã hết hạn.", next: "Bạn dán lại link để TuTin kiểm tra lại nhé." },
-  loi_dau_vao: { title: "TuTin chưa hiểu nội dung này.", next: "Bạn dán link sản phẩm vào ô bên trên nhé." },
+export type ErrorText = {
+  title: string;
+  next: string;
+  /** Hiện nút "Thử lại" (chạy lại cùng chữ đã dán). */
+  retry?: boolean;
+  /** Hiện 3 ví dụ Thử nhanh (món đã kiểm sẵn, xem được kể cả khi hết lượt / quá tải). */
+  examples?: boolean;
+  /** "Nhập link khác" xóa chữ cũ (chữ cũ chắc chắn không dùng được). */
+  clearInput?: boolean;
 };
+
+// Mỗi lỗi có lời nhắn + bước tiếp theo (SAA-45, docs/03 mục 4). Câu ≤ 20 chữ, không đổ lỗi cho người dùng.
+export const ERROR_TEXT: Record<string, ErrorText> = {
+  link_khong_ho_tro: { title: "TuTin chưa đọc được link này.", next: "Bạn thử dán link trang sản phẩm (Shopee, Lazada, Tiki, TikTok Shop) hoặc link nhà bán lẻ.", clearInput: true },
+  khong_tim_thay: { title: "Không tìm thấy món này ở đâu khác.", next: "Bạn thử tên ngắn hơn nhé.", retry: true },
+  het_luot: { title: "Bạn đã dùng hết lượt kiểm hôm nay.", next: "Món đã có người kiểm trong 24 giờ qua vẫn xem được ngay, như các ví dụ dưới đây. Món mới thì bạn quay lại vào ngày mai nhé.", examples: true },
+  qua_tai: { title: "TuTin đang quá tải.", next: "Bạn thử lại sau ít phút. Trong lúc chờ, các món đã kiểm tra vẫn xem được ngay.", retry: true, examples: true },
+  loi_he_thong: { title: "Có lỗi phía TuTin, không phải do bạn.", next: "Bạn thử lại nhé.", retry: true },
+  // Người dùng gõ tên món (chưa có chế độ tư vấn theo tên – SAA-33): xin link.
+  khong_co_link: { title: "TuTin cần link sản phẩm để kiểm tra.", next: "Bạn mở món hàng trên Shopee, Lazada, Tiki hoặc TikTok Shop, bấm Chia sẻ → Sao chép liên kết rồi dán vào đây.", clearInput: true },
+  khong_tim_thay_luot: { title: "Lượt kiểm này đã hết hạn.", next: "Bấm Thử lại để TuTin kiểm tra lại từ đầu nhé.", retry: true },
+  loi_dau_vao: { title: "TuTin chưa hiểu nội dung này.", next: "Bạn dán link sản phẩm vào ô bên trên nhé.", clearInput: true },
+  mat_mang: { title: "Điện thoại đang mất mạng.", next: "Bạn kiểm tra Wi-Fi hoặc 4G rồi bấm Thử lại nhé.", retry: true },
+  lau_qua: { title: "TuTin làm lâu hơn bình thường.", next: "Bạn bấm Thử lại nhé. Nếu món vừa kiểm xong, kết quả sẽ có ngay.", retry: true },
+};
+
+/**
+ * Chọn lời nhắn cho một lỗi. Link sàn không nhận ra dạng → link_khong_ho_tro; chữ không có link nào → khong_co_link.
+ * Thử lại chỉ có khi còn chữ đã dán.
+ */
+export function errorView(code: string | undefined, input: string | undefined): ErrorText & { key: string } {
+  let key = code && ERROR_TEXT[code] ? code : "loi_he_thong";
+  if (key === "link_khong_ho_tro" && input && !detectPlatform(input)) key = "khong_co_link";
+  const t = ERROR_TEXT[key];
+  return { ...t, key, retry: Boolean(t.retry && input?.trim()) };
+}
 
 const PLATFORM_HOSTS: [RegExp, Platform][] = [
   [/(^|\.)(shopee\.vn|shp\.ee|shope\.ee)$/i, "shopee"],
