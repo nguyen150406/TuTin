@@ -62,6 +62,27 @@ describe("verify (SAA-24)", () => {
     expect(notes.map((n) => n.rule)).toContain("re_hon");
   });
 
+  it("dấu hiệu từ luật (SAA-30): gắn vào kết quả kể cả khi model bỏ nguồn s1; trùng mã thì giữ mức nặng hơn", () => {
+    const noS1 = input({
+      sources: input().sources.filter((s) => s.id !== "s1"),
+      scam_signals: [{ code: "it_danh_gia_gia_cao", severity: "nhe", evidence: "ít đánh giá", source_ids: ["s2"] }],
+    });
+    const { result } = verify(noS1, ledger(), {
+      productUrl: TIKI,
+      ruleSignals: [
+        { code: "hua_chua_benh", severity: "nang", evidence: "chữa khỏi tiểu đường" },
+        { code: "it_danh_gia_gia_cao", severity: "vua", evidence: "1 đánh giá" },
+      ],
+    });
+    const src = result.sources.find((x) => x.url === TIKI);
+    expect(src).toBeDefined();
+    expect(result.scam_signals.find((x) => x.code === "hua_chua_benh")?.source_ids).toEqual([src!.id]);
+    const low = result.scam_signals.find((x) => x.code === "it_danh_gia_gia_cao");
+    expect(low?.severity).toBe("vua");
+    expect(low?.source_ids).toEqual(["s2", src!.id]);
+    expect(result.verdict).toBe("can_nhac");
+  });
+
   it("dấu hiệu nặng không bao giờ ra nen_mua", () => {
     const { result } = verify(
       input({ scam_signals: [{ code: "hua_chua_benh", severity: "nang", evidence: "chữa khỏi", source_ids: ["s1"] }] }),

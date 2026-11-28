@@ -18,7 +18,7 @@ MỨC TIN CẬY NGƯỜI BÁN
 Tier 1: trang hãng, Tiki Trading, Mall chính hãng. Tier 2: nhà bán lẻ lớn (Thế Giới Di Động, Điện Máy Xanh, FPT Shop, CellphoneS, Hoàng Hà, Hasaki, Pharmacity…). Tier 3: shop thường ≥ 4,8★ và ≥ 1.000 đánh giá. Còn lại tier 4 (kể cả shop thường trên Tiki): KHÔNG khuyên mua ở đó; chỉ được nhắc như giá tham khảo ("có shop bán …").
 
 DẤU HIỆU LỪA ĐẢO (scam_signals)
-hua_chua_benh (nặng): thực phẩm chức năng hứa chữa khỏi bệnh. chuyen_khoan_ngoai_san (nặng): đòi chuyển khoản / Zalo riêng. it_danh_gia_gia_cao (vừa): shop tier 4, < 50 đánh giá, giá ≥ 1 triệu. review_dang_ngo (vừa, chỉ Tiki): review dồn vào vài ngày, lặp, chung chung. tu_nhan_chinh_hang (vừa): tự nhận chính hãng nhưng tier 4 và rẻ hơn nhiều tier 1–2. thieu_thong_tin (nhẹ). review_lech (nhẹ). Giá thấp bất thường do hệ thống tự tính.
+hua_chua_benh (nặng): thực phẩm chức năng hứa chữa khỏi bệnh. chuyen_khoan_ngoai_san (nặng): đòi chuyển khoản / Zalo riêng. it_danh_gia_gia_cao (nhẹ; vừa nếu kèm dấu hiệu khác): shop tier 4, < 50 đánh giá, giá ≥ 1 triệu. review_dang_ngo (vừa, chỉ Tiki): review dồn vào vài ngày, lặp, chung chung. tu_nhan_chinh_hang (vừa): tự nhận chính hãng nhưng tier 4 và rẻ hơn nhiều tier 1–2. thieu_thong_tin (nhẹ). review_lech (nhẹ). Giá thấp bất thường do hệ thống tự tính. system_scam_signals = dấu hiệu hệ thống đã bắt bằng luật: tự gắn vào kết quả (không cần chép lại), nhưng PHẢI dùng khi kết luận (có dấu hiệu nặng → dung_mua, nêu trong reasons).
 
 SO GIÁ
 Dùng trường vs_original hệ thống đã tính sẵn ("rẻ hơn…" / "đắt hơn…"); không tự trừ số. Chỉ nơi "rẻ hơn" mới vào cheaper.

@@ -19,6 +19,8 @@ export type TikiProduct = {
   authentic: boolean;
   in_stock: boolean;
   reviews: TikiReview[];
+  /** Mô tả của người bán (đã bỏ HTML, cắt ngắn) – cho luật dấu hiệu lừa đảo, không đưa cho model. */
+  description?: string;
   /** Số review có ngày theo từng ngày (để luật review_dang_ngo xem review có dồn ngày không). */
   review_days: Record<string, number>;
   fetched_at: string;
@@ -38,6 +40,15 @@ async function getJson(url: string, opts: Opts): Promise<Record<string, unknown>
     return JSON.parse(res.body) as Record<string, unknown>;
   }) as Promise<Record<string, unknown>>;
 }
+
+const htmlText = (h: string) =>
+  h
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
@@ -78,6 +89,7 @@ export async function tikiProduct(id: string, opts: Opts = {}, reviewLimit = 20)
     in_stock: str(p.inventory_status) === "available",
     reviews,
     review_days,
+    description: htmlText(str(p.description) ?? str(p.short_description) ?? "").slice(0, 3000) || undefined,
     fetched_at: new Date().toISOString(),
   };
 }
