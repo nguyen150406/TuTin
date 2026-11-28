@@ -14,7 +14,7 @@
 | [05-ke-hoach.md](05-ke-hoach.md) | Mốc, sprint, đường găng, định nghĩa "Xong", thứ tự cắt | A |
 | [06-quyet-dinh.md](06-quyet-dinh.md) | Đã chọn gì, vì sao, bỏ phương án nào | Cả đội |
 | [07-backlog.md](07-backlog.md) | 10 epic, 59 task, tiêu chí xong (bản gốc của Jira SAA) | A |
-| [08-van-hanh.md](08-van-hanh.md) | Nhánh → CI → staging → production; Jira tự chuyển trạng thái; bí mật; giám sát; xử lý sự cố | A |
+| [08-van-hanh.md](08-van-hanh.md) | Nhánh → CI → Render (gói free, một môi trường); Jira tự chuyển trạng thái; bí mật; giám sát; xử lý sự cố | A |
 
 ## Quy tắc giữ tài liệu thống nhất
 

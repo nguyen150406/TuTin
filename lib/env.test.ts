@@ -25,6 +25,14 @@ describe("parseEnv", () => {
     expect(parseEnv({ APP_URL: "" }).APP_URL).toBeUndefined();
   });
 
+  it("lấy APP_URL từ RENDER_EXTERNAL_URL khi chưa đặt", () => {
+    const render = { RENDER_EXTERNAL_URL: "https://tutin.onrender.com" };
+    expect(parseEnv(render).APP_URL).toBe("https://tutin.onrender.com");
+    expect(parseEnv({ ...render, APP_URL: "https://tutin.vn" }).APP_URL).toBe(
+      "https://tutin.vn",
+    );
+  });
+
   it("báo lỗi rõ khi giá trị sai", () => {
     expect(() => parseEnv({ CLAUDE_EFFORT: "max" })).toThrow(/CLAUDE_EFFORT/);
   });

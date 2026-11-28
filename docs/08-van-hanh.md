@@ -1,18 +1,17 @@
 # 08 · Vận hành (DevOps) – TuTin
 
-> Phiên bản 1.0 · 26/11/2026 · Người giữ: A
+> Phiên bản 1.1 · 28/11/2026 (chuyển hosting sang Render free, D28) · Người giữ: A
 > Trả lời: code đi từ nhánh tới production thế nào, Jira tự cập nhật ra sao, bí mật để đâu, lỗi khi giám khảo đang chấm thì làm gì.
 
 ## 1. Luồng tổng thể
 
 ```
-nhánh saa-<số>-...  ──push──►  PR  ──CI xanh + 1 người duyệt──►  main  ──Railway──►  staging
+nhánh saa-<số>-...  ──push──►  PR  ──CI xanh + 1 người duyệt──►  main  ──CI xanh──►  Render (bản giám khảo dùng)
    │ Jira: In Progress        │ Jira: In Review                 │ Jira: Done
-                                                                 └─ git push origin main:production ──►  production
 ```
 
-- **staging** tự deploy mỗi lần `main` đổi (chỉ sau khi CI xanh).
-- **production** chỉ deploy khi đẩy `main` sang nhánh `production` (fast-forward). Từ 12:00 ngày 02/12 (khóa tính năng) chỉ đẩy bản sửa lỗi.
+- **Chỉ một môi trường** (D28): gói free của Render cho mỗi workspace đúng một Postgres free, nên không tách staging / production. `main` chính là bản chạy thật.
+- Render tự deploy mỗi lần `main` đổi, **chỉ sau khi CI xanh**. Vì vậy chỉ merge vào `main` khi đã chạy thử trên máy. Từ 12:00 ngày 02/12 (khóa tính năng) chỉ merge bản sửa lỗi.
 - Hai người duyệt chéo: A duyệt PR của B và ngược lại. PR chỉ sửa tài liệu thì tự merge được.
 
 ## 2. Liên kết GitHub ↔ Jira
@@ -62,61 +61,73 @@ Quy ước cho SAA-12 để CI chạy được:
 
 **Bảo vệ nhánh `main`** (bật sau khi SAA-12 xong, không bật trước để còn đẩy tài liệu): Settings → Branches → Add rule cho `main`: bắt buộc PR, bắt buộc check `ci` xanh, 1 người duyệt, cấm force-push. Nếu GitHub báo cần gói Pro cho repo private thì giữ thành quy ước của đội.
 
-## 4. CD (Railway)
+## 4. CD (Render, gói free)
 
-| Môi trường | Nhánh | Deploy | Database |
-|---|---|---|---|
-| staging | `main` | Tự động, bật **Wait for CI** để chỉ deploy khi CI xanh | Postgres riêng của staging |
-| production | `production` | Khi đẩy `git push origin main:production` | Postgres riêng của production |
+Toàn bộ cấu hình nằm trong `render.yaml` (Blueprint): một web service `tutin` + Postgres `tutin-db`, cùng vùng Singapore.
 
-- **Migration:** đặt Pre-deploy command = `pnpm db:migrate` (Drizzle). Migration chỉ được **thêm** (thêm cột / bảng), không xóa hay đổi tên cột trong tuần thi để luôn quay lại bản cũ được.
-- **Health check:** `GET /api/health` trả 200 khi kết nối được DB; đặt làm healthcheck path trên Railway để bản lỗi không thay bản đang chạy.
-- **Cron:** service cron trên Railway gọi `POST /api/cron/watches` mỗi 6 giờ và cron làm nóng cache "Thử nhanh" mỗi ngày, header `Authorization: Bearer $CRON_SECRET`.
-- **Tên miền + email:** gắn tên miền vào service production; thêm bản ghi DNS của Resend (SPF, DKIM) và chờ xác minh trước 01/12 (Q6).
-- **Quay lại bản cũ:** Railway → Deployments → bản trước → Redeploy (khoảng 1 phút). Sau đó sửa trên `main` như bình thường.
+**Tạo lần đầu (chủ repo, làm một lần):** render.com → đăng nhập bằng GitHub → **New → Blueprint** → cho Render quyền đọc repo `TuTin` → chọn nhánh `main` → điền `ANTHROPIC_API_KEY`, `JUDGE_CODES` khi được hỏi (để trống được, thêm sau) → **Apply**. Render tự tạo DB, gắn `DATABASE_URL`, sinh `CRON_SECRET`, build và cấp địa chỉ `https://tutin-xxxx.onrender.com`.
+
+| Mục | Cách làm trên Render free |
+|---|---|
+| Deploy | `autoDeployTrigger: checksPass`: `main` đổi và CI xanh thì tự deploy |
+| Build / chạy | `corepack enable pnpm && pnpm install --frozen-lockfile && pnpm build`, rồi `next start` (Next tự đọc `PORT`). Node 24 theo `.node-version` |
+| Health check | `GET /api/health`; bản mới không qua health check thì không thay bản đang chạy |
+| `APP_URL` | Không cần đặt: lấy từ `RENDER_EXTERNAL_URL`. Đặt khi có tên miền riêng |
+| Migration | Gói free **không có** Pre-deploy command → khi SAA-13 thêm `db:migrate`, đổi `startCommand` thành chạy migration rồi mới `next start`. Migration chỉ được **thêm** (cột / bảng), không xóa hay đổi tên trong tuần thi để luôn quay lại bản cũ được |
+| Cron | Gói free **không có** cron job → workflow GitHub Actions theo lịch gọi `POST $APP_URL/api/cron/watches` (6 giờ / lần) với header `Authorization: Bearer $CRON_SECRET`. Thêm cùng SAA-34. Lịch của GitHub có thể trễ 5–15 phút, chấp nhận được cho canh giá |
+| Tên miền + email | Gắn tên miền riêng vào service (free vẫn được); thêm DNS của Resend (SPF, DKIM), chờ xác minh trước 01/12 (Q6). Gói free chặn cổng SMTP, nên gửi email qua **API** Resend, không qua SMTP |
+| Quay lại bản cũ | Dashboard → service → Events / Deploys → bản trước → Rollback. Gói free chỉ quay về được **2 bản gần nhất**. Sau đó sửa trên `main` như bình thường |
+| CLI (không bắt buộc) | `render login` (mở trình duyệt), `render blueprints validate` để kiểm `render.yaml` |
+
+**Giới hạn gói free phải nhớ:**
+- **Ngủ sau 15 phút không có request**, lần mở sau mất khoảng 1 phút. Cách chống: uptime monitor gọi `/api/health` mỗi 5 phút (mục 6), vừa báo sập vừa giữ app thức. Một service thức cả tháng tốn khoảng 744 giờ, vẫn dưới hạn 750 giờ free mỗi workspace, nên **không tạo thêm service free nào khác** trong cùng workspace.
+- **Postgres free hết hạn 30 ngày sau khi tạo** (thêm 14 ngày gia hạn rồi bị xóa), 1 GB, **không sao lưu tự động**. Tạo ngày 28/11 thì hết hạn khoảng 28/12, sau ngày thi 11/12.
+- Render có thể khởi động lại service free bất cứ lúc nào; file ghi trên đĩa mất khi deploy / ngủ (app không ghi file, mọi thứ ở Postgres).
+- Không có shell trên Dashboard; xem log ở tab Logs.
+- Nếu gần ngày chấm thấy ngủ / chậm gây rủi ro: nâng riêng web service lên gói Starter (7 USD/tháng, không ngủ). Đây là việc tốn tiền, chủ tài khoản quyết.
 
 ## 5. Biến môi trường và bí mật
 
-Bí mật chỉ nằm ở Railway Variables (theo từng môi trường) và GitHub Secrets. `.env.example` liệt kê đủ tên, không có giá trị. Bảng dưới là đề xuất; SAA-12 chốt tên cuối cùng và cập nhật bảng này.
+Bí mật chỉ nằm ở Render (service `tutin` → Environment) và GitHub Secrets. `.env.example` liệt kê đủ tên, không có giá trị. Đổi biến trên Render thì service tự deploy lại.
 
-| Biến | Dùng cho | staging | production | GitHub |
-|---|---|---|---|---|
-| `DATABASE_URL` | Postgres | ✓ (tự cấp) | ✓ (tự cấp) | |
-| `ANTHROPIC_API_KEY` | Agent | ✓ key riêng | ✓ key riêng | ✓ (chỉ cho eval) |
-| `APP_URL` | Link chia sẻ, email | ✓ | ✓ | |
-| `CRON_SECRET` | Bảo vệ API cron | ✓ | ✓ | |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Email canh giá | ✓ | ✓ | |
-| `JUDGE_CODES` | Mã `?code=` cho giám khảo | ✓ | ✓ | |
-| `DAILY_SPEND_CAP_USD` | Hạn mức chi mỗi ngày | thấp | theo ngân sách | |
-| `TRYON_ENABLED` | Công tắc TryOn | `true` | theo quyết định 02/12 | |
-| `CLAUDE_EFFORT`, `CLAUDE_FAST_MODE` | Chỉnh độ sâu / bật fast mode không cần sửa code (02 mục 3) | ✓ | ✓ | |
-| `SHOPEE_*`, `ACCESSTRADE_*` | Affiliate (nếu được duyệt) | tùy | tùy | |
-| `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` | Mục 2.1 | | | ✓ |
+| Biến | Dùng cho | Render | GitHub |
+|---|---|---|---|
+| `DATABASE_URL` | Postgres | ✓ (Blueprint tự gắn) | |
+| `ANTHROPIC_API_KEY` | Agent | ✓ | ✓ (chỉ cho eval, key riêng) |
+| `APP_URL` | Link chia sẻ, email | tự lấy từ `RENDER_EXTERNAL_URL`; đặt khi có tên miền riêng | ✓ (biến, cho workflow cron) |
+| `CRON_SECRET` | Bảo vệ API cron | ✓ (Blueprint tự sinh) | ✓ (chép từ Render, cho workflow cron) |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Email canh giá | ✓ | |
+| `JUDGE_CODES` | Mã `?code=` cho giám khảo | ✓ | |
+| `DAILY_SPEND_CAP_USD` | Hạn mức chi mỗi ngày | `5`, nâng theo ngân sách | |
+| `TRYON_ENABLED` | Công tắc TryOn | `false`; bật khi module xong, quyết định cuối 02/12 | |
+| `CLAUDE_EFFORT`, `CLAUDE_FAST_MODE` | Chỉnh độ sâu / bật fast mode không cần sửa code (02 mục 3) | ✓ | |
+| `SHOPEE_*`, `ACCESSTRADE_*` | Affiliate (nếu được duyệt) | tùy | |
+| `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` | Mục 2.1 | | ✓ |
 
-- Dùng **key Claude riêng** cho staging và production, mỗi key đặt hạn mức chi trên Console, để staging chạy eval không ăn hết tiền của production.
-- Lộ key → thu hồi ngay trên trang của nhà cung cấp, tạo key mới, cập nhật Railway / GitHub. Không chỉ xóa khỏi git.
+- Dùng **key Claude riêng** cho Render và cho eval trên GitHub, mỗi key đặt hạn mức chi trên Console, để chạy eval không ăn hết tiền của bản giám khảo dùng.
+- Lộ key → thu hồi ngay trên trang của nhà cung cấp, tạo key mới, cập nhật Render / GitHub. Không chỉ xóa khỏi git.
 
 ## 6. Giám sát
 
 | Theo dõi | Cách làm | Báo cho ai |
 |---|---|---|
-| Sống / chết | Uptime monitor gọi `/api/health` mỗi 5 phút | Email / điện thoại của cả hai |
-| Lỗi | Log JSON một dòng mỗi sự kiện (`check_id`, bước, thời gian, lỗi) → xem trên Railway Logs | — |
+| Sống / chết (và giữ app thức) | Uptime monitor miễn phí (vd UptimeRobot) gọi `/api/health` mỗi 5 phút | Email / điện thoại của cả hai |
+| Lỗi | Log JSON một dòng mỗi sự kiện (`check_id`, bước, thời gian, lỗi) → xem ở tab Logs của Render | — |
 | Độ trễ, chi phí | Bảng `checks` (`duration_ms`, `cost_usd`) + `usage_daily`; một truy vấn SQL xem p50 / p90 và tiền mỗi ngày | Xem mỗi tối trong tuần thi |
 | Tiền API | Hạn mức chi trên Console + `DAILY_SPEND_CAP_USD` | Console gửi email khi gần chạm |
 
-Không thêm Sentry hay công cụ giám sát riêng trong MVP: log Railway + bảng `checks` là đủ cho 2 người và ít thứ phải cấu hình.
+Không thêm Sentry hay công cụ giám sát riêng trong MVP: log Render + bảng `checks` là đủ cho 2 người và ít thứ phải cấu hình.
 
 ## 7. Sao lưu dữ liệu
 
-- Trước mỗi lần deploy production trong tuần thi và trước khi quay video: `pg_dump` production ra file, lưu ngoài repo (không đưa lên git vì có email người dùng).
+- Postgres free **không có sao lưu tự động**. Trước mỗi lần merge vào `main` trong tuần thi và trước khi quay video: `pg_dump "<External Database URL>"` ra file (lấy URL ở trang `tutin-db` → Connect → External), lưu ngoài repo (không đưa lên git vì có email người dùng).
 - Dữ liệu có thể mất mà không sao: cache kết quả, bằng chứng 24h. Dữ liệu cần giữ: `watches` (email + cam kết báo giá), các kết quả đã chia sẻ link.
 
 ## 8. Khi giám khảo đang chấm (04/12 – 11/12)
 
 | Sự cố | Làm ngay |
 |---|---|
-| Trang không mở | Railway → Redeploy bản trước; kiểm `/api/health` |
+| Trang không mở | Mở `/api/health` (lần đầu có thể chờ khoảng 1 phút nếu app đang ngủ); vẫn lỗi thì Render → Rollback bản trước; xem tab Logs |
 | Agent chậm hoặc lỗi hàng loạt | Bật fast mode / hạ `effort` qua biến môi trường; kiểm trạng thái API Claude; các ví dụ "Thử nhanh" vẫn trả từ cache |
 | Hết tiền / chạm hạn mức | Nâng hạn mức trên Console và `DAILY_SPEND_CAP_USD`; trong lúc chờ, app tự trả kết quả đã lưu (`qua_tai`) |
 | TryOn lỗi | Đặt `TRYON_ENABLED=false`, redeploy; phần lõi không bị ảnh hưởng |

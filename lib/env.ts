@@ -28,10 +28,12 @@ export const envSchema = z.object({
 export type Env = z.infer<typeof envSchema>;
 
 export function parseEnv(source: Record<string, string | undefined>): Env {
-  // Chuỗi rỗng coi như không đặt (Railway / .env hay để trống).
+  // Chuỗi rỗng coi như không đặt (Dashboard / .env hay để trống).
   const cleaned = Object.fromEntries(
     Object.entries(source).filter(([, v]) => v !== undefined && v !== ""),
   );
+  // Trên Render không cần đặt APP_URL: lấy địa chỉ *.onrender.com do Render cấp.
+  cleaned.APP_URL ??= cleaned.RENDER_EXTERNAL_URL;
   const result = envSchema.safeParse(cleaned);
   if (!result.success) {
     const issues = result.error.issues

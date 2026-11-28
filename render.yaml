@@ -1,0 +1,45 @@
+# Render Blueprint cho TuTin (D28, docs/08-van-hanh.md mục 4).
+# Tạo một lần: Render Dashboard → New → Blueprint → chọn repo TuTin, nhánh main.
+# Không ghi bí mật vào file này: biến có `sync: false` được hỏi trên Dashboard lúc tạo.
+
+services:
+  - type: web
+    name: tutin
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    # Chỉ deploy khi CI trên GitHub xanh.
+    autoDeployTrigger: checksPass
+    buildCommand: corepack enable pnpm && pnpm install --frozen-lockfile && pnpm build
+    # Gọi thẳng next, không cần pnpm lúc chạy. Next tự đọc PORT do Render cấp.
+    startCommand: ./node_modules/.bin/next start
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: tutin-db
+          property: connectionString
+      - key: CRON_SECRET
+        generateValue: true
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: JUDGE_CODES
+        sync: false
+      - key: CLAUDE_EFFORT
+        value: low
+      - key: CLAUDE_FAST_MODE
+        value: "false"
+      - key: DAILY_SPEND_CAP_USD
+        value: "5"
+      - key: TRYON_ENABLED
+        value: "false"
+
+databases:
+  # Gói free: 1 GB, không sao lưu tự động, hết hạn 30 ngày sau khi tạo (còn 14 ngày gia hạn).
+  - name: tutin-db
+    plan: free
+    region: singapore
+    databaseName: tutin
+    user: tutin
+    postgresMajorVersion: "18"
