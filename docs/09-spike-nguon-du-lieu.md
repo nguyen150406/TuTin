@@ -81,12 +81,12 @@ Ghi chú:
 2. **Bỏ Guardian và Long Châu khỏi danh sách đọc trang** (bị chặn). Vẫn giữ trong danh sách tìm kiếm, nếu tìm ra thì chỉ hiện link, không lấy giá. Hasaki và Pharmacity đọc được, thay chỗ cho mỹ phẩm / dược phẩm.
 3. **Shopee không đọc trang.** Chỉ lấy mã + tên từ URL; số liệu trên Shopee để trống cho tới khi có affiliate. Đúng D15: demo không phụ thuộc affiliate.
 
-## 4. Việc còn lại trước khi đóng SAA-11
+## 4. Việc chuyển sang task khác (SAA-11 đóng ngày 29/11)
 
 | Việc | Cần gì | Ai |
 |---|---|---|
 | Đo Groq free: số token một lượt kiểm, thời gian, có đụng giới hạn token mỗi phút không | Làm cùng SAA-22 khi có vòng agent (không chặn việc đóng SAA-11) | A |
-| Thử link rút gọn: `s.shopee.vn`, `vt.tiktok.com`, `s.lazada.vn`, `ti.ki` | 3–5 link chia sẻ thật từ app điện thoại | Bất kỳ ai |
+| Thử link rút gọn: `s.shopee.vn`, `vt.tiktok.com`, `s.lazada.vn`, `ti.ki` → chuyển thành tiêu chí của **SAA-15** (đọc link). Code đi theo chuyển hướng và đọc URL cuối nên không chặn việc làm tiếp | 3–5 link chia sẻ thật từ app điện thoại | Bất kỳ ai |
 | Affiliate Shopee / Accesstrade | Nộp đơn SAA-10 (đang To Do) | PM |
 
 ## 5. Link rút gọn (chờ link thật)
