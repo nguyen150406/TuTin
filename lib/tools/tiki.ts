@@ -37,7 +37,13 @@ async function getJson(url: string, opts: Opts): Promise<Record<string, unknown>
   return cache.wrap(url, async () => {
     const res = await safeFetch(url, { ...opts, accept: "application/json", timeoutMs: 6000 });
     if (res.status !== 200) throw new FetchError(`Tiki trả ${res.status}`, "http", res.status);
-    return JSON.parse(res.body) as Record<string, unknown>;
+    // Tiki đôi khi trả trang HTML kiểm tra bot (vẫn 200) cho client không phải trình duyệt, nhất là API tìm kiếm.
+    if (!res.contentType.includes("json")) throw new FetchError("Tiki tạm chặn truy cập tự động", "http", res.status);
+    try {
+      return JSON.parse(res.body) as Record<string, unknown>;
+    } catch {
+      throw new FetchError("Tiki trả dữ liệu hỏng", "http", res.status);
+    }
   }) as Promise<Record<string, unknown>>;
 }
 
