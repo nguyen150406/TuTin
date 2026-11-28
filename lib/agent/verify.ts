@@ -26,7 +26,7 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boolean; platform?: Platform } = {}): { result: CheckResult; notes: VerifyNote[] } {
+export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boolean; platform?: Platform; productUrl?: string } = {}): { result: CheckResult; notes: VerifyNote[] } {
   const notes: VerifyNote[] = [];
   const note = (rule: string, detail: string) => notes.push({ rule, detail });
 
@@ -42,7 +42,8 @@ export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boo
   const keepIds = (ids: string[]) => ids.filter((id) => validIds.has(id));
 
   // Giá sản phẩm gốc: phải chứng minh được bằng URL sản phẩm.
-  const product = { ...input.product, platform: opts.platform ?? input.product.platform ?? "khac" };
+  // Sàn và URL sản phẩm gốc do server biết từ link: không để model đổi.
+  const product = { ...input.product, platform: opts.platform ?? input.product.platform ?? "khac", url: opts.productUrl ?? input.product.url };
   if (product.price && !(product.url && ledger.priceProven(product.url, product.price.vnd))) {
     note("gia", `Bỏ giá sản phẩm ${product.price.vnd} vì không có trong dữ liệu đã đọc`);
     delete product.price;

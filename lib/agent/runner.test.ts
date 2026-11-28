@@ -177,6 +177,20 @@ describe("runCheck (SAA-22)", () => {
     expect(toolMsg?.role === "tool" && toolMsg.is_error).toBe(true);
   });
 
+  it("match_product không tin tên model tự ghi cho URL server chưa đọc", async () => {
+    const OTHER = "https://www.thegioididong.com/tai-nghe/redmi-buds-6-pro";
+    const llm = fakeLlm([
+      [call("search_web", { query: "Redmi Buds 6 Pro" })],
+      [call("match_product", { candidate_url: OTHER, candidate_name: "Tai nghe Bluetooth Xiaomi Redmi Buds 6 Play" })],
+      [SUBMIT],
+    ]);
+    await run(llm, TIKI, {
+      tools: { ...tools, searchWeb: async () => [{ title: "Tai nghe Redmi Buds 6 Pro", url: OTHER, snippet: "", domain: "thegioididong.com", tier: 2, seller: "Thế Giới Di Động" }] },
+    });
+    const reply = llm.requests[2].messages.at(-1);
+    expect(reply?.role === "tool" && reply.content).toContain("khac_mon"); // so bằng tiêu đề server thấy, không bằng tên model ghi
+  });
+
   it("hết lượt search_web (tính cả bước 0) → trả lỗi cho model", async () => {
     const s = call("search_web", { query: "Redmi Buds 6 Play" });
     const llm = fakeLlm([[s], [s], [SUBMIT]]);

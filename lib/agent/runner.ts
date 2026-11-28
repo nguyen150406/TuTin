@@ -353,9 +353,9 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   const partial = !submitted || hitHard;
   let verified: ReturnType<typeof verify>;
   try {
-    verified = verify(submitted ?? fallbackInput(link, productName, ledger, offers), ledger, { partial, platform: link.platform });
+    verified = verify(submitted ?? fallbackInput(link, productName, ledger, offers), ledger, { partial, platform: link.platform, productUrl: link.canonical_url });
   } catch {
-    verified = verify(fallbackInput(link, productName, ledger, offers), ledger, { partial: true, platform: link.platform });
+    verified = verify(fallbackInput(link, productName, ledger, offers), ledger, { partial: true, platform: link.platform, productUrl: link.canonical_url });
   }
   verifyDone("done", verified.notes.length ? `Đã bỏ ${verified.notes.length} chi tiết thiếu bằng chứng` : "Đủ bằng chứng");
   emit({ event: "result", data: verified.result });

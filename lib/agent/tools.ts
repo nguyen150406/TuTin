@@ -75,7 +75,8 @@ export const tikiProductTool = tool({
       rating: p.rating,
       review_count: p.review_count,
       seller: p.seller?.name,
-      tier: p.seller?.official ? 1 : p.rating && p.rating >= 4.8 && p.review_count >= 1000 ? 3 : 4,
+      // Tier 3 cần điểm + số đánh giá của SHOP (docs/02 mục 7.2); API Tiki chỉ cho số của sản phẩm → chưa xếp tier 3.
+      tier: p.seller?.official ? 1 : 4,
       source: "tiki",
     });
     return {
@@ -181,9 +182,12 @@ export const matchProductTool = tool({
   schema: z.object({ candidate_url: z.url(), candidate_name: z.string().min(2), original_name: z.string().min(2).optional() }),
   label: () => "So khớp đúng món",
   run: async ({ candidate_url, candidate_name, original_name }, deps) => {
-    const original = original_name ?? deps.productName ?? "";
-    const m = matchProduct(original, candidate_name);
-    if (deps.ledger.has(candidate_url)) deps.ledger.addMatch(candidate_url, m.verdict);
+    // Tên lấy từ dữ liệu server đã đọc nếu có; tên model tự ghi chỉ dùng để trả lời, không ghi vào sổ
+    // (tránh model chép tên gốc vào candidate_name để "qua" bước so khớp).
+    const original = deps.productName ?? original_name ?? "";
+    const serverName = deps.ledger.offer(candidate_url)?.name ?? deps.ledger.urls.get(Ledger.key(candidate_url))?.title;
+    const m = matchProduct(original, serverName ?? candidate_name);
+    if (serverName) deps.ledger.addMatch(candidate_url, m.verdict);
     const label = { chac_chan: "Cùng món", kha_chac: "Có thể cùng món", khac_mon: "Khác món" }[m.verdict];
     return { detail: label, content: { verdict: m.verdict, reason: m.reason } };
   },
