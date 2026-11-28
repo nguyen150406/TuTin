@@ -75,7 +75,7 @@ Toàn bộ cấu hình nằm trong `render.yaml` (Blueprint): một web service 
 | Migration DB | Tự chạy khi server khởi động (`instrumentation.ts`), log `db_migrated` / `db_migrate_failed`. Đổi schema: sửa `lib/db/schema.ts` → `pnpm db:generate` → commit thư mục `drizzle/` |
 | `APP_URL` | Không cần đặt: lấy từ `RENDER_EXTERNAL_URL`. Đặt khi có tên miền riêng |
 | Migration | Gói free **không có** Pre-deploy command → khi SAA-13 thêm `db:migrate`, đổi `startCommand` thành chạy migration rồi mới `next start`. Migration chỉ được **thêm** (cột / bảng), không xóa hay đổi tên trong tuần thi để luôn quay lại bản cũ được |
-| Cron | Gói free **không có** cron job → workflow GitHub Actions theo lịch gọi `POST $APP_URL/api/cron/watches` (6 giờ / lần) với header `Authorization: Bearer $CRON_SECRET`. Thêm cùng SAA-34. Lịch của GitHub có thể trễ 5–15 phút, chấp nhận được cho canh giá |
+| Cron | Gói free **không có** cron job → workflow GitHub Actions theo lịch gọi `POST $APP_URL/api/cron/watches` (6 giờ / lần) với header `Authorization: Bearer $CRON_SECRET`. Đã có: `.github/workflows/canh-gia.yml` – cần secret `CRON_SECRET` và variable `APP_URL` trong GitHub (Settings → Secrets and variables → Actions); thiếu thì job bỏ qua. Lịch của GitHub có thể trễ 5–15 phút, chấp nhận được cho canh giá |
 | Tên miền + email | Gắn tên miền riêng vào service (free vẫn được); thêm DNS của Resend (SPF, DKIM), chờ xác minh trước 01/12 (Q6). Gói free chặn cổng SMTP, nên gửi email qua **API** Resend, không qua SMTP |
 | Quay lại bản cũ | Dashboard → service → Events / Deploys → bản trước → Rollback. Gói free chỉ quay về được **2 bản gần nhất**. Sau đó sửa trên `main` như bình thường |
 | CLI (không bắt buộc) | `render login` (mở trình duyệt), `render blueprints validate` để kiểm `render.yaml` |
@@ -100,7 +100,7 @@ Bí mật chỉ nằm ở Render (service `tutin` → Environment) và GitHub Se
 | `SEARCH_PROVIDER`, `SEARCH_API_KEY` | Công cụ `search_web` (mặc định Tavily) | ✓ | ✓ (cho eval) |
 | `APP_URL` | Link chia sẻ, email | tự lấy từ `RENDER_EXTERNAL_URL`; đặt khi có tên miền riêng | ✓ (biến, cho workflow cron) |
 | `CRON_SECRET` | Bảo vệ API cron | ✓ (Blueprint tự sinh) | ✓ (chép từ Render, cho workflow cron) |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Email canh giá | ✓ | |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Email canh giá (thiếu một trong hai → nút canh giá không hiện). `EMAIL_FROM` dạng `TuTin <canh-gia@ten-mien-da-xac-minh>`; chưa có tên miền thì dùng `onboarding@resend.dev` (chỉ gửi được tới email chủ tài khoản Resend). Đổi thì deploy lại (trang chủ đọc lúc build) | ✓ | |
 | `JUDGE_CODES` | Mã `?code=` cho giám khảo | ✓ | |
 | `DAILY_SPEND_CAP_USD` | Hạn mức chi mỗi ngày | `5`, nâng theo ngân sách | |
 | `CHECKS_PER_IP_PER_DAY`, `CHECKS_PER_CODE_PER_DAY` | Lượt chạy agent mỗi ngày theo IP / mã giám khảo (02 mục 11) | `15` / `100` | |

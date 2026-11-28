@@ -5,6 +5,7 @@ import type { CheckResult, Source, Verdict } from "@/lib/schema/check";
 import { PLATFORM_LABEL, vnd } from "@/lib/ui/check-state";
 import { isTryOnCategory } from "@/lib/schema/tryon";
 import { TryOnEntry } from "./tryon/entry";
+import { canWatch, WatchForm } from "./watch-form";
 import { IconAlert, IconCheckCircle, IconChevron, IconExternal, IconHelp, IconShare, IconStop } from "./icons";
 
 // Thẻ kết quả (SAA-41, docs/03 mục 3.4): kết luận + 3 lý do trước, chi tiết mở rộng sau.
@@ -68,6 +69,7 @@ export function ResultCard({
   shareUrl,
   tryOn = false,
   checkId,
+  watch = false,
 }: {
   result: CheckResult;
   onRecheck: () => void;
@@ -78,11 +80,14 @@ export function ResultCard({
   /** TRYON_ENABLED (docs/02 mục 14.2). */
   tryOn?: boolean;
   checkId?: string;
+  /** Canh giá bật trên server (DB + email, SAA-34). */
+  watch?: boolean;
 }) {
   const ui = VERDICT_UI[result.verdict];
   const order = new Map(result.sources.map((s, i) => [s.id, i + 1]));
   const p = result.product;
   const best = result.cheaper[0];
+  const watchable = watch && Boolean(checkId) && canWatch(result);
   /** Giờ đọc giá của một nguồn (SAA-31: mỗi chỗ rẻ hơn có thời điểm). */
   const at = (sourceId: string) => {
     const s = result.sources.find((x) => x.id === sourceId);
@@ -115,6 +120,8 @@ export function ResultCard({
       <button type="button" onClick={onRetryByName} className={`${primaryBtn} bg-teal-700 text-white hover:bg-teal-800`}>
         Thử lại bằng tên sản phẩm
       </button>
+    ) : watchable && result.verdict === "can_nhac" ? (
+      <WatchForm result={result} checkId={checkId!} primary />
     ) : (
       <button type="button" onClick={share} className={`${primaryBtn} ${result.verdict === "dung_mua" ? "bg-red-700 hover:bg-red-800" : "bg-teal-700 hover:bg-teal-800"} text-white`}>
         <IconShare className="size-5" />
@@ -193,13 +200,15 @@ export function ResultCard({
       )}
 
       {primary}
-      {/* Nút chính không phải chia sẻ (Nên mua / Chưa đủ dữ liệu) → vẫn cho gửi người thân */}
-      {(result.verdict === "nen_mua" || result.verdict === "chua_du_du_lieu") && (
+      {/* Nút chính không phải chia sẻ (Nên mua / Chưa đủ dữ liệu / Cân nhắc có canh giá) → vẫn cho gửi người thân */}
+      {(result.verdict === "nen_mua" || result.verdict === "chua_du_du_lieu" || (watchable && result.verdict === "can_nhac")) && (
         <button type="button" onClick={share} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-teal-700 px-6 text-lg font-semibold text-teal-800 hover:bg-teal-50">
           <IconShare className="size-5" />
           {shared ? "Đã sao chép, dán vào Zalo nhé" : "Gửi người thân xem"}
         </button>
       )}
+
+      {watchable && result.verdict === "nen_mua" && <WatchForm result={result} checkId={checkId!} primary={false} />}
 
       {/* Phần mở rộng */}
       <div className="mt-2">

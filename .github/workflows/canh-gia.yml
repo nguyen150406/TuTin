@@ -1,0 +1,35 @@
+# Canh giá (SAA-34, docs/02 mục 10): gọi POST /api/cron/watches mỗi 6 giờ.
+# Cần trong Settings → Secrets and variables → Actions: secret CRON_SECRET (giống biến trên Render) và variable APP_URL
+# (vd https://tutin.onrender.com). Chưa đặt thì job bỏ qua, không báo lỗi.
+name: canh-gia
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Đọc lại ngay cả món vừa kiểm (quay video demo)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Gọi lượt canh giá
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          FORCE: ${{ inputs.force && '1' || '0' }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Chưa đặt APP_URL / CRON_SECRET – bỏ qua"; exit 0
+          fi
+          # Render free ngủ sau 15 phút: gọi /api/health trước để đánh thức (tối đa ~1 phút).
+          curl -fsS --retry 6 --retry-delay 10 --retry-all-errors -o /dev/null "$APP_URL/api/health"
+          curl -fsS --max-time 300 -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/watches?force=$FORCE"

@@ -4,7 +4,6 @@ import type { AnyResult } from "@/lib/schema/check";
 import type { CheckEvent } from "@/lib/schema/events";
 
 // Bảng Postgres (SAA-13, docs/02 mục 9). Đổi file này → `pnpm db:generate` để sinh migration trong drizzle/.
-// Bảng watches thêm khi làm SAA-34.
 
 export const checks = pgTable(
   "checks",
@@ -63,6 +62,31 @@ export const rate_limits = pgTable(
     count: integer("count").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.key, t.day] })],
+);
+
+/** Một nơi bán được canh giá: URL đọc lại được (Tiki API / trang nhà bán lẻ), không phải Shopee / TikTok. */
+export type WatchTarget = { url: string; seller: string; price_vnd?: number };
+
+/** Canh giá (SAA-34, docs/02 mục 10). Email xóa khi watch kết thúc (báo xong / hủy / hết hạn). */
+export const watches = pgTable(
+  "watches",
+  {
+    id: uuid("id").primaryKey(),
+    check_id: uuid("check_id").notNull(),
+    product_name: text("product_name").notNull(),
+    /** null sau khi watch kết thúc – email chỉ dùng cho canh giá. */
+    email: text("email"),
+    target_vnd: integer("target_vnd").notNull(),
+    targets: jsonb("targets").$type<WatchTarget[]>().notNull(),
+    /** active | hit | cancelled | expired */
+    status: text("status").notNull().default("active"),
+    cancel_token: text("cancel_token").notNull().unique(),
+    last_checked_at: timestamp("last_checked_at", { withTimezone: true }),
+    notified_at: timestamp("notified_at", { withTimezone: true }),
+    expires_at: timestamp("expires_at", { withTimezone: true }).notNull(),
+    created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("watches_status_idx").on(t.status, t.last_checked_at), index("watches_email_idx").on(t.email, t.status)],
 );
 
 export type CheckRow = typeof checks.$inferSelect;

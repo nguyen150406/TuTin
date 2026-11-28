@@ -284,11 +284,11 @@ Câu chữ hiển thị luôn là **"dấu hiệu"**, không kết tội shop. K
 | Bảng | Cột chính |
 |---|---|
 | `checks` (có từ SAA-13) | `id`, `cache_key`, `mode`, `input`, `answer` (tên người dùng gõ khi được hỏi), `status`, `verdict`, `result`, `events` (mọi sự kiện SSE – dựng lại màn khi quay lại), `trace` (nhật ký vòng model), `duration_ms`, `rounds`, `tokens_in`, `tokens_out`, `created_at`, `updated_at`, `cache_until` (24h), `evidence` (bằng chứng cho TryOn, mục 14.3 – có từ SAA-67; chỉ đọc trong 24 giờ kể từ `created_at`, quá hạn thì xóa về null, tối đa mỗi giờ một lần khi có lượt kiểm mới) |
-| `watches` | `id`, `check_id`, `email`, `target_vnd`, `targets` (URL tier 1–3 tìm được lúc kiểm tra), `status` (active / hit / cancelled / expired), `last_checked_at`, `notified_at`, `cancel_token`, `expires_at` |
+| `watches` (có từ SAA-34) | `id`, `check_id`, `product_name`, `email` (xóa về null khi watch kết thúc), `target_vnd`, `targets` (`{url, seller, price_vnd}` – nơi mức 1–3 đọc lại được), `status` (active / hit / cancelled / expired), `cancel_token`, `last_checked_at`, `notified_at`, `expires_at`, `created_at` |
 | `usage_daily` (có từ SAA-46) | `day` (giờ VN), `checks` (lượt chạy agent), `cached_checks`, `tokens_in`, `tokens_out`, `searches`, `cost_usd` (ước tính, `lib/limits/cost.ts`) |
 | `rate_limits` (có từ SAA-46) | `key` (`ip:<băm>` – không lưu IP thật – hoặc `code:<mã giám khảo>`), `day`, `count` |
 
-- Bảng `check_steps` của bản đầu được thay bằng cột `events` + `trace` trong `checks` (một lượt ≈ 20 sự kiện, đọc một lần là đủ dựng màn). `watches` thêm khi làm SAA-34.
+- Bảng `check_steps` của bản đầu được thay bằng cột `events` + `trace` trong `checks` (một lượt ≈ 20 sự kiện, đọc một lần là đủ dựng màn).
 - Schema: `lib/db/schema.ts` (Drizzle). Đổi schema → `pnpm db:generate` sinh SQL vào `drizzle/` (commit kèm); server tự áp migration khi khởi động (`instrumentation.ts`, vì Render free không có preDeploy).
 - Lưu lúc lượt dừng (`ask` / `done` / `error`); lượt đang chạy chỉ ở bộ nhớ. Không có `DATABASE_URL` → app vẫn chạy (không cache, mất lịch sử khi khởi động lại).
 - Cache: chỉ kết quả agent chạy đủ (không `partial`, khác `chua_du_du_lieu`) mới được dùng lại; khóa = `sàn:mã` (+ tên người dùng gõ). Runner tra sau khi đọc link (nên link rút gọn cũng trúng cache), trúng thì phát một `step` "Dùng kết quả TuTin đã kiểm tra gần đây" + `result`, không gọi model.
@@ -297,11 +297,13 @@ Câu chữ hiển thị luôn là **"dấu hiệu"**, không kết tội shop. K
 
 ## 10. Canh giá (SAA-34)
 
-1. Người dùng nhập giá mong muốn + email → tạo `watches`, lưu sẵn các URL tier 1–3 đã tìm được. Email đầu tiên xác nhận đã bật, kèm link hủy (chống việc nhập email người khác).
-2. Workflow GitHub Actions theo lịch gọi `POST /api/cron/watches` (header mã bí mật) mỗi 6 giờ. Khóa `pg_try_advisory_lock` để không chạy chồng.
-3. Mỗi watch: đọc lại giá ở các URL đã lưu bằng Tiki / affiliate / fetch trang (**không chạy cả vòng agent**). Có giá ≤ mục tiêu → chạy `match_product` → `chac_chan` mới gửi email (giá, nơi bán, link, thời điểm) → `status = hit`.
-4. Giới hạn: 3 watch đang bật mỗi email, 200 watch toàn hệ thống, hết hạn sau 30 ngày.
-5. Demo: nút "chạy canh giá ngay" trong trang quản trị (mã quản trị) để quay video.
+1. Người dùng nhập giá mong muốn + email → tạo `watches`, lưu sẵn các nơi bán mức 1–3 đã tìm được (`lib/watch/targets.ts`: chỗ rẻ hơn + trang gốc nếu người bán mức 1–3; bỏ Shopee / TikTok vì không đọc lại được, D30; tối đa 5). Giá mong muốn phải thấp hơn giá tốt nhất đang có. Email đầu tiên xác nhận đã bật, kèm link hủy (chống việc nhập email người khác). Gửi email lỗi thì không lưu.
+2. Workflow GitHub Actions `.github/workflows/canh-gia.yml` gọi `POST /api/cron/watches` (header `Authorization: Bearer $CRON_SECRET`) mỗi 6 giờ, đánh thức Render bằng `/api/health` trước. Không chạy chồng: mỗi lượt nhận việc bằng `UPDATE … WHERE id IN (SELECT … FOR UPDATE SKIP LOCKED)` và bỏ qua watch vừa đọc trong 1 giờ.
+3. Mỗi watch: đọc lại giá ở các URL đã lưu (Tiki API / đọc trang, **không chạy cả vòng agent**). Có giá ≤ mục tiêu → `matchProduct` → `chac_chan` mới gửi email (giá, nơi bán, link, thời điểm) → `status = hit`, xóa email. Gửi email lỗi → giữ `active`, lượt sau thử lại.
+4. Giới hạn: 3 watch đang bật mỗi email, 200 watch toàn hệ thống, 5 lần bật mỗi IP mỗi ngày, hết hạn sau 30 ngày (hết hạn thì xóa email).
+5. Hủy: link trong email mở `/huy-canh-gia?t=…`, người dùng **bấm nút** mới hủy (`POST /api/watch/cancel`) – trình quét thư hay tự mở link.
+6. Demo: chạy workflow `canh-gia` bằng tay với `force` (đọc lại ngay cả món vừa kiểm) để quay video.
+7. Bật khi có đủ `DATABASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL`; thiếu thì nút canh giá không hiện và API trả 503 `chua_bat`.
 
 ## 11. Ngân sách hiệu năng, chi phí, giới hạn lượt (SAA-46)
 

@@ -13,8 +13,13 @@ export type SharedResult = { id: string; result: CheckResult; checkedAt: number 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const loadShared = cache(async (id: string): Promise<SharedResult | undefined> => {
-  if (!UUID.test(id)) return undefined;
   await connection(); // đọc theo request: kho bộ nhớ dùng Date.now() để xét hạn – không được chạy lúc prerender
+  return loadFinished(id);
+});
+
+/** Kết quả thẩm định đã xong của một lượt (bộ nhớ trước, rồi DB). Dùng chung cho trang chia sẻ và canh giá. */
+export async function loadFinished(id: string): Promise<SharedResult | undefined> {
+  if (!UUID.test(id)) return undefined;
   const record =
     checkStore.get(id) ??
     (await defaultRepo()
@@ -27,4 +32,4 @@ export const loadShared = cache(async (id: string): Promise<SharedResult | undef
   // Thời điểm kiểm = lúc đọc nguồn mới nhất (kết quả lấy từ cache giữ giờ đọc gốc).
   const fetched = result.sources.map((s) => Date.parse(s.fetched_at)).filter((t) => Number.isFinite(t));
   return { id, result, checkedAt: fetched.length ? Math.max(...fetched) : record.updated_at };
-});
+}

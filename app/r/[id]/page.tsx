@@ -5,6 +5,7 @@ import { SharedView } from "@/components/shared-view";
 import { env } from "@/lib/env";
 import { loadShared } from "@/lib/check/shared";
 import { VERDICT_LABEL } from "@/lib/ui/check-state";
+import { watchEnabled } from "@/lib/watch";
 
 // Trang chia sẻ kết quả (SAA-36, docs/03 mục 3.6). Link không hết hạn: kết quả lưu trong Postgres, không xóa.
 // Ảnh xem trước: ./opengraph-image.tsx. Zalo / Facebook đọc thẻ og trong <head> (next.config: htmlLimitedBots).
@@ -31,7 +32,7 @@ async function Shared({ params }: { params: PageProps<"/r/[id]">["params"] }) {
   if (!shared) {
     return <MessagePage title="Không tìm thấy kết quả này">Link có thể bị sai, hoặc lượt kiểm chưa xong. Bạn dán link sản phẩm để TuTin kiểm tra lại nhé.</MessagePage>;
   }
-  return <SharedView id={shared.id} result={shared.result} checkedAt={shared.checkedAt} tryOn={env().TRYON_ENABLED} />;
+  return <SharedView id={shared.id} result={shared.result} checkedAt={shared.checkedAt} tryOn={env().TRYON_ENABLED} watch={watchEnabled()} />;
 }
 
 export default function Page({ params }: PageProps<"/r/[id]">) {
