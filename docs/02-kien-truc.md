@@ -298,11 +298,11 @@ Câu chữ hiển thị luôn là **"dấu hiệu"**, không kết tội shop. K
 ## 10. Canh giá (SAA-34)
 
 1. Người dùng nhập giá mong muốn + email → tạo `watches`, lưu sẵn các nơi bán mức 1–3 đã tìm được (`lib/watch/targets.ts`: chỗ rẻ hơn + trang gốc nếu người bán mức 1–3; bỏ Shopee / TikTok vì không đọc lại được, D30; tối đa 5). Giá mong muốn phải thấp hơn giá tốt nhất đang có. Email đầu tiên xác nhận đã bật, kèm link hủy (chống việc nhập email người khác). Gửi email lỗi thì không lưu.
-2. Workflow GitHub Actions `.github/workflows/canh-gia.yml` gọi `POST /api/cron/watches` (header `Authorization: Bearer $CRON_SECRET`) mỗi 6 giờ, đánh thức Render bằng `/api/health` trước. Không chạy chồng: mỗi lượt nhận việc bằng `UPDATE … WHERE id IN (SELECT … FOR UPDATE SKIP LOCKED)` và bỏ qua watch vừa đọc trong 1 giờ.
+2. Workflow GitHub Actions `.github/workflows/dinh-ky.yml` gọi `POST /api/cron/watches` (header `Authorization: Bearer $CRON_SECRET`) mỗi 6 giờ, đánh thức Render bằng `/api/health` trước. Không chạy chồng: mỗi lượt nhận việc bằng `UPDATE … WHERE id IN (SELECT … FOR UPDATE SKIP LOCKED)` và bỏ qua watch vừa đọc trong 1 giờ.
 3. Mỗi watch: đọc lại giá ở các URL đã lưu (Tiki API / đọc trang, **không chạy cả vòng agent**). Có giá ≤ mục tiêu → `matchProduct` → `chac_chan` mới gửi email (giá, nơi bán, link, thời điểm) → `status = hit`, xóa email. Gửi email lỗi → giữ `active`, lượt sau thử lại.
 4. Giới hạn: 3 watch đang bật mỗi email, 200 watch toàn hệ thống, 5 lần bật mỗi IP mỗi ngày, hết hạn sau 30 ngày (hết hạn thì xóa email).
 5. Hủy: link trong email mở `/huy-canh-gia?t=…`, người dùng **bấm nút** mới hủy (`POST /api/watch/cancel`) – trình quét thư hay tự mở link.
-6. Demo: chạy workflow `canh-gia` bằng tay với `force` (đọc lại ngay cả món vừa kiểm) để quay video.
+6. Demo: chạy workflow `dinh-ky` bằng tay với `force` (đọc lại ngay cả món vừa kiểm) để quay video.
 7. Bật khi có đủ `DATABASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL`; thiếu thì nút canh giá không hiện và API trả 503 `chua_bat`.
 
 ## 11. Ngân sách hiệu năng, chi phí, giới hạn lượt (SAA-46)

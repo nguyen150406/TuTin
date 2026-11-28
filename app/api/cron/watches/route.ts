@@ -1,6 +1,6 @@
 import { cronAuthorized, runWatches, watchRuntime } from "@/lib/watch";
 
-// POST /api/cron/watches – workflow GitHub Actions gọi mỗi 6 giờ (.github/workflows/canh-gia.yml), header
+// POST /api/cron/watches – workflow GitHub Actions gọi mỗi 6 giờ (.github/workflows/dinh-ky.yml), header
 // `Authorization: Bearer <CRON_SECRET>`. `?force=1` đọc lại ngay cả watch vừa kiểm (quay video demo).
 export async function POST(req: Request) {
   if (!cronAuthorized(req.headers)) return Response.json({ code: "khong_co_quyen" }, { status: 401 });

@@ -2,19 +2,10 @@
 
 import { useState } from "react";
 import { detectPlatform, PLATFORM_LABEL } from "@/lib/ui/check-state";
+import { EXAMPLES, WARM_EXAMPLES } from "@/lib/ui/examples";
 import { IconCheck } from "./icons";
 
-// Trang chủ (SAA-39, docs/03 mục 3.1): một ô nhập, một nút, 3 ví dụ "Thử nhanh".
-
-/**
- * Ví dụ bấm một lần là thấy kết quả. Nhãn chỉ mô tả chung, không ghi thương hiệu (docs/03 mục 3.1).
- * TODO(SAA-14): thay bằng 3 món trong bộ đánh giá (1 có dấu hiệu lừa đảo, 1 có chỗ rẻ hơn, 1 nên mua) và làm nóng cache.
- */
-export const EXAMPLES = [
-  { label: "Tai nghe không dây khoảng 300 nghìn", url: "https://tiki.vn/tai-nghe-bluetooth-true-wireless-redmi-buds-6-play-hang-chinh-hang-p279323604.html" },
-  { label: "Nồi chiên không dầu 4,2 lít", url: "https://www.lazada.vn/products/noi-chien-khong-dau-tefal-42-lit-ey401d15-i983004230.html" },
-  { label: "Tai nghe không dây trên Shopee", url: "https://shopee.vn/Tai-nghe-True-Wireless-Earbuds-SoundPEATS-Freedots-Bluetooth-5.0-H%C3%A0ng-ch%C3%ADnh-h%C3%A3ng-i.313873802.9156825570" },
-];
+// Trang chủ (SAA-39, docs/03 mục 3.1): một ô nhập, một nút, 3 ví dụ "Thử nhanh" (lib/ui/examples.ts).
 
 export function Home({ onSubmit, initial = "" }: { onSubmit: (input: string) => void; initial?: string }) {
   const [text, setText] = useState(initial);
@@ -78,13 +69,13 @@ export function Home({ onSubmit, initial = "" }: { onSubmit: (input: string) => 
   );
 }
 
-/** 3 ví dụ Thử nhanh – dùng ở trang chủ và màn lỗi hết lượt / quá tải (docs/03 mục 4). */
-export function Examples({ onPick }: { onPick: (url: string) => void }) {
+/** Ví dụ Thử nhanh – trang chủ (đủ 3) và màn lỗi hết lượt / quá tải (`ready`: chỉ ví dụ có sẵn kết quả, docs/03 mục 4). */
+export function Examples({ onPick, ready = false }: { onPick: (url: string) => void; ready?: boolean }) {
   return (
     <div>
       <h2 className="text-base font-semibold text-stone-700">Thử nhanh</h2>
       <ul className="mt-2 flex flex-col gap-2">
-        {EXAMPLES.map((ex) => (
+        {(ready ? WARM_EXAMPLES : EXAMPLES).map((ex) => (
           <li key={ex.url}>
             <button
               type="button"
