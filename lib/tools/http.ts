@@ -85,16 +85,23 @@ export async function safeFetch(raw: string, opts: SafeFetchOptions = {}): Promi
   let current = raw;
   for (let hop = 0; ; hop++) {
     const u = await assertPublicUrl(current, opts.resolve);
+    const init: RequestInit = {
+      redirect: "manual",
+      signal: deadline,
+      headers: { "User-Agent": USER_AGENT, Accept: accept, "Accept-Language": "vi-VN,vi;q=0.9" },
+    };
     let res: Response;
     try {
-      res = await fetchImpl(u, {
-        redirect: "manual",
-        signal: deadline,
-        headers: { "User-Agent": USER_AGENT, Accept: accept, "Accept-Language": "vi-VN,vi;q=0.9" },
+      res = await fetchImpl(u, init).catch(async (e: Error) => {
+        // Lỗi mạng thoáng qua (kết nối giữ lại bị đóng…) gặp khá thường: thử lại một lần.
+        if (e.name === "TimeoutError" || e.name === "AbortError") throw e;
+        await new Promise((r) => setTimeout(r, 300));
+        return fetchImpl(u, init);
       });
     } catch (e) {
-      if ((e as Error).name === "TimeoutError" || (e as Error).name === "AbortError") throw new FetchError("Hết giờ", "het_gio");
-      throw new FetchError(`Lỗi mạng: ${(e as Error).message}`, "mang");
+      const err = e as Error & { cause?: { code?: string; message?: string } };
+      if (err.name === "TimeoutError" || err.name === "AbortError") throw new FetchError("Hết giờ", "het_gio");
+      throw new FetchError(`Lỗi mạng: ${err.cause?.code ?? err.cause?.message ?? err.message}`, "mang");
     }
     const loc = res.headers.get("location");
     if (res.status >= 300 && res.status < 400 && loc) {
