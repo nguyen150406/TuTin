@@ -5,7 +5,7 @@
 
 ## 1. Bộ đánh giá (SAA-14)
 
-30 món thật, lưu ở `/eval/products.json`.
+30 món thật, lưu ở `/eval/products.json` (cách thêm món, trạng thái hiện tại: [eval/README.md](../eval/README.md)).
 
 | Nhóm | Số món | Phải có |
 |---|---|---|
@@ -29,7 +29,9 @@ Mỗi món ghi:
   "id": "e07",
   "input": "https://…",
   "category": "tpcn",
+  "kind": "lua_dao",
   "expected_verdict": "dung_mua",
+  "accept_verdicts": [],
   "expected_scam_codes": ["hua_chua_benh"],
   "split": "dev",
   "known_cheaper": [{"seller": "…", "url": "…", "price_vnd": 0, "same_item": true}],
@@ -39,7 +41,7 @@ Mỗi món ghi:
   "labeled_at": "2026-11-27"
 }
 ```
-Hai người gán nhãn độc lập cho các món khó; không thống nhất thì bỏ món đó.
+Hai người gán nhãn độc lập cho các món khó; không thống nhất thì bỏ món đó. `kind` (`chinh_hang` / `lua_dao` / `khac`) quyết định món tính vào chỉ số báo nhầm hay bắt lừa đảo; `accept_verdicts` liệt kê kết luận khác cũng chấp nhận được (vd hàng chính hãng nhưng giá cao hơn nơi uy tín: `can_nhac`); `needs_review: true` = nhãn nháp chưa duyệt.
 
 ## 2. Chỉ số
 
@@ -56,7 +58,7 @@ Hai người gán nhãn độc lập cho các món khó; không thống nhất t
 
 ## 3. Cách chạy (SAA-47)
 
-- `pnpm eval` (mặc định tập dev) / `pnpm eval --split holdout` → chạy song song tối đa 3, ghi `/eval/reports/<ngày-giờ>.json` + bảng tóm tắt markdown (không commit report, chỉ commit bản tóm tắt dùng cho slide).
+- `pnpm eval` (mặc định tập dev) / `pnpm eval --split holdout` / `--only e01,e02` → chạy **lần lượt** (gói free Groq 8K token/phút; mặc định nghỉ 20 giây giữa các món, `--gap` để đổi), gọi thẳng runner (không cache), ghi `/eval/reports/<ngày-giờ>-<split>.json` + `.md` (không commit report, chỉ commit bản tóm tắt dùng cho slide). Link trong `cheaper` được mở thử; trang trả 403 / 429 tính là "cần kiểm tay".
 - Chạy tập dev khi đổi prompt hoặc công cụ, và ở các mốc 29/11, 01/12. Chạy tập giữ lại ở mốc 02/12 và trước khi khóa slide.
 - So với lần chạy trước: kết luận đúng giảm ≥ 2 món, hoặc có thêm 1 lần báo nhầm / 1 giá không nguồn → không merge thay đổi đó.
 - Mỗi lần chạy cả bộ tốn tiền API: ghi chi phí vào báo cáo; không chạy tự động theo lịch.

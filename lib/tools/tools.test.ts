@@ -99,6 +99,7 @@ describe("Tiki", () => {
     "https://tiki.vn/api/v2/products/279323604": { body: JSON.stringify(product), type: "application/json" },
     "https://tiki.vn/api/v2/reviews?product_id=279323604": { body: JSON.stringify(reviews), type: "application/json" },
     "https://tiki.vn/api/v2/products?limit=5&q=": { body: JSON.stringify({ data: [product] }), type: "application/json" },
+    "https://tiki.vn/api/v2/products/111": { body: "<!DOCTYPE html><html><title>verify</title></html>", type: "text/html" },
   });
 
   it("thông tin sản phẩm + review có ngày + người bán chính thức", async () => {
@@ -118,6 +119,10 @@ describe("Tiki", () => {
     expect(p.reviews).toHaveLength(2);
     expect(p.reviews[0]).toMatchObject({ rating: 5, purchased: true });
     expect(Object.values(p.review_days).reduce((a, b) => a + b, 0)).toBe(2);
+  });
+
+  it("Tiki trả trang kiểm tra bot (HTML, 200) → lỗi rõ ràng thay vì lỗi JSON", async () => {
+    await expect(tikiProduct("111", { fetchImpl, resolve: publicDns })).rejects.toThrow("Tiki tạm chặn truy cập tự động");
   });
 
   it("tìm theo từ khóa; mã sai thì báo lỗi", async () => {

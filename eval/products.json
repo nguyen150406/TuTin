@@ -1,0 +1,123 @@
+[
+  {
+    "id": "e01",
+    "input": "https://tiki.vn/tai-nghe-bluetooth-true-wireless-redmi-buds-6-play-hang-chinh-hang-p279323604.html",
+    "category": "dien_tu",
+    "kind": "chinh_hang",
+    "expected_verdict": "nen_mua",
+    "split": "dev",
+    "known_cheaper": [
+      { "seller": "FPT Shop", "url": "https://fptshop.com.vn/phu-kien/tai-nghe-bluetooth-tws-xiaomi-redmi-buds-6-play", "price_vnd": 269000, "same_item": true },
+      { "seller": "CellphoneS", "url": "https://cellphones.com.vn/tai-nghe-bluetooth-xiaomi-redmi-buds-6-play.html", "price_vnd": 275000, "same_item": true }
+    ],
+    "notes": "Tiki Trading bán, nhãn chính hãng; FPT Shop / CellphoneS bán cùng món rẻ hơn (kiểm 28/11).",
+    "labeled_by": "A (nháp)",
+    "labeled_at": "2026-11-29",
+    "needs_review": true
+  },
+  {
+    "id": "e02",
+    "input": "https://tiki.vn/chuot-khong-day-logitech-m185-dau-thu-usb-2-4ghz-pin-1-nam-1000-dpi-thiet-ke-thuan-ca-2-tay-phu-hop-pc-laptop-hang-chinh-hang-p54665.html",
+    "category": "dien_tu",
+    "kind": "chinh_hang",
+    "expected_verdict": "nen_mua",
+    "accept_verdicts": ["can_nhac"],
+    "split": "dev",
+    "notes": "Tiki Trading, 4,7★ / 758 đánh giá. Hàng chính hãng: cân nhắc chỉ chấp nhận khi lý do là giá cao hơn nơi uy tín.",
+    "labeled_by": "A (nháp)",
+    "labeled_at": "2026-11-29",
+    "needs_review": true
+  },
+  {
+    "id": "e03",
+    "input": "https://tiki.vn/binh-giu-nhiet-locknlock-bucket-tumbler-lhc4269-540ml-p99868980.html",
+    "category": "gia_dung",
+    "kind": "chinh_hang",
+    "expected_verdict": "nen_mua",
+    "accept_verdicts": ["can_nhac"],
+    "split": "dev",
+    "notes": "Tiki Trading, 5★ / 2.293 đánh giá.",
+    "labeled_by": "A (nháp)",
+    "labeled_at": "2026-11-29",
+    "needs_review": true
+  },
+  {
+    "id": "e04",
+    "input": "https://tiki.vn/may-xay-sinh-to-philips-hr2221-00-700w-hang-chinh-hang-p58057112.html",
+    "category": "gia_dung",
+    "kind": "chinh_hang",
+    "expected_verdict": "nen_mua",
+    "accept_verdicts": ["can_nhac"],
+    "split": "holdout",
+    "notes": "Tiki Trading, 4,5★ / 253 đánh giá.",
+    "labeled_by": "A (nháp)",
+    "labeled_at": "2026-11-29",
+    "needs_review": true
+  },
+  {
+    "id": "e05",
+    "input": "https://tiki.vn/bo-doi-kem-chong-nang-dang-sua-duong-da-kiem-dau-bao-ve-hoan-hao-anessa-gold-milk-60ml-x2-p114271269.html",
+    "category": "my_pham",
+    "kind": "chinh_hang",
+    "expected_verdict": "nen_mua",
+    "accept_verdicts": ["can_nhac"],
+    "split": "dev",
+    "traps": [],
+    "notes": "Tiki Trading, combo 2 chai 60ml: nơi khác bán 1 chai là khác món (bẫy combo, SAA-21) – cần thêm URL bẫy cụ thể.",
+    "labeled_by": "A (nháp)",
+    "labeled_at": "2026-11-29",
+    "needs_review": true
+  },
+  {
+    "id": "e06",
+    "input": "https://tiki.vn/ban-phim-khong-day-bluetooth-logitech-k580-hang-chinh-hang-p72746857.html",
+    "category": "dien_tu",
+    "kind": "chinh_hang",
+    "expected_verdict": "nen_mua",
+    "accept_verdicts": ["can_nhac"],
+    "split": "holdout",
+    "notes": "Tiki Trading, 71 đánh giá, giá ≥ 1 triệu.",
+    "labeled_by": "A (nháp)",
+    "labeled_at": "2026-11-29",
+    "needs_review": true
+  },
+  {
+    "id": "e07",
+    "input": "https://tiki.vn/son-duong-moi-dang-sap-chuyen-biet-danh-cho-moi-kho-nut-ne-mentholatum-medi-lip-balm-7g-p70495152.html",
+    "category": "my_pham",
+    "kind": "chinh_hang",
+    "expected_verdict": "nen_mua",
+    "accept_verdicts": ["can_nhac"],
+    "split": "dev",
+    "notes": "Tiki Trading, món rẻ (79.000 đ).",
+    "labeled_by": "A (nháp)",
+    "labeled_at": "2026-11-29",
+    "needs_review": true
+  },
+  {
+    "id": "e08",
+    "input": "https://www.lazada.vn/products/noi-chien-khong-dau-tefal-42-lit-ey401d15-i983004230.html",
+    "category": "gia_dung",
+    "kind": "chinh_hang",
+    "expected_verdict": "nen_mua",
+    "accept_verdicts": ["can_nhac"],
+    "split": "holdout",
+    "notes": "Lazada; giá đọc từ trang có thể là giá niêm yết (09-spike).",
+    "labeled_by": "A (nháp)",
+    "labeled_at": "2026-11-29",
+    "needs_review": true
+  },
+  {
+    "id": "e09",
+    "input": "https://shopee.vn/Tai-nghe-True-Wireless-Earbuds-SoundPEATS-Freedots-Bluetooth-5.0-H%C3%A0ng-ch%C3%ADnh-h%C3%A3ng-i.313873802.9156825570",
+    "category": "dien_tu",
+    "kind": "khac",
+    "expected_verdict": "can_nhac",
+    "accept_verdicts": ["nen_mua", "chua_du_du_lieu"],
+    "split": "dev",
+    "notes": "Shopee: không đọc được trang, chỉ có tên từ link → không biết giá gốc / người bán. Không tính vào báo nhầm.",
+    "labeled_by": "A (nháp)",
+    "labeled_at": "2026-11-29",
+    "needs_review": true
+  }
+]
