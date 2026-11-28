@@ -85,6 +85,9 @@ export const tikiProductTool = tool({
       tier: p.seller?.official ? 1 : 4,
       source: "tiki",
     });
+    deps.ledger.addImages(p.url, p.images);
+    // Bằng chứng TryOn: tên + thông số + mô tả (bảng size thường ở đây). Không đưa vào ledger.pages để không đổi luật chứng minh giá.
+    deps.ledger.addEvidence(p.url, [p.name, ...(p.specs ?? []), p.description ?? ""].filter(Boolean).join("\n"));
     return {
       detail: `${vnd(p.price_vnd)} · ${p.rating ?? "?"}★ · ${p.seller?.name ?? ""}`,
       content: {
@@ -152,6 +155,8 @@ export const readPageTool = tool({
     const r = await (deps.impl?.readPage ?? readPage)(url);
     deps.ledger.addPage(url, r.text);
     if (r.url !== url) deps.ledger.addPage(r.url, r.text);
+    if (r.long_text) deps.ledger.addEvidence(url, r.long_text);
+    deps.ledger.addImages(url, r.images);
     const retailer = retailerOf(r.url);
     if (r.product) {
       deps.ledger.addOffer({ url, name: r.product.name, price_vnd: r.product.price_vnd, max_price_vnd: r.product.max_price_vnd, rating: r.product.rating, review_count: r.product.review_count, seller: retailer?.name, tier: retailer?.tier, source: "read_page" });

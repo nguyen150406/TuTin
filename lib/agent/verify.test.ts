@@ -131,4 +131,10 @@ describe("verify (SAA-24)", () => {
     expect([...result.headline]).toHaveLength(90);
     expect(result.reasons).toHaveLength(3);
   });
+
+  it("ảnh sản phẩm (SAA-67): chỉ lấy ảnh server đọc được, bỏ URL ảnh model tự viết", () => {
+    const fake = input({ product: { ...input().product, image_urls: ["https://bia.example/anh.jpg"] } });
+    expect(verify(fake, ledger()).result.product.image_urls).toBeUndefined();
+    expect(verify(fake, ledger(), { productImages: ["https://salt.tikicdn.com/a.jpg"] }).result.product.image_urls).toEqual(["https://salt.tikicdn.com/a.jpg"]);
+  });
 });

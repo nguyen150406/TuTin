@@ -7,7 +7,8 @@ import type { Db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import type { LlmClient } from "@/lib/llm";
 import { SAMPLE_NEN_MUA } from "@/lib/schema/fixtures";
-import { dbRepo, type CheckRepo } from "./repo";
+import { getCheckEvidence, rememberEvidence } from "./evidence";
+import { dbRepo, EVIDENCE_MS, type CheckRepo } from "./repo";
 import { startCheck } from "./service";
 import { CheckStore } from "./store";
 
@@ -65,6 +66,44 @@ describe("dbRepo (SAA-13)", () => {
     expect((await repo.findCached("k2"))?.id).toBe(r.id);
     expect(await repo.findCached("k3")).toBeUndefined();
     expect(await repo.findCached("k2", new Date(Date.now() + 25 * 3600 * 1000))).toBeUndefined();
+  });
+});
+
+describe("bằng chứng cho TryOn (SAA-67)", () => {
+  const ev = { product_url: "https://tiki.vn/a-p1.html", pages: [{ url: "https://tiki.vn/a-p1.html", text: "Size M: dài 70 cm", fetched_at: "2026-11-29T00:00:00.000Z" }], structured: [{ url: "https://tiki.vn/a-p1.html", price_vnd: 199000 }] };
+
+  it("lưu cùng lượt kiểm; chỉ đọc được trong 24 giờ; lần lưu sau không xóa; dọn bản quá hạn", async () => {
+    const store = new CheckStore();
+    const r = store.create("https://tiki.vn/a-p1.html");
+    store.append(r.id, { event: "result", data: SAMPLE_NEN_MUA });
+    await repo.save(r, { evidence: ev });
+    expect(await repo.loadEvidence(r.id)).toEqual(ev);
+    await repo.save(r, { trace: ["lưu lại"] }); // không truyền evidence → giữ nguyên
+    expect(await repo.loadEvidence(r.id)).toEqual(ev);
+    const later = new Date(r.created_at + EVIDENCE_MS + 60_000);
+    expect(await repo.loadEvidence(r.id, later)).toBeUndefined();
+    expect(await repo.loadEvidence("khong-phai-uuid")).toBeUndefined();
+
+    expect(await repo.purgeEvidence()).toBe(0); // chưa quá hạn
+    expect(await repo.purgeEvidence(later)).toBeGreaterThanOrEqual(1);
+    expect(await repo.loadEvidence(r.id)).toBeUndefined();
+    expect((await repo.load(r.id))?.events).toHaveLength(1); // kết quả vẫn còn
+  });
+
+  it("getCheckEvidence: bộ nhớ trước, rồi DB; quá 24 giờ hoặc không có → null", async () => {
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    rememberEvidence(id, ev, now);
+    expect(await getCheckEvidence(id, { repo: null, now })).toEqual(ev);
+    expect(await getCheckEvidence(id, { repo: null, now: now + EVIDENCE_MS + 1 })).toBeNull();
+
+    const store = new CheckStore();
+    const r = store.create("x");
+    await repo.save(r, { evidence: ev });
+    expect(await getCheckEvidence(r.id, { repo })).toEqual(ev);
+    expect(await getCheckEvidence(crypto.randomUUID(), { repo })).toBeNull();
+    const broken = { ...repo, loadEvidence: async () => Promise.reject(new Error("db down")) };
+    expect(await getCheckEvidence(crypto.randomUUID(), { repo: broken })).toBeNull();
   });
 });
 

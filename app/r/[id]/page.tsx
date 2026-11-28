@@ -39,7 +39,7 @@ async function Shared({ params }: { params: PageProps<"/r/[id]">["params"] }) {
       </main>
     );
   }
-  return <SharedView result={shared.result} checkedAt={shared.checkedAt} />;
+  return <SharedView id={shared.id} result={shared.result} checkedAt={shared.checkedAt} tryOn={env().TRYON_ENABLED} />;
 }
 
 export default function Page({ params }: PageProps<"/r/[id]">) {

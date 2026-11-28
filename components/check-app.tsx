@@ -85,7 +85,7 @@ function ErrorView({ code, onRetry, onNew }: { code: string; onRetry?: () => voi
   );
 }
 
-export function CheckApp() {
+export function CheckApp({ tryOn = false }: { tryOn?: boolean }) {
   const { state, start, answer, reset } = useCheck();
   const [large, toggleLarge] = useLargeText();
   const [draft, setDraft] = useState("");
@@ -143,6 +143,8 @@ export function CheckApp() {
             onNew={() => goHome()}
             onRetryByName={() => goHome("")}
             shareUrl={state.checkId ? `${window.location.origin}/r/${state.checkId}` : undefined}
+            tryOn={tryOn}
+            checkId={state.checkId}
           />
         )}
         {state.phase === "error" && (

@@ -21,6 +21,10 @@ export type TikiProduct = {
   reviews: TikiReview[];
   /** Mô tả của người bán (đã bỏ HTML, cắt ngắn) – cho luật dấu hiệu lừa đảo, không đưa cho model. */
   description?: string;
+  /** Thông số "Tên: giá trị" (vd "Kích thước: 60 x 99 x 39 mm") – bằng chứng cho TryOn (docs/02 mục 14.3). */
+  specs?: string[];
+  /** Ảnh sản phẩm (tối đa 4, https). */
+  images?: string[];
   /** Số review có ngày theo từng ngày (để luật review_dang_ngo xem review có dồn ngày không). */
   review_days: Record<string, number>;
   fetched_at: string;
@@ -55,6 +59,25 @@ const htmlText = (h: string) =>
     .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
+
+function specsOf(v: unknown): string[] | undefined {
+  const out: string[] = [];
+  for (const group of Array.isArray(v) ? v : []) {
+    for (const a of ((group as Record<string, unknown>).attributes as Record<string, unknown>[] | undefined) ?? []) {
+      const name = typeof a.name === "string" ? a.name.trim() : "";
+      const value = typeof a.value === "string" ? htmlText(a.value) : "";
+      if (name && value) out.push(`${name}: ${value.slice(0, 200)}`);
+    }
+  }
+  return out.length ? out.slice(0, 40) : undefined;
+}
+
+function imagesOf(p: Record<string, unknown>): string[] | undefined {
+  const list = ((p.images as Record<string, unknown>[] | undefined) ?? []).map((i) => i.large_url ?? i.base_url).filter((u): u is string => typeof u === "string");
+  if (!list.length && typeof p.thumbnail_url === "string") list.push(p.thumbnail_url);
+  const ok = list.filter((u) => u.startsWith("https://")).slice(0, 4);
+  return ok.length ? ok : undefined;
+}
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
@@ -96,6 +119,8 @@ export async function tikiProduct(id: string, opts: Opts = {}, reviewLimit = 20)
     reviews,
     review_days,
     description: htmlText(str(p.description) ?? str(p.short_description) ?? "").slice(0, 3000) || undefined,
+    specs: specsOf(p.specifications),
+    images: imagesOf(p),
     fetched_at: new Date().toISOString(),
   };
 }

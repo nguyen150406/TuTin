@@ -8,7 +8,7 @@ import { ResultCard } from "./result-card";
 // Nút chia sẻ dùng địa chỉ hiện tại (chính là /r/[id]).
 // Người nhận (thường là con cháu) bấm "Kiểm tra lại" → trang chủ chạy lại với link sản phẩm (cache 24h nên thường có ngay).
 
-export function SharedView({ result, checkedAt }: { result: CheckResult; checkedAt: number }) {
+export function SharedView({ id, result, checkedAt, tryOn = false }: { id: string; result: CheckResult; checkedAt: number; tryOn?: boolean }) {
   const at = new Date(checkedAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" });
   const again = result.product.url ? `/?q=${encodeURIComponent(result.product.url)}` : "/";
   const go = (href: string) => window.location.assign(href);
@@ -25,7 +25,7 @@ export function SharedView({ result, checkedAt }: { result: CheckResult; checked
           Kiểm tra lại
         </Link>
       </p>
-      <ResultCard result={result} onRecheck={() => go(again)} onNew={() => go("/")} onRetryByName={() => go("/")} />
+      <ResultCard result={result} onRecheck={() => go(again)} onNew={() => go("/")} onRetryByName={() => go("/")} tryOn={tryOn} checkId={id} />
     </div>
   );
 }

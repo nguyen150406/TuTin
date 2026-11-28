@@ -6,7 +6,8 @@ import { dbLimitStore, gate, memoryLimitStore, type Client, type LimitConfig, ty
 import { estimateCost } from "@/lib/limits/cost";
 import { createLlm, type LlmClient } from "@/lib/llm";
 import type { CheckEvent } from "@/lib/schema/events";
-import { dbRepo, type CheckRepo } from "./repo";
+import { rememberEvidence } from "./evidence";
+import { defaultRepo, type CheckRepo } from "./repo";
 import { checkStore, type CheckRecord, type CheckStore } from "./store";
 
 // Điểm vào một lượt kiểm (SAA-26, SAA-13): tạo / mở lại bản ghi, chạy runner ở nền, phát sự kiện vào kho,
@@ -36,10 +37,7 @@ export type StartDeps = {
 
 export type Started = { record: CheckRecord; done: Promise<void> } | { error: { status: number; code: string; message: string } };
 
-export function defaultRepo(): CheckRepo | undefined {
-  const db = getDb();
-  return db ? dbRepo(db) : undefined;
-}
+export { defaultRepo };
 
 const g = globalThis as unknown as { __tutinLimits?: LimitStore };
 
@@ -108,7 +106,9 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
           .catch((e) => console.error(JSON.stringify({ msg: "usage_record_failed", error: e instanceof Error ? e.message : String(e) })));
       }
     }
+    if (out?.evidence) rememberEvidence(r.id, out.evidence);
     if (repo) {
+      maybePurgeEvidence(repo);
       const res = out?.result;
       await repo
         .save(r, {
@@ -120,11 +120,23 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
           rounds: out?.rounds,
           tokensIn: out?.usage.input_tokens,
           tokensOut: out?.usage.output_tokens,
+          evidence: out?.evidence,
         })
         .catch((e) => console.error(JSON.stringify({ msg: "check_save_failed", check_id: r.id, error: e instanceof Error ? e.message : String(e) })));
     }
   })();
   return { record: r, done };
+}
+
+let lastPurge = 0;
+/** Xóa bằng chứng quá 24 giờ, tối đa mỗi giờ một lần (chưa có cron – SAA-34 sẽ có). */
+function maybePurgeEvidence(repo: CheckRepo, now = Date.now()): void {
+  if (now - lastPurge < 3600_000) return;
+  lastPurge = now;
+  repo
+    .purgeEvidence()
+    .then((n) => n && console.log(JSON.stringify({ msg: "evidence_purged", rows: n })))
+    .catch((e) => console.error(JSON.stringify({ msg: "evidence_purge_failed", error: e instanceof Error ? e.message : String(e) })));
 }
 
 function log(id: string, out: RunOutcome, limited?: string): void {

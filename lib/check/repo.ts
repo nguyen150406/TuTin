@@ -1,5 +1,6 @@
-import { and, desc, eq, gt } from "drizzle-orm";
-import type { Db } from "@/lib/db";
+import { and, desc, eq, gt, isNotNull, lt } from "drizzle-orm";
+import type { CheckEvidence } from "@/lib/agent/ledger";
+import { getDb, type Db } from "@/lib/db";
 import { checks } from "@/lib/db/schema";
 import type { CheckResult } from "@/lib/schema/check";
 import type { CheckRecord } from "./store";
@@ -18,13 +19,28 @@ export type SaveExtra = {
   rounds?: number;
   tokensIn?: number;
   tokensOut?: number;
+  /** Bằng chứng cho TryOn – giữ 24 giờ. */
+  evidence?: CheckEvidence;
 };
+
+/** Bằng chứng chỉ giữ 24 giờ (docs/02 mục 9, 14.3). */
+export const EVIDENCE_MS = 24 * 60 * 60 * 1000;
 
 export interface CheckRepo {
   save(r: CheckRecord, extra?: SaveExtra): Promise<void>;
   load(id: string): Promise<CheckRecord | undefined>;
   /** Kết quả còn hạn cache cho khóa này (mới nhất). */
   findCached(key: string, now?: Date): Promise<{ id: string; result: CheckResult } | undefined>;
+  /** Bằng chứng của lượt kiểm còn trong hạn 24 giờ. */
+  loadEvidence(id: string, now?: Date): Promise<CheckEvidence | undefined>;
+  /** Xóa bằng chứng quá 24 giờ (kết quả giữ nguyên). Trả số dòng đã xóa. */
+  purgeEvidence(now?: Date): Promise<number>;
+}
+
+/** Repo theo DATABASE_URL; không có DB → undefined. */
+export function defaultRepo(): CheckRepo | undefined {
+  const db = getDb();
+  return db ? dbRepo(db) : undefined;
 }
 
 export function dbRepo(db: Db): CheckRepo {
@@ -48,12 +64,14 @@ export function dbRepo(db: Db): CheckRepo {
         rounds: extra.rounds ?? null,
         tokens_in: extra.tokensIn ?? null,
         tokens_out: extra.tokensOut ?? null,
+        evidence: extra.evidence ?? null,
         created_at: new Date(r.created_at),
         updated_at: new Date(r.updated_at),
       };
       const update: Partial<typeof row> = { ...row };
       delete update.id;
       delete update.created_at;
+      if (!extra.evidence) delete update.evidence; // lần lưu sau (vd. lỗi ghi lại) không xóa bằng chứng đã có
       await db.insert(checks).values(row).onConflictDoUpdate({ target: checks.id, set: update });
     },
 
@@ -80,6 +98,25 @@ export function dbRepo(db: Db): CheckRepo {
         .orderBy(desc(checks.updated_at))
         .limit(1);
       return row?.result?.mode === "tham_dinh" ? { id: row.id, result: row.result } : undefined;
+    },
+
+    async loadEvidence(id, now = new Date()) {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return undefined;
+      const [row] = await db
+        .select({ evidence: checks.evidence })
+        .from(checks)
+        .where(and(eq(checks.id, id), gt(checks.created_at, new Date(now.getTime() - EVIDENCE_MS))))
+        .limit(1);
+      return row?.evidence ?? undefined;
+    },
+
+    async purgeEvidence(now = new Date()) {
+      const rows = await db
+        .update(checks)
+        .set({ evidence: null })
+        .where(and(isNotNull(checks.evidence), lt(checks.created_at, new Date(now.getTime() - EVIDENCE_MS))))
+        .returning({ id: checks.id });
+      return rows.length;
     },
   };
 }

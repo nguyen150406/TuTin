@@ -27,7 +27,7 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boolean; platform?: Platform; productUrl?: string; ruleSignals?: RuleSignal[] } = {}): { result: CheckResult; notes: VerifyNote[] } {
+export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boolean; platform?: Platform; productUrl?: string; ruleSignals?: RuleSignal[]; productImages?: string[] } = {}): { result: CheckResult; notes: VerifyNote[] } {
   const notes: VerifyNote[] = [];
   const note = (rule: string, detail: string) => notes.push({ rule, detail });
 
@@ -50,6 +50,9 @@ export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boo
     delete product.price;
   }
   if (product.url && !ledger.has(product.url)) delete product.url;
+  // Ảnh sản phẩm (TryOn, docs/02 mục 14.3): chỉ ảnh công cụ đã trả về cho trang gốc, không lấy URL model viết.
+  if (opts.productImages?.length) product.image_urls = opts.productImages;
+  else delete product.image_urls;
   if (product.url) {
     const tier = ledger.offer(product.url)?.tier;
     if (tier) product.seller_tier = tier;

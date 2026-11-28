@@ -1,4 +1,5 @@
 import { doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { CheckEvidence } from "@/lib/agent/ledger";
 import type { AnyResult } from "@/lib/schema/check";
 import type { CheckEvent } from "@/lib/schema/events";
 
@@ -23,6 +24,8 @@ export const checks = pgTable(
     events: jsonb("events").$type<CheckEvent[]>().notNull().default([]),
     /** Nhật ký vòng model (RunOutcome.trace) để xem lại khi đánh giá. */
     trace: jsonb("trace").$type<string[]>(),
+    /** Bằng chứng đã đọc cho TryOn (getCheckEvidence, docs/02 mục 14.3). Xóa sau 24 giờ. */
+    evidence: jsonb("evidence").$type<CheckEvidence>(),
     duration_ms: integer("duration_ms"),
     rounds: integer("rounds"),
     tokens_in: integer("tokens_in"),

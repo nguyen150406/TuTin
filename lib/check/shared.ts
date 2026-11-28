@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { cache } from "react";
 import type { CheckResult } from "@/lib/schema/check";
 import { defaultRepo } from "./service";
@@ -13,6 +14,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const loadShared = cache(async (id: string): Promise<SharedResult | undefined> => {
   if (!UUID.test(id)) return undefined;
+  await connection(); // đọc theo request: kho bộ nhớ dùng Date.now() để xét hạn – không được chạy lúc prerender
   const record =
     checkStore.get(id) ??
     (await defaultRepo()

@@ -22,6 +22,10 @@ export type PageResult = {
   product?: PageProduct;
   /** Chữ trên trang (đã bỏ script / style / thẻ), để kiểm chứng giá có xuất hiện trong trang. */
   text: string;
+  /** Chữ dài hơn (≤ 15.000 ký tự) – chỉ lưu làm bằng chứng cho TryOn (bảng size hay nằm cuối trang), không gửi model. */
+  long_text?: string;
+  /** Ảnh sản phẩm từ ld+json / og:image (https, tối đa 4). */
+  images?: string[];
   fetched_at: string;
 };
 
@@ -35,6 +39,37 @@ export class PageError extends Error {
 }
 
 const TEXT_LIMIT = 3000;
+const LONG_TEXT_LIMIT = 15_000;
+
+/** Ảnh sản phẩm: ld+json Product.image (chuỗi / mảng / ImageObject) rồi og:image. Chỉ https. */
+export function extractImages(html: string, pageUrl: string): string[] | undefined {
+  const found: string[] = [];
+  const push = (v: unknown) => {
+    if (typeof v === "string") found.push(v);
+    else if (Array.isArray(v)) v.forEach(push);
+    else if (v && typeof v === "object" && typeof (v as Ld).url === "string") found.push((v as Ld).url as string);
+  };
+  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const ld = findProduct(JSON.parse(m[1].trim()));
+      if (ld) push(ld.image);
+    } catch {
+      continue;
+    }
+  }
+  const og = html.match(/<meta[^>]+property=["']og:image(?::secure_url)?["'][^>]*content=["']([^"']+)["']/i) ?? html.match(/<meta[^>]+content=["']([^"']+)["'][^>]*property=["']og:image["']/i);
+  if (og) found.push(decodeEntities(og[1]));
+  const out: string[] = [];
+  for (const raw of found) {
+    try {
+      const u = new URL(raw.trim(), pageUrl);
+      if (u.protocol === "https:" && !out.includes(u.toString())) out.push(u.toString());
+    } catch {
+      /* bỏ địa chỉ hỏng */
+    }
+  }
+  return out.length ? out.slice(0, 4) : undefined;
+}
 const cache = new TtlCache<PageResult>(15 * 60 * 1000, 200);
 
 const decodeEntities = (s: string) =>
@@ -155,6 +190,9 @@ export async function readPage(url: string, opts: Pick<SafeFetchOptions, "fetchI
     text: htmlToText(res.body).slice(0, TEXT_LIMIT),
     fetched_at: new Date().toISOString(),
   };
+  const full = htmlToText(res.body);
+  if (full.length > TEXT_LIMIT) result.long_text = full.slice(0, LONG_TEXT_LIMIT);
+  result.images = extractImages(res.body, res.url);
   cache.set(url, result);
   return result;
 }
