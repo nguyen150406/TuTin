@@ -87,7 +87,7 @@ Hiểu nhu cầu → Lập kế hoạch → Gọi công cụ → Tự kiểm ch�
 | Biến | Giá trị | Ghi chú |
 |---|---|---|
 | `LLM_PROVIDER` | `groq` (mặc định) \| `anthropic` | Đổi nhà cung cấp không sửa code |
-| `LLM_MODEL` | để trống = mặc định của nhà cung cấp: Groq `openai/gpt-oss-120b`, Claude `claude-opus-5-5` | Model cuối chốt 01/12 bằng bộ đánh giá (SAA-14, SAA-47) |
+| `LLM_MODEL` | để trống = mặc định của nhà cung cấp: Groq `openai/gpt-oss-120b`, Claude `claude-opus-5-5` | Model cuối chốt 01/12 bằng bộ đánh giá (SAA-14, SAA-47). Groq của đội hiện có: `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` |
 | `LLM_EFFORT` | `low` (mặc định) \| `medium` \| `high` | Groq gpt-oss: `reasoning_effort`; Claude: `output_config.effort` |
 | `GROQ_API_KEY` / `ANTHROPIC_API_KEY` | key của nhà cung cấp đang dùng | Chỉ ở server |
 
@@ -211,7 +211,7 @@ Sprint 1 chỉ dựa vào: `parse_link` + Tiki + `search_web` / `read_page` trê
 | `parse_link` | code (bước 0) | `url` | `platform`, `item_id`, `name_guess`, `canonical_url` | SAA-15 |
 | `report_plan` | agent → runner | `steps[{id, label}]` | (runner phát `plan`) | SAA-22 |
 | `tiki_search` | agent | `product_id` hoặc `keyword` | giá, điểm, người bán, review có ngày | SAA-16 |
-| `search_web` | agent → server (Tavily) | `query`, `domains?` (mặc định: danh sách tier 1–2), `max_results ≤ 5` | `[{title, url, snippet}]`, tìm ưu tiên Việt Nam | SAA-19, SAA-20 |
+| `search_web` | agent → server (Tavily) | `query` (chỉ tên sản phẩm, không thêm chữ "giá"), `domains?` (mặc định: danh sách tier 1–2), `max_results ≤ 5` | `[{title, url, snippet}]`, `country: vietnam`. Không có kết quả → tìm lại không lọc, lọc tên miền trong code, bỏ `tavily.com`, mạng xã hội, video (spike 09 mục 2.1) | SAA-19, SAA-20 |
 | `read_page` | agent → server | `url` (phải đã xuất hiện trong lượt chạy) | Có `ld+json` `Product` → `{name, price, rating, review_count, brand}`; không có → chữ trang đã làm sạch, cắt ~3.000 ký tự | SAA-19 |
 | `match_product` | agent → server | sản phẩm gốc + 1 ứng viên | `chac_chan` / `kha_chac` / `khac_mon` + lý do (mẫu, phiên bản, dung tích, combo). Code chuẩn hóa thông số + một lệnh LLM nhỏ | SAA-21 |
 | `shopee_search` | agent (nếu có key) | `keyword` / `item_id` | giá, điểm, số đánh giá, đã bán, Mall | SAA-17 |

@@ -38,8 +38,8 @@ describe("parseEnv", () => {
   it("chọn model mặc định theo nhà cung cấp, LLM_MODEL đè lên", () => {
     expect(llmModel(parseEnv({}))).toBe("openai/gpt-oss-120b");
     expect(llmModel(parseEnv({ LLM_PROVIDER: "anthropic" }))).toBe("claude-opus-5-5");
-    expect(llmModel(parseEnv({ LLM_MODEL: "llama-3.3-70b-versatile" }))).toBe(
-      "llama-3.3-70b-versatile",
+    expect(llmModel(parseEnv({ LLM_MODEL: "qwen/qwen3.8-27b" }))).toBe(
+      "qwen/qwen3.8-27b",
     );
   });
 

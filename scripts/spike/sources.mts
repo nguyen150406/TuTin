@@ -25,7 +25,7 @@ type Row = {
 
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36";
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // --- Đọc URL (không cần mạng) --------------------------------------------
 
@@ -66,7 +66,7 @@ export function parseUrl(raw: string): { platform: string; itemId?: string; name
 const decode = (s: string) =>
   s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 
-function readPage(html: string) {
+export function readPage(html: string) {
   const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim();
   const og =
     html.match(/property="og:title"\s+content="([^"]*)"/i)?.[1] ??
@@ -100,7 +100,7 @@ function readPage(html: string) {
   };
 }
 
-async function fetchTimed(url: string, accept = "text/html", retry = 1): Promise<{ status: number | string; finalUrl: string; body: string; ms: number }> {
+export async function fetchTimed(url: string, accept = "text/html", retry = 1): Promise<{ status: number | string; finalUrl: string; body: string; ms: number }> {
   const t = performance.now();
   try {
     const res = await fetch(url, {
