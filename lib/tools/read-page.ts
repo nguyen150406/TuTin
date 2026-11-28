@@ -182,15 +182,15 @@ export async function readPage(url: string, opts: Pick<SafeFetchOptions, "fetchI
   if (res.contentType && !/html|xml/i.test(res.contentType)) throw new PageError(`Không phải trang web (${res.contentType})`, "khong_phai_html");
 
   const title = res.body.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
+  const full = htmlToText(res.body);
   const result: PageResult = {
     url: res.url,
     status: res.status,
     title: title ? decodeEntities(title).replace(/\s+/g, " ").trim().slice(0, 200) : undefined,
     product: extractProduct(res.body),
-    text: htmlToText(res.body).slice(0, TEXT_LIMIT),
+    text: full.slice(0, TEXT_LIMIT),
     fetched_at: new Date().toISOString(),
   };
-  const full = htmlToText(res.body);
   if (full.length > TEXT_LIMIT) result.long_text = full.slice(0, LONG_TEXT_LIMIT);
   result.images = extractImages(res.body, res.url);
   cache.set(url, result);
