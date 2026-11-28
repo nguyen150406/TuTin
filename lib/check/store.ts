@@ -1,0 +1,124 @@
+import type { AnyResult } from "@/lib/schema/check";
+import type { CheckEvent, PlanStep, StepStatus } from "@/lib/schema/events";
+
+// Kho lượt kiểm trong bộ nhớ (SAA-26). Đủ cho một instance Render free; SAA-13 thay bằng Postgres
+// (bảng checks / check_steps) với cùng giao diện CheckStore.
+
+export type CheckStatus = "running" | "ask" | "done" | "error";
+
+export type StepView = { id: string; plan_step_id?: string; status: StepStatus; label: string; detail?: string };
+
+export type CheckRecord = {
+  id: string;
+  /** Chữ người dùng gửi lần đầu (có link). */
+  input: string;
+  /** Câu trả lời khi được hỏi tên sản phẩm. */
+  answer?: string;
+  status: CheckStatus;
+  events: CheckEvent[];
+  created_at: number;
+  updated_at: number;
+};
+
+export type CheckView = {
+  id: string;
+  status: CheckStatus;
+  plan?: PlanStep[];
+  steps: StepView[];
+  question?: { question: string; quick_replies: string[] };
+  result?: AnyResult;
+  error?: { code: string; message: string };
+};
+
+type Listener = (e: CheckEvent) => void;
+
+export class CheckStore {
+  private records = new Map<string, CheckRecord>();
+  private listeners = new Map<string, Set<Listener>>();
+
+  constructor(
+    private readonly ttlMs = 60 * 60 * 1000,
+    private readonly max = 500,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  create(input: string, id: string = crypto.randomUUID()): CheckRecord {
+    this.sweep();
+    const t = this.now();
+    const r: CheckRecord = { id, input, status: "running", events: [], created_at: t, updated_at: t };
+    this.records.set(id, r);
+    return r;
+  }
+
+  get(id: string): CheckRecord | undefined {
+    const r = this.records.get(id);
+    if (r && this.now() - r.updated_at > this.ttlMs) {
+      this.records.delete(id);
+      return undefined;
+    }
+    return r;
+  }
+
+  /** Mở lại lượt đang chờ trả lời (status "ask") để chạy tiếp với câu trả lời. */
+  resume(id: string, answer: string): CheckRecord | undefined {
+    const r = this.get(id);
+    if (!r || r.status !== "ask") return undefined;
+    r.answer = answer;
+    r.status = "running";
+    r.updated_at = this.now();
+    return r;
+  }
+
+  append(id: string, e: CheckEvent): void {
+    const r = this.records.get(id);
+    if (!r) return;
+    r.events.push(e);
+    r.updated_at = this.now();
+    if (e.event === "ask") r.status = "ask";
+    else if (e.event === "error") r.status = "error";
+    else if (e.event === "done" && r.status === "running") r.status = "done";
+    for (const l of this.listeners.get(id) ?? []) l(e);
+  }
+
+  subscribe(id: string, l: Listener): () => void {
+    let set = this.listeners.get(id);
+    if (!set) this.listeners.set(id, (set = new Set()));
+    set.add(l);
+    return () => {
+      set.delete(l);
+      if (set.size === 0) this.listeners.delete(id);
+    };
+  }
+
+  view(id: string): CheckView | undefined {
+    const r = this.get(id);
+    return r ? toView(r) : undefined;
+  }
+
+  /** Bỏ bản ghi quá hạn; vượt số lượng thì bỏ bản cũ nhất đã xong. */
+  private sweep(): void {
+    const t = this.now();
+    for (const [id, r] of this.records) if (t - r.updated_at > this.ttlMs) this.records.delete(id);
+    if (this.records.size < this.max) return;
+    const finished = [...this.records.values()].filter((r) => r.status !== "running").sort((a, b) => a.updated_at - b.updated_at);
+    for (const r of finished.slice(0, this.records.size - this.max + 1)) this.records.delete(r.id);
+  }
+}
+
+export function toView(r: CheckRecord): CheckView {
+  const steps = new Map<string, StepView>();
+  const view: CheckView = { id: r.id, status: r.status, steps: [] };
+  for (const e of r.events) {
+    if (e.event === "plan") view.plan = e.data.steps;
+    else if (e.event === "step") steps.set(e.data.id, { ...steps.get(e.data.id), ...e.data });
+    else if (e.event === "ask") view.question = e.data;
+    else if (e.event === "result") view.result = e.data;
+    else if (e.event === "error") view.error = e.data;
+  }
+  view.steps = [...steps.values()];
+  return view;
+}
+
+/** Một kho cho cả tiến trình (giữ qua hot reload khi chạy dev). */
+const g = globalThis as unknown as { __tutinCheckStore?: CheckStore };
+export const checkStore: CheckStore = (g.__tutinCheckStore ??= new CheckStore());

@@ -1,0 +1,148 @@
+import { describe, expect, it } from "vitest";
+import type { runCheck } from "@/lib/agent/runner";
+import type { LlmClient } from "@/lib/llm";
+import { SAMPLE_NEN_MUA } from "@/lib/schema/fixtures";
+import { parseEvents, type CheckEvent } from "@/lib/schema/events";
+import { CheckRequest, startCheck } from "./service";
+import { checkStream } from "./sse";
+import { CheckStore, toView } from "./store";
+
+const fakeLlm = (() => ({}) as LlmClient) as () => LlmClient;
+
+/** Runner giả: phát vài bước rồi kết quả, hoặc hỏi tên nếu chưa có nameHint. */
+const fakeRun: typeof runCheck = async (input, emit) => {
+  emit({ event: "step", data: { id: "t1", status: "running", label: "Đọc link sản phẩm" } });
+  if (!input.nameHint && input.text.includes("tiktok")) {
+    emit({ event: "step", data: { id: "t1", status: "done", label: "Đọc link sản phẩm", detail: "Cần tên sản phẩm" } });
+    emit({ event: "ask", data: { question: "Tên sản phẩm?", quick_replies: [] } });
+    emit({ event: "done", data: {} });
+    return { status: "ask", notes: [], usage: { input_tokens: 0, output_tokens: 0 }, rounds: 0, toolCalls: 0, ms: 1, submitted: false, trace: [] };
+  }
+  await new Promise((r) => setTimeout(r, 5));
+  emit({ event: "step", data: { id: "t1", status: "done", label: "Đọc link sản phẩm", detail: input.nameHint } });
+  emit({ event: "result", data: SAMPLE_NEN_MUA });
+  emit({ event: "done", data: {} });
+  return { status: "result", result: SAMPLE_NEN_MUA, notes: [], usage: { input_tokens: 1, output_tokens: 1 }, rounds: 1, toolCalls: 0, ms: 5, submitted: true, trace: [] };
+};
+
+async function readAll(stream: ReadableStream<Uint8Array>): Promise<CheckEvent[]> {
+  const reader = stream.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  const events: CheckEvent[] = [];
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    const parsed = parseEvents(buf + dec.decode(value, { stream: true }));
+    events.push(...parsed.events);
+    buf = parsed.rest;
+  }
+  return events;
+}
+
+const until = async (cond: () => boolean) => {
+  for (let i = 0; i < 100 && !cond(); i++) await new Promise((r) => setTimeout(r, 2));
+};
+
+describe("CheckRequest", () => {
+  it("nhận {input} hoặc {check_id, answer}", () => {
+    expect(CheckRequest.safeParse({ input: " https://tiki.vn/x " }).success).toBe(true);
+    expect(CheckRequest.safeParse({ check_id: crypto.randomUUID(), answer: "Redmi Buds 6" }).success).toBe(true);
+    expect(CheckRequest.safeParse({ input: "" }).success).toBe(false);
+    expect(CheckRequest.safeParse({ input: "x".repeat(2001) }).success).toBe(false);
+    expect(CheckRequest.safeParse({ check_id: "abc", answer: "x" }).success).toBe(false);
+  });
+});
+
+describe("startCheck + checkStream (SAA-26)", () => {
+  it("luồng SSE: accepted → step → result → done, rồi tự đóng", async () => {
+    const store = new CheckStore();
+    const started = startCheck({ input: "https://tiki.vn/x-p1.html" }, { store, llm: fakeLlm, run: fakeRun });
+    if ("error" in started) throw new Error("không bắt đầu được");
+    const events = await readAll(checkStream(store, started.record.id));
+    expect(events.map((e) => e.event)).toEqual(["accepted", "step", "step", "result", "done"]);
+    expect(events[0].event === "accepted" && events[0].data.check_id).toBe(started.record.id);
+    expect(store.view(started.record.id)?.status).toBe("done");
+  });
+
+  it("client ngắt kết nối giữa chừng → lượt chạy vẫn xong và lấy lại được bằng view", async () => {
+    const store = new CheckStore();
+    const started = startCheck({ input: "https://tiki.vn/x-p1.html" }, { store, llm: fakeLlm, run: fakeRun });
+    if ("error" in started) throw new Error("không bắt đầu được");
+    const abort = new AbortController();
+    const stream = checkStream(store, started.record.id, { signal: abort.signal });
+    abort.abort();
+    await stream.cancel().catch(() => {});
+    await until(() => store.view(started.record.id)?.status === "done");
+    const view = store.view(started.record.id)!;
+    expect(view.status).toBe("done");
+    expect(view.result?.mode).toBe("tham_dinh");
+    expect(view.steps).toEqual([{ id: "t1", status: "done", label: "Đọc link sản phẩm", detail: undefined }]);
+  });
+
+  it("hỏi tên → trả lời bằng {check_id, answer} chạy tiếp cùng lượt", async () => {
+    const store = new CheckStore();
+    const s1 = startCheck({ input: "https://vt.tiktok.com/abc" }, { store, llm: fakeLlm, run: fakeRun });
+    if ("error" in s1) throw new Error("x");
+    await readAll(checkStream(store, s1.record.id));
+    expect(store.view(s1.record.id)?.status).toBe("ask");
+    expect(store.view(s1.record.id)?.question?.question).toBe("Tên sản phẩm?");
+
+    const s2 = startCheck({ check_id: s1.record.id, answer: "Redmi Buds 6 Play" }, { store, llm: fakeLlm, run: fakeRun });
+    if ("error" in s2) throw new Error("x");
+    expect(s2.record.id).toBe(s1.record.id);
+    await until(() => store.view(s1.record.id)?.status === "done");
+    expect(store.view(s1.record.id)?.result).toBeTruthy();
+    // Trả lời lần hai cho lượt đã xong → không tìm thấy.
+    const s3 = startCheck({ check_id: s1.record.id, answer: "x" }, { store, llm: fakeLlm, run: fakeRun });
+    expect("error" in s3 && s3.error.status).toBe(404);
+  });
+
+  it("runner ném lỗi bất ngờ → error loi_he_thong + done", async () => {
+    const store = new CheckStore();
+    const boom: typeof runCheck = async () => {
+      throw new Error("hỏng");
+    };
+    const started = startCheck({ input: "https://tiki.vn/x" }, { store, llm: fakeLlm, run: boom });
+    if ("error" in started) throw new Error("x");
+    const events = await readAll(checkStream(store, started.record.id));
+    expect(events.map((e) => e.event)).toEqual(["accepted", "error", "done"]);
+    expect(store.view(started.record.id)?.status).toBe("error");
+  });
+
+  it("lượt không tồn tại → luồng đóng ngay, view undefined", async () => {
+    const store = new CheckStore();
+    expect(await readAll(checkStream(store, "khong-co"))).toEqual([]);
+    expect(store.view("khong-co")).toBeUndefined();
+  });
+});
+
+describe("CheckStore", () => {
+  it("bỏ bản ghi quá hạn và giới hạn số lượng", () => {
+    let t = 0;
+    const store = new CheckStore(1000, 3, () => t);
+    const a = store.create("a");
+    store.append(a.id, { event: "done", data: {} });
+    t = 2000;
+    expect(store.get(a.id)).toBeUndefined();
+    const ids = [1, 2, 3, 4].map((i) => {
+      const r = store.create(String(i));
+      store.append(r.id, { event: "done", data: {} });
+      t += 1;
+      return r.id;
+    });
+    expect(store.get(ids[0])).toBeUndefined();
+    expect(store.get(ids[3])).toBeTruthy();
+  });
+
+  it("toView gộp running → done theo id bước", () => {
+    const store = new CheckStore();
+    const r = store.create("x");
+    store.append(r.id, { event: "plan", data: { steps: [{ id: "p1", label: "A" }] } });
+    store.append(r.id, { event: "step", data: { id: "t1", plan_step_id: "p1", status: "running", label: "A" } });
+    store.append(r.id, { event: "step", data: { id: "t1", plan_step_id: "p1", status: "done", label: "A", detail: "ok" } });
+    const v = toView(r);
+    expect(v.plan).toHaveLength(1);
+    expect(v.steps).toEqual([{ id: "t1", plan_step_id: "p1", status: "done", label: "A", detail: "ok" }]);
+  });
+});

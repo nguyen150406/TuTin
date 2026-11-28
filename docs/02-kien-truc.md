@@ -275,7 +275,9 @@ Câu chữ hiển thị luôn là **"dấu hiệu"**, không kết tội shop. K
 
 `label` viết cho người dùng: "Tìm giá ở nhà bán lẻ lớn", không phải "search_web".
 
-**Khi mất kết nối** (vd iOS chuyển sang Zalo): `GET /api/check/[id]` trả `{status: "running" | "done" | "error", steps, result?}`. Client hỏi lại mỗi 2 giây cho tới khi `done`.
+**Khi mất kết nối** (vd iOS chuyển sang Zalo): `GET /api/check/[id]` trả `{id, status: "running" | "ask" | "done" | "error", plan?, steps, question?, result?, error?}` (`steps` đã gộp running → done theo `id`). Client hỏi lại mỗi 2 giây cho tới khi status khác `running`.
+
+**Cài đặt hiện tại** (`lib/check/`): lượt kiểm chạy nền, không phụ thuộc kết nối; sự kiện lưu trong **kho bộ nhớ** (giữ 1 giờ, tối đa 500 lượt) – đủ cho một instance Render free, nhưng mất khi deploy / spin down. SAA-13 thay bằng Postgres (`checks`, `check_steps`) cùng giao diện `CheckStore`. Trả lời `ask`: `POST {check_id, answer}` chạy lại cùng `check_id` với tên người dùng gõ; lượt không ở trạng thái `ask` → 404 `khong_tim_thay`. Mỗi lượt xong ghi một dòng log JSON `check_done` (vòng, token, thời gian, trace; không ghi chữ người dùng).
 
 ## 9. Dữ liệu
 
