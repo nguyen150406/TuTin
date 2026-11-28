@@ -15,7 +15,7 @@ QUY TRÌNH
 4. Không biết giá gốc (Shopee/TikTok) thì không điền product.price, không có cheaper; vẫn so được giá tham khảo ở nhà bán lẻ lớn trong reasons.
 
 MỨC TIN CẬY NGƯỜI BÁN
-Tier 1: trang hãng, Tiki Trading, Mall chính hãng. Tier 2: nhà bán lẻ lớn (Thế Giới Di Động, Điện Máy Xanh, FPT Shop, CellphoneS, Hoàng Hà, Hasaki, Pharmacity…). Tier 3: shop thường ≥ 4,8★ và ≥ 1.000 đánh giá. Còn lại tier 4: không gợi ý.
+Tier 1: trang hãng, Tiki Trading, Mall chính hãng. Tier 2: nhà bán lẻ lớn (Thế Giới Di Động, Điện Máy Xanh, FPT Shop, CellphoneS, Hoàng Hà, Hasaki, Pharmacity…). Tier 3: shop thường ≥ 4,8★ và ≥ 1.000 đánh giá. Còn lại tier 4 (kể cả shop thường trên Tiki): KHÔNG khuyên mua ở đó; chỉ được nhắc như giá tham khảo ("có shop bán …").
 
 DẤU HIỆU LỪA ĐẢO (scam_signals)
 hua_chua_benh (nặng): thực phẩm chức năng hứa chữa khỏi bệnh. chuyen_khoan_ngoai_san (nặng): đòi chuyển khoản / Zalo riêng. it_danh_gia_gia_cao (vừa): shop tier 4, < 50 đánh giá, giá ≥ 1 triệu. review_dang_ngo (vừa, chỉ Tiki): review dồn vào vài ngày, lặp, chung chung. tu_nhan_chinh_hang (vừa): tự nhận chính hãng nhưng tier 4 và rẻ hơn nhiều tier 1–2. thieu_thong_tin (nhẹ). review_lech (nhẹ). Giá thấp bất thường do hệ thống tự tính.
@@ -26,7 +26,7 @@ Dùng trường vs_original hệ thống đã tính sẵn ("rẻ hơn…" / "đ�
 KẾT QUẢ (submit_result)
 - verdict: nen_mua = món đáng tin, giá hợp lý (ở đây hoặc ở nơi rẻ hơn trong cheaper); can_nhac = có dấu hiệu vừa, thiếu thông tin quan trọng, hoặc giá ở đây cao rõ rệt mà không có nơi uy tín rẻ hơn; dung_mua = dấu hiệu nặng hoặc nhiều dấu hiệu vừa; chua_du_du_lieu = không đủ dữ liệu. Có dấu hiệu nặng thì không được nen_mua.
 - headline: 1 câu ≤ 90 ký tự. reasons: 1–3 lý do, mỗi lý do có source_ids.
-- sources: id "s1", "s2"… với url đúng như công cụ trả về; kind: san | nha_ban_le | hang | review_doc_lap | bao | co_quan_nha_nuoc | khac.
+- sources: s1 luôn là trang sản phẩm gốc (product.url); tiếp theo "s2", "s3"… với url đúng như công cụ trả về; kind: san | nha_ban_le | hang | review_doc_lap | bao | co_quan_nha_nuoc | khac.
 - cheaper: tối đa 3, chỉ nơi rẻ hơn giá gốc, tier 1–3, đã match_product = chac_chan, price.vnd đúng số trong dữ liệu.
 - category: quan_ao | giay | dong_ho | kinh | tui | khac. confidence: cao | vua | thap.`;
 

@@ -6,7 +6,7 @@ import { searchWeb, type SearchHit } from "@/lib/tools/search-web";
 import { Ledger } from "./ledger";
 import { matchProduct } from "./match";
 import { NUDGE_SUBMIT, SYSTEM_PROMPT, TIME_UP_MESSAGE } from "./prompt";
-import { compare, findTool, pricesInText, readPageTool, tikiProductTool, toolDefs, toolErrorMessage, type ToolDeps, type ToolOutput } from "./tools";
+import { compare, findTool, pricesInText, readPageTool, stripNulls, tikiProductTool, toolDefs, toolErrorMessage, type ToolDeps, type ToolOutput } from "./tools";
 import { verify, type SubmitInput, type VerifyNote } from "./verify";
 
 // Vòng agent (SAA-22, docs/02 mục 3).
@@ -34,7 +34,7 @@ export type RunLimits = {
 };
 
 export const DEFAULT_LIMITS: RunLimits = {
-  maxRounds: 4,
+  maxRounds: 3,
   softMs: 28_000,
   hardMs: 42_000,
   toolMs: 8_000,
@@ -152,7 +152,7 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   const step = (label: string, planStep?: string) => {
     const id = `t${++stepSeq}`;
     emit({ event: "step", data: { id, plan_step_id: planStep, status: "running", label } });
-    return (status: Exclude<StepStatus, "running">, detail?: string) =>
+    return (status: StepStatus, detail?: string) =>
       emit({ event: "step", data: { id, plan_step_id: planStep, status, label, detail } });
   };
 
@@ -271,18 +271,21 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   let swallowed: string | undefined;
   const thinking = step("Phân tích và kết luận", "p3");
 
-  try {
+  let roundCap = limits.maxRounds;
+
+  /** Vòng hội thoại tới khi model nộp, hết vòng / giờ, hoặc lỗi (ném ra cho nơi gọi). */
+  const converse = async () => {
     while (!submitted) {
       if (elapsed() >= limits.hardMs) {
         hitHard = true;
-        break;
+        return;
       }
-      const mustSubmit = rounds >= limits.maxRounds || elapsed() >= limits.softMs;
+      const mustSubmit = rounds >= roundCap || elapsed() >= limits.softMs;
       if (mustSubmit && !forced) {
         forced = true;
         messages.push({ role: "user", content: TIME_UP_MESSAGE });
-      } else if (forced && rounds > limits.maxRounds) {
-        break; // đã buộc nộp mà vẫn không nộp
+      } else if (forced && rounds > roundCap) {
+        return; // đã buộc nộp mà vẫn không nộp
       }
       const toolChoice: ToolChoice = forced ? { name: "submit_result" } : "auto";
 
@@ -297,7 +300,7 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
         abort.abort();
         if (e instanceof Timeout) {
           hitHard = true;
-          break;
+          return;
         }
         trace.push(`lỗi: ${e instanceof Error ? e.message.slice(0, 400) : String(e)}`);
         if (e instanceof LlmError && e.code === "sai_mau_cong_cu" && badCalls < 2) {
@@ -327,7 +330,7 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
       const calls = res.message.tool_calls ?? [];
       trace.push(`vòng ${rounds} (${res.model}, ${res.ms}ms): ${calls.map((c) => c.name).join(", ") || `không gọi công cụ, dừng=${res.stop}`}`);
       if (calls.length === 0) {
-        if (nudged) break;
+        if (nudged) return;
         nudged = true;
         messages.push({ role: "user", content: NUDGE_SUBMIT });
         continue;
@@ -335,6 +338,10 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
       const replies = await Promise.all(calls.map((c) => runToolCall(c)));
       messages.push(...replies);
     }
+  };
+
+  try {
+    await converse();
   } catch (e) {
     swallowed = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
     if (!ledger.offer(link.canonical_url) && offers.length === 0) {
@@ -350,14 +357,43 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
 
   // ---- Bước 2: kiểm chứng + trả kết quả ----
   const verifyDone = step("Kiểm tra lại bằng chứng", "p4");
-  const partial = !submitted || hitHard;
-  let verified: ReturnType<typeof verify>;
-  try {
-    verified = verify(submitted ?? fallbackInput(link, productName, ledger, offers), ledger, { partial, platform: link.platform, productUrl: link.canonical_url });
-  } catch {
-    verified = verify(fallbackInput(link, productName, ledger, offers), ledger, { partial: true, platform: link.platform, productUrl: link.canonical_url });
+  const vopts = { platform: link.platform, productUrl: link.canonical_url };
+  const check = (input: SubmitInput | undefined) => {
+    try {
+      return verify(input ?? fallbackInput(link, productName, ledger, offers), ledger, { ...vopts, partial: !input || hitHard });
+    } catch {
+      return verify(fallbackInput(link, productName, ledger, offers), ledger, { ...vopts, partial: true });
+    }
+  };
+  let verified = check(submitted);
+  let repaired = false;
+
+  // Kiểm chứng bỏ bớt chi tiết → chữ của model (headline, lý do) có thể còn nhắc tới phần đã bỏ.
+  // Còn giờ thì cho model viết lại một lần chỉ với phần đã kiểm chứng; lỗi / hết giờ thì giữ bản cũ.
+  if (submitted && verified.notes.length > 0 && elapsed() < limits.softMs && !hitHard) {
+    const first = { input: submitted, verified };
+    trace.push(`sửa lại: ${verified.notes.length} chi tiết bị bỏ`);
+    verifyDone("running", "Viết lại cho khớp bằng chứng");
+    messages.push({ role: "user", content: repairMessage(verified.notes) });
+    submitted = undefined;
+    forced = true;
+    roundCap = rounds + 1;
+    try {
+      await converse();
+    } catch (e) {
+      trace.push(`sửa lại lỗi: ${e instanceof Error ? e.message.slice(0, 200) : String(e)}`);
+    }
+    if (submitted) {
+      const second = check(submitted);
+      // Chỉ nhận bản viết lại nếu không tệ hơn (ít ghi chú bị bỏ hơn hoặc bằng).
+      if (second.notes.length <= first.verified.notes.length) {
+        verified = second;
+        repaired = true;
+      } else submitted = first.input;
+    } else submitted = first.input;
   }
-  verifyDone("done", verified.notes.length ? `Đã bỏ ${verified.notes.length} chi tiết thiếu bằng chứng` : "Đủ bằng chứng");
+
+  verifyDone("done", verified.notes.length ? `Đã bỏ ${verified.notes.length} chi tiết thiếu bằng chứng` : repaired ? "Đã viết lại cho khớp bằng chứng" : "Đủ bằng chứng");
   emit({ event: "result", data: verified.result });
   emit({ event: "done", data: {} });
   return outcome("result", { result: verified.result, notes: verified.notes, submitted: Boolean(submitted), error: swallowed });
@@ -379,7 +415,7 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
     } catch {
       return reply({ error: "Đầu vào không phải JSON hợp lệ" }, true);
     }
-    const parsed = t.schema.safeParse(args);
+    const parsed = t.schema.safeParse(stripNulls(args));
     if (!parsed.success) {
       const issues = parsed.error.issues.slice(0, 8).map((i) => `${i.path.join(".") || "(gốc)"}: ${i.message}`);
       return reply({ error: "Đầu vào sai mẫu, sửa rồi gọi lại", issues }, true);
@@ -440,6 +476,14 @@ export function pickRetailers(hits: SearchHit[], originalUrl: string, n: number)
     if (out.length >= n) break;
   }
   return out;
+}
+
+function repairMessage(notes: VerifyNote[]): string {
+  return [
+    "Bước kiểm chứng tự động đã BỎ các chi tiết sau vì không có bằng chứng hoặc không đạt điều kiện:",
+    ...notes.slice(0, 8).map((n) => `- ${n.detail}`),
+    "Gọi submit_result lại: headline, reasons, verdict, cheaper chỉ dựa trên phần còn lại; không nhắc tới nơi bán / giá đã bị bỏ. Không gọi công cụ khác.",
+  ].join("\n");
 }
 
 function platformLabel(p: ParsedLink["platform"]): string {

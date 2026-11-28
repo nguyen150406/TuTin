@@ -47,6 +47,7 @@ describe("toLlmError (Groq)", () => {
     const bad = toLlmError({ status: 400, message: "400 Tool call validation failed: parameters for tool submit_result did not match schema" });
     expect(bad.code).toBe("sai_mau_cong_cu");
     expect(bad.message).toContain("submit_result");
+    expect(toLlmError({ status: 400, message: "400 Tool choice is required, but model did not call a tool" }).code).toBe("sai_mau_cong_cu");
     expect(toLlmError({ status: 500, message: "x" }).code).toBe("loi_api");
   });
 });

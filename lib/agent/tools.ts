@@ -208,8 +208,33 @@ export function toolDefs(): ToolDef[] {
   return TOOLS.map((t) => ({
     name: t.name,
     description: t.description,
-    parameters: z.toJSONSchema(t.schema, { target: "draft-7", io: "input" }) as Record<string, unknown>,
+    parameters: allowNullOptional(z.toJSONSchema(t.schema, { target: "draft-7", io: "input" })) as Record<string, unknown>,
   }));
+}
+
+/**
+ * Trường không bắt buộc được phép null trong JSON Schema gửi model: model hay ghi `"rating": null`
+ * và Groq từ chối cả lời gọi nếu schema không cho null. Runner bỏ các giá trị null (stripNulls) trước khi kiểm Zod.
+ */
+export function allowNullOptional(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(allowNullOptional);
+  if (!schema || typeof schema !== "object") return schema;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(schema)) out[k] = allowNullOptional(v);
+  if (out.type === "object" && out.properties && typeof out.properties === "object") {
+    const required = new Set(Array.isArray(out.required) ? (out.required as string[]) : []);
+    const props: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(out.properties as Record<string, unknown>)) props[k] = required.has(k) ? v : { anyOf: [v, { type: "null" }] };
+    out.properties = props;
+  }
+  return out;
+}
+
+/** Bỏ mọi giá trị null (coi như không ghi) để khớp schema Zod (optional, không nullable). */
+export function stripNulls(v: unknown): unknown {
+  if (Array.isArray(v)) return v.filter((x) => x !== null).map(stripNulls);
+  if (!v || typeof v !== "object") return v;
+  return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null).map(([k, x]) => [k, stripNulls(x)]));
 }
 
 export function findTool(name: string): AgentTool | undefined {
