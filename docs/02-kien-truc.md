@@ -54,7 +54,7 @@ Hiểu nhu cầu → Lập kế hoạch → Gọi công cụ → Tự kiểm ch�
 
 **Bước 0 – Tiền xử lý và gom bằng chứng (code, không gọi LLM):** (`lib/agent/runner.ts`)
 1. Đầu vào là link → `parse_link`: mở link rút gọn, xác định sàn, mã sản phẩm, đoán tên từ URL hoặc thẻ `og:title` của trang.
-2. Tra cache 24h theo khóa `sàn:mã` hoặc chuỗi đã chuẩn hóa. Có cache → trả `result` ngay. *(SAA-13)*
+2. Tra cache 24h theo khóa `sàn:mã` (+ tên người dùng gõ). Có cache → trả `result` ngay, không gọi model (mục 9).
 3. Link TikTok / Shopee không lấy được tên → sự kiện `ask` xin người dùng gõ tên sản phẩm (không đoán).
 4. Phát `plan` cố định (4 bước: đọc sản phẩm → tìm giá ở nhà bán lẻ lớn → phân tích → kiểm tra lại). Sự kiện đầu tiên không phải chờ model.
 5. Sản phẩm gốc: link Tiki → `tiki_product`; link Lazada / trang khác → `read_page`. Shopee / TikTok không đọc trang.
@@ -265,7 +265,7 @@ Câu chữ hiển thị luôn là **"dấu hiệu"**, không kết tội shop. K
 
 | `event` | `data` | Khi nào |
 |---|---|---|
-| `accepted` | `{check_id, cached}` | Ngay khi nhận (≤ 2 giây) |
+| `accepted` | `{check_id, cached}` | Ngay khi nhận (≤ 2 giây). `cached` hiện luôn `false`: cache tra sau khi đọc link, trúng thì thấy qua `step` + `result` ngay |
 | `plan` | `{steps: [{id, label}]}` | Runner phát ngay sau khi đọc link (kế hoạch cố định 4 bước) |
 | `step` | `{id, plan_step_id?, status: "running" \| "done" \| "skipped" \| "error", label, detail?}` | Mỗi lần gọi công cụ, cùng `id` cho running → done |
 | `ask` | `{question, quick_replies: string[]}` | Cần hỏi lại (tối đa 1 lần). Sau `ask` là `done`; server lưu trạng thái hội thoại vào `checks.state` |
@@ -283,12 +283,15 @@ Câu chữ hiển thị luôn là **"dấu hiệu"**, không kết tội shop. K
 
 | Bảng | Cột chính |
 |---|---|
-| `checks` | `id`, `cache_key`, `mode`, `input`, `status`, `state` (hội thoại khi chờ trả lời), `result`, `verdict`, `evidence` (nội dung trang đã đọc, xóa sau 24h; dùng cho TryOn mục 14.3), `created_at`, `cache_until` (24h), `duration_ms`, `cost_usd` |
-| `check_steps` | `check_id`, `seq`, `tool`, `input`, `output_summary`, `urls_seen`, `status`, `ms` |
+| `checks` (có từ SAA-13) | `id`, `cache_key`, `mode`, `input`, `answer` (tên người dùng gõ khi được hỏi), `status`, `verdict`, `result`, `events` (mọi sự kiện SSE – dựng lại màn khi quay lại), `trace` (nhật ký vòng model), `duration_ms`, `rounds`, `tokens_in`, `tokens_out`, `created_at`, `updated_at`, `cache_until` (24h). *Chưa có:* `evidence` cho TryOn (mục 14.3) |
 | `watches` | `id`, `check_id`, `email`, `target_vnd`, `targets` (URL tier 1–3 tìm được lúc kiểm tra), `status` (active / hit / cancelled / expired), `last_checked_at`, `notified_at`, `cancel_token`, `expires_at` |
 | `usage_daily` | `day`, `checks`, `cost_usd` |
 | `rate_limits` | `ip_hash`, `day`, `count` |
 
+- Bảng `check_steps` của bản đầu được thay bằng cột `events` + `trace` trong `checks` (một lượt ≈ 20 sự kiện, đọc một lần là đủ dựng màn). `watches`, `usage_daily`, `rate_limits` thêm khi làm SAA-34 / SAA-46.
+- Schema: `lib/db/schema.ts` (Drizzle). Đổi schema → `pnpm db:generate` sinh SQL vào `drizzle/` (commit kèm); server tự áp migration khi khởi động (`instrumentation.ts`, vì Render free không có preDeploy).
+- Lưu lúc lượt dừng (`ask` / `done` / `error`); lượt đang chạy chỉ ở bộ nhớ. Không có `DATABASE_URL` → app vẫn chạy (không cache, mất lịch sử khi khởi động lại).
+- Cache: chỉ kết quả agent chạy đủ (không `partial`, khác `chua_du_du_lieu`) mới được dùng lại; khóa = `sàn:mã` (+ tên người dùng gõ). Runner tra sau khi đọc link (nên link rút gọn cũng trúng cache), trúng thì phát một `step` "Dùng kết quả TuTin đã kiểm tra gần đây" + `result`, không gọi model.
 - `cache_until` chỉ dùng để tra cache. **Không xóa kết quả**, để link `/r/[id]` không chết.
 - Không lưu IP thô (chỉ băm). Email chỉ dùng cho canh giá.
 

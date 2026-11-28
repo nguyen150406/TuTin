@@ -59,6 +59,14 @@ export class CheckStore {
     return r;
   }
 
+  /** Nạp lại bản ghi lấy từ DB (sau khi khởi động lại) vào kho. */
+  hydrate(r: CheckRecord): CheckRecord {
+    this.sweep();
+    const copy = { ...r, events: [...r.events], updated_at: this.now() };
+    this.records.set(r.id, copy);
+    return copy;
+  }
+
   /** Mở lại lượt đang chờ trả lời (status "ask") để chạy tiếp với câu trả lời. */
   resume(id: string, answer: string): CheckRecord | undefined {
     const r = this.get(id);

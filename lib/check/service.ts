@@ -1,10 +1,13 @@
 import { z } from "zod";
-import { runCheck, type RunDeps } from "@/lib/agent/runner";
+import { runCheck, type RunDeps, type RunOutcome } from "@/lib/agent/runner";
+import { getDb } from "@/lib/db";
 import { createLlm, type LlmClient } from "@/lib/llm";
 import type { CheckEvent } from "@/lib/schema/events";
+import { dbRepo, type CheckRepo } from "./repo";
 import { checkStore, type CheckRecord, type CheckStore } from "./store";
 
-// Điểm vào một lượt kiểm (SAA-26): tạo / mở lại bản ghi, chạy runner ở nền, phát sự kiện vào kho.
+// Điểm vào một lượt kiểm (SAA-26, SAA-13): tạo / mở lại bản ghi, chạy runner ở nền, phát sự kiện vào kho,
+// lưu vào Postgres khi lượt dừng (nếu có DATABASE_URL).
 // Lượt chạy KHÔNG phụ thuộc kết nối của client: mất kết nối thì runner vẫn chạy và lưu kết quả,
 // client lấy lại bằng GET /api/check/[id] (docs/02 mục 8).
 
@@ -16,19 +19,35 @@ export type CheckRequest = z.infer<typeof CheckRequest>;
 
 export type StartDeps = {
   store?: CheckStore;
+  /** null = không dùng DB (test); bỏ trống = theo DATABASE_URL. */
+  repo?: CheckRepo | null;
   llm?: () => LlmClient;
   run?: typeof runCheck;
   runDeps?: Omit<RunDeps, "llm">;
 };
 
-export type Started = { record: CheckRecord } | { error: { status: number; code: string; message: string } };
+export type Started = { record: CheckRecord; done: Promise<void> } | { error: { status: number; code: string; message: string } };
 
-export function startCheck(req: CheckRequest, deps: StartDeps = {}): Started {
+export function defaultRepo(): CheckRepo | undefined {
+  const db = getDb();
+  return db ? dbRepo(db) : undefined;
+}
+
+export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promise<Started> {
   const store = deps.store ?? checkStore;
+  const repo = deps.repo === null ? undefined : (deps.repo ?? defaultRepo());
   let record: CheckRecord | undefined;
   if ("input" in req) record = store.create(req.input);
   else {
     record = store.resume(req.check_id, req.answer);
+    if (!record && repo) {
+      // Server đã khởi động lại giữa lúc hỏi và lúc trả lời: lấy từ DB.
+      const saved = await repo.load(req.check_id).catch(() => undefined);
+      if (saved?.status === "ask") {
+        store.hydrate(saved);
+        record = store.resume(req.check_id, req.answer);
+      }
+    }
     if (!record) return { error: { status: 404, code: "khong_tim_thay", message: "Không tìm thấy lượt kiểm đang chờ trả lời" } };
   }
   const r = record;
@@ -36,22 +55,39 @@ export function startCheck(req: CheckRequest, deps: StartDeps = {}): Started {
   emit({ event: "accepted", data: { check_id: r.id, cached: false } });
 
   // Chạy nền: lỗi bất ngờ vẫn kết thúc luồng bằng error + done.
-  void (async () => {
+  const done = (async () => {
+    let out: RunOutcome | undefined;
     try {
       const llm = (deps.llm ?? createLlm)();
-      const out = await (deps.run ?? runCheck)({ text: r.input, nameHint: r.answer }, emit, { ...deps.runDeps, llm });
+      const cache = repo ? (key: string) => repo.findCached(key).then((h) => h?.result) : undefined;
+      out = await (deps.run ?? runCheck)({ text: r.input, nameHint: r.answer }, emit, { cache, ...deps.runDeps, llm });
       log(r.id, out);
     } catch (e) {
       console.error(JSON.stringify({ msg: "check_failed", check_id: r.id, error: e instanceof Error ? e.message : String(e) }));
       emit({ event: "error", data: { code: "loi_he_thong", message: "Có lỗi hệ thống, bạn thử lại sau nhé" } });
       emit({ event: "done", data: {} });
     }
+    if (repo) {
+      const res = out?.result;
+      await repo
+        .save(r, {
+          cacheKey: out?.cacheKey,
+          // Chỉ dùng lại kết quả agent chạy đủ: không dở, có kết luận, không phải bản lấy từ cache.
+          cacheable: Boolean(res && !res.partial && res.verdict !== "chua_du_du_lieu" && !out?.cached),
+          trace: out?.trace,
+          durationMs: out?.ms,
+          rounds: out?.rounds,
+          tokensIn: out?.usage.input_tokens,
+          tokensOut: out?.usage.output_tokens,
+        })
+        .catch((e) => console.error(JSON.stringify({ msg: "check_save_failed", check_id: r.id, error: e instanceof Error ? e.message : String(e) })));
+    }
   })();
-  return { record: r };
+  return { record: r, done };
 }
 
-function log(id: string, out: Awaited<ReturnType<typeof runCheck>>): void {
-  // Log một dòng JSON cho Render (SAA-13 ghi vào check_steps). Không ghi chữ người dùng.
+function log(id: string, out: RunOutcome): void {
+  // Log một dòng JSON cho Render. Không ghi chữ người dùng.
   console.log(
     JSON.stringify({
       msg: "check_done",
@@ -59,6 +95,7 @@ function log(id: string, out: Awaited<ReturnType<typeof runCheck>>): void {
       status: out.status,
       verdict: out.result?.verdict,
       partial: out.result?.partial,
+      cached: out.cached ?? false,
       submitted: out.submitted,
       rounds: out.rounds,
       tool_calls: out.toolCalls,

@@ -57,7 +57,7 @@ describe("CheckRequest", () => {
 describe("startCheck + checkStream (SAA-26)", () => {
   it("luồng SSE: accepted → step → result → done, rồi tự đóng", async () => {
     const store = new CheckStore();
-    const started = startCheck({ input: "https://tiki.vn/x-p1.html" }, { store, llm: fakeLlm, run: fakeRun });
+    const started = await startCheck({ input: "https://tiki.vn/x-p1.html" }, { store, repo: null, llm: fakeLlm, run: fakeRun });
     if ("error" in started) throw new Error("không bắt đầu được");
     const events = await readAll(checkStream(store, started.record.id));
     expect(events.map((e) => e.event)).toEqual(["accepted", "step", "step", "result", "done"]);
@@ -67,7 +67,7 @@ describe("startCheck + checkStream (SAA-26)", () => {
 
   it("client ngắt kết nối giữa chừng → lượt chạy vẫn xong và lấy lại được bằng view", async () => {
     const store = new CheckStore();
-    const started = startCheck({ input: "https://tiki.vn/x-p1.html" }, { store, llm: fakeLlm, run: fakeRun });
+    const started = await startCheck({ input: "https://tiki.vn/x-p1.html" }, { store, repo: null, llm: fakeLlm, run: fakeRun });
     if ("error" in started) throw new Error("không bắt đầu được");
     const abort = new AbortController();
     const stream = checkStream(store, started.record.id, { signal: abort.signal });
@@ -82,19 +82,19 @@ describe("startCheck + checkStream (SAA-26)", () => {
 
   it("hỏi tên → trả lời bằng {check_id, answer} chạy tiếp cùng lượt", async () => {
     const store = new CheckStore();
-    const s1 = startCheck({ input: "https://vt.tiktok.com/abc" }, { store, llm: fakeLlm, run: fakeRun });
+    const s1 = await startCheck({ input: "https://vt.tiktok.com/abc" }, { store, repo: null, llm: fakeLlm, run: fakeRun });
     if ("error" in s1) throw new Error("x");
     await readAll(checkStream(store, s1.record.id));
     expect(store.view(s1.record.id)?.status).toBe("ask");
     expect(store.view(s1.record.id)?.question?.question).toBe("Tên sản phẩm?");
 
-    const s2 = startCheck({ check_id: s1.record.id, answer: "Redmi Buds 6 Play" }, { store, llm: fakeLlm, run: fakeRun });
+    const s2 = await startCheck({ check_id: s1.record.id, answer: "Redmi Buds 6 Play" }, { store, repo: null, llm: fakeLlm, run: fakeRun });
     if ("error" in s2) throw new Error("x");
     expect(s2.record.id).toBe(s1.record.id);
     await until(() => store.view(s1.record.id)?.status === "done");
     expect(store.view(s1.record.id)?.result).toBeTruthy();
     // Trả lời lần hai cho lượt đã xong → không tìm thấy.
-    const s3 = startCheck({ check_id: s1.record.id, answer: "x" }, { store, llm: fakeLlm, run: fakeRun });
+    const s3 = await startCheck({ check_id: s1.record.id, answer: "x" }, { store, repo: null, llm: fakeLlm, run: fakeRun });
     expect("error" in s3 && s3.error.status).toBe(404);
   });
 
@@ -103,7 +103,7 @@ describe("startCheck + checkStream (SAA-26)", () => {
     const boom: typeof runCheck = async () => {
       throw new Error("hỏng");
     };
-    const started = startCheck({ input: "https://tiki.vn/x" }, { store, llm: fakeLlm, run: boom });
+    const started = await startCheck({ input: "https://tiki.vn/x" }, { store, repo: null, llm: fakeLlm, run: boom });
     if ("error" in started) throw new Error("x");
     const events = await readAll(checkStream(store, started.record.id));
     expect(events.map((e) => e.event)).toEqual(["accepted", "error", "done"]);

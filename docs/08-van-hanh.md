@@ -71,7 +71,8 @@ Toàn bộ cấu hình nằm trong `render.yaml` (Blueprint): một web service 
 |---|---|
 | Deploy | `autoDeployTrigger: checksPass`: `main` đổi và CI xanh thì tự deploy |
 | Build / chạy | `corepack enable pnpm && pnpm install --frozen-lockfile && pnpm build`, rồi `next start` (Next tự đọc `PORT`). Node 24 theo `.node-version` |
-| Health check | `GET /api/health`; bản mới không qua health check thì không thay bản đang chạy |
+| Health check | `GET /api/health` → `{ok, db: true \| false \| "khong_cau_hinh", commit}`; bản mới không qua health check thì không thay bản đang chạy. DB lỗi vẫn trả 200 (app chạy tiếp bằng bộ nhớ) – xem `db` |
+| Migration DB | Tự chạy khi server khởi động (`instrumentation.ts`), log `db_migrated` / `db_migrate_failed`. Đổi schema: sửa `lib/db/schema.ts` → `pnpm db:generate` → commit thư mục `drizzle/` |
 | `APP_URL` | Không cần đặt: lấy từ `RENDER_EXTERNAL_URL`. Đặt khi có tên miền riêng |
 | Migration | Gói free **không có** Pre-deploy command → khi SAA-13 thêm `db:migrate`, đổi `startCommand` thành chạy migration rồi mới `next start`. Migration chỉ được **thêm** (cột / bảng), không xóa hay đổi tên trong tuần thi để luôn quay lại bản cũ được |
 | Cron | Gói free **không có** cron job → workflow GitHub Actions theo lịch gọi `POST $APP_URL/api/cron/watches` (6 giờ / lần) với header `Authorization: Bearer $CRON_SECRET`. Thêm cùng SAA-34. Lịch của GitHub có thể trễ 5–15 phút, chấp nhận được cho canh giá |

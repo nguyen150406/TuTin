@@ -1,3 +1,5 @@
 allowBuilds:
   sharp: false
   unrs-resolver: false
+  # esbuild (kéo theo drizzle-kit, chỉ dùng cho `pnpm db:generate`): gói nhị phân theo nền tảng đã có, không cần postinstall
+  esbuild: false
