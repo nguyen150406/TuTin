@@ -233,6 +233,40 @@ describe("runCheck (SAA-22)", () => {
     expect(out.result?.scam_signals).toEqual([]);
   });
 
+  it("kiểm chứng bỏ chi tiết → model viết lại một lần; bản viết lại được dùng", async () => {
+    const bad = JSON.parse(SUBMIT.arguments);
+    bad.cheaper.push({ seller: "Shop lạ", tier: 1, price: { vnd: 199000 }, url: "https://shoplạ.vn/x", trust_reason: "bịa", source_id: "s9" });
+    bad.headline = "Shop lạ rẻ nhất";
+    const good = JSON.parse(SUBMIT.arguments);
+    good.headline = "FPT Shop rẻ hơn 33.000 đ";
+    const llm = fakeLlm([[call("submit_result", bad)], [call("submit_result", good)]]);
+    const { out } = await run(llm);
+    expect(llm.requests).toHaveLength(2);
+    expect(llm.requests[1].toolChoice).toEqual({ name: "submit_result" });
+    expect(llm.requests[1].messages.at(-1)?.content).toContain("BỎ");
+    expect(out.result?.headline).toBe("FPT Shop rẻ hơn 33.000 đ");
+    expect(out.notes).toHaveLength(0);
+  });
+
+  it("viết lại lỗi → giữ bản đầu (đã kiểm chứng)", async () => {
+    const bad = JSON.parse(SUBMIT.arguments);
+    bad.cheaper.push({ seller: "Shop lạ", tier: 1, price: { vnd: 199000 }, url: "https://shoplạ.vn/x", trust_reason: "bịa", source_id: "s9" });
+    const llm = fakeLlm([[call("submit_result", bad)], new LlmError("hỏng", "loi_api")]);
+    const { out } = await run(llm);
+    expect(out.submitted).toBe(true);
+    expect(out.result?.cheaper.map((c) => c.seller)).toEqual(["FPT Shop", "CellphoneS"]);
+    expect(out.notes.length).toBeGreaterThan(0);
+  });
+
+  it("model ghi null cho trường không bắt buộc → vẫn nhận", async () => {
+    const args = JSON.parse(SUBMIT.arguments);
+    args.product.rating = null;
+    args.review_insight = null;
+    const { out } = await run(fakeLlm([[call("submit_result", args)]]));
+    expect(out.submitted).toBe(true);
+    expect(out.result?.product.rating).toBeUndefined();
+  });
+
   it("429 → chờ rồi thử lại một lần", async () => {
     const llm = fakeLlm([new LlmError("chậm lại", "gioi_han_toc_do", 1), [SUBMIT]]);
     const waits: number[] = [];
@@ -296,5 +330,14 @@ describe("pickRetailers", () => {
       { title: "e", url: CPS, snippet: "", domain: "cellphones.com.vn", tier: 2, seller: "CellphoneS" },
     ];
     expect(pickRetailers(hits, CPS, 3).map((h) => h.seller)).toEqual(["Xiaomi", "FPT Shop"]);
+  });
+});
+
+describe("allowNullOptional", () => {
+  it("trường không bắt buộc cho phép null, trường bắt buộc giữ nguyên", async () => {
+    const { allowNullOptional } = await import("./tools");
+    const out = allowNullOptional({ type: "object", required: ["a"], properties: { a: { type: "string" }, b: { type: "number" } } }) as { properties: Record<string, unknown> };
+    expect(out.properties.a).toEqual({ type: "string" });
+    expect(out.properties.b).toEqual({ anyOf: [{ type: "number" }, { type: "null" }] });
   });
 });

@@ -1,8 +1,10 @@
 @import "tailwindcss";
 
+/* Nền sáng cố định: dễ đọc cho người lớn tuổi, màu kết luận luôn đúng tương phản (docs/03 mục 6). */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fafaf9;
+  --foreground: #1c1917;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -11,14 +13,12 @@
   --font-sans: var(--font-inter), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
+}
+
+:focus-visible {
+  outline: 3px solid #0f766e;
+  outline-offset: 2px;
 }

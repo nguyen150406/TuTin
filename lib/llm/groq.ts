@@ -103,7 +103,7 @@ export function toLlmError(e: unknown): LlmError {
   if (err.status === 401 || err.status === 403) return new LlmError("Key model không hợp lệ", "thieu_key");
   // Groq kiểm đầu vào công cụ theo schema ở server: model sinh sai → HTTP 400 tool_use_failed.
   // Runner báo lại cho model sửa (như lỗi Zod) thay vì bỏ cả lượt.
-  if (err.status === 400 && /tool_use_failed|tool call validation failed/i.test(err.message ?? "")) {
+  if (err.status === 400 && /tool_use_failed|tool call validation failed|did not call a tool/i.test(err.message ?? "")) {
     return new LlmError(`Lời gọi công cụ sai mẫu: ${(err.message ?? "").replace(/^.*?tool call validation failed:\s*/i, "").slice(0, 400)}`, "sai_mau_cong_cu");
   }
   return new LlmError(`Lỗi gọi model: ${err.message ?? String(e)}`, "loi_api");
