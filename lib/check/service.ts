@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { runCheck, type RunDeps, type RunOutcome } from "@/lib/agent/runner";
 import { getDb } from "@/lib/db";
+import { env } from "@/lib/env";
+import { dbLimitStore, gate, memoryLimitStore, type Client, type LimitConfig, type LimitStore } from "@/lib/limits";
+import { estimateCost } from "@/lib/limits/cost";
 import { createLlm, type LlmClient } from "@/lib/llm";
 import type { CheckEvent } from "@/lib/schema/events";
 import { dbRepo, type CheckRepo } from "./repo";
@@ -24,6 +27,11 @@ export type StartDeps = {
   llm?: () => LlmClient;
   run?: typeof runCheck;
   runDeps?: Omit<RunDeps, "llm">;
+  /** Giới hạn lượt / hạn mức chi (SAA-46). null = tắt (test); bỏ trống = DB nếu có, không thì bộ nhớ. */
+  limits?: LimitStore | null;
+  limitConfig?: LimitConfig;
+  /** Người gọi (IP đã băm / mã giám khảo) – route tính từ request. */
+  client?: Client;
 };
 
 export type Started = { record: CheckRecord; done: Promise<void> } | { error: { status: number; code: string; message: string } };
@@ -31,6 +39,20 @@ export type Started = { record: CheckRecord; done: Promise<void> } | { error: { 
 export function defaultRepo(): CheckRepo | undefined {
   const db = getDb();
   return db ? dbRepo(db) : undefined;
+}
+
+const g = globalThis as unknown as { __tutinLimits?: LimitStore };
+
+export function defaultLimitStore(): LimitStore {
+  const db = getDb();
+  if (db) return dbLimitStore(db);
+  g.__tutinLimits ??= memoryLimitStore();
+  return g.__tutinLimits;
+}
+
+function defaultLimitConfig(): LimitConfig {
+  const e = env();
+  return { perIp: e.CHECKS_PER_IP_PER_DAY, perCode: e.CHECKS_PER_CODE_PER_DAY, capUsd: e.DAILY_SPEND_CAP_USD };
 }
 
 export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promise<Started> {
@@ -51,6 +73,8 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
     if (!record) return { error: { status: 404, code: "khong_tim_thay", message: "Không tìm thấy lượt kiểm đang chờ trả lời" } };
   }
   const r = record;
+  const limits = deps.limits === null ? undefined : (deps.limits ?? defaultLimitStore());
+  const gated = limits ? await gate(limits, deps.client ?? {}, deps.limitConfig ?? defaultLimitConfig()) : undefined;
   const emit = (e: CheckEvent) => store.append(r.id, e);
   emit({ event: "accepted", data: { check_id: r.id, cached: false } });
 
@@ -60,12 +84,29 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
     try {
       const llm = (deps.llm ?? createLlm)();
       const cache = repo ? (key: string) => repo.findCached(key).then((h) => h?.result) : undefined;
-      out = await (deps.run ?? runCheck)({ text: r.input, nameHint: r.answer }, emit, { cache, ...deps.runDeps, llm });
-      log(r.id, out);
+      out = await (deps.run ?? runCheck)({ text: r.input, nameHint: r.answer }, emit, { cache, cacheOnly: gated?.cacheOnly, ...deps.runDeps, llm });
+      log(r.id, out, gated?.cacheOnly?.code);
     } catch (e) {
       console.error(JSON.stringify({ msg: "check_failed", check_id: r.id, error: e instanceof Error ? e.message : String(e) }));
       emit({ event: "error", data: { code: "loi_he_thong", message: "Có lỗi hệ thống, bạn thử lại sau nhé" } });
       emit({ event: "done", data: {} });
+    }
+    if (gated && limits) {
+      // Lượt không gọi model / không tìm kiếm (cache, hỏi tên, link lỗi) thì trả lại lượt.
+      const ran = Boolean(out && (out.rounds > 0 || out.searches > 0));
+      await gated.release(ran);
+      if (out && (ran || out.cached)) {
+        await limits
+          .record(gated.day, {
+            checks: ran ? 1 : 0,
+            cachedChecks: out.cached ? 1 : 0,
+            tokensIn: out.usage.input_tokens,
+            tokensOut: out.usage.output_tokens,
+            searches: out.searches,
+            costUsd: estimateCost(out.usageByModel, out.searches),
+          })
+          .catch((e) => console.error(JSON.stringify({ msg: "usage_record_failed", error: e instanceof Error ? e.message : String(e) })));
+      }
     }
     if (repo) {
       const res = out?.result;
@@ -86,7 +127,7 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
   return { record: r, done };
 }
 
-function log(id: string, out: RunOutcome): void {
+function log(id: string, out: RunOutcome, limited?: string): void {
   // Log một dòng JSON cho Render. Không ghi chữ người dùng.
   console.log(
     JSON.stringify({
@@ -102,6 +143,9 @@ function log(id: string, out: RunOutcome): void {
       ms: out.ms,
       tokens_in: out.usage.input_tokens,
       tokens_out: out.usage.output_tokens,
+      searches: out.searches,
+      cost_usd: Number(estimateCost(out.usageByModel, out.searches).toFixed(5)),
+      limited,
       notes: out.notes.length,
       error: out.error,
       trace: out.trace,

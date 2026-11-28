@@ -30,7 +30,7 @@ const fakeRun: typeof runCheck = async (input, emit, deps) => {
   const result = hit ?? SAMPLE_NEN_MUA;
   emit({ event: "result", data: result });
   emit({ event: "done", data: {} });
-  return { status: "result", result, notes: [], usage: { input_tokens: 10, output_tokens: 2 }, rounds: hit ? 0 : 1, toolCalls: 0, ms: 5, submitted: !hit, trace: [], cacheKey: key, cached: Boolean(hit) };
+  return { status: "result", result, notes: [], usage: { input_tokens: 10, output_tokens: 2 }, rounds: hit ? 0 : 1, toolCalls: 0, ms: 5, submitted: !hit, trace: [], cacheKey: key, cached: Boolean(hit), usageByModel: {}, searches: 0 };
 };
 
 describe("dbRepo (SAA-13)", () => {
@@ -87,7 +87,7 @@ describe("startCheck + DB", () => {
       if (!input.nameHint) {
         emit({ event: "ask", data: { question: "Tên?", quick_replies: [] } });
         emit({ event: "done", data: {} });
-        return { status: "ask", notes: [], usage: { input_tokens: 0, output_tokens: 0 }, rounds: 0, toolCalls: 0, ms: 1, submitted: false, trace: [] };
+        return { status: "ask", notes: [], usage: { input_tokens: 0, output_tokens: 0 }, rounds: 0, toolCalls: 0, ms: 1, submitted: false, trace: [], usageByModel: {}, searches: 0 };
       }
       return fakeRun(input, emit, { llm: fakeLlm() });
     };

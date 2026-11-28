@@ -145,6 +145,27 @@ describe("runCheck (SAA-22)", () => {
     expect(types).not.toContain("plan");
   });
 
+  it("chỉ trả cache (hết lượt / hạn mức): có cache vẫn trả; không có thì báo lỗi, không gọi model", async () => {
+    const cacheOnly = { code: "het_luot" as const, message: "Hết lượt" };
+    const cached = { ...(await run(fakeLlm([[SUBMIT]]))).out.result! };
+    const hit = await run(fakeLlm([[SUBMIT]]), TIKI, { cacheOnly, cache: async () => cached });
+    expect(hit.out.cached).toBe(true);
+    expect(hit.types.slice(-2)).toEqual(["result", "done"]);
+
+    const llm = fakeLlm([[SUBMIT]]);
+    const miss = await run(llm, TIKI, { cacheOnly, cache: async () => undefined });
+    expect(miss.out.status).toBe("error");
+    expect(miss.out.searches).toBe(0);
+    expect(llm.requests).toHaveLength(0);
+    expect(miss.events.find((e) => e.event === "error")?.data).toEqual({ code: "het_luot", message: "Hết lượt" });
+  });
+
+  it("đếm token theo model và số lần tìm kiếm (tính chi phí)", async () => {
+    const { out } = await run(fakeLlm([[SUBMIT]]));
+    expect(out.usageByModel).toEqual({ fake: { input_tokens: 100, output_tokens: 20 } });
+    expect(out.searches).toBeGreaterThan(0);
+  });
+
   it("khóa cache: sàn + mã; kèm tên người dùng gõ khi có", () => {
     const base = { canonical_url: "https://shopee.vn/product/1/2", input_url: "", resolved: false } as const;
     expect(cacheKeyOf({ ...base, platform: "shopee", item_id: "1.2" })).toBe("shopee:1.2");

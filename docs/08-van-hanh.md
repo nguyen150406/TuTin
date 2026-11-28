@@ -103,6 +103,7 @@ Bí mật chỉ nằm ở Render (service `tutin` → Environment) và GitHub Se
 | `RESEND_API_KEY`, `EMAIL_FROM` | Email canh giá | ✓ | |
 | `JUDGE_CODES` | Mã `?code=` cho giám khảo | ✓ | |
 | `DAILY_SPEND_CAP_USD` | Hạn mức chi mỗi ngày | `5`, nâng theo ngân sách | |
+| `CHECKS_PER_IP_PER_DAY`, `CHECKS_PER_CODE_PER_DAY` | Lượt chạy agent mỗi ngày theo IP / mã giám khảo (02 mục 11) | `15` / `100` | |
 | `TRYON_ENABLED` | Công tắc TryOn | `false`; bật khi module xong, quyết định cuối 02/12 | |
 | `SHOPEE_*`, `ACCESSTRADE_*` | Affiliate (nếu được duyệt) | tùy | |
 | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` | Mục 2.1 | | ✓ |
@@ -116,7 +117,7 @@ Bí mật chỉ nằm ở Render (service `tutin` → Environment) và GitHub Se
 |---|---|---|
 | Sống / chết (và giữ app thức) | Uptime monitor miễn phí (vd UptimeRobot) gọi `/api/health` mỗi 5 phút | Email / điện thoại của cả hai |
 | Lỗi | Log JSON một dòng mỗi sự kiện (`check_id`, bước, thời gian, lỗi) → xem ở tab Logs của Render | — |
-| Độ trễ, chi phí | Bảng `checks` (`duration_ms`, `cost_usd`) + `usage_daily`; một truy vấn SQL xem p50 / p90 và tiền mỗi ngày | Xem mỗi tối trong tuần thi |
+| Độ trễ, chi phí | Bảng `checks` (`duration_ms`, `rounds`, `tokens_in/out`) + `usage_daily` (lượt, token, lượt tìm kiếm, `cost_usd` ước tính); log `check_done` có `cost_usd`, `limited`. Một truy vấn SQL xem p50 / p90 và tiền mỗi ngày | Xem mỗi tối trong tuần thi |
 | Tiền API | Hạn mức chi trên Console + `DAILY_SPEND_CAP_USD` | Console gửi email khi gần chạm |
 
 Không thêm Sentry hay công cụ giám sát riêng trong MVP: log Render + bảng `checks` là đủ cho 2 người và ít thứ phải cấu hình.

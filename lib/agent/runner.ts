@@ -60,6 +60,11 @@ export type RunDeps = {
   sleep?: (ms: number) => Promise<void>;
   /** Tra kết quả đã lưu còn hạn (24h) theo khóa cacheKeyOf; lỗi tra cache coi như không có. */
   cache?: (key: string) => Promise<CheckResult | undefined>;
+  /**
+   * Chỉ trả kết quả đã lưu (hết lượt / chạm hạn mức chi, SAA-46): vẫn đọc link và tra cache,
+   * không có cache thì báo lỗi này thay vì chạy agent.
+   */
+  cacheOnly?: { code: ErrorCode; message: string };
 };
 
 export type RunOutcome = {
@@ -80,6 +85,10 @@ export type RunOutcome = {
   cacheKey?: string;
   /** Kết quả lấy từ cache, không chạy agent. */
   cached?: boolean;
+  /** Token theo từng model đã trả lời (model dự phòng giá khác) – tính chi phí. */
+  usageByModel: Record<string, Usage>;
+  /** Số lần gọi API tìm kiếm (tính chi phí). */
+  searches: number;
 };
 
 type Emit = (e: CheckEvent) => void;
@@ -135,6 +144,8 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   const elapsed = () => now() - started;
 
   const usage: Usage = { input_tokens: 0, output_tokens: 0, cached_input_tokens: 0 };
+  const usageByModel: Record<string, Usage> = {};
+  const budget = { search: limits.searchMax, read: limits.readMax };
   let rounds = 0;
   let toolCalls = 0;
   let stepSeq = 0;
@@ -148,6 +159,8 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
     ms: elapsed(),
     submitted: false,
     trace,
+    usageByModel,
+    searches: limits.searchMax - budget.search,
     ...extra,
   });
   const fail = (code: ErrorCode, message: string) => {
@@ -194,12 +207,13 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
       return outcome("result", { result: hit, submitted: false, cacheKey, cached: true });
     }
   }
+  if (deps.cacheOnly) return { ...fail(deps.cacheOnly.code, deps.cacheOnly.message), cacheKey };
   emit({ event: "plan", data: { steps: PLAN } });
 
   const ledger = new Ledger();
   ledger.addUrl(link.canonical_url, nameHint ?? link.name_guess);
   let productName = nameHint ?? link.name_guess;
-  const toolDeps: ToolDeps = { ledger, productName, originalUrl: link.canonical_url, impl: deps.tools, budget: { search: limits.searchMax, read: limits.readMax } };
+  const toolDeps: ToolDeps = { ledger, productName, originalUrl: link.canonical_url, impl: deps.tools, budget };
 
   const runTool = async (label: string, planStep: string, run: () => Promise<ToolOutput>) => {
     const done = step(label, planStep);
@@ -344,6 +358,9 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
       usage.input_tokens += res.usage.input_tokens;
       usage.output_tokens += res.usage.output_tokens;
       usage.cached_input_tokens = (usage.cached_input_tokens ?? 0) + (res.usage.cached_input_tokens ?? 0);
+      const m = (usageByModel[res.model] ??= { input_tokens: 0, output_tokens: 0 });
+      m.input_tokens += res.usage.input_tokens;
+      m.output_tokens += res.usage.output_tokens;
       messages.push(res.message);
 
       const calls = res.message.tool_calls ?? [];

@@ -16,13 +16,13 @@ const fakeRun: typeof runCheck = async (input, emit) => {
     emit({ event: "step", data: { id: "t1", status: "done", label: "Đọc link sản phẩm", detail: "Cần tên sản phẩm" } });
     emit({ event: "ask", data: { question: "Tên sản phẩm?", quick_replies: [] } });
     emit({ event: "done", data: {} });
-    return { status: "ask", notes: [], usage: { input_tokens: 0, output_tokens: 0 }, rounds: 0, toolCalls: 0, ms: 1, submitted: false, trace: [] };
+    return { status: "ask", notes: [], usage: { input_tokens: 0, output_tokens: 0 }, rounds: 0, toolCalls: 0, ms: 1, submitted: false, trace: [], usageByModel: {}, searches: 0 };
   }
   await new Promise((r) => setTimeout(r, 5));
   emit({ event: "step", data: { id: "t1", status: "done", label: "Đọc link sản phẩm", detail: input.nameHint } });
   emit({ event: "result", data: SAMPLE_NEN_MUA });
   emit({ event: "done", data: {} });
-  return { status: "result", result: SAMPLE_NEN_MUA, notes: [], usage: { input_tokens: 1, output_tokens: 1 }, rounds: 1, toolCalls: 0, ms: 5, submitted: true, trace: [] };
+  return { status: "result", result: SAMPLE_NEN_MUA, notes: [], usage: { input_tokens: 1, output_tokens: 1 }, rounds: 1, toolCalls: 0, ms: 5, submitted: true, trace: [], usageByModel: {}, searches: 0 };
 };
 
 async function readAll(stream: ReadableStream<Uint8Array>): Promise<CheckEvent[]> {
