@@ -187,6 +187,26 @@ describe("runCheck (SAA-22)", () => {
     expect(scamStep?.event === "step" && scamStep.data.detail).toBe("Phát hiện 1 dấu hiệu");
   });
 
+  it("bằng chứng cho TryOn (SAA-67): chữ trang dài + thông số Tiki + ảnh do server đọc", async () => {
+    const long = "Bảng kích thước: dài 68 cm. ".repeat(300);
+    const evTools: RunDeps["tools"] = {
+      ...tools,
+      tikiProduct: async () => ({ ...(await tikiProduct()), specs: ["Kích thước: 3,5 x 4,8 cm"], description: "Hộp sạc nhỏ gọn", images: ["https://salt.tikicdn.com/a.jpg"] }),
+      readPage: async (url) => ({ ...(await tools.readPage!(url)), long_text: url === CPS ? long : undefined }),
+    };
+    const { out, events } = await run(fakeLlm([[SUBMIT]]), TIKI, { tools: evTools });
+    expect(resultOf(events).product.image_urls).toEqual(["https://salt.tikicdn.com/a.jpg"]);
+    const ev = out.evidence!;
+    expect(ev.product_url).toBe(TIKI);
+    const tiki = ev.pages.find((p) => p.url === TIKI);
+    expect(tiki?.text).toContain("Kích thước: 3,5 x 4,8 cm");
+    expect(tiki?.text).toContain("Hộp sạc nhỏ gọn");
+    expect(ev.pages.find((p) => p.url === CPS)?.text).toBe(long);
+    expect(ev.pages.find((p) => p.url === FPT)?.text).toBe("Giá 269.000 ₫");
+    expect(ev.pages.every((p) => p.fetched_at)).toBe(true);
+    expect(ev.structured.map((o) => o.url)).toContain(TIKI);
+  });
+
   it("món chính hãng bình thường: không có dấu hiệu từ luật", async () => {
     const { events } = await run(fakeLlm([[SUBMIT]]));
     expect(resultOf(events).scam_signals).toEqual([]);

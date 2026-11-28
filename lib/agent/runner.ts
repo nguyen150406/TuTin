@@ -3,7 +3,7 @@ import type { CheckEvent, ErrorCode, PlanStep, StepStatus } from "@/lib/schema/e
 import { LlmError, type LlmClient, type Message, type ToolCall, type ToolChoice, type Usage } from "@/lib/llm";
 import { LinkError, needsName, parseLink, type ParsedLink } from "@/lib/tools/parse-link";
 import { searchWeb, type SearchHit } from "@/lib/tools/search-web";
-import { Ledger } from "./ledger";
+import { Ledger, type CheckEvidence } from "./ledger";
 import { matchProduct, normalize } from "./match";
 import { NUDGE_SUBMIT, SYSTEM_PROMPT, TIME_UP_MESSAGE } from "./prompt";
 import { scamRules, type RuleSignal } from "./scam-rules";
@@ -90,6 +90,8 @@ export type RunOutcome = {
   usageByModel: Record<string, Usage>;
   /** Số lần gọi API tìm kiếm (tính chi phí). */
   searches: number;
+  /** Bằng chứng đã đọc (chữ trang + dữ liệu có cấu trúc) cho getCheckEvidence() / TryOn (docs/02 mục 14.3). */
+  evidence?: CheckEvidence;
 };
 
 type Emit = (e: CheckEvent) => void;
@@ -412,7 +414,8 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
 
   // ---- Bước 2: kiểm chứng + trả kết quả ----
   const verifyDone = step("Kiểm tra lại bằng chứng", "p4");
-  const vopts = { platform: link.platform, productUrl: link.canonical_url, ruleSignals };
+  const productImages = ledger.images.get(Ledger.key(link.canonical_url)) ?? (origOffer ? ledger.images.get(Ledger.key(origOffer.url)) : undefined);
+  const vopts = { platform: link.platform, productUrl: link.canonical_url, ruleSignals, productImages };
   const check = (input: SubmitInput | undefined) => {
     try {
       return verify(input ?? fallbackInput(link, productName, ledger, offers), ledger, { ...vopts, partial: !input || hitHard });
@@ -451,7 +454,14 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   verifyDone("done", verified.notes.length ? `Đã bỏ ${verified.notes.length} chi tiết thiếu bằng chứng` : repaired ? "Đã viết lại cho khớp bằng chứng" : "Đủ bằng chứng");
   emit({ event: "result", data: verified.result });
   emit({ event: "done", data: {} });
-  return outcome("result", { result: verified.result, notes: verified.notes, submitted: Boolean(submitted), error: swallowed, cacheKey });
+  return outcome("result", {
+    result: verified.result,
+    notes: verified.notes,
+    submitted: Boolean(submitted),
+    error: swallowed,
+    cacheKey,
+    evidence: ledger.evidenceDump(origOffer?.url ?? link.canonical_url),
+  });
 
   // ---- chạy một lời gọi công cụ của model ----
   async function runToolCall(call: ToolCall): Promise<Message> {

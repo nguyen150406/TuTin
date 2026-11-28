@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractProduct, htmlToText, isBlockPage, PageError, parseVnd, readPage } from "./read-page";
+import { extractImages, extractProduct, htmlToText, isBlockPage, PageError, parseVnd, readPage } from "./read-page";
 import { searchWeb } from "./search-web";
 import { tikiProduct, tikiSearch } from "./tiki";
 
@@ -61,6 +61,24 @@ describe("read_page", () => {
     expect(isBlockPage(fptHtml, 200)).toBe(false);
   });
 
+  it("ảnh sản phẩm: ld+json (chuỗi / mảng / ImageObject) rồi og:image; chỉ https, không trùng, tối đa 4", () => {
+    const html = `<script type="application/ld+json">{"@type":"Product","name":"Áo","image":["/img/1.jpg",{"@type":"ImageObject","url":"https://cdn.example/2.jpg"},"http://cdn.example/3.jpg"]}</script>
+      <meta property="og:image" content="https://cdn.example/2.jpg">`;
+    expect(extractImages(html, "https://shop.example/ao")).toEqual(["https://shop.example/img/1.jpg", "https://cdn.example/2.jpg"]);
+    expect(extractImages(`<meta content="https://cdn.example/og.jpg?a=1&amp;b=2" property="og:image">`, "https://x.example/")).toEqual(["https://cdn.example/og.jpg?a=1&b=2"]);
+    expect(extractImages("<p>không có ảnh</p>", "https://x.example/")).toBeUndefined();
+  });
+
+  it("trang dài: giữ bản dài (≤ 15.000 ký tự) làm bằng chứng, bản gửi model vẫn ngắn", async () => {
+    const long = `<html><body><h1>Áo thun</h1><p>${"Bảng size: S dài 68 cm, ngang ngực 50 cm. ".repeat(200)}</p></body></html>`;
+    const fetchImpl = routes({ "https://shop.example/ao-thun": { body: long }, "https://shop.example/ngan": { body: fptHtml } });
+    const r = await readPage("https://shop.example/ao-thun", { fetchImpl, resolve: publicDns });
+    expect(r.text.length).toBeLessThanOrEqual(3000);
+    expect(r.long_text!.length).toBeGreaterThan(3000);
+    expect(r.long_text!.length).toBeLessThanOrEqual(15_000);
+    expect((await readPage("https://shop.example/ngan", { fetchImpl, resolve: publicDns })).long_text).toBeUndefined();
+  });
+
   it("đọc trang qua safeFetch; từ chối Shopee / TikTok / trang chặn", async () => {
     const fetchImpl = routes({
       "https://fptshop.com.vn/dien-thoai/iphone-16": { body: fptHtml },
@@ -88,6 +106,8 @@ describe("Tiki", () => {
     inventory_status: "available",
     current_seller: { id: 1, name: "Tiki Trading" },
     badges_new: [{ code: "is_authentic" }, { code: "return_policy" }],
+    images: [{ base_url: "https://salt.tikicdn.com/a.jpg", large_url: "https://salt.tikicdn.com/a-large.jpg" }, { base_url: "http://insecure.example/b.jpg" }],
+    specifications: [{ name: "Content", attributes: [{ name: "Thương hiệu", value: "Xiaomi" }, { name: "Kích thước", value: "<p>3,5 x 4,8 cm</p>" }, { name: "", value: "bỏ" }] }],
   };
   const reviews = {
     data: [
@@ -119,6 +139,9 @@ describe("Tiki", () => {
     expect(p.reviews).toHaveLength(2);
     expect(p.reviews[0]).toMatchObject({ rating: 5, purchased: true });
     expect(Object.values(p.review_days).reduce((a, b) => a + b, 0)).toBe(2);
+    // SAA-67: ảnh (chỉ https) + thông số cho TryOn
+    expect(p.images).toEqual(["https://salt.tikicdn.com/a-large.jpg"]);
+    expect(p.specs).toEqual(["Thương hiệu: Xiaomi", "Kích thước: 3,5 x 4,8 cm"]);
   });
 
   it("Tiki trả trang kiểm tra bot (HTML, 200) → lỗi rõ ràng thay vì lỗi JSON", async () => {

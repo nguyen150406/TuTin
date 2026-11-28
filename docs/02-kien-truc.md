@@ -283,7 +283,7 @@ Câu chữ hiển thị luôn là **"dấu hiệu"**, không kết tội shop. K
 
 | Bảng | Cột chính |
 |---|---|
-| `checks` (có từ SAA-13) | `id`, `cache_key`, `mode`, `input`, `answer` (tên người dùng gõ khi được hỏi), `status`, `verdict`, `result`, `events` (mọi sự kiện SSE – dựng lại màn khi quay lại), `trace` (nhật ký vòng model), `duration_ms`, `rounds`, `tokens_in`, `tokens_out`, `created_at`, `updated_at`, `cache_until` (24h). *Chưa có:* `evidence` cho TryOn (mục 14.3) |
+| `checks` (có từ SAA-13) | `id`, `cache_key`, `mode`, `input`, `answer` (tên người dùng gõ khi được hỏi), `status`, `verdict`, `result`, `events` (mọi sự kiện SSE – dựng lại màn khi quay lại), `trace` (nhật ký vòng model), `duration_ms`, `rounds`, `tokens_in`, `tokens_out`, `created_at`, `updated_at`, `cache_until` (24h), `evidence` (bằng chứng cho TryOn, mục 14.3 – có từ SAA-67; chỉ đọc trong 24 giờ kể từ `created_at`, quá hạn thì xóa về null, tối đa mỗi giờ một lần khi có lượt kiểm mới) |
 | `watches` | `id`, `check_id`, `email`, `target_vnd`, `targets` (URL tier 1–3 tìm được lúc kiểm tra), `status` (active / hit / cancelled / expired), `last_checked_at`, `notified_at`, `cancel_token`, `expires_at` |
 | `usage_daily` (có từ SAA-46) | `day` (giờ VN), `checks` (lượt chạy agent), `cached_checks`, `tokens_in`, `tokens_out`, `searches`, `cost_usd` (ước tính, `lib/limits/cost.ts`) |
 | `rate_limits` (có từ SAA-46) | `key` (`ip:<băm>` – không lưu IP thật – hoặc `code:<mã giám khảo>`), `day`, `count` |
@@ -384,9 +384,21 @@ Bật / tắt cả module bằng biến môi trường `TRYON_ENABLED`. Tắt th
      structured: Record<string, unknown>[];                         // dữ liệu có cấu trúc từ công cụ
    } | null>
    ```
-3. **Chỗ gắn trên thẻ kết quả:** A render `<TryOnEntry result={CheckResult} />` (component do B viết) ngay dưới 3 lý do, chỉ khi `TRYON_ENABLED` và `category !== "khac"`.
+3. **Chỗ gắn trên thẻ kết quả:** A render `<TryOnEntry result={CheckResult} checkId={string | undefined} />` (component do B viết) ngay dưới 3 lý do, chỉ khi `TRYON_ENABLED` và `category` là ngành hàng thử được (`isTryOnCategory`). Gắn ở cả trang chính và trang chia sẻ `/r/[id]`. `checkId` để B gọi `POST /api/tryon/size-info` (A thêm prop này ở SAA-67 – **B xác nhận**; không cần thì bỏ qua).
 
 A **không** gọi API của B; B **không** sửa agent hay thẻ kết quả. Trước khi A xong 14.3, B dùng dữ liệu mẫu đúng schema.
+
+**Đã làm (SAA-67) – B dùng như sau:**
+
+| Điểm nối | Ở đâu | Ghi chú |
+|---|---|---|
+| `image_urls` | `lib/agent/verify.ts` | Server điền, không lấy URL model viết. Nguồn: Tiki API (`images[].large_url`, thiếu thì `thumbnail_url`), trang khác: ld+json `Product.image` rồi `og:image`. Chỉ https, tối đa 4. Không có ảnh thì không có trường. |
+| `getCheckEvidence(checkId)` | `lib/check/evidence.ts` | Gọi từ server (`/app/api/tryon/*`). Đọc bộ nhớ tiến trình trước, rồi bảng `checks.evidence`. Không có DB vẫn chạy (chỉ bộ nhớ, mất khi khởi động lại). Quá 24 giờ / không có / DB lỗi → `null`. |
+| `pages[]` | | Trang Tiki: tên + thông số (`Tên: giá trị`, gồm kích thước nếu shop ghi) + mô tả (bỏ HTML). Trang khác: chữ trang ≤ 15.000 ký tự (model chỉ thấy 3.000). Không có Shopee / TikTok (D30). `url` đã chuẩn hóa (bỏ utm, hash). |
+| `structured[]` | | Các giá có cấu trúc (`StructuredOffer` trong `lib/agent/ledger.ts`: url, name, price_vnd, rating, seller, tier, source). |
+| Kiểu dùng chung | `lib/schema/tryon.ts` | `TryOnCategory`, `Dimensions`, `SizeInfo` (Zod, đúng 14.4), `BodyProfile`, `ProfileStore`, `isTryOnCategory`. |
+| `TryOnEntry` | `components/tryon/entry.tsx` | Bản giữ chỗ trả `null`. B thay toàn bộ, giữ tên export và props. |
+| `TRYON_ENABLED` | `app/page.tsx`, `app/r/[id]/page.tsx` | Đọc ở server. Trang chủ được dựng sẵn lúc build, nên **đổi biến này phải build lại** (trên Render: deploy lại). |
 
 ### 14.4 API của B
 

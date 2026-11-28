@@ -3,6 +3,8 @@
 import { useState, type ReactNode } from "react";
 import type { CheckResult, Source, Verdict } from "@/lib/schema/check";
 import { PLATFORM_LABEL, vnd } from "@/lib/ui/check-state";
+import { isTryOnCategory } from "@/lib/schema/tryon";
+import { TryOnEntry } from "./tryon/entry";
 import { IconAlert, IconCheckCircle, IconChevron, IconExternal, IconHelp, IconShare, IconStop } from "./icons";
 
 // Thẻ kết quả (SAA-41, docs/03 mục 3.4): kết luận + 3 lý do trước, chi tiết mở rộng sau.
@@ -64,6 +66,8 @@ export function ResultCard({
   onNew,
   onRetryByName,
   shareUrl,
+  tryOn = false,
+  checkId,
 }: {
   result: CheckResult;
   onRecheck: () => void;
@@ -71,6 +75,9 @@ export function ResultCard({
   onRetryByName: () => void;
   /** Link trang chia sẻ /r/[id] (SAA-36); không có thì dùng địa chỉ hiện tại. */
   shareUrl?: string;
+  /** TRYON_ENABLED (docs/02 mục 14.2). */
+  tryOn?: boolean;
+  checkId?: string;
 }) {
   const ui = VERDICT_UI[result.verdict];
   const order = new Map(result.sources.map((s, i) => [s.id, i + 1]));
@@ -159,6 +166,9 @@ export function ResultCard({
           ))}
         </ol>
       )}
+
+      {/* Điểm gắn module Thử đồ (B) – docs/02 mục 14.3: ngay dưới 3 lý do */}
+      {tryOn && isTryOnCategory(p.category) && <TryOnEntry result={result} checkId={checkId} />}
 
       {/* Dấu hiệu đáng ngờ */}
       {result.scam_signals.length > 0 && (
