@@ -15,6 +15,8 @@ export const envSchema = z.object({
   LLM_PROVIDER: z.enum(["groq", "anthropic"]).default("groq"),
   LLM_MODEL: z.string().min(1).optional(),
   LLM_EFFORT: z.enum(["low", "medium", "high"]).default("low"),
+  // Model dự phòng khi model chính báo giới hạn tốc độ (429). "none" = tắt.
+  LLM_FALLBACK_MODEL: z.string().min(1).optional(),
   GROQ_API_KEY: z.string().min(1).optional(),
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
   // Công cụ search_web (docs/02 mục 7).
@@ -58,6 +60,17 @@ export const DEFAULT_MODEL: Record<Env["LLM_PROVIDER"], string> = {
 
 export function llmModel(e: Env): string {
   return e.LLM_MODEL ?? DEFAULT_MODEL[e.LLM_PROVIDER];
+}
+
+// Gói free Groq giới hạn token mỗi phút theo từng model → model nhỏ làm dự phòng khi gặp 429.
+export const DEFAULT_FALLBACK_MODEL: Record<Env["LLM_PROVIDER"], string | undefined> = {
+  groq: "openai/gpt-oss-20b",
+  anthropic: undefined,
+};
+
+export function llmFallbackModel(e: Env): string | undefined {
+  const m = e.LLM_FALLBACK_MODEL ?? DEFAULT_FALLBACK_MODEL[e.LLM_PROVIDER];
+  return m && m !== "none" && m !== llmModel(e) ? m : undefined;
 }
 
 let cached: Env | undefined;

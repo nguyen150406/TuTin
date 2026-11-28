@@ -11,9 +11,9 @@ Trình duyệt (điện thoại)
    │  GET  /api/check/[id]  →  trạng thái + kết quả (khi mất kết nối)
    ▼
 Next.js (TypeScript), một web service trên Render (gói free, D28)
-   ├─ Tiền xử lý (code): parse_link → cache → Tiki (nếu là link Tiki)
+   ├─ Gom bằng chứng (code): parse_link → cache → sản phẩm gốc → tìm + đọc nhà bán lẻ lớn → so khớp
    ├─ Agent runner ──► lớp LLM chung (/lib/llm) ──► Groq (mặc định) hoặc Claude
-   │                     └─ mọi công cụ đều chạy trên server của mình: report_plan, search_web,
+   │                     └─ mọi công cụ đều chạy trên server của mình: search_web,
    │                        read_page, tiki_search, shopee_search*, tiktok_search*,
    │                        match_product, submit_result
    │                        search_web gọi API tìm kiếm (Tavily, dự phòng Exa)
@@ -52,17 +52,21 @@ Postgres (Render): checks · check_steps · watches · usage_daily · rate_limit
 Hiểu nhu cầu → Lập kế hoạch → Gọi công cụ → Tự kiểm chứng → Kết luận → Hành động
 ```
 
-**Bước 0 – Tiền xử lý (code, ≤ 2 giây):**
+**Bước 0 – Tiền xử lý và gom bằng chứng (code, không gọi LLM):** (`lib/agent/runner.ts`)
 1. Đầu vào là link → `parse_link`: mở link rút gọn, xác định sàn, mã sản phẩm, đoán tên từ URL hoặc thẻ `og:title` của trang.
-2. Tra cache 24h theo khóa `sàn:mã` hoặc chuỗi đã chuẩn hóa. Có cache → trả `result` ngay.
-3. Link Tiki → gọi Tiki lấy giá + review ngay (đưa vào ngữ cảnh cho agent).
-4. Link TikTok / Lazada / Shopee không lấy được tên → sự kiện `ask` xin người dùng gõ tên sản phẩm (không đoán).
+2. Tra cache 24h theo khóa `sàn:mã` hoặc chuỗi đã chuẩn hóa. Có cache → trả `result` ngay. *(SAA-13)*
+3. Link TikTok / Shopee không lấy được tên → sự kiện `ask` xin người dùng gõ tên sản phẩm (không đoán).
+4. Phát `plan` cố định (4 bước: đọc sản phẩm → tìm giá ở nhà bán lẻ lớn → phân tích → kiểm tra lại). Sự kiện đầu tiên không phải chờ model.
+5. Sản phẩm gốc: link Tiki → `tiki_product`; link Lazada / trang khác → `read_page`. Shopee / TikTok không đọc trang.
+6. `search_web` theo tên đã bỏ chữ quảng cáo ("Hàng chính hãng", "[Freeship]"…); không ra nhà bán lẻ nào thì tìm lại bằng 4 chữ cuối (thường là hãng + mẫu). Đọc song song tối đa 3 trang tier 1–2 (mỗi nơi một trang, bỏ trang kết quả tìm kiếm). Mỗi trang được **so khớp bằng code** (`match.ts`) và **tính sẵn chênh lệch giá** so với giá gốc.
 
-**Bước 1 – Lập kế hoạch:** prompt yêu cầu agent gọi `report_plan` trước tiên (3–5 bước, mỗi bước có `id`). Runner phát sự kiện `plan`.
+**Bước 1 – Model kết luận:** tin nhắn đầu chứa toàn bộ bằng chứng đã gom (JSON gọn, không kèm chữ trang). Đủ thì model gọi `submit_result` ngay ở vòng đầu; thiếu thì gọi thêm công cụ (tối đa 2–3 lần). `read_page` do model gọi cũng tự so khớp + tính chênh lệch, nên thường không cần `match_product`.
 
-**Bước 2 – Gọi công cụ:** agent tự chọn công cụ; nhiều công cụ trong một lượt chạy **song song** (nếu model hỗ trợ gọi song song; gpt-oss trên Groq thì không, runner chạy lần lượt). Mỗi lần gọi runner phát `step`, kèm `plan_step_id` nếu agent ghi. Vì mọi công cụ đều là của mình, runner thấy hết đầu vào / đầu ra.
+> **Vì sao gom bằng code trước** (đổi so với bản đầu "agent tự lập kế hoạch bằng `report_plan`"): đo với Groq gpt-oss-120b, mỗi vòng model tốn khoảng 3.000 token đầu vào (system + schema công cụ). Để model tự tìm thì cần 5–6 vòng ≈ 20.000 token, vượt giới hạn 8.000 token/phút của gói free và chậm hơn. Gom trước bằng code: thường **1 vòng, khoảng 3.500 token, 8–15 giây**. Phần cần "đầu óc" (đánh giá dấu hiệu, viết lý do, chọn kết luận) vẫn do model.
 
-**Bước 3 – Kết luận:** agent gọi `submit_result` (schema `CheckResult`). Runner dừng vòng lặp khi nhận được. Đầu vào luôn kiểm lại bằng Zod vì không phải model nào cũng ép đúng schema.
+**Bước 2 – Gọi thêm công cụ (khi cần):** nhiều công cụ trong một lượt chạy song song. Mỗi lần gọi runner phát `step` có `plan_step_id`. Đầu vào luôn kiểm bằng Zod; sai thì trả lỗi để model sửa. Groq từ chối lời gọi sai schema ngay ở server (HTTP 400 `tool_use_failed`) → runner báo lại cho model sửa, tối đa 2 lần.
+
+**Bước 3 – Kết luận:** model gọi `submit_result` (schema `CheckResult`, các mảng có thể rỗng được bỏ trống). Model không nộp → nhắc 1 lần; vẫn không → kết quả dở từ dữ liệu sản phẩm gốc.
 
 **Bước 4 – Kiểm chứng (code):** chạy theo thứ tự ở mục 6. Kết quả sau kiểm chứng mới gửi `result`.
 
@@ -70,12 +74,13 @@ Hiểu nhu cầu → Lập kế hoạch → Gọi công cụ → Tự kiểm ch�
 
 | Giới hạn | Giá trị |
 |---|---|
-| Số vòng gọi công cụ | tối đa 5 (món < 200k: 3, khi làm SAA-25) |
+| Số vòng gọi model | tối đa 4, rồi ép `submit_result` (món < 200k: ít hơn, khi làm SAA-25) |
+| `max_tokens` mỗi lần gọi | 1.536 (Groq tính cả số này vào giới hạn token/phút) |
 | Thời gian tìm kiếm | đến giây 28 thì runner chèn tin nhắn hệ thống "hết giờ, gọi submit_result với dữ liệu đang có" |
 | Hạn chót | giây 42 chưa có `submit_result` → trả `result` với `partial: true` từ dữ liệu đã kiểm chứng |
 | Timeout mỗi công cụ của mình | 8 giây; lỗi → `tool_result` có `is_error`, agent tự chọn đường khác |
-| Số lần `search_web` / `read_page` | 4 / 6 mỗi lượt kiểm (runner đếm, vượt thì trả lỗi cho agent) |
-| Gặp giới hạn tốc độ của nhà cung cấp (HTTP 429) | Chờ theo `retry-after` nếu vẫn kịp hạn chót; không kịp → `partial` hoặc trả cache, báo `qua_tai` |
+| Số lần `search_web` / `read_page` | 4 / 6 mỗi lượt kiểm, tính cả bước 0 (runner đếm, vượt thì trả lỗi cho agent) |
+| Gặp giới hạn tốc độ của nhà cung cấp (HTTP 429) | Thử ngay model dự phòng (`LLM_FALLBACK_MODEL`); vẫn 429 → chờ theo `retry-after` nếu còn ≥ 12 giây trước hạn chót; không kịp → `partial` (đã có dữ liệu) hoặc `qua_tai` |
 | Ngắt kết nối | Lượt chạy vẫn tiếp tục và lưu kết quả; client lấy lại bằng `GET /api/check/[id]` |
 
 **Vì sao tự viết vòng lặp** (không dùng agent dựng sẵn của nhà cung cấp): cần kiểm soát chặt độ trễ, phát từng bước qua SSE, key affiliate nằm trên server của mình, và đổi được nhà cung cấp LLM. Xem [06-quyet-dinh.md](06-quyet-dinh.md) D6, D29.
@@ -89,12 +94,13 @@ Hiểu nhu cầu → Lập kế hoạch → Gọi công cụ → Tự kiểm ch�
 | `LLM_PROVIDER` | `groq` (mặc định) \| `anthropic` | Đổi nhà cung cấp không sửa code |
 | `LLM_MODEL` | để trống = mặc định của nhà cung cấp: Groq `openai/gpt-oss-120b`, Claude `claude-opus-5-5` | Model cuối chốt 01/12 bằng bộ đánh giá (SAA-14, SAA-47). Groq của đội hiện có: `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` |
 | `LLM_EFFORT` | `low` (mặc định) \| `medium` \| `high` | Groq gpt-oss: `reasoning_effort`; Claude: `output_config.effort` |
+| `LLM_FALLBACK_MODEL` | để trống = Groq `openai/gpt-oss-20b`, Claude: không có; `none` = tắt | Model chính báo 429 thì gọi model này (gói free Groq tính giới hạn token/phút riêng cho từng model) |
 | `GROQ_API_KEY` / `ANTHROPIC_API_KEY` | key của nhà cung cấp đang dùng | Chỉ ở server |
 
 **Bộ chuyển Groq** (API kiểu OpenAI Chat Completions, SDK `openai`, `baseURL = https://api.groq.com/openai/v1`):
-- Công cụ khai báo dạng `function`; `tool_choice` ép được tên công cụ → lượt đầu ép `report_plan`, lúc hết giờ ép `submit_result`.
+- Công cụ khai báo dạng `function`; `tool_choice` ép được tên công cụ → lúc hết giờ / hết vòng ép `submit_result`.
 - gpt-oss trên Groq không gọi công cụ song song; structured output chỉ "cố gắng" → luôn kiểm bằng Zod, sai thì nhắc sửa 1 lần.
-- Gói free giới hạn theo **token mỗi phút** (gpt-oss-120b khoảng 8.000 token/phút, 200.000 token/ngày, theo bản chép tháng 10/2026; xem con số thật ở Groq Console → Limits). Một lượt kiểm khoảng 15.000–30.000 token đầu vào → **gói free chỉ đủ để phát triển**, không đủ cho giám khảo dùng. Bản nộp cần gói trả theo dùng của Groq hoặc Claude (quyết 01/12).
+- Gói free giới hạn theo **token mỗi phút** (gpt-oss-120b khoảng 8.000 token/phút, 200.000 token/ngày, theo bản chép tháng 10/2026; xem con số thật ở Groq Console → Limits). Đo thật (29/11, sau khi gom bằng chứng bằng code): một lượt kiểm khoảng 3.500 token khi model nộp ngay, tới 10.000 token khi model gọi thêm công cụ → gói free chạy được **khoảng 1–2 lượt mỗi phút** (thêm model dự phòng gpt-oss-20b thì gấp đôi): **đủ để phát triển**, không đủ cho nhiều giám khảo dùng cùng lúc. Bản nộp cần gói trả theo dùng của Groq hoặc Claude (quyết 01/12).
 
 **Bộ chuyển Claude** (`@anthropic-ai/sdk`, Messages API, streaming):
 - `thinking: {type: "adaptive"}`, `output_config.effort` lấy từ `LLM_EFFORT`.
@@ -211,11 +217,10 @@ Sprint 1 chỉ dựa vào: `parse_link` + Tiki + `search_web` / `read_page` trê
 | Công cụ | Ai chạy | Đầu vào | Đầu ra chính | Task |
 |---|---|---|---|---|
 | `parse_link` | code (bước 0) | `url` | `platform`, `item_id`, `name_guess`, `canonical_url` | SAA-15 |
-| `report_plan` | agent → runner | `steps[{id, label}]` | (runner phát `plan`) | SAA-22 |
 | `tiki_search` | agent | `product_id` hoặc `keyword` | giá, điểm, người bán, review có ngày | SAA-16 |
 | `search_web` | agent → server (Tavily) | `query` (chỉ tên sản phẩm, không thêm chữ "giá"), `domains?` (mặc định: danh sách tier 1–2), `max_results ≤ 5` | `[{title, url, snippet}]`, `country: vietnam`. Không có kết quả → tìm lại không lọc, lọc tên miền trong code, bỏ `tavily.com`, mạng xã hội, video (spike 09 mục 2.1) | SAA-19, SAA-20 |
-| `read_page` | agent → server | `url` (phải đã xuất hiện trong lượt chạy) | Có `ld+json` `Product` → `{name, price, rating, review_count, brand}`; không có → chữ trang đã làm sạch, cắt ~3.000 ký tự | SAA-19 |
-| `match_product` | agent → server | sản phẩm gốc + 1 ứng viên | `chac_chan` / `kha_chac` / `khac_mon` + lý do (mẫu, phiên bản, dung tích, combo). Code chuẩn hóa thông số + một lệnh LLM nhỏ | SAA-21 |
+| `read_page` | code (bước 0) + agent → server | `url` (phải đã xuất hiện trong lượt chạy) | Có `ld+json` `Product` → `{name, price, rating, review_count, brand}`; không có → chữ trang đã làm sạch + các con số giống giá. Kèm `match` (so khớp bằng code với sản phẩm gốc) và `vs_original` (chênh lệch giá tính sẵn) | SAA-19 |
+| `match_product` | agent → server | sản phẩm gốc + 1 ứng viên | `chac_chan` / `kha_chac` / `khac_mon` + lý do (mẫu, phiên bản, dung tích, combo). Code chuẩn hóa thông số; lệnh LLM nhỏ cho ca khó để sau (SAA-21) | SAA-21 |
 | `shopee_search` | agent (nếu có key) | `keyword` / `item_id` | giá, điểm, số đánh giá, đã bán, Mall | SAA-17 |
 | `tiktok_search` | agent (nếu có key) | `keyword` | giá, đã bán, link | SAA-18 |
 | `submit_result` | agent → runner | `CheckResult` | (kết thúc vòng lặp) | SAA-27 |
@@ -261,7 +266,7 @@ Câu chữ hiển thị luôn là **"dấu hiệu"**, không kết tội shop. K
 | `event` | `data` | Khi nào |
 |---|---|---|
 | `accepted` | `{check_id, cached}` | Ngay khi nhận (≤ 2 giây) |
-| `plan` | `{steps: [{id, label}]}` | Agent gọi `report_plan` |
+| `plan` | `{steps: [{id, label}]}` | Runner phát ngay sau khi đọc link (kế hoạch cố định 4 bước) |
 | `step` | `{id, plan_step_id?, status: "running" \| "done" \| "skipped" \| "error", label, detail?}` | Mỗi lần gọi công cụ, cùng `id` cho running → done |
 | `ask` | `{question, quick_replies: string[]}` | Cần hỏi lại (tối đa 1 lần). Sau `ask` là `done`; server lưu trạng thái hội thoại vào `checks.state` |
 | `result` | `CheckResult` hoặc `AdviceResult` | Sau kiểm chứng (có thể `partial: true`) |

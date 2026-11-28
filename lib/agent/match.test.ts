@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import { matchProduct, modelTokens, specs } from "./match";
+
+describe("match_product (code)", () => {
+  it("đọc thông số và mã mẫu", () => {
+    expect([...specs("Nồi chiên Tefal 4,2 lít 1500W")]).toEqual(["4.2l", "1500w"]);
+    expect([...modelTokens("Nồi chiên không dầu Tefal EY401D15 4.2 lít")]).toEqual(["ey401d15"]);
+    expect([...modelTokens("iPhone 16 128GB")]).toEqual(["16"]);
+  });
+
+  it("cùng món", () => {
+    expect(matchProduct("Tai nghe Bluetooth True Wireless Redmi Buds 6 Play - Hàng Chính Hãng", "Tai nghe TWS Xiaomi Redmi Buds 6 Play").verdict).toBe("chac_chan");
+    expect(matchProduct("Nồi chiên không dầu Tefal EY401D15 4.2 lít", "Nồi chiên không dầu Tefal EY401D15 4.2L 1500W").verdict).toBe("chac_chan");
+    expect(matchProduct("iPhone 16 128GB", "Điện thoại iPhone 16 128GB chính hãng VN/A").verdict).toBe("chac_chan");
+  });
+
+  it("khác phiên bản / thông số / mẫu", () => {
+    expect(matchProduct("Redmi Buds 6 Play", "Redmi Buds 6 Active").verdict).toBe("khac_mon");
+    expect(matchProduct("Redmi Buds 6 Play", "Redmi Buds 6 Pro").verdict).toBe("khac_mon");
+    expect(matchProduct("iPhone 16 128GB", "iPhone 16 256GB").verdict).toBe("khac_mon");
+    expect(matchProduct("iPhone 16 128GB", "iPhone 16 Plus 128GB").verdict).toBe("khac_mon");
+    expect(matchProduct("iPhone 16 128GB", "iPhone 15 128GB").verdict).toBe("khac_mon");
+    expect(matchProduct("Tefal EY401D15", "Tefal EY201D15").verdict).toBe("khac_mon");
+    expect(matchProduct("Kem chống nắng La Roche-Posay Anthelios XL 50ml", "Kem chống nắng La Roche-Posay Anthelios XL 15ml").verdict).toBe("khac_mon");
+  });
+
+  it("không có mã mẫu thì tối đa là khá chắc", () => {
+    expect(matchProduct("Kem chống nắng La Roche-Posay Anthelios XL 50ml", "La Roche-Posay Kem chống nắng Anthelios XL 50ml").verdict).toBe("kha_chac");
+    expect(matchProduct("Sữa rửa mặt CeraVe Foaming Cleanser 236ml", "Combo 2 sữa rửa mặt CeraVe Foaming Cleanser 236ml").verdict).toBe("kha_chac");
+  });
+});

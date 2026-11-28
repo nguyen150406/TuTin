@@ -93,7 +93,7 @@ Bí mật chỉ nằm ở Render (service `tutin` → Environment) và GitHub Se
 | Biến | Dùng cho | Render | GitHub |
 |---|---|---|---|
 | `DATABASE_URL` | Postgres | ✓ (Blueprint tự gắn) | |
-| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_EFFORT` | Chọn nhà cung cấp / model / độ sâu không cần sửa code (02 mục 4) | ✓ | ✓ (cho eval) |
+| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_EFFORT`, `LLM_FALLBACK_MODEL` | Chọn nhà cung cấp / model / độ sâu không cần sửa code (02 mục 4) | ✓ | ✓ (cho eval) |
 | `GROQ_API_KEY` | Agent khi `LLM_PROVIDER=groq` | ✓ | ✓ (chỉ cho eval, key riêng) |
 | `ANTHROPIC_API_KEY` | Agent khi `LLM_PROVIDER=anthropic` | nếu dùng | nếu dùng |
 | `SEARCH_PROVIDER`, `SEARCH_API_KEY` | Công cụ `search_web` (mặc định Tavily) | ✓ | ✓ (cho eval) |
