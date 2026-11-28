@@ -64,7 +64,7 @@ Shopee / TikTok affiliate (SAA-17, 18) và TryOn (E10) **không** nằm trên đ
 1. Mọi task Backlog (đã cắt sẵn, gồm cả affiliate, soi review, món thay thế, hỏi lại).
 2. SAA-36 trang chia sẻ → chỉ nút sao chép link, bỏ ảnh xem trước.
 3. SAA-34 canh giá → bỏ cron, chỉ giữ "kiểm tra lại giá ngay" khi bấm nút.
-4. SAA-16 Tiki → bỏ, dùng web_fetch trang sản phẩm.
+4. SAA-16 Tiki → bỏ, dùng `read_page` trang sản phẩm.
 5. SAA-45 trạng thái lỗi → một thông báo chung + nút Thử lại.
 
 **TryOn (B):** cắt giày (10.7) trước, rồi quần áo (10.6). 12:00 ngày 02/12 chưa đạt [02](02-kien-truc.md) mục 14.7 thì tắt `TRYON_ENABLED`.

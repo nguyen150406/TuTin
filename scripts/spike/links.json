@@ -1,0 +1,18 @@
+{
+  "_note": "SAA-11: link thật dùng để thử nguồn dữ liệu. Thêm link chia sẻ từ app (s.shopee.vn, vt.tiktok.com, s.lazada.vn) vào nhóm share rồi chạy lại.",
+  "links": [
+    { "group": "shopee", "url": "https://shopee.vn/Tai-nghe-True-Wireless-Earbuds-SoundPEATS-Freedots-Bluetooth-5.0-H%C3%A0ng-ch%C3%ADnh-h%C3%A3ng-i.313873802.9156825570" },
+    { "group": "shopee", "url": "https://shopee.vn/Tai-Nghe-Kh%C3%B4ng-D%C3%A2y-QCY-Melobuds-Pro-ANC-(Bluetooth-v5.3-8.5H-LDAC-Hi-Res-Audio-ENC)-i.169921549.52302315195" },
+    { "group": "shopee", "url": "https://shopee.vn/product/3932239/1671068614/" },
+    { "group": "lazada", "url": "https://www.lazada.vn/products/noi-chien-khong-dau-tefal-42-lit-ey401d15-i983004230.html" },
+    { "group": "lazada", "url": "https://www.lazada.vn/products/noi-chien-khong-dau-elmich-afe-3948-i2231286672.html" },
+    { "group": "tiki", "url": "https://tiki.vn/tai-nghe-bluetooth-true-wireless-redmi-buds-6-play-hang-chinh-hang-p279323604.html" },
+    { "group": "tiki", "url": "https://tiki.vn/tai-nghe-bluetooth-xiaomi-redmi-buds-6-play-giaphucstore-hang-chinh-hang-p276246546.html" },
+    { "group": "tiktok", "url": "https://shop.tiktok.com/vn/c" },
+    { "group": "retailer", "url": "https://www.thegioididong.com/tai-nghe/tai-nghe-bluetooth-true-wireless-xiaomi-redmi-buds-6-play" },
+    { "group": "retailer", "url": "https://fptshop.com.vn/phu-kien/tai-nghe-bluetooth-tws-xiaomi-redmi-buds-6-play" },
+    { "group": "retailer", "url": "https://cellphones.com.vn/tai-nghe-bluetooth-xiaomi-redmi-buds-6-play.html" },
+    { "group": "retailer", "url": "https://www.dienmayxanh.com/noi-chien-khong-dau/tefal-ey401d15-42-lit" },
+    { "group": "retailer", "url": "https://www.guardian.com.vn/kem-chong-nang-kiem-soat-nhon-khong-mau-la-roche-posay-anthelios-xl-spf50-uvb-uva-50ml.html" }
+  ]
+}

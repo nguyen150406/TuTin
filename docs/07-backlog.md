@@ -35,13 +35,13 @@ Vòng lặp: Hiểu nhu cầu → Lập kế hoạch → Gọi công cụ → T�
 | 2.3 | Tool Shopee (Affiliate API): tìm theo từ khóa / mã sản phẩm | Trả giá, điểm, số đã bán, shop Mall hay không. Thiếu key thì tự tắt. Phụ thuộc 1.1 | BE | High | 3 | Backlog |
 | 2.4 | Tool TikTok Shop (Accesstrade): tìm theo từ khóa | Trả giá, số đã bán, link. Thiếu key thì tự tắt. Phụ thuộc 1.1 | BE | High | 3 | Backlog |
 | 2.5 | Tool tìm kiếm và đọc trang web, ưu tiên danh sách web chính hãng (Điện Máy Xanh, FPT Shop, CellphoneS, Hasaki, Long Châu…) | Lấy được giá kèm link nguồn và thời điểm | AI | Highest | 2 | 1 |
-| 2.6 | Tool tìm review độc lập: YouTube, Tinhte, VOZ, báo | Trả tối đa 5 nguồn kèm tóm tắt khen/chê; làm bằng web_search + web_fetch | AI | High | 3 | Backlog |
+| 2.6 | Tool tìm review độc lập: YouTube, Tinhte, VOZ, báo | Trả tối đa 5 nguồn kèm tóm tắt khen/chê; làm bằng `search_web` + `read_page` | AI | High | 3 | Backlog |
 | 2.7 | So khớp "cùng một món" giữa các nơi bán (mẫu, phiên bản, dung tích, combo) | Đúng ≥ 80% trên bộ đánh giá 1.5 | AI | Highest | 5 | 1 |
 
 ## EPIC 3 – Bộ não agent
 | # | Task | Tiêu chí xong | Vai trò | Ưu tiên | SP | Sprint |
 |---|---|---|---|---|---|---|
-| 3.1 | Vòng lặp agent: Claude tool use, lập kế hoạch trước khi hành động, giới hạn số bước và thời gian | Chạy hết bộ đánh giá không treo; mỗi lượt ≤ 45 giây | AI | Highest | 5 | 1 |
+| 3.1 | Vòng lặp agent: tool use qua lớp LLM chung (Groq / Claude), lập kế hoạch trước khi hành động, giới hạn số bước và thời gian | Chạy hết bộ đánh giá không treo; mỗi lượt ≤ 45 giây | AI | Highest | 5 | 1 |
 | 3.2 | Hỏi lại khi thiếu thông tin (tối đa 1 câu, kèm gợi ý trả lời nhanh) | Đầu vào mơ hồ (tên chung chung, link không đọc được tên) → hỏi đúng 1 câu + nút Bỏ qua; đủ ý → không hỏi | AI | High | 2 | Backlog |
 | 3.3 | Bước tự kiểm chứng: loại giá/nhận định không có nguồn; giá rẻ hơn phải đối chiếu được | Kiểm bằng code: URL phải do công cụ trả về; giá phải có trong dữ liệu công cụ / trang đã đọc; 0 giá không có nguồn hợp lệ trên bộ đánh giá | BE | Highest | 3 | 1 |
 | 3.4 | Tự chọn độ sâu theo giá trị món (món rẻ kiểm tra nhanh, món đắt kiểm tra sâu) | Món < 200k xong ≤ 15 giây | AI | Medium | 2 | Backlog |

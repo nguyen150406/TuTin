@@ -15,6 +15,7 @@
 | [06-quyet-dinh.md](06-quyet-dinh.md) | Đã chọn gì, vì sao, bỏ phương án nào | Cả đội |
 | [07-backlog.md](07-backlog.md) | 10 epic, 59 task, tiêu chí xong (bản gốc của Jira SAA) | A |
 | [08-van-hanh.md](08-van-hanh.md) | Nhánh → CI → Render (gói free, một môi trường); Jira tự chuyển trạng thái; bí mật; giám sát; xử lý sự cố | A |
+| [09-spike-nguon-du-lieu.md](09-spike-nguon-du-lieu.md) | Kết quả SAA-11: mỗi nguồn (Tiki, Shopee, Lazada, TikTok, nhà bán lẻ) lấy được gì, nguồn chính / dự phòng | A |
 
 ## Quy tắc giữ tài liệu thống nhất
 

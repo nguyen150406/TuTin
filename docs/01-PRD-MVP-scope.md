@@ -146,8 +146,8 @@ Nhóm dưới đây khớp với ưu tiên trên Jira (cập nhật 26/11: độ
 | Agent chậm hơn 45 giây | Trung bình | Giới hạn 5 vòng, dừng tìm ở giây 28, chạy song song, cache, fast mode khi chấm |
 | Báo nhầm "lừa đảo" món chính hãng | Trung bình | Luật cứng; kiểm trên bộ đánh giá; câu chữ "dấu hiệu" |
 | So khớp sai mẫu / phiên bản → "rẻ hơn" sai | Trung bình | Chỉ gợi ý khi `match_product = chac_chan`; hiện rõ tên mẫu và phân loại |
-| Endpoint Tiki đổi | Trung bình | Cache; dự phòng bằng web_fetch trang sản phẩm |
-| Hết tiền API khi giám khảo chấm | Thấp | Hạn mức chi phí mỗi ngày, cache, hạn mức trên tài khoản Claude |
+| Endpoint Tiki đổi | Trung bình | Cache; dự phòng bằng `read_page` trang sản phẩm |
+| Hết tiền API / hết giới hạn tốc độ khi giám khảo chấm | Trung bình | Chốt model + gói trước 01/12 (D29); hạn mức chi phí mỗi ngày, cache, hạn mức trên tài khoản nhà cung cấp |
 
 ## 12. Câu hỏi còn mở
 
@@ -156,7 +156,7 @@ Nhóm dưới đây khớp với ưu tiên trên Jira (cập nhật 26/11: độ
 | Q1 | Hạn nộp chính thức là ngày nào? | A | 27/11 |
 | Q2 | Ban tổ chức có cấp AWS / Bedrock không? | A | 27/11 |
 | Q3 | Ai giữ vai trò nào ([05](05-ke-hoach.md) mục 2)? | Cả đội | 26/11 |
-| Q4 | API key Claude, ngân sách, hạn mức chi | Trưởng nhóm | 26/11 |
+| Q4 | Nhà cung cấp LLM + gói cho bản nộp (Groq trả theo dùng hay Claude), ngân sách, hạn mức chi | Trưởng nhóm | 01/12 (D29) |
 | Q5 | Shopee Affiliate VN có cho dùng Open API không? | Kết quả SAA-10, SAA-11 | 28/11 |
 | Q6 | Tên miền cho production + email | A | 30/11 |
 | Q7 | Có lưu ảnh / số đo trên server không? (kéo theo: màn đồng ý, xóa dữ liệu, định danh người dùng, pháp lý) | Cả đội | 29/11 |

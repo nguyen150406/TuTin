@@ -22,14 +22,18 @@ services:
           property: connectionString
       - key: CRON_SECRET
         generateValue: true
-      - key: ANTHROPIC_API_KEY
+      - key: GROQ_API_KEY
+        sync: false
+      - key: SEARCH_API_KEY
         sync: false
       - key: JUDGE_CODES
         sync: false
-      - key: CLAUDE_EFFORT
+      - key: LLM_PROVIDER
+        value: groq
+      - key: LLM_EFFORT
         value: low
-      - key: CLAUDE_FAST_MODE
-        value: "false"
+      - key: SEARCH_PROVIDER
+        value: tavily
       - key: DAILY_SPEND_CAP_USD
         value: "5"
       - key: TRYON_ENABLED
