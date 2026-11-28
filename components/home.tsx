@@ -19,7 +19,7 @@ export function Home({ onSubmit, initial = "" }: { onSubmit: (input: string) => 
     <section className="flex flex-col gap-6">
       <div>
         <h1 className="text-[1.75rem] font-bold leading-tight text-stone-900">Phân vân món nào?</h1>
-        <p className="mt-1 text-lg text-stone-600">Dán link, TuTin kiểm tra giúp bạn có nên mua không và mua ở đâu rẻ mà uy tín.</p>
+        <p className="mt-1 text-lg text-stone-600">Dán link hoặc gõ tên món, TuTin kiểm tra giúp bạn có nên mua không và mua ở đâu rẻ mà uy tín.</p>
       </div>
 
       <form
@@ -44,7 +44,7 @@ export function Home({ onSubmit, initial = "" }: { onSubmit: (input: string) => 
           }}
           rows={3}
           autoFocus
-          placeholder="Dán link sản phẩm vào đây"
+          placeholder="Dán link hoặc gõ tên sản phẩm"
           className="w-full resize-none rounded-2xl border-2 border-stone-300 bg-white px-4 py-3 text-lg text-stone-900 placeholder:text-stone-400 focus:border-teal-700 focus:outline-none"
         />
         <div className="-mt-1 flex min-h-7 items-center">

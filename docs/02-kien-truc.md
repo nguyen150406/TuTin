@@ -56,6 +56,7 @@ Hiểu nhu cầu → Lập kế hoạch → Gọi công cụ → Tự kiểm ch�
 1. Đầu vào là link → `parse_link`: mở link rút gọn, xác định sàn, mã sản phẩm, đoán tên từ URL hoặc thẻ `og:title` của trang.
 2. Tra cache 24h theo khóa `sàn:mã` (+ tên người dùng gõ). Có cache → trả `result` ngay, không gọi model (mục 9).
 3. Link TikTok / Shopee không lấy được tên → sự kiện `ask` xin người dùng gõ tên sản phẩm (không đoán).
+   Không có link mà chữ giống tên món (≥ 2 từ, hoặc có cả chữ và số; 4–200 ký tự – `nameOnlyLink`) → **tìm theo tên**: không có trang gốc (không nguồn `san`, không giá gốc), khóa cache `ten:<tên chuẩn hóa>`, luật dấu hiệu lừa đảo không soi chữ người dùng tự gõ. Tên mơ hồ / không tìm được nguồn → model kết luận `chua_du_du_lieu`. Chữ quá ngắn → lỗi `link_khong_ho_tro` (giao diện xin link hoặc tên đầy đủ hơn).
 4. Phát `plan` cố định (4 bước: đọc sản phẩm → tìm giá ở nhà bán lẻ lớn → phân tích → kiểm tra lại). Sự kiện đầu tiên không phải chờ model.
 5. Sản phẩm gốc: link Tiki → `tiki_product`; link Lazada / trang khác → `read_page`. Shopee / TikTok không đọc trang.
 6. `search_web` theo tên đã bỏ chữ quảng cáo ("Hàng chính hãng", "[Freeship]"…); không ra nhà bán lẻ nào thì tìm lại bằng 4 chữ cuối (thường là hãng + mẫu). Đọc song song tối đa 3 trang tier 1–2 (mỗi nơi một trang, bỏ trang kết quả tìm kiếm). Mỗi trang được **so khớp bằng code** (`match.ts`) và **tính sẵn chênh lệch giá** so với giá gốc.

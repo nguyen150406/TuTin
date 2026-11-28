@@ -236,11 +236,41 @@ describe("runCheck (SAA-22)", () => {
     expect(llm.requests[0].messages[0].content).toContain("Giá gốc chưa biết");
   });
 
-  it("link không hỗ trợ → lỗi link_khong_ho_tro", async () => {
-    const { out, events } = await run(fakeLlm([[SUBMIT]]), "không có link nào");
-    expect(out.status).toBe("error");
-    const err = events.find((e) => e.event === "error");
-    expect(err?.event === "error" && err.data.code).toBe("link_khong_ho_tro");
+  it("link không hỗ trợ / chữ quá ngắn → lỗi link_khong_ho_tro", async () => {
+    for (const text of ["https://shopee.vn/danh-muc-dien-thoai", "abc"]) {
+      const { out, events } = await run(fakeLlm([[SUBMIT]]), text);
+      expect(out.status).toBe("error");
+      const err = events.find((e) => e.event === "error");
+      expect(err?.event === "error" && err.data.code).toBe("link_khong_ho_tro");
+    }
+  });
+
+  it("gõ tên không có link → tìm theo tên; không có trang gốc làm nguồn; khóa cache theo tên", async () => {
+    const queries: string[] = [];
+    const nameTools: RunDeps["tools"] = { ...tools, searchWeb: async (q) => (queries.push(q), HITS), tikiProduct: async () => Promise.reject(new Error("không được gọi")) };
+    const submit = call("submit_result", {
+      product: { name: "Redmi Buds 6 Play", platform: "khac", category: "khac", url: "https://bia.example/redmi", price: { vnd: 199000 } },
+      verdict: "nen_mua",
+      headline: "FPT Shop bán 269.000 đ",
+      reasons: [{ text: "FPT Shop bán 269.000 đ", source_ids: ["s1"] }],
+      scam_signals: [],
+      cheaper: [{ seller: "FPT Shop", tier: 2, price: { vnd: 269000 }, url: FPT, trust_reason: "Nhà bán lẻ lớn", source_id: "s1" }],
+      alternatives: [],
+      sources: [{ id: "s1", title: "FPT Shop", url: FPT, kind: "nha_ban_le" }],
+      confidence: "vua",
+    });
+    const llm = fakeLlm([[submit]]);
+    const { out, events, types } = await run(llm, "Tai nghe Redmi Buds 6 Play", { tools: nameTools });
+    expect(types).not.toContain("ask");
+    expect(out.status).toBe("result");
+    expect(out.cacheKey).toBe("ten:tai nghe redmi buds 6 play");
+    expect(queries[0]).toContain("Redmi Buds 6 Play");
+    const r = resultOf(events);
+    expect(r.product.url).toBeUndefined(); // URL model bịa bị bỏ
+    expect(r.product.price).toBeUndefined();
+    expect(r.cheaper.map((c) => c.url)).toEqual([FPT]);
+    expect(llm.requests[0].messages[0].content).toContain("chỉ gõ tên");
+    expect(out.evidence?.product_url).toBeUndefined();
   });
 
   it("đầu vào sai mẫu → trả lỗi cho model; model không nộp → nhắc rồi trả kết quả dở", async () => {

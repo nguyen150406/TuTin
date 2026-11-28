@@ -134,7 +134,7 @@ export function ResultCard({
       {/* Sản phẩm */}
       <div>
         <p className="text-base text-stone-500">
-          {PLATFORM_LABEL[p.platform]}
+          {p.url || p.platform !== "khac" ? PLATFORM_LABEL[p.platform] : "Tìm theo tên"}
           {p.seller_name ? ` · ${p.seller_name}` : ""}
         </p>
         <h1 className="line-clamp-2 text-xl font-semibold text-stone-900">{p.name}</h1>
