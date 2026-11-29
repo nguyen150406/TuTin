@@ -3,9 +3,18 @@
 import { useState } from "react";
 import { detectPlatform, PLATFORM_LABEL } from "@/lib/ui/check-state";
 import { EXAMPLES, WARM_EXAMPLES } from "@/lib/ui/examples";
-import { IconCheck } from "./icons";
+import { IconArrowRight, IconCheck, IconChevron, IconDocCheck, IconLink, IconSearch, IconShield, IconTag } from "./icons";
+import { btn, card } from "./ui";
 
-// Trang chủ (SAA-39, docs/03 mục 3.1): một ô nhập, một nút, 3 ví dụ "Thử nhanh" (lib/ui/examples.ts).
+// Trang chủ (SAA-39, docs/03 mục 3.1): một ô nhập, một nút, ví dụ "Thử nhanh" (lib/ui/examples.ts),
+// và 4 việc TuTin làm (đúng thứ tự runner chạy – lib/agent/runner.ts) để người lần đầu hiểu "agent" làm gì.
+
+const STEPS = [
+  { icon: IconSearch, title: "Đọc trang sản phẩm", text: "Tên, giá, đánh giá, người bán." },
+  { icon: IconTag, title: "So giá ở nhà bán lẻ lớn", text: "Tìm đúng món đó ở nơi uy tín, xem có rẻ hơn không." },
+  { icon: IconShield, title: "Soi dấu hiệu lừa đảo", text: "Hứa chữa bệnh, kéo ra ngoài sàn, giá rẻ bất thường." },
+  { icon: IconDocCheck, title: "Kiểm lại từng câu", text: "Câu nào không có nguồn bấm mở được thì bỏ." },
+];
 
 export function Home({ onSubmit, initial = "" }: { onSubmit: (input: string) => void; initial?: string }) {
   const [text, setText] = useState(initial);
@@ -16,21 +25,21 @@ export function Home({ onSubmit, initial = "" }: { onSubmit: (input: string) => 
   };
 
   return (
-    <section className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-[1.75rem] font-bold leading-tight text-stone-900">Phân vân món nào?</h1>
-        <p className="mt-1 text-lg text-stone-600">Dán link hoặc gõ tên món, TuTin kiểm tra giúp bạn có nên mua không và mua ở đâu rẻ mà uy tín.</p>
+    <section className="flex flex-col gap-9">
+      <div className="flex flex-col gap-3">
+        <h1 className="text-[2rem] font-extrabold leading-[1.15] tracking-[-0.025em] text-ink sm:text-[2.5rem]">Phân vân món nào?</h1>
+        <p className="max-w-[34ch] text-lg leading-relaxed text-ink-2">Dán link hoặc gõ tên món. TuTin xem giúp có nên mua không, và mua ở đâu rẻ mà uy tín.</p>
       </div>
 
       <form
-        className="flex flex-col gap-2"
+        className={`${card} flex flex-col p-2 transition-[border-color,box-shadow] duration-150 focus-within:border-brand focus-within:shadow-[0_0_0_4px_rgb(11_93_71_/_0.12),var(--shadow-card)]`}
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
       >
         <label htmlFor="check-input" className="sr-only">
-          Link sản phẩm
+          Link hoặc tên sản phẩm
         </label>
         <textarea
           id="check-input"
@@ -44,27 +53,50 @@ export function Home({ onSubmit, initial = "" }: { onSubmit: (input: string) => 
           }}
           rows={3}
           autoFocus
-          placeholder="Dán link hoặc gõ tên sản phẩm"
-          className="w-full resize-none rounded-2xl border-2 border-stone-300 bg-white px-4 py-3 text-lg text-stone-900 placeholder:text-stone-400 focus:border-teal-700 focus:outline-none"
+          placeholder="Dán link Shopee, TikTok Shop, Lazada, Tiki… hoặc gõ tên món"
+          className="w-full resize-none rounded-xl bg-transparent px-3 pb-2 pt-3 text-lg leading-relaxed text-ink placeholder:text-ink-3 focus:outline-none focus-visible:outline-none"
         />
-        <div className="-mt-1 flex min-h-7 items-center">
-          {platform && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-3 py-1 text-base font-medium text-teal-800">
-              <IconCheck className="size-4" />
-              {PLATFORM_LABEL[platform]}
-            </span>
-          )}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-1 pt-2">
+          <span className="px-2 text-base text-ink-3 empty:hidden sm:empty:block" aria-live="polite">
+            {platform ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 font-semibold text-brand-ink">
+                <IconCheck className="size-4" />
+                {PLATFORM_LABEL[platform]}
+              </span>
+            ) : text.trim() && !/https?:\/\//i.test(text) ? (
+              <span className="inline-flex items-center gap-1.5 py-1">
+                <IconSearch className="size-4" />
+                Tìm theo tên
+              </span>
+            ) : null}
+          </span>
+          <button type="submit" disabled={!text.trim()} className={`${btn.primary} min-h-13 px-5 max-sm:w-full`}>
+            Kiểm tra
+            <IconArrowRight className="size-5" />
+          </button>
         </div>
-        <button
-          type="submit"
-          disabled={!text.trim()}
-          className="min-h-14 rounded-2xl bg-teal-700 px-6 text-lg font-semibold text-white transition-colors hover:bg-teal-800 disabled:bg-stone-200 disabled:text-stone-600"
-        >
-          Kiểm tra
-        </button>
       </form>
 
       <Examples onPick={onSubmit} />
+
+      <div className="flex flex-col gap-4">
+        <h2 className="text-lg font-bold text-ink">TuTin làm gì khi bạn bấm Kiểm tra</h2>
+        <ol className="flex flex-col">
+          {STEPS.map((s, i) => (
+            <li key={s.title} className="relative flex gap-4 pb-5 last:pb-0">
+              {i < STEPS.length - 1 && <span aria-hidden className="absolute left-5 top-11 bottom-1 w-px bg-line-strong" />}
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-brand">
+                <s.icon className="size-5" />
+              </span>
+              <div className="min-w-0 pt-1.5">
+                <p className="text-lg font-semibold leading-snug text-ink">{s.title}</p>
+                <p className="text-base leading-relaxed text-ink-2">{s.text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p className="text-base leading-relaxed text-ink-3">Thường xong trong 10–20 giây. Không cần đăng nhập.</p>
+      </div>
     </section>
   );
 }
@@ -72,17 +104,19 @@ export function Home({ onSubmit, initial = "" }: { onSubmit: (input: string) => 
 /** Ví dụ Thử nhanh – trang chủ (đủ 3) và màn lỗi hết lượt / quá tải (`ready`: chỉ ví dụ có sẵn kết quả, docs/03 mục 4). */
 export function Examples({ onPick, ready = false }: { onPick: (url: string) => void; ready?: boolean }) {
   return (
-    <div>
-      <h2 className="text-base font-semibold text-stone-700">Thử nhanh</h2>
-      <ul className="mt-2 flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
+      <h2 className="text-lg font-bold text-ink">Chưa có link? Thử một món</h2>
+      <ul className={`${card} divide-y divide-line overflow-hidden shadow-none`}>
         {(ready ? WARM_EXAMPLES : EXAMPLES).map((ex) => (
           <li key={ex.url}>
             <button
               type="button"
               onClick={() => onPick(ex.url)}
-              className="flex min-h-12 w-full items-center rounded-xl border border-stone-200 bg-white px-4 py-2 text-left text-base text-stone-800 hover:border-teal-600 hover:bg-teal-50"
+              className="group flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-brand-soft focus-visible:bg-brand-soft"
             >
-              {ex.label}
+              <IconLink className="size-5 shrink-0 text-ink-3 group-hover:text-brand" />
+              <span className="min-w-0 flex-1 text-lg text-ink">{ex.label}</span>
+              <IconChevron className="size-5 shrink-0 text-ink-3 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-brand" />
             </button>
           </li>
         ))}

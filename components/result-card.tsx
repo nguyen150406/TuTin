@@ -6,15 +6,17 @@ import { PLATFORM_LABEL, vnd } from "@/lib/ui/check-state";
 import { isTryOnCategory } from "@/lib/schema/tryon";
 import { TryOnEntry } from "./tryon/entry";
 import { canWatch, WatchForm } from "./watch-form";
-import { IconAlert, IconCheckCircle, IconChevron, IconExternal, IconHelp, IconShare, IconStop } from "./icons";
+import { IconAlert, IconCheckCircle, IconChevron, IconCopy, IconExternal, IconHelp, IconShare, IconStop } from "./icons";
+import { btn, card } from "./ui";
 
-// Thẻ kết quả (SAA-41, docs/03 mục 3.4): kết luận + 3 lý do trước, chi tiết mở rộng sau.
+// Thẻ kết quả (SAA-41, docs/03 mục 3.4) dựng như một "phiếu kiểm": phần màu là kết luận, răng cưa, phần trắng là
+// 3 lý do có nguồn. Chi tiết (chỗ rẻ hơn, review, nguồn) nằm dưới, mở rộng được.
 
-const VERDICT_UI: Record<Verdict, { label: string; icon: (p: { className?: string }) => ReactNode; box: string; text: string }> = {
-  nen_mua: { label: "Nên mua", icon: IconCheckCircle, box: "bg-green-50 border-green-200", text: "text-green-800" },
-  can_nhac: { label: "Cân nhắc", icon: IconAlert, box: "bg-amber-50 border-amber-200", text: "text-amber-900" },
-  dung_mua: { label: "Đừng mua", icon: IconStop, box: "bg-red-50 border-red-200", text: "text-red-800" },
-  chua_du_du_lieu: { label: "Chưa đủ dữ liệu", icon: IconHelp, box: "bg-stone-100 border-stone-200", text: "text-stone-700" },
+const VERDICT_UI: Record<Verdict, { label: string; icon: (p: { className?: string }) => ReactNode; slip: string; badge: string; text: string }> = {
+  nen_mua: { label: "Nên mua", icon: IconCheckCircle, slip: "bg-go-soft", badge: "bg-go text-white", text: "text-go" },
+  can_nhac: { label: "Cân nhắc", icon: IconAlert, slip: "bg-wait-soft", badge: "bg-wait text-white", text: "text-wait" },
+  dung_mua: { label: "Đừng mua", icon: IconStop, slip: "bg-stop-soft", badge: "bg-stop text-white", text: "text-stop" },
+  chua_du_du_lieu: { label: "Chưa đủ dữ liệu", icon: IconHelp, slip: "bg-unknown-soft", badge: "bg-unknown text-white", text: "text-unknown" },
 };
 
 const TIER_LABEL: Record<number, string> = { 1: "Gian hàng chính hãng", 2: "Nhà bán lẻ lớn", 3: "Shop đánh giá cao" };
@@ -29,7 +31,11 @@ const KIND_LABEL: Record<Source["kind"], string> = {
   khac: "Khác",
 };
 
-const SEVERITY_LABEL = { nang: "Nặng", vua: "Vừa", nhe: "Nhẹ" } as const;
+const SEVERITY_UI = {
+  nang: { label: "Nặng", cls: "bg-stop text-white" },
+  vua: { label: "Vừa", cls: "bg-wait-soft text-wait ring-1 ring-wait-line" },
+  nhe: { label: "Nhẹ", cls: "bg-unknown-soft text-unknown ring-1 ring-unknown-line" },
+} as const;
 
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" }); // cố định giờ VN: trang /r/[id] render cả ở server (UTC)
 
@@ -37,11 +43,15 @@ function Refs({ ids, order }: { ids: string[]; order: Map<string, number> }) {
   const nums = ids.map((id) => order.get(id)).filter((n): n is number => n !== undefined);
   if (!nums.length) return null;
   return (
-    <span className="whitespace-nowrap text-base text-stone-500">
-      {" "}
+    <span className="whitespace-nowrap">
       {nums.map((n) => (
-        <a key={n} href={`#nguon-${n}`} className="ml-0.5 rounded px-0.5 underline-offset-2 hover:underline" aria-label={`Nguồn ${n}`}>
-          [{n}]
+        <a
+          key={n}
+          href={`#nguon-${n}`}
+          aria-label={`Nguồn ${n}`}
+          className="ml-1 inline-flex min-w-6 items-center justify-center rounded-md bg-paper px-1.5 align-[0.1em] text-sm font-semibold text-ink-2 ring-1 ring-line transition-colors hover:bg-brand-soft hover:text-brand-ink"
+        >
+          {n}
         </a>
       ))}
     </span>
@@ -51,12 +61,17 @@ function Refs({ ids, order }: { ids: string[]; order: Map<string, number> }) {
 function Section({ title, children, defaultOpen = false }: { title: string; children: ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="border-t border-stone-200">
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-12 w-full items-center gap-2 py-2 text-left text-lg font-semibold text-stone-800">
-        <IconChevron className={`size-5 shrink-0 text-stone-500 transition-transform ${open ? "rotate-90" : ""}`} />
+    <div className="border-t border-line first:border-t-0">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="flex min-h-14 w-full items-center justify-between gap-3 py-3 text-left text-lg font-bold text-ink"
+      >
         {title}
+        <IconChevron className={`size-5 shrink-0 text-ink-3 transition-transform duration-200 ease-out ${open ? "rotate-90" : ""}`} />
       </button>
-      {open && <div className="pb-4">{children}</div>}
+      {open && <div className="pb-5">{children}</div>}
     </div>
   );
 }
@@ -93,7 +108,14 @@ export function ResultCard({
     const s = result.sources.find((x) => x.id === sourceId);
     return s ? hhmm(s.fetched_at) : undefined;
   };
+  const hasMore =
+    result.cheaper.length > 0 ||
+    Boolean(result.review_insight?.on_platform || result.review_insight?.independent_summary) ||
+    result.alternatives.length > 0 ||
+    Boolean(result.seller_questions?.length) ||
+    result.sources.length > 0;
   const [shared, setShared] = useState(false);
+  const [copied, setCopied] = useState<number | undefined>(undefined);
 
   const share = async () => {
     const text = `TuTin kiểm tra "${p.name}": ${ui.label}. ${result.headline}`;
@@ -109,138 +131,155 @@ export function ResultCard({
     }
   };
 
-  const primaryBtn = "flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl px-6 text-lg font-semibold";
+  const shareLabel = shared ? "Đã sao chép, dán vào Zalo nhé" : "Gửi người thân xem";
   const primary =
     result.verdict === "nen_mua" && (best?.url ?? p.url) ? (
-      <a href={best?.url ?? p.url} target="_blank" rel="noopener noreferrer" className={`${primaryBtn} bg-teal-700 text-white hover:bg-teal-800`}>
-        {best ? `Mở ${best.seller} (${vnd(best.price.vnd)})` : "Mở trang sản phẩm"}
+      <a href={best?.url ?? p.url} target="_blank" rel="noopener noreferrer" className={`${btn.primary} w-full`}>
+        {best ? `Mua ở ${best.seller} · ${vnd(best.price.vnd)}` : "Mở trang sản phẩm"}
         <IconExternal className="size-5" />
       </a>
     ) : result.verdict === "chua_du_du_lieu" ? (
-      <button type="button" onClick={onRetryByName} className={`${primaryBtn} bg-teal-700 text-white hover:bg-teal-800`}>
+      <button type="button" onClick={onRetryByName} className={`${btn.primary} w-full`}>
         Thử lại bằng tên sản phẩm
       </button>
     ) : watchable && result.verdict === "can_nhac" ? (
       <WatchForm result={result} checkId={checkId!} primary />
     ) : (
-      <button type="button" onClick={share} className={`${primaryBtn} ${result.verdict === "dung_mua" ? "bg-red-700 hover:bg-red-800" : "bg-teal-700 hover:bg-teal-800"} text-white`}>
+      <button type="button" onClick={share} className={`${result.verdict === "dung_mua" ? btn.danger : btn.primary} w-full`}>
         <IconShare className="size-5" />
-        {shared ? "Đã sao chép, dán vào Zalo nhé" : "Gửi người thân xem"}
+        {shareLabel}
       </button>
     );
 
   return (
-    <article className="flex flex-col gap-4">
+    <article className="flex flex-col gap-6">
       {/* Sản phẩm */}
-      <div>
-        <p className="text-base text-stone-500">
+      <header className="flex flex-col gap-1.5">
+        <p className="text-base font-medium text-ink-3">
           {p.url || p.platform !== "khac" ? PLATFORM_LABEL[p.platform] : "Tìm theo tên"}
           {p.seller_name ? ` · ${p.seller_name}` : ""}
         </p>
-        <h1 className="line-clamp-2 text-xl font-semibold text-stone-900">{p.name}</h1>
+        <h1 className="line-clamp-3 text-[1.375rem] font-bold leading-snug tracking-[-0.01em] text-ink">{p.name}</h1>
         {(p.price || p.rating) && (
-          <p className="mt-1 text-lg text-stone-700">
-            {p.price ? <span className="font-semibold">{vnd(p.price.vnd)}</span> : null}
-            {p.price && p.rating ? " · " : ""}
-            {p.rating ? `${p.rating.toLocaleString("vi-VN")}★${p.rating_count ? ` (${p.rating_count.toLocaleString("de-DE")} đánh giá)` : ""}` : ""}
-          </p>
-        )}
-      </div>
-
-      {/* Kết luận */}
-      <div className={`rounded-2xl border p-4 ${ui.box}`}>
-        <p className={`flex items-center gap-2 text-xl font-bold uppercase tracking-wide ${ui.text}`}>
-          <ui.icon className="size-7" />
-          {ui.label}
-        </p>
-        <p className="mt-2 text-lg font-medium text-stone-900">{result.headline}</p>
-        {result.partial && (
-          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-stone-700">
-            Kết quả chưa đầy đủ do hết thời gian.
-            <button type="button" onClick={onRecheck} className="min-h-11 font-semibold text-teal-800 underline underline-offset-2">
-              Kiểm tra lại
-            </button>
-          </p>
-        )}
-      </div>
-
-      {/* 3 lý do */}
-      {result.reasons.length > 0 && (
-        <ol className="flex flex-col gap-3">
-          {result.reasons.map((r, i) => (
-            <li key={i} className="flex gap-3 text-lg leading-7 text-stone-900">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-stone-200 text-base font-semibold text-stone-700">{i + 1}</span>
+          <p className="flex flex-wrap items-baseline gap-x-3 text-lg text-ink-2">
+            {p.price ? <span className="text-xl font-bold tabular-nums text-ink">{vnd(p.price.vnd)}</span> : null}
+            {p.rating ? (
               <span>
-                {r.text}
-                <Refs ids={r.source_ids} order={order} />
+                {p.rating.toLocaleString("vi-VN")}★{p.rating_count ? ` · ${p.rating_count.toLocaleString("de-DE")} đánh giá` : ""}
               </span>
-            </li>
-          ))}
-        </ol>
-      )}
+            ) : null}
+          </p>
+        )}
+      </header>
+
+      {/* Phiếu kết luận */}
+      <section aria-label="Kết luận" className={`${card} stamp overflow-hidden`}>
+        <div className={`${ui.slip} px-5 pb-6 pt-5`}>
+          <p className={`flex items-center gap-3 text-[1.75rem] font-extrabold leading-none tracking-[-0.02em] ${ui.text}`}>
+            <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ${ui.badge}`}>
+              <ui.icon className="size-6" />
+            </span>
+            {ui.label}
+          </p>
+          <p className="mt-4 text-lg font-semibold leading-relaxed text-ink">{result.headline}</p>
+          {result.partial && (
+            <p className="mt-3 flex flex-wrap items-center gap-x-3 text-base text-ink-2">
+              Kết quả chưa đầy đủ vì hết thời gian.
+              <button type="button" onClick={onRecheck} className={`${btn.quiet} text-base`}>
+                Kiểm tra lại
+              </button>
+            </p>
+          )}
+        </div>
+        {result.reasons.length > 0 && (
+          <div className="perforation px-5 pb-5 pt-5">
+            <h2 className="sr-only">Lý do</h2>
+            <ol className="flex flex-col gap-4">
+              {result.reasons.map((r, i) => (
+                <li key={i} className="flex gap-3 text-lg leading-relaxed text-ink">
+                  <span className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-base font-bold ${ui.slip} ${ui.text}`}>{i + 1}</span>
+                  <span className="min-w-0">
+                    {r.text}
+                    <Refs ids={r.source_ids} order={order} />
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+      </section>
 
       {/* Điểm gắn module Thử đồ (B) – docs/02 mục 14.3: ngay dưới 3 lý do */}
       {tryOn && isTryOnCategory(p.category) && <TryOnEntry result={result} checkId={checkId} />}
 
       {/* Dấu hiệu đáng ngờ */}
       {result.scam_signals.length > 0 && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-amber-900">
+        <section className="rounded-2xl border border-wait-line bg-wait-soft p-5">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-wait">
             <IconAlert className="size-5" /> Dấu hiệu đáng ngờ
           </h2>
-          <ul className="mt-2 flex flex-col gap-2">
+          <ul className="mt-3 flex flex-col gap-3">
             {result.scam_signals.map((s, i) => (
-              <li key={i} className="text-base text-stone-800">
-                <span className="font-semibold">Mức {SEVERITY_LABEL[s.severity].toLowerCase()}:</span> {s.evidence}
-                <Refs ids={s.source_ids} order={order} />
+              <li key={i} className="flex items-start gap-3 text-base leading-relaxed text-ink">
+                <span className={`mt-0.5 shrink-0 rounded-md px-2 py-0.5 text-sm font-bold ${SEVERITY_UI[s.severity].cls}`}>{SEVERITY_UI[s.severity].label}</span>
+                <span className="min-w-0">
+                  {s.evidence}
+                  <Refs ids={s.source_ids} order={order} />
+                </span>
               </li>
             ))}
           </ul>
-        </div>
+        </section>
       )}
 
-      {primary}
-      {/* Nút chính không phải chia sẻ (Nên mua / Chưa đủ dữ liệu / Cân nhắc có canh giá) → vẫn cho gửi người thân */}
-      {(result.verdict === "nen_mua" || result.verdict === "chua_du_du_lieu" || (watchable && result.verdict === "can_nhac")) && (
-        <button type="button" onClick={share} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-teal-700 px-6 text-lg font-semibold text-teal-800 hover:bg-teal-50">
-          <IconShare className="size-5" />
-          {shared ? "Đã sao chép, dán vào Zalo nhé" : "Gửi người thân xem"}
-        </button>
-      )}
-
-      {watchable && result.verdict === "nen_mua" && <WatchForm result={result} checkId={checkId!} primary={false} />}
+      {/* Hành động */}
+      <div className="flex flex-col gap-3">
+        {primary}
+        {/* Nút chính không phải chia sẻ (Nên mua / Chưa đủ dữ liệu / Cân nhắc có canh giá) → vẫn cho gửi người thân */}
+        {(result.verdict === "nen_mua" || result.verdict === "chua_du_du_lieu" || (watchable && result.verdict === "can_nhac")) && (
+          <button type="button" onClick={share} className={`${btn.outline} w-full`}>
+            <IconShare className="size-5" />
+            {shareLabel}
+          </button>
+        )}
+        {watchable && result.verdict === "nen_mua" && <WatchForm result={result} checkId={checkId!} primary={false} />}
+      </div>
 
       {/* Phần mở rộng */}
-      <div className="mt-2">
+      {hasMore && (
+      <div className={`${card} px-5 shadow-none`}>
         {result.cheaper.length > 0 && (
           <Section title={p.price ? "Chỗ mua rẻ hơn mà uy tín" : "Nơi mua uy tín"} defaultOpen>
-            <ul className="flex flex-col gap-3">
-              {result.cheaper.map((c) => (
-                <li key={c.url} className="rounded-xl border border-stone-200 bg-white p-3">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <p className="text-lg font-semibold text-stone-900">{c.seller}</p>
-                    <p className="text-lg font-bold text-stone-900">{vnd(c.price.vnd)}</p>
-                  </div>
-                  <p className="text-base text-stone-600">
-                    {TIER_LABEL[c.tier]}
-                    {p.price && p.price.vnd > c.price.vnd ? ` · rẻ hơn ${vnd(p.price.vnd - c.price.vnd)}` : ""}
-                    {c.price.variant ? ` · ${c.price.variant}` : ""}
-                  </p>
-                  <p className="text-base text-stone-600">
-                    {[c.trust_reason.toLowerCase() !== TIER_LABEL[c.tier].toLowerCase() && c.trust_reason, at(c.source_id) && `giá lúc ${at(c.source_id)}`].filter(Boolean).join(" · ")}
-                  </p>
-                  <a href={c.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-11 items-center gap-1 text-base font-semibold text-teal-800 underline underline-offset-2">
-                    Mở trang <IconExternal className="size-4" />
-                  </a>
-                </li>
-              ))}
+            <ul className="-mx-1 flex flex-col divide-y divide-line">
+              {result.cheaper.map((c) => {
+                const save = p.price && p.price.vnd > c.price.vnd ? p.price.vnd - c.price.vnd : 0;
+                const note = [c.trust_reason.toLowerCase() !== TIER_LABEL[c.tier].toLowerCase() && c.trust_reason, at(c.source_id) && `giá lúc ${at(c.source_id)}`, c.price.variant]
+                  .filter(Boolean)
+                  .join(" · ");
+                return (
+                  <li key={c.url} className="flex flex-col gap-1 px-1 py-4 first:pt-1">
+                    <div className="flex items-baseline justify-between gap-4">
+                      <p className="min-w-0 text-lg font-bold text-ink">{c.seller}</p>
+                      <p className="shrink-0 text-lg font-bold tabular-nums text-ink">{vnd(c.price.vnd)}</p>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-4 text-base">
+                      <p className="min-w-0 text-ink-2">{TIER_LABEL[c.tier]}</p>
+                      {save > 0 && <p className="shrink-0 font-semibold tabular-nums text-go">rẻ hơn {vnd(save)}</p>}
+                    </div>
+                    {note && <p className="text-base text-ink-3">{note}</p>}
+                    <a href={c.url} target="_blank" rel="noopener noreferrer" className={`${btn.quiet} self-start text-base`}>
+                      Mở trang {c.seller} <IconExternal className="size-4" />
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           </Section>
         )}
 
         {result.review_insight && (result.review_insight.on_platform || result.review_insight.independent_summary) && (
           <Section title="Review nói gì">
-            <p className="text-lg text-stone-800">
+            <p className="text-lg leading-relaxed text-ink">
               {[result.review_insight.on_platform && `Trên sàn ${result.review_insight.on_platform}`, result.review_insight.independent_summary].filter(Boolean).join(" · ")}
               <Refs ids={result.review_insight.source_ids} order={order} />
             </p>
@@ -249,11 +288,11 @@ export function ResultCard({
 
         {result.alternatives.length > 0 && (
           <Section title="Món thay thế">
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col gap-3">
               {result.alternatives.map((a, i) => (
-                <li key={i} className="text-lg text-stone-800">
-                  <span className="font-semibold">{a.name}</span>
-                  {a.price ? ` · ${vnd(a.price.vnd)}` : ""} – {a.why_better}
+                <li key={i} className="text-lg leading-relaxed text-ink">
+                  <span className="font-bold">{a.name}</span>
+                  {a.price ? <span className="tabular-nums"> · {vnd(a.price.vnd)}</span> : ""} – {a.why_better}
                   <Refs ids={a.source_ids} order={order} />
                 </li>
               ))}
@@ -263,12 +302,19 @@ export function ResultCard({
 
         {result.seller_questions && result.seller_questions.length > 0 && (
           <Section title="Hỏi shop trước khi mua">
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col gap-3">
               {result.seller_questions.map((q, i) => (
-                <li key={i} className="flex items-start justify-between gap-3 text-lg text-stone-800">
-                  <span>{q}</span>
-                  <button type="button" onClick={() => navigator.clipboard?.writeText(q)} className="min-h-11 shrink-0 rounded-lg border border-stone-300 px-3 text-base text-stone-700">
-                    Sao chép
+                <li key={i} className="flex items-start justify-between gap-3 text-lg leading-relaxed text-ink">
+                  <span className="min-w-0">{q}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(q).then(() => setCopied(i), () => undefined);
+                    }}
+                    className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-base font-semibold text-ink-2 transition-colors hover:border-ink-3"
+                  >
+                    <IconCopy className="size-4" />
+                    {copied === i ? "Đã chép" : "Chép"}
                   </button>
                 </li>
               ))}
@@ -277,17 +323,18 @@ export function ResultCard({
         )}
 
         {result.sources.length > 0 && (
-          <Section title={`Nguồn (${result.sources.length})`}>
-            <ol className="flex flex-col gap-2">
+          <Section title={`Nguồn TuTin đã đọc (${result.sources.length})`}>
+            <ol className="flex flex-col gap-3">
               {result.sources.map((s, i) => (
-                <li key={s.id} id={`nguon-${i + 1}`} className="text-base text-stone-700">
-                  <span className="font-semibold text-stone-500">[{i + 1}]</span>{" "}
-                  <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-teal-800 underline underline-offset-2">
-                    {s.title}
-                  </a>
-                  <span className="text-stone-500">
-                    {" "}
-                    · {KIND_LABEL[s.kind]} · lúc {hhmm(s.fetched_at)}
+                <li key={s.id} id={`nguon-${i + 1}`} className="flex gap-3 text-base leading-relaxed">
+                  <span className="mt-0.5 inline-flex min-w-6 shrink-0 items-center justify-center rounded-md bg-paper px-1.5 text-sm font-semibold text-ink-2 ring-1 ring-line">{i + 1}</span>
+                  <span className="min-w-0">
+                    <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-ink underline decoration-brand/30 underline-offset-4 hover:decoration-brand">
+                      {s.title}
+                    </a>
+                    <span className="block text-ink-3">
+                      {KIND_LABEL[s.kind]} · đọc lúc {hhmm(s.fetched_at)}
+                    </span>
                   </span>
                 </li>
               ))}
@@ -295,12 +342,13 @@ export function ResultCard({
           </Section>
         )}
       </div>
+      )}
 
-      <button type="button" onClick={onNew} className="min-h-12 rounded-2xl border-2 border-stone-300 px-6 text-lg font-semibold text-stone-800 hover:bg-stone-100">
+      <button type="button" onClick={onNew} className={`${btn.secondary} w-full`}>
         Kiểm tra món khác
       </button>
 
-      <p className="text-sm leading-6 text-stone-500">
+      <p className="text-sm leading-6 text-ink-3">
         Kết quả mang tính tham khảo. TuTin có thể nhận hoa hồng khi bạn mua qua link, nhưng hoa hồng không ảnh hưởng thứ tự gợi ý.
       </p>
     </article>

@@ -7,6 +7,7 @@ import { Examples, Home } from "./home";
 import { IconAlert } from "./icons";
 import { Progress } from "./progress";
 import { ResultCard } from "./result-card";
+import { btn, field, Shell, TextSizeToggle, Wordmark } from "./ui";
 
 // Một trang, nhiều trạng thái: nhập → đang làm → (hỏi lại) → kết quả / lỗi (docs/03 mục 2).
 
@@ -32,9 +33,11 @@ function useLargeText(): [boolean, () => void] {
 function Ask({ question, onAnswer, onSkip }: { question: string; onAnswer: (t: string) => void; onSkip: () => void }) {
   const [text, setText] = useState("");
   return (
-    <section className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold text-stone-900">TuTin cần bạn giúp một chút</h1>
-      <p className="text-lg text-stone-800">{question}</p>
+    <section className="flex flex-col gap-5">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em] text-ink">TuTin cần bạn giúp một chút</h1>
+        <p className="text-lg leading-relaxed text-ink-2">{question}</p>
+      </div>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -51,12 +54,12 @@ function Ask({ question, onAnswer, onSkip }: { question: string; onAnswer: (t: s
           onChange={(e) => setText(e.target.value)}
           autoFocus
           placeholder="Ví dụ: Tai nghe Redmi Buds 6 Play"
-          className="min-h-14 rounded-2xl border-2 border-stone-300 bg-white px-4 text-lg text-stone-900 placeholder:text-stone-400 focus:border-teal-700 focus:outline-none"
+          className={`${field} min-h-14`}
         />
-        <button type="submit" disabled={!text.trim()} className="min-h-14 rounded-2xl bg-teal-700 px-6 text-lg font-semibold text-white hover:bg-teal-800 disabled:opacity-50">
+        <button type="submit" disabled={!text.trim()} className={btn.primary}>
           Tiếp tục kiểm tra
         </button>
-        <button type="button" onClick={onSkip} className="min-h-12 text-lg font-semibold text-stone-700 underline underline-offset-2">
+        <button type="button" onClick={onSkip} className={`${btn.quiet} self-center`}>
           Bỏ qua
         </button>
       </form>
@@ -67,20 +70,20 @@ function Ask({ question, onAnswer, onSkip }: { question: string; onAnswer: (t: s
 function ErrorView({ code, input, onRetry, onNew, onPick }: { code?: string; input?: string; onRetry: () => void; onNew: (keep: string) => void; onPick: (url: string) => void }) {
   const t = errorView(code, input);
   return (
-    <section className="flex flex-col gap-4">
-      <div role="alert" className="flex flex-col gap-2">
-        <p className="flex items-center gap-2 text-xl font-bold text-stone-900">
-          <IconAlert className="size-7 shrink-0 text-amber-700" />
-          {t.title}
-        </p>
-        <p className="text-lg text-stone-700">{t.next}</p>
+    <section className="flex flex-col gap-5">
+      <div role="alert" className="flex flex-col gap-3">
+        <span className="flex size-12 items-center justify-center rounded-full bg-wait-soft text-wait ring-1 ring-wait-line">
+          <IconAlert className="size-6" />
+        </span>
+        <p className="text-[1.5rem] font-extrabold leading-tight tracking-[-0.01em] text-ink">{t.title}</p>
+        <p className="text-lg leading-relaxed text-ink-2">{t.next}</p>
       </div>
       {t.retry && (
-        <button type="button" onClick={onRetry} className="min-h-14 rounded-2xl bg-teal-700 px-6 text-lg font-semibold text-white hover:bg-teal-800">
+        <button type="button" onClick={onRetry} className={btn.primary}>
           Thử lại
         </button>
       )}
-      <button type="button" onClick={() => onNew(t.clearInput ? "" : (input ?? ""))} className="min-h-12 rounded-2xl border-2 border-stone-300 px-6 text-lg font-semibold text-stone-800 hover:bg-stone-100">
+      <button type="button" onClick={() => onNew(t.clearInput ? "" : (input ?? ""))} className={btn.secondary}>
         Nhập link khác
       </button>
       {t.examples && (
@@ -128,16 +131,14 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
   }, []);
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-1 flex-col px-5 pb-12 pt-4">
-      <header className="mb-6 flex items-center justify-between">
-        <button type="button" onClick={() => goHome()} className="min-h-11 text-2xl font-extrabold tracking-tight text-teal-800">
-          TuTin
-        </button>
-        <button type="button" onClick={toggleLarge} aria-pressed={large} className="min-h-11 rounded-full border border-stone-300 px-4 text-base font-medium text-stone-700 hover:bg-stone-100">
-          {large ? "Chữ thường" : "Chữ lớn"}
-        </button>
-      </header>
-
+    <Shell
+      header={
+        <>
+          <Wordmark onClick={() => goHome()} />
+          <TextSizeToggle large={large} onToggle={toggleLarge} />
+        </>
+      }
+    >
       <main className="flex flex-1 flex-col">
         {state.phase === "idle" && <Home onSubmit={begin} initial={draft} />}
         {state.phase === "running" && <Progress state={state} startedAt={startedAt} />}
@@ -159,6 +160,6 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
           <ErrorView code={state.error?.code} input={state.input} onRetry={() => state.input && begin(state.input)} onNew={goHome} onPick={begin} />
         )}
       </main>
-    </div>
+    </Shell>
   );
 }

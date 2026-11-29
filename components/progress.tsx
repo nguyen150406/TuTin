@@ -2,44 +2,40 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { detectPlatform, PLATFORM_LABEL, planStatus, sourcesSeen, type PlanItemStatus, type UiState } from "@/lib/ui/check-state";
-import { IconAlert, IconCheck } from "./icons";
+import { IconAlert, IconCheck, IconWifiOff } from "./icons";
+import { card } from "./ui";
 
-// Màn "TuTin đang làm" (SAA-40, docs/03 mục 3.3): kế hoạch + từng bước theo thời gian thực.
+// Màn "TuTin đang làm" (SAA-40, docs/03 mục 3.3): kế hoạch 4 bước nối bằng đường dọc, bước đang chạy nổi lên,
+// dưới mỗi bước là việc cụ thể vừa làm ("Đọc trang FPT Shop", "590.000 đ").
 
 const SLOW_MS = 25_000;
 
 function Marker({ status }: { status: PlanItemStatus }) {
   if (status === "done")
     return (
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-teal-700 text-white">
+      <span className="relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-white">
         <IconCheck className="size-4" />
         <span className="sr-only">Xong</span>
       </span>
     );
   if (status === "running")
     return (
-      <span className="flex size-7 shrink-0 items-center justify-center">
-        <span className="size-5 animate-spin rounded-full border-[3px] border-teal-200 border-t-teal-700 motion-reduce:animate-none" />
+      <span className="relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full bg-surface">
+        <span className="size-6 animate-spin rounded-full border-[3px] border-brand-soft border-t-brand motion-reduce:animate-none" />
         <span className="sr-only">Đang làm</span>
       </span>
     );
   if (status === "error")
     return (
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-800">
+      <span className="relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full bg-wait-soft text-wait ring-1 ring-wait-line">
         <IconAlert className="size-4" />
         <span className="sr-only">Không làm được</span>
       </span>
     );
-  if (status === "skipped")
-    return (
-      <span className="flex size-7 shrink-0 items-center justify-center text-stone-400">
-        –<span className="sr-only">Bỏ qua</span>
-      </span>
-    );
   return (
-    <span className="flex size-7 shrink-0 items-center justify-center">
-      <span className="size-5 rounded-full border-2 border-stone-300" />
-      <span className="sr-only">Chờ</span>
+    <span className="relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full bg-surface">
+      <span className={`size-5 rounded-full border-2 ${status === "skipped" ? "border-dashed border-line-strong" : "border-line-strong"}`} />
+      <span className="sr-only">{status === "skipped" ? "Bỏ qua" : "Chờ"}</span>
     </span>
   );
 }
@@ -70,32 +66,35 @@ export function Progress({ state, startedAt }: { state: UiState; startedAt?: num
   const online = useOnline();
 
   return (
-    <section className="flex flex-col gap-5" aria-live="polite">
-      <div>
-        <p className="text-base text-stone-500">{platform ? PLATFORM_LABEL[platform] : "Đang kiểm tra"}</p>
-        <h1 className="text-2xl font-bold text-stone-900">TuTin đang kiểm tra giúp bạn</h1>
+    <section className="flex flex-col gap-6" aria-live="polite">
+      <div className="flex flex-col gap-2">
+        <p className="text-base font-medium text-ink-3">{platform ? `Link ${PLATFORM_LABEL[platform]}` : "Đang kiểm tra"}</p>
+        <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em] text-ink">TuTin đang kiểm tra giúp bạn</h1>
       </div>
 
-      <div className="rounded-2xl border border-stone-200 bg-white p-4">
-        <h2 className="text-base font-semibold text-stone-700">Kế hoạch của TuTin</h2>
+      <div className={`${card} p-5`}>
         {rows.length === 0 ? (
-          <p className="mt-3 flex items-center gap-3 text-lg text-stone-700">
+          <p className="flex items-center gap-3 text-lg text-ink">
             <Marker status="running" /> Đang đọc link…
           </p>
         ) : (
-          <ol className="mt-3 flex flex-col gap-3">
-            {rows.map(({ step, status, children }) => {
+          <ol className="flex flex-col">
+            {rows.map(({ step, status, children }, i) => {
               // Dòng phụ: việc đang làm, hoặc kết quả gần nhất; bỏ nếu chỉ lặp lại tên bước.
               const last = [children.find((c) => c.status === "running"), ...[...children].reverse().filter((c) => c.detail)].find(
                 (c) => c && !(c.status === "running" && c.label === step.label),
               );
+              const active = status === "running";
               return (
-                <li key={step.id} className="flex gap-3">
+                <li key={step.id} className="relative flex gap-4 pb-5 last:pb-0">
+                  {i < rows.length - 1 && (
+                    <span aria-hidden className={`absolute left-4 top-8 bottom-0 w-0.5 -translate-x-1/2 ${status === "done" ? "bg-brand" : "bg-line"}`} />
+                  )}
                   <Marker status={status} />
-                  <div className="min-w-0">
-                    <p className={`text-lg leading-7 ${status === "pending" || status === "skipped" ? "text-stone-400" : "text-stone-900"}`}>{step.label}</p>
-                    {last && (status === "running" || status === "done" || status === "error") && (
-                      <p className="truncate text-base text-stone-500">{last.status === "running" ? `${last.label}…` : last.detail}</p>
+                  <div className="min-w-0 flex-1 pt-0.5">
+                    <p className={`text-lg leading-7 ${active ? "font-bold text-ink" : status === "pending" || status === "skipped" ? "text-ink-3" : "font-medium text-ink"}`}>{step.label}</p>
+                    {last && (active || status === "done" || status === "error") && (
+                      <p className={`truncate text-base ${active ? "text-brand-ink" : "text-ink-3"}`}>{last.status === "running" ? `${last.label}…` : last.detail}</p>
                     )}
                   </div>
                 </li>
@@ -103,19 +102,19 @@ export function Progress({ state, startedAt }: { state: UiState; startedAt?: num
             })}
           </ol>
         )}
+        <p className="mt-5 flex items-center justify-between border-t border-line pt-4 text-base text-ink-3">
+          <span>{seen > 0 ? `Đã xem ${seen} nguồn` : "Đang bắt đầu"}</span>
+          <span className="tabular-nums">{seconds} giây</span>
+        </p>
       </div>
 
-      <p className="text-base text-stone-500">
-        {seen > 0 ? `Đã xem ${seen} nguồn · ` : ""}
-        {seconds} giây
-      </p>
       {!online && (
-        <p role="status" className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-lg text-amber-900">
-          <IconAlert className="mt-1 size-5 shrink-0" />
+        <p role="status" className="flex items-start gap-3 rounded-2xl border border-wait-line bg-wait-soft p-4 text-lg leading-relaxed text-wait">
+          <IconWifiOff className="mt-1 size-5 shrink-0" />
           Điện thoại đang mất mạng. TuTin vẫn kiểm tra tiếp, có mạng lại là thấy kết quả.
         </p>
       )}
-      {online && now - t0 > SLOW_MS && <p className="text-base text-stone-600">Món này cần kiểm tra kỹ, gần xong rồi.</p>}
+      {online && now - t0 > SLOW_MS && <p className="text-base leading-relaxed text-ink-2">Món này cần kiểm tra kỹ hơn một chút, gần xong rồi.</p>}
     </section>
   );
 }

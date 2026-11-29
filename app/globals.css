@@ -1,24 +1,116 @@
 @import "tailwindcss";
 
-/* Nền sáng cố định: dễ đọc cho người lớn tuổi, màu kết luận luôn đúng tương phản (docs/03 mục 6). */
-:root {
-  --background: #fafaf9;
-  --foreground: #1c1917;
-  color-scheme: light;
+/*
+ * Hệ màu TuTin – "phiếu kiểm" (SAA-44, docs/03 mục 6).
+ * Nền giấy hơi ngả xanh, mực xanh lục đậm cho chữ, một màu thương hiệu xanh ngọc đậm cho hành động.
+ * Bốn màu kết luận tách riêng khỏi màu thương hiệu; mọi cặp chữ / nền đạt ≥ 4,5:1.
+ * Nền sáng cố định: người dùng mở trên điện thoại giữa ban ngày, người lớn tuổi đọc dễ hơn.
+ */
+@theme {
+  --font-sans: var(--font-bvp), system-ui, sans-serif;
+
+  --color-paper: #f3f6f3;
+  --color-surface: #ffffff;
+  --color-ink: #12201b;
+  --color-ink-2: #3f4f48;
+  --color-ink-3: #5b6a64;
+  --color-line: #d9e2dd;
+  --color-line-strong: #b4c3bb;
+
+  --color-brand: #0b5d47;
+  --color-brand-hover: #084a39;
+  --color-brand-ink: #0a4f3d;
+  --color-brand-soft: #e1efe8;
+
+  --color-go: #156a39;
+  --color-go-soft: #e4f3e9;
+  --color-go-line: #b3dbc1;
+  --color-wait: #874a00;
+  --color-wait-soft: #fff2d8;
+  --color-wait-line: #efcb8a;
+  --color-stop: #ad2318;
+  --color-stop-soft: #fdebe8;
+  --color-stop-line: #f1b7ae;
+  --color-unknown: #42526a;
+  --color-unknown-soft: #edf0f5;
+  --color-unknown-line: #c7d0dc;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --shadow-card: 0 1px 2px rgb(18 32 27 / 0.06), 0 8px 24px -12px rgb(18 32 27 / 0.18);
+  --shadow-button: 0 1px 2px rgb(8 74 57 / 0.3);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter), system-ui, sans-serif;
+:root {
+  color-scheme: light;
+  accent-color: var(--color-brand);
+  scrollbar-color: var(--color-line-strong) transparent;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  caret-color: var(--color-brand);
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: #c9e4d8;
+  color: var(--color-ink);
 }
 
 :focus-visible {
-  outline: 3px solid #0f766e;
+  outline: 3px solid var(--color-brand);
   outline-offset: 2px;
+  border-radius: 6px;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+/* Đường răng cưa của phiếu: nét đứt + hai khuyết tròn màu nền ở hai mép. */
+.perforation {
+  position: relative;
+  border-top: 2px dashed var(--color-line-strong);
+}
+.perforation::before,
+.perforation::after {
+  content: "";
+  position: absolute;
+  top: -11px;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+}
+.perforation::before {
+  left: -11px;
+  clip-path: inset(0 0 0 50%);
+}
+.perforation::after {
+  right: -11px;
+  clip-path: inset(0 50% 0 0);
+}
+
+/* Khoảnh khắc duy nhất có chuyển động riêng: phiếu kết luận "đóng dấu" khi hiện ra. */
+@keyframes stamp {
+  from {
+    transform: scale(0.97);
+    box-shadow: 0 0 0 rgb(18 32 27 / 0);
+  }
+  to {
+    transform: scale(1);
+    box-shadow: var(--shadow-card);
+  }
+}
+.stamp {
+  animation: stamp 420ms var(--ease-out-expo) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stamp {
+    animation: none;
+  }
 }

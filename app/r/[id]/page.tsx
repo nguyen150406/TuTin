@@ -37,7 +37,7 @@ async function Shared({ params }: { params: PageProps<"/r/[id]">["params"] }) {
 
 export default function Page({ params }: PageProps<"/r/[id]">) {
   return (
-    <Suspense fallback={<p className="px-5 pt-16 text-center text-lg text-stone-600">Đang mở kết quả…</p>}>
+    <Suspense fallback={<p className="px-5 pt-16 text-center text-lg text-ink-3">Đang mở kết quả…</p>}>
       <Shared params={params} />
     </Suspense>
   );
