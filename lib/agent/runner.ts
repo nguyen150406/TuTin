@@ -166,6 +166,11 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
     searches: limits.searchMax - budget.search,
     ...extra,
   });
+  /** Ghi lỗi công cụ vào trace (log check_done / bảng checks) để biết vì sao một trang không đọc được trên máy chủ (SAA-49). */
+  const traceToolError = (label: string, e: unknown) => {
+    const msg = e instanceof Error ? toolErrorMessage(e) : typeof e === "string" ? e : JSON.stringify(e);
+    trace.push(`lỗi công cụ – ${label}: ${clip(msg ?? "", 160)}`);
+  };
   const fail = (code: ErrorCode, message: string) => {
     emit({ event: "error", data: { code, message } });
     emit({ event: "done", data: {} });
@@ -229,9 +234,11 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
     try {
       const out = await withTimeout(run(), limits.toolMs);
       done(out.isError ? "error" : "done", out.detail);
+      if (out.isError) traceToolError(label, out.content);
       return out.isError ? undefined : out;
-    } catch {
+    } catch (e) {
       done("error", "Không đọc được");
+      traceToolError(label, e);
       return undefined;
     }
   };
@@ -502,9 +509,11 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
     try {
       const out = await withTimeout((t.run as (i: unknown, d: ToolDeps) => Promise<ToolOutput>)(parsed.data, toolDeps), limits.toolMs);
       done(out.isError ? "error" : "done", out.detail);
+      if (out.isError) traceToolError(call.name, out.content);
       return reply(out.content, Boolean(out.isError));
     } catch (e) {
       done("error", "Không đọc được");
+      traceToolError(call.name, e);
       return reply({ error: toolErrorMessage(e) }, true);
     }
   }

@@ -29,7 +29,7 @@ describe("làm nóng ví dụ Thử nhanh", () => {
       emit({ event: "done", data: {} });
       return { status: "result", result: SAMPLE_NEN_MUA, notes: [], usage: { input_tokens: 0, output_tokens: 0 }, rounds: 1, toolCalls: 0, ms: 1, submitted: true, trace: [], usageByModel: {}, searches: 0, cached: input.text === "a" };
     };
-    const out = await warmExamples({ store: new CheckStore(), repo: null, limits: null, llm, run }, ["a", "b", "c"]);
+    const out = await warmExamples({ store: new CheckStore(), repo: null, limits: null, llm, run }, ["a", "b", "c"], 120_000, 0);
     expect(seen).toEqual(["a", "b", "c"]);
     expect(out.map((r) => [r.status, r.cached])).toEqual([
       ["result", true],

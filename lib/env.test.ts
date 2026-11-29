@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { llmModel, parseEnv } from "./env";
+import { llmFallbackModels, llmModel, parseEnv } from "./env";
+
+describe("model dự phòng", () => {
+  it("mặc định gpt-oss-20b rồi qwen; nhận danh sách cách dấu phẩy, bỏ trùng và trùng model chính; none = tắt", () => {
+    expect(llmFallbackModels(parseEnv({}))).toEqual(["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]);
+    expect(llmFallbackModels(parseEnv({ LLM_FALLBACK_MODEL: "openai/gpt-oss-20b, qwen/qwen3.8-27b,openai/gpt-oss-120b,qwen/qwen3.8-27b" }))).toEqual([
+      "openai/gpt-oss-20b",
+      "qwen/qwen3.8-27b",
+    ]);
+    expect(llmFallbackModels(parseEnv({ LLM_FALLBACK_MODEL: "none" }))).toEqual([]);
+    expect(llmFallbackModels(parseEnv({ LLM_PROVIDER: "anthropic" }))).toEqual([]);
+  });
+});
 
 describe("parseEnv", () => {
   it("chạy được khi không đặt biến nào (tính năng phụ tự tắt)", () => {
