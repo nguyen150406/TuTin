@@ -9,7 +9,8 @@ import type { RuleSignal } from "./scam-rules";
  * Đầu vào submit_result: như CheckResult nhưng server tự điền mode, partial, fetched_at.
  * Mảng có thể rỗng thì cho bỏ trống (mặc định []): model hay quên, và Groq từ chối cả lời gọi nếu thiếu trường bắt buộc.
  */
-export const SubmitInput = CheckResult.omit({ mode: true, partial: true, sources: true }).extend({
+// seller_questions do code soạn (seller-questions.ts), không để model viết → không gửi trong schema.
+export const SubmitInput = CheckResult.omit({ mode: true, partial: true, sources: true, seller_questions: true }).extend({
   // Sàn do server biết từ link; loại hàng không rõ thì "khac".
   product: Product.extend({ platform: Platform.optional(), category: Category.default("khac") }),
   // Model hay quên reasons / sources / confidence → Groq từ chối cả lời gọi (thấy trên bản thật 30/11). Thiếu thì verify tự hạ kết luận.
@@ -208,7 +209,6 @@ export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boo
     review_insight: review_insight && review_insight.source_ids.length ? review_insight : undefined,
     cheaper: cheaper.slice(0, LIMITS.cheaperMax),
     alternatives: alternatives.slice(0, LIMITS.alternativesMax),
-    seller_questions: input.seller_questions,
     sources,
     confidence: partial || verdict === "chua_du_du_lieu" ? "thap" : input.confidence,
   });
