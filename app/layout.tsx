@@ -13,6 +13,8 @@ export const metadata: Metadata = {
   title: "TuTin – Hỏi trước khi mua",
   description:
     "Dán link sản phẩm, TuTin kiểm tra giúp bạn: có nên mua không, mua ở đâu rẻ mà uy tín, có dấu hiệu lừa đảo không.",
+  // Mở từ màn hình chính iPhone như app (SAA-43); Android dùng app/manifest.ts.
+  appleWebApp: { capable: true, title: "TuTin", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
