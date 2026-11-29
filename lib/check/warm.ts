@@ -7,9 +7,19 @@ import { checkStore } from "./store";
 
 export type WarmResult = { url: string; status: string; cached: boolean; ms: number };
 
-export async function warmExamples(deps: StartDeps = {}, urls = WARM_EXAMPLES.map((e) => e.url), timeoutMs = 120_000): Promise<WarmResult[]> {
+/** Nghỉ giữa hai lượt phải chạy agent: Groq gói free tính token theo phút, chạy dồn thì người dùng thật đang kiểm sẽ gặp 429. */
+export const WARM_PAUSE_MS = 45_000;
+
+export async function warmExamples(
+  deps: StartDeps = {},
+  urls = WARM_EXAMPLES.map((e) => e.url),
+  timeoutMs = 120_000,
+  pauseMs = WARM_PAUSE_MS,
+): Promise<WarmResult[]> {
   const out: WarmResult[] = [];
   for (const url of urls) {
+    const prev = out.at(-1);
+    if (prev && !prev.cached && pauseMs > 0) await new Promise((r) => setTimeout(r, pauseMs));
     const t0 = Date.now();
     const started = await startCheck({ input: url }, deps);
     if ("error" in started) {

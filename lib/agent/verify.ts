@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Alternative, Category, Cheaper, CheckResult, LIMITS, Platform, Product, ScamSignal, Source } from "@/lib/schema/check";
+import { Alternative, Category, Cheaper, CheckResult, Confidence, LIMITS, Platform, Product, Reason, ScamSignal, Source } from "@/lib/schema/check";
 import { Ledger } from "./ledger";
 import type { RuleSignal } from "./scam-rules";
 
@@ -12,7 +12,10 @@ import type { RuleSignal } from "./scam-rules";
 export const SubmitInput = CheckResult.omit({ mode: true, partial: true, sources: true }).extend({
   // Sàn do server biết từ link; loại hàng không rõ thì "khac".
   product: Product.extend({ platform: Platform.optional(), category: Category.default("khac") }),
-  sources: z.array(Source.omit({ fetched_at: true })),
+  // Model hay quên reasons / sources / confidence → Groq từ chối cả lời gọi (thấy trên bản thật 30/11). Thiếu thì verify tự hạ kết luận.
+  reasons: z.array(Reason).default([]),
+  sources: z.array(Source.omit({ fetched_at: true })).default([]),
+  confidence: Confidence.default("thap"),
   scam_signals: z.array(ScamSignal).default([]),
   cheaper: z.array(Cheaper).default([]),
   alternatives: z.array(Alternative).default([]),

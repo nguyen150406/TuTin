@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Ledger } from "./ledger";
-import { verify, type SubmitInput } from "./verify";
+import { SubmitInput, verify } from "./verify";
 
 const TIKI = "https://tiki.vn/tai-nghe-redmi-buds-6-play-p279323604.html";
 const FPT = "https://fptshop.com.vn/phu-kien/tai-nghe-bluetooth-tws-xiaomi-redmi-buds-6-play";
@@ -48,6 +48,13 @@ function input(over: Partial<SubmitInput> = {}): SubmitInput {
 }
 
 describe("verify (SAA-24)", () => {
+  it("submit_result thiếu reasons / sources / confidence vẫn nhận (Groq từ chối cả lời gọi nếu bắt buộc) → chua_du_du_lieu", () => {
+    const parsed = SubmitInput.parse({ product: { name: "Redmi Buds 6 Play" }, verdict: "nen_mua", headline: "Nên mua" });
+    expect(parsed).toMatchObject({ reasons: [], sources: [], confidence: "thap", cheaper: [] });
+    const { result } = verify(parsed, ledger(), { platform: "tiki", productUrl: TIKI });
+    expect(result.verdict).toBe("chua_du_du_lieu");
+  });
+
   it("giữ đúng thứ có bằng chứng, bỏ nguồn / giá / người bán bịa", () => {
     const { result, notes } = verify(input(), ledger());
     expect(result.sources.map((s) => s.id)).toEqual(["s1", "s2", "s3"]);

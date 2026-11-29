@@ -1,4 +1,4 @@
-import { env, llmFallbackModel, llmModel, type Env } from "@/lib/env";
+import { env, llmFallbackModels, llmModel, type Env } from "@/lib/env";
 import { AnthropicClient } from "./anthropic";
 import { GroqClient } from "./groq";
 import { LlmError, type ChatRequest, type ChatResponse, type Effort, type LlmClient } from "./types";
@@ -43,6 +43,5 @@ export class RoutedLlm implements LlmClient {
 export function createLlm(e: Env = env()): LlmClient {
   const make = (model: string): LlmClient =>
     e.LLM_PROVIDER === "anthropic" ? new AnthropicClient(model, e.ANTHROPIC_API_KEY) : new GroqClient(model, e.GROQ_API_KEY);
-  const fallback = llmFallbackModel(e);
-  return new RoutedLlm([make(llmModel(e)), ...(fallback ? [make(fallback)] : [])], { effort: e.LLM_EFFORT });
+  return new RoutedLlm([make(llmModel(e)), ...llmFallbackModels(e).map(make)], { effort: e.LLM_EFFORT });
 }

@@ -65,15 +65,19 @@ export function llmModel(e: Env): string {
   return e.LLM_MODEL ?? DEFAULT_MODEL[e.LLM_PROVIDER];
 }
 
-// Gói free Groq giới hạn token mỗi phút theo từng model → model nhỏ làm dự phòng khi gặp 429.
+// Gói free Groq giới hạn token mỗi phút theo từng model → các model khác làm dự phòng khi gặp 429 (mỗi model một hạn mức).
+// qwen3.8-27b: thử thật 30/11 gọi công cụ đúng, lý do hơi dài – chỉ dùng khi hai model kia đều hết hạn mức.
 export const DEFAULT_FALLBACK_MODEL: Record<Env["LLM_PROVIDER"], string | undefined> = {
-  groq: "openai/gpt-oss-20b",
+  groq: "openai/gpt-oss-20b,qwen/qwen3.8-27b",
   anthropic: undefined,
 };
 
-export function llmFallbackModel(e: Env): string | undefined {
-  const m = e.LLM_FALLBACK_MODEL ?? DEFAULT_FALLBACK_MODEL[e.LLM_PROVIDER];
-  return m && m !== "none" && m !== llmModel(e) ? m : undefined;
+/** Các model dự phòng theo thứ tự (LLM_FALLBACK_MODEL cách nhau bằng dấu phẩy; "none" = tắt). Mỗi model Groq có hạn mức token/phút riêng. */
+export function llmFallbackModels(e: Env): string[] {
+  const raw = e.LLM_FALLBACK_MODEL ?? DEFAULT_FALLBACK_MODEL[e.LLM_PROVIDER] ?? "";
+  if (raw.trim() === "none") return [];
+  const main = llmModel(e);
+  return [...new Set(raw.split(",").map((m) => m.trim()).filter((m) => m && m !== main))];
 }
 
 let cached: Env | undefined;

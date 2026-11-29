@@ -95,7 +95,7 @@ Hiểu nhu cầu → Lập kế hoạch → Gọi công cụ → Tự kiểm ch�
 | `LLM_PROVIDER` | `groq` (mặc định) \| `anthropic` | Đổi nhà cung cấp không sửa code |
 | `LLM_MODEL` | để trống = mặc định của nhà cung cấp: Groq `openai/gpt-oss-120b`, Claude `claude-opus-5-5` | Model cuối chốt 01/12 bằng bộ đánh giá (SAA-14, SAA-47). Groq của đội hiện có: `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` |
 | `LLM_EFFORT` | `low` (mặc định) \| `medium` \| `high` | Groq gpt-oss: `reasoning_effort`; Claude: `output_config.effort` |
-| `LLM_FALLBACK_MODEL` | để trống = Groq `openai/gpt-oss-20b`, Claude: không có; `none` = tắt | Model chính báo 429 thì gọi model này (gói free Groq tính giới hạn token/phút riêng cho từng model) |
+| `LLM_FALLBACK_MODEL` | để trống = Groq `openai/gpt-oss-20b,qwen/qwen3.8-27b`, Claude: không có; `none` = tắt; nhiều model cách nhau bằng dấu phẩy | Model chính báo 429 thì gọi lần lượt các model này (gói free Groq tính giới hạn token/phút riêng cho từng model) |
 | `GROQ_API_KEY` / `ANTHROPIC_API_KEY` | key của nhà cung cấp đang dùng | Chỉ ở server |
 
 **Bộ chuyển Groq** (API kiểu OpenAI Chat Completions, SDK `openai`, `baseURL = https://api.groq.com/openai/v1`):
