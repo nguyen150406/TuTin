@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ToolDef } from "@/lib/llm";
+import { failureKind, hostOf, markHostFailed } from "@/lib/tools/host-health";
 import { PageError, readPage } from "@/lib/tools/read-page";
 import { retailerOf } from "@/lib/tools/retailers";
 import { SearchError, searchWeb } from "@/lib/tools/search-web";
@@ -22,7 +23,12 @@ export type ToolDeps = {
   impl?: Partial<{ readPage: typeof readPage; searchWeb: typeof searchWeb; tikiProduct: typeof tikiProduct; tikiSearch: typeof tikiSearch }>;
   /** Số lượt search_web / read_page còn lại của lượt kiểm (docs/02 mục 3: 4 / 6). Runner tạo. */
   budget?: { search: number; read: number };
+  /** Trang đã chặn đọc / quá giờ trong lượt kiểm này (tên miền → lý do): không đọc lại, khỏi mất thêm 7 giây. */
+  failedHosts?: Map<string, string>;
 };
+
+/** Thời gian chờ một trang: ngắn hơn giới hạn của runner (8 giây) để lỗi "quá giờ" về đúng chỗ và được ghi nhớ. */
+export const READ_TIMEOUT_MS = 7_000;
 
 const fmt = (n: number) => n.toLocaleString("de-DE");
 
@@ -148,11 +154,23 @@ export const readPageTool = tool({
   label: (i) => `Đọc trang ${retailerOf(i.url)?.name ?? new URL(i.url).hostname.replace(/^www\./, "")}`,
   run: async ({ url }, deps) => {
     if (!deps.ledger.has(url)) return { isError: true, content: { error: "URL này chưa xuất hiện trong kết quả công cụ; hãy tìm trước bằng search_web." } };
+    const failed = deps.failedHosts?.get(hostOf(url));
+    if (failed) return { isError: true, detail: failed, content: { error: `Trang ${hostOf(url)} vừa ${failed}. Đừng đọc lại trang này; chọn nơi bán khác trong kết quả tìm kiếm.` } };
     if (deps.budget) {
       if (deps.budget.read <= 0) return outOfBudget("đọc trang");
       deps.budget.read--;
     }
-    const r = await (deps.impl?.readPage ?? readPage)(url);
+    let r;
+    try {
+      r = await (deps.impl?.readPage ?? readPage)(url, { timeoutMs: READ_TIMEOUT_MS });
+    } catch (e) {
+      const kind = failureKind(e);
+      if (kind) {
+        markHostFailed(url, kind);
+        deps.failedHosts?.set(hostOf(url), kind === "bi_chan" ? "chặn đọc tự động" : "quá giờ không phản hồi");
+      }
+      throw e;
+    }
     deps.ledger.addPage(url, r.text);
     if (r.url !== url) deps.ledger.addPage(r.url, r.text);
     if (r.long_text) deps.ledger.addEvidence(url, r.long_text);
@@ -220,8 +238,18 @@ export function toolDefs(): ToolDef[] {
   return TOOLS.map((t) => ({
     name: t.name,
     description: t.description,
-    parameters: allowNullOptional(z.toJSONSchema(t.schema, { target: "draft-7", io: "input" })) as Record<string, unknown>,
+    parameters: dropFormats(allowNullOptional(z.toJSONSchema(t.schema, { target: "draft-7", io: "input" }))) as Record<string, unknown>,
   }));
+}
+
+/**
+ * Bỏ `format` (uri, date-time…) khỏi schema gửi model: Groq kiểm format ở server và từ chối CẢ lời gọi
+ * khi model lỡ ghi `url: ""`. Zod vẫn kiểm ở runner, và sanitizeSubmit bỏ riêng mục có URL hỏng.
+ */
+export function dropFormats(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(dropFormats);
+  if (!schema || typeof schema !== "object") return schema;
+  return Object.fromEntries(Object.entries(schema).filter(([k, v]) => !(k === "format" && typeof v === "string")).map(([k, v]) => [k, dropFormats(v)]));
 }
 
 /**

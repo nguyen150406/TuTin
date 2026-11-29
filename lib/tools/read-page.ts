@@ -32,7 +32,7 @@ export type PageResult = {
 export class PageError extends Error {
   constructor(
     message: string,
-    readonly code: "khong_doc_ten_mien_nay" | "bi_chan" | "khong_phai_html" | "loi_tai",
+    readonly code: "khong_doc_ten_mien_nay" | "bi_chan" | "het_gio" | "khong_phai_html" | "loi_tai",
   ) {
     super(message);
   }
@@ -164,7 +164,7 @@ export function isBlockPage(html: string, status: number): boolean {
   return /<title>\s*(Security Check|Just a moment|Access denied|Attention Required)/i.test(html) || /captcha_container|cf-challenge/i.test(html);
 }
 
-export async function readPage(url: string, opts: Pick<SafeFetchOptions, "fetchImpl" | "resolve"> = {}): Promise<PageResult> {
+export async function readPage(url: string, opts: Pick<SafeFetchOptions, "fetchImpl" | "resolve" | "timeoutMs"> = {}): Promise<PageResult> {
   const blockedDomain = matchDomain(url, NO_READ_DOMAINS);
   if (blockedDomain) throw new PageError(`Không đọc trang ${blockedDomain} (D30)`, "khong_doc_ten_mien_nay");
 
@@ -175,7 +175,7 @@ export async function readPage(url: string, opts: Pick<SafeFetchOptions, "fetchI
   try {
     res = await safeFetch(url, { ...opts, accept: "text/html,application/xhtml+xml" });
   } catch (e) {
-    throw new PageError(e instanceof FetchError ? e.message : String(e), "loi_tai");
+    throw new PageError(e instanceof FetchError ? e.message : String(e), e instanceof FetchError && e.code === "het_gio" ? "het_gio" : "loi_tai");
   }
   if (isBlockPage(res.body, res.status)) throw new PageError(`Trang chặn đọc tự động (HTTP ${res.status})`, "bi_chan");
   if (res.status >= 400) throw new PageError(`HTTP ${res.status}`, "loi_tai");

@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { LlmError, type ChatRequest, type ChatResponse, type LlmClient, type ToolCall } from "@/lib/llm";
 import type { CheckEvent } from "@/lib/schema/events";
+import { hostCooling, resetHostHealth } from "@/lib/tools/host-health";
+import { PageError } from "@/lib/tools/read-page";
 import type { SearchHit } from "@/lib/tools/search-web";
 import type { TikiProduct } from "@/lib/tools/tiki";
 import { cacheKeyOf, pickRetailers, runCheck, searchQuery, shortQuery, type RunDeps } from "./runner";
-import { compare, pricesInText } from "./tools";
+import { compare, pricesInText, toolDefs } from "./tools";
 
 const TIKI = "https://tiki.vn/tai-nghe-redmi-buds-6-play-p279323604.html";
 const FPT = "https://fptshop.com.vn/phu-kien/tai-nghe-redmi-buds-6-play";
@@ -106,6 +108,8 @@ const resultOf = (events: CheckEvent[]) => {
   if (e?.event !== "result" || e.data.mode !== "tham_dinh") throw new Error("không có kết quả thẩm định");
   return e.data;
 };
+
+beforeEach(() => resetHostHealth());
 
 describe("runCheck (SAA-22)", () => {
   it("gom bằng chứng bằng code, model nộp ngay ở vòng 1, kiểm chứng giữ đúng chỗ rẻ hơn", async () => {
@@ -349,6 +353,38 @@ describe("runCheck (SAA-22)", () => {
     expect(out.result?.scam_signals).toEqual([]);
   });
 
+  it("nguồn có url rỗng (bản thật 30/11) → bỏ nguồn đó, vẫn nhận lần nộp", async () => {
+    const args = JSON.parse(SUBMIT.arguments);
+    args.sources.push({ id: "s4", title: "Điện Máy Xanh", url: "", kind: "nha_ban_le" });
+    args.product.url = "";
+    const { out } = await run(fakeLlm([[call("submit_result", args)]]));
+    expect(out.submitted).toBe(true);
+    expect(out.result?.sources.map((x) => x.id)).toEqual(["s1", "s2", "s3"]);
+  });
+
+  it("trang chặn đọc → thử nơi bán khác trong kết quả tìm kiếm; model đọc lại trang chặn thì trả lỗi ngay", async () => {
+    const DMX = "https://www.dienmayxanh.com/tai-nghe/redmi-buds-6-play";
+    const hits: SearchHit[] = [...HITS, { title: "Tai nghe Redmi Buds 6 Play", url: DMX, snippet: "", domain: "dienmayxanh.com", tier: 2, seller: "Điện Máy Xanh" }];
+    const read: string[] = [];
+    const blocking: RunDeps["tools"] = {
+      ...tools,
+      searchWeb: async () => hits,
+      readPage: async (u, o) => {
+        read.push(u);
+        if (u === FPT) throw new PageError("Trang chặn đọc tự động (HTTP 403)", "bi_chan");
+        return u === DMX ? { url: u, status: 200, title: "Tai nghe Xiaomi Redmi Buds 6 Play", product: { name: "Tai nghe Xiaomi Redmi Buds 6 Play", price_vnd: 280000 }, text: "", fetched_at: new Date().toISOString() } : tools!.readPage!(u, o);
+      },
+    };
+    const llm = fakeLlm([[call("read_page", { url: FPT })], [SUBMIT]]);
+    const { out } = await run(llm, `Xem giúp ${TIKI}`, { tools: blocking, limits: { prefetchOffers: 2 } });
+    expect(read.filter((u) => u === FPT)).toHaveLength(1); // lần model gọi lại không chạm mạng
+    expect(read).toContain(DMX);
+    expect(llm.requests[0].messages[0].content).toContain("280000");
+    expect(JSON.stringify(llm.requests[1].messages.at(-1))).toContain("Đừng đọc lại trang này");
+    expect(hostCooling(FPT)).toBe(true);
+    expect(out.submitted).toBe(true);
+  });
+
   it("kiểm chứng bỏ chi tiết → model viết lại một lần; bản viết lại được dùng", async () => {
     const bad = JSON.parse(SUBMIT.arguments);
     bad.cheaper.push({ seller: "Shop lạ", tier: 1, price: { vnd: 199000 }, url: "https://shoplạ.vn/x", trust_reason: "bịa", source_id: "s9" });
@@ -446,6 +482,21 @@ describe("pickRetailers", () => {
       { title: "e", url: CPS, snippet: "", domain: "cellphones.com.vn", tier: 2, seller: "CellphoneS" },
     ];
     expect(pickRetailers(hits, CPS, 3).map((h) => h.seller)).toEqual(["Xiaomi", "FPT Shop"]);
+  });
+});
+
+describe("pickRetailers + trang vừa chặn", () => {
+  it("trang vừa chặn đọc ở lượt trước xếp sau nơi khác cùng mức", async () => {
+    const { markHostFailed } = await import("@/lib/tools/host-health");
+    markHostFailed(FPT, "bi_chan");
+    expect(pickRetailers(HITS, TIKI, 1).map((h) => h.seller)).toEqual(["CellphoneS"]);
+    expect(pickRetailers(HITS, TIKI, 2).map((h) => h.seller)).toEqual(["CellphoneS", "FPT Shop"]);
+  });
+});
+
+describe("toolDefs", () => {
+  it("không gửi format (uri…) cho model: Groq từ chối cả lời gọi khi url rỗng", () => {
+    expect(JSON.stringify(toolDefs())).not.toContain('"format"');
   });
 });
 
