@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Alternative, Category, Cheaper, CheckResult, Confidence, LIMITS, Platform, Product, Reason, ScamSignal, Source } from "@/lib/schema/check";
+import { Alternative, Category, Cheaper, CheckResult, Confidence, LIMITS, Platform, Product, Reason, ReviewInsight, ScamSignal, Source } from "@/lib/schema/check";
 import { Ledger } from "./ledger";
 import type { RuleSignal } from "./scam-rules";
 import { questionGroup } from "./seller-questions";
@@ -21,6 +21,8 @@ export const SubmitInput = CheckResult.omit({ mode: true, partial: true, sources
   scam_signals: z.array(ScamSignal).default([]),
   cheaper: z.array(Cheaper).default([]),
   alternatives: z.array(Alternative).default([]),
+  // Điểm sau khi bỏ review đáng ngờ và câu soi review do code tính (review-check.ts, SAA-29).
+  review_insight: ReviewInsight.omit({ adjusted_rating: true, checked: true }).optional(),
 });
 export type SubmitInput = z.infer<typeof SubmitInput>;
 

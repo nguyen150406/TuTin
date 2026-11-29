@@ -112,7 +112,7 @@ export function ResultCard({
   };
   const hasMore =
     result.cheaper.length > 0 ||
-    Boolean(result.review_insight?.on_platform || result.review_insight?.independent_summary) ||
+    Boolean(result.review_insight?.on_platform || result.review_insight?.independent_summary || result.review_insight?.checked) ||
     result.alternatives.length > 0 ||
     Boolean(result.seller_questions?.length) ||
     result.sources.length > 0;
@@ -280,12 +280,22 @@ export function ResultCard({
           </Section>
         )}
 
-        {result.review_insight && (result.review_insight.on_platform || result.review_insight.independent_summary) && (
+        {result.review_insight && (result.review_insight.on_platform || result.review_insight.independent_summary || result.review_insight.checked) && (
           <Section title="Review nói gì">
-            <p className="text-lg leading-relaxed text-ink">
-              {[result.review_insight.on_platform && `Trên sàn ${result.review_insight.on_platform}`, result.review_insight.independent_summary].filter(Boolean).join(" · ")}
-              <Refs ids={result.review_insight.source_ids} order={order} />
-            </p>
+            <div className="flex flex-col gap-3">
+              {(result.review_insight.on_platform || result.review_insight.independent_summary) && (
+                <p className="text-lg leading-relaxed text-ink">
+                  {[result.review_insight.on_platform && `Trên sàn ${result.review_insight.on_platform}`, result.review_insight.independent_summary].filter(Boolean).join(" · ")}
+                  {!result.review_insight.checked && <Refs ids={result.review_insight.source_ids} order={order} />}
+                </p>
+              )}
+              {result.review_insight.checked && (
+                <p className="text-lg leading-relaxed text-ink">
+                  {result.review_insight.checked}
+                  <Refs ids={result.review_insight.source_ids} order={order} />
+                </p>
+              )}
+            </div>
           </Section>
         )}
 
