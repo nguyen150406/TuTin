@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { CheckResult } from "@/lib/schema/check";
 import { ResultCard } from "./result-card";
+import { btn, Shell, Wordmark } from "./ui";
 
 // Trang chia sẻ /r/[id] (SAA-36, docs/03 mục 3.6): cùng thẻ kết quả, thêm giờ kiểm và "Kiểm tra lại".
 // Nút chia sẻ dùng địa chỉ hiện tại (chính là /r/[id]).
@@ -13,19 +14,14 @@ export function SharedView({ id, result, checkedAt, tryOn = false, watch = false
   const again = `/?q=${encodeURIComponent(result.product.url ?? result.product.name)}`;
   const go = (href: string) => window.location.assign(href);
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-1 flex-col px-5 pb-12 pt-4">
-      <header className="mb-6 flex items-center justify-between">
-        <Link href="/" className="flex min-h-11 items-center text-2xl font-extrabold tracking-tight text-teal-800">
-          TuTin
-        </Link>
-      </header>
-      <p className="mb-4 flex flex-wrap items-center gap-x-3 text-base text-stone-600">
-        <span>Kết quả kiểm tra lúc {at}</span>
-        <Link href={again} className="flex min-h-11 items-center font-semibold text-teal-800 underline underline-offset-2">
+    <Shell header={<Wordmark href="/" />}>
+      <p className="mb-5 flex flex-wrap items-center justify-between gap-x-3 rounded-xl border border-line bg-surface px-4 py-2 text-base text-ink-2">
+        <span>Người thân gửi bạn kết quả TuTin kiểm lúc {at}</span>
+        <Link href={again} className={`${btn.quiet} text-base`}>
           Kiểm tra lại
         </Link>
       </p>
       <ResultCard result={result} onRecheck={() => go(again)} onNew={() => go("/")} onRetryByName={() => go("/")} tryOn={tryOn} watch={watch} checkId={id} />
-    </div>
+    </Shell>
   );
 }

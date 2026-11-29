@@ -17,10 +17,10 @@ const [bold, medium] = await Promise.all([readFile(join(fontDir, "BeVietnamPro-B
 
 // Cùng tông với thẻ kết quả (components/result-card.tsx).
 const TONE: Record<Verdict, { bg: string; fg: string; border: string }> = {
-  nen_mua: { bg: "#f0fdf4", fg: "#166534", border: "#bbf7d0" },
-  can_nhac: { bg: "#fffbeb", fg: "#78350f", border: "#fde68a" },
-  dung_mua: { bg: "#fef2f2", fg: "#991b1b", border: "#fecaca" },
-  chua_du_du_lieu: { bg: "#f5f5f4", fg: "#44403c", border: "#e7e5e4" },
+  nen_mua: { bg: "#e4f3e9", fg: "#156a39", border: "#b3dbc1" },
+  can_nhac: { bg: "#fff2d8", fg: "#874a00", border: "#efcb8a" },
+  dung_mua: { bg: "#fdebe8", fg: "#ad2318", border: "#f1b7ae" },
+  chua_du_du_lieu: { bg: "#edf0f5", fg: "#42526a", border: "#c7d0dc" },
 };
 
 /** Biểu tượng vẽ bằng SVG (font không có ký tự ✓ ✕): màu đi kèm chữ, không chỉ dựa vào màu. */
@@ -49,7 +49,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   if (!shared) {
     return new ImageResponse(
       (
-        <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#fafaf9", fontFamily: "BVP", fontSize: 64, fontWeight: 700, color: "#115e59" }}>
+        <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#f3f6f3", fontFamily: "BVP", fontSize: 64, fontWeight: 700, color: "#0b5d47" }}>
           TuTin – Hỏi trước khi mua
         </div>
       ),
@@ -61,12 +61,12 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const reason = r.reasons[0]?.text ?? r.scam_signals[0]?.evidence;
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "#fafaf9", padding: "56px 64px", fontFamily: "BVP", color: "#1c1917" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "#f3f6f3", padding: "56px 64px", fontFamily: "BVP", color: "#12201b" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontSize: 40, fontWeight: 700, color: "#115e59" }}>TuTin</div>
-          <div style={{ fontSize: 26, fontWeight: 500, color: "#57534e" }}>Kiểm tra giúp trước khi mua</div>
+          <div style={{ fontSize: 40, fontWeight: 700, color: "#0b5d47" }}>TuTin</div>
+          <div style={{ fontSize: 26, fontWeight: 500, color: "#3f4f48" }}>Kiểm tra giúp trước khi mua</div>
         </div>
-        <div style={{ marginTop: 36, fontSize: 40, fontWeight: 500, lineHeight: 1.3, color: "#292524", display: "flex" }}>{clip(r.product.name, 90)}</div>
+        <div style={{ marginTop: 36, fontSize: 40, fontWeight: 500, lineHeight: 1.3, color: "#12201b", display: "flex" }}>{clip(r.product.name, 90)}</div>
         <div style={{ marginTop: 32, display: "flex", flexDirection: "column", background: t.bg, border: `3px solid ${t.border}`, borderRadius: 28, padding: "28px 36px" }}>
           <div style={{ display: "flex", alignItems: "center", fontSize: 60, fontWeight: 700, color: t.fg }}>
             <Mark verdict={r.verdict} color={t.fg} />
@@ -74,7 +74,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           </div>
           <div style={{ marginTop: 16, fontSize: 36, fontWeight: 500, lineHeight: 1.35, display: "flex" }}>{clip(r.headline, 90)}</div>
         </div>
-        {reason && <div style={{ marginTop: 28, fontSize: 30, fontWeight: 500, color: "#44403c", lineHeight: 1.4, display: "flex" }}>{clip(reason, 110)}</div>}
+        {reason && <div style={{ marginTop: 28, fontSize: 30, fontWeight: 500, color: "#3f4f48", lineHeight: 1.4, display: "flex" }}>{clip(reason, 110)}</div>}
       </div>
     ),
     { ...size, fonts },

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { btn, Shell, Wordmark } from "./ui";
 
 // Trang hủy canh giá (SAA-34): người dùng bấm nút mới hủy (không hủy khi chỉ mở link).
 export function CancelWatch({ token }: { token: string }) {
@@ -18,18 +19,19 @@ export function CancelWatch({ token }: { token: string }) {
     }
   };
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-5 pt-16">
+    <Shell header={<Wordmark href="/" />}>
+    <main className="flex flex-col gap-5 pt-6">
       {state.phase === "done" ? (
         <>
-          <h1 className="text-2xl font-bold text-stone-900">Đã hủy canh giá</h1>
-          <p className="text-lg text-stone-700">{state.text ? `TuTin sẽ không gửi email về "${state.text}" nữa.` : "TuTin sẽ không gửi email nữa."} Email của bạn đã được xóa.</p>
+          <h1 className="text-[1.75rem] font-extrabold leading-tight text-ink">Đã hủy canh giá</h1>
+          <p className="text-lg leading-relaxed text-ink-2">{state.text ? `TuTin sẽ không gửi email về "${state.text}" nữa.` : "TuTin sẽ không gửi email nữa."} Email của bạn đã được xóa.</p>
         </>
       ) : (
         <>
-          <h1 className="text-2xl font-bold text-stone-900">Hủy canh giá?</h1>
-          <p className="text-lg text-stone-700">Bấm nút dưới đây, TuTin sẽ dừng canh giá và xóa email của bạn.</p>
+          <h1 className="text-[1.75rem] font-extrabold leading-tight text-ink">Hủy canh giá?</h1>
+          <p className="text-lg leading-relaxed text-ink-2">Bấm nút dưới đây, TuTin sẽ dừng canh giá và xóa email của bạn.</p>
           {state.phase === "error" && (
-            <p role="alert" className="text-lg text-red-800">
+            <p role="alert" className="text-lg font-semibold text-stop">
               {state.text}
             </p>
           )}
@@ -37,15 +39,16 @@ export function CancelWatch({ token }: { token: string }) {
             type="button"
             onClick={cancel}
             disabled={state.phase === "busy" || !token}
-            className="min-h-14 rounded-2xl bg-teal-700 px-6 text-lg font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+            className={btn.primary}
           >
             {state.phase === "busy" ? "Đang hủy…" : "Hủy canh giá"}
           </button>
         </>
       )}
-      <Link href="/" className="flex min-h-12 items-center justify-center rounded-2xl border-2 border-stone-300 px-6 text-lg font-semibold text-stone-800 hover:bg-stone-100">
+      <Link href="/" className={btn.secondary}>
         Về trang chủ
       </Link>
     </main>
+    </Shell>
   );
 }
