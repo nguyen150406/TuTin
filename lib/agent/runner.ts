@@ -10,6 +10,7 @@ import { matchProduct, normalize } from "./match";
 import { NUDGE_SUBMIT, SYSTEM_PROMPT, TIME_UP_MESSAGE } from "./prompt";
 import { scamRules, type RuleSignal } from "./scam-rules";
 import { sellerQuestions } from "./seller-questions";
+import { isVagueName, vagueQuestion, vagueSuggestions } from "./vague";
 import { compare, findTool, pricesInText, readPageTool, stripNulls, tikiProductTool, toolDefs, toolErrorMessage, type ToolDeps, type ToolOutput } from "./tools";
 import { sanitizeSubmit, verify, type SubmitInput, type VerifyNote } from "./verify";
 
@@ -208,6 +209,15 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   if (needsName(link) && !nameHint) {
     linkDone("done", "Cần tên sản phẩm");
     emit({ event: "ask", data: { question: ASK_NAME, quick_replies: [] } });
+    emit({ event: "done", data: {} });
+    return outcome("ask");
+  }
+  // Gõ tên quá chung chung ("tai nghe bluetooth"): hỏi 1 câu, gợi ý 3 mẫu cụ thể trên Tiki (SAA-23). Bỏ qua = kiểm theo tên đã gõ.
+  const typed = link.name_only ? link.name_guess : undefined;
+  if (typed && !nameHint && isVagueName(typed)) {
+    linkDone("done", "Tên còn chung chung");
+    const items = await withTimeout((deps.tools?.tikiSearch ?? tikiSearch)(typed), Math.min(limits.toolMs, 5_000)).catch(() => []);
+    emit({ event: "ask", data: { question: vagueQuestion(typed), quick_replies: vagueSuggestions(items, typed) } });
     emit({ event: "done", data: {} });
     return outcome("ask");
   }

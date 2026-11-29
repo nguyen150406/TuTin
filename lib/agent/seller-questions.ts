@@ -8,7 +8,7 @@ import { normalize } from "./match";
 export type QuestionGroup = "dien_tu" | "my_pham" | "suc_khoe" | "gia_dung" | "thoi_trang" | "khac";
 
 // Thứ tự quan trọng: "đồng hồ thông minh" là điện tử, "máy massage" là gia dụng, "sữa rửa mặt" là mỹ phẩm (không phải sữa uống).
-const KEYWORDS: [QuestionGroup, RegExp][] = [
+export const KEYWORDS: [QuestionGroup, RegExp][] = [
   ["my_pham", /\b(kem (duong|chong nang|tri|nen|mat)|serum|toner|sua rua mat|tay trang|son (moi|kem|duong|li|thoi)|mat na|nuoc hoa|phan (nuoc|ma|phu)|my pham|duong da|duong am|tinh chat|dau goi|sua tam|xit khoang|kem body)\b/],
   ["suc_khoe", /\b(vien uong|thuc pham (bao ve|chuc nang)|tpcn|vitamin|collagen|omega|canxi|bo gan|giam can|sua (bot|cong thuc|tang chieu cao)|men vi sinh|thao duoc|dong trung|nhan sam|hong sam|tinh dau ca|glucosamine|thuc pham bo sung|tri (benh|dut diem))\b/],
   ["dien_tu", /\b(tai nghe|dien thoai|iphone|samsung galaxy|laptop|may tinh|macbook|ipad|may tinh bang|cu sac|cap sac|bo sac|sac (nhanh|du phong|khong day)|pin du phong|loa|chuot|ban phim|man hinh|tivi|smart tv|camera|dong ho thong minh|smartwatch|apple watch|airpods|o cung|usb|the nho|router|wifi|may anh|tay cam|console|playstation|bluetooth)\b/],

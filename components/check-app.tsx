@@ -31,7 +31,10 @@ function useLargeText(): [boolean, () => void] {
   ];
 }
 
-function Ask({ question, onAnswer, onSkip }: { question: string; onAnswer: (t: string) => void; onSkip: () => void }) {
+/** Người dùng gõ tên (không dán link): Bỏ qua = kiểm tiếp theo đúng tên đã gõ. Dán link: Bỏ qua = về trang chủ. */
+const looksLikeLink = (s: string) => /https?:\/\/|www\.|\.vn\b|\.com\b|shp\.ee|tiktok/i.test(s);
+
+function Ask({ question, quickReplies, onAnswer, onSkip }: { question: string; quickReplies: string[]; onAnswer: (t: string) => void; onSkip: () => void }) {
   const [text, setText] = useState("");
   return (
     <section className="flex flex-col gap-5">
@@ -39,6 +42,17 @@ function Ask({ question, onAnswer, onSkip }: { question: string; onAnswer: (t: s
         <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em] text-ink">TuTin cần bạn giúp một chút</h1>
         <p className="text-lg leading-relaxed text-ink-2">{question}</p>
       </div>
+      {quickReplies.length > 0 && (
+        <ul aria-label="Gợi ý trả lời nhanh" className="flex flex-col gap-2">
+          {quickReplies.map((r) => (
+            <li key={r}>
+              <button type="button" onClick={() => onAnswer(r)} className="flex min-h-13 w-full items-center rounded-xl border border-line-strong bg-surface px-4 py-3 text-left text-lg font-semibold leading-snug text-ink transition-colors hover:border-brand hover:bg-brand-soft">
+                {r}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -53,8 +67,8 @@ function Ask({ question, onAnswer, onSkip }: { question: string; onAnswer: (t: s
           id="answer"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          autoFocus
-          placeholder="Ví dụ: Tai nghe Redmi Buds 6 Play"
+          autoFocus={quickReplies.length === 0 /* có gợi ý: không bật bàn phím che mất gợi ý */}
+          placeholder={quickReplies.length ? "Hoặc gõ tên hãng và mẫu" : "Ví dụ: Tai nghe Redmi Buds 6 Play"}
           className={`${field} min-h-14`}
         />
         <button type="submit" disabled={!text.trim()} className={btn.primary}>
@@ -143,7 +157,12 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
       <main className="flex flex-1 flex-col">
         {state.phase === "idle" && <Home onSubmit={begin} initial={draft} />}
         {state.phase === "running" && <Progress state={state} startedAt={startedAt} />}
-        {state.phase === "ask" && state.question && <Ask question={state.question.question} onAnswer={answer} onSkip={() => goHome(state.input ?? "")} />}
+        {state.phase === "ask" && state.question && <Ask
+            question={state.question.question}
+            quickReplies={state.question.quick_replies}
+            onAnswer={answer}
+            onSkip={() => (state.input && !looksLikeLink(state.input) ? answer(state.input) : goHome(state.input ?? ""))}
+          />}
         {state.phase === "result" && state.result?.mode === "tham_dinh" && (
           <ResultCard result={state.result} onRecheck={() => {
               const again = state.input ?? (state.result?.mode === "tham_dinh" ? state.result.product.url : undefined);
