@@ -138,6 +138,28 @@ describe("runCheck (SAA-22)", () => {
     expect(events.every((e) => e.event !== "step" || e.data.plan_step_id)).toBe(true);
   });
 
+  it("link Tiki có đủ đánh giá → thẻ có câu soi review do code tính, nguồn là trang Tiki (SAA-29)", async () => {
+    const withReviews: RunDeps["tools"] = {
+      ...tools,
+      tikiProduct: async () => ({
+        ...(await tikiProduct()),
+        reviews: [
+          { rating: 5, content: "Tuyệt vời, rất đáng tiền nhé mọi người", purchased: true, date: "2026-11-01T08:00:00.000Z" },
+          { rating: 5, content: "Tuyệt vời, rất đáng tiền nhé mọi người", purchased: true, date: "2026-11-02T08:00:00.000Z" },
+          { rating: 4, content: "Âm bass ổn, mic gọi điện hơi nhỏ", purchased: true, date: "2026-11-03T08:00:00.000Z" },
+          { rating: 4, content: "Pin đủ dùng cả ngày, đeo lâu hơi mỏi", purchased: true, date: "2026-11-04T08:00:00.000Z" },
+          { rating: 5, content: "Kết nối nhanh, nghe nhạc rõ, giá hợp lý", purchased: true, date: "2026-11-05T08:00:00.000Z" },
+        ],
+      }),
+    };
+    const { events } = await run(fakeLlm([[SUBMIT]]), undefined, { tools: withReviews });
+    const r = resultOf(events);
+    expect(r.review_insight?.checked).toContain("2 đánh giá đáng ngờ (2 lặp lại nguyên văn)");
+    expect(r.review_insight?.adjusted_rating).toBe(4.3);
+    const src = r.sources.find((s) => r.review_insight?.source_ids.includes(s.id));
+    expect(src?.url).toBe(TIKI);
+  });
+
   it("có kết quả trong cache 24h → trả luôn, không gọi model / công cụ", async () => {
     const llm = fakeLlm([[SUBMIT]]);
     const keys: string[] = [];

@@ -4,7 +4,7 @@ import { failureKind, hostOf, markHostFailed } from "@/lib/tools/host-health";
 import { PageError, readPage } from "@/lib/tools/read-page";
 import { retailerOf } from "@/lib/tools/retailers";
 import { SearchError, searchWeb } from "@/lib/tools/search-web";
-import { tikiProduct, tikiSearch } from "@/lib/tools/tiki";
+import { tikiProduct, tikiSearch, type TikiReview } from "@/lib/tools/tiki";
 import { Ledger } from "./ledger";
 import { matchProduct } from "./match";
 import { SubmitInput } from "./verify";
@@ -58,7 +58,7 @@ export type ToolOutput = {
   detail?: string;
   isError?: boolean;
   /** Dữ liệu cho code (luật dấu hiệu lừa đảo), không gửi cho model. */
-  meta?: { description?: string; reviews?: string[] };
+  meta?: { description?: string; reviews?: string[]; reviewItems?: TikiReview[] };
 };
 
 type Tool<S extends z.ZodType> = {
@@ -110,7 +110,7 @@ export const tikiProductTool = tool({
         review_days: p.review_days,
         reviews: p.reviews.slice(0, 6).map((r) => ({ rating: r.rating, date: r.date.slice(0, 10), purchased: r.purchased, text: r.content.slice(0, 120) })),
       },
-      meta: { description: p.description, reviews: p.reviews.map((r) => r.content) },
+      meta: { description: p.description, reviews: p.reviews.map((r) => r.content), reviewItems: p.reviews },
     };
   },
 });

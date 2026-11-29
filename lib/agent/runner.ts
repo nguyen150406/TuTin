@@ -11,6 +11,7 @@ import { NUDGE_SUBMIT, SYSTEM_PROMPT, TIME_UP_MESSAGE } from "./prompt";
 import { scamRules, type RuleSignal } from "./scam-rules";
 import { sellerQuestions } from "./seller-questions";
 import { isVagueName, vagueQuestion, vagueSuggestions } from "./vague";
+import { attachReviewCheck, reviewCheck } from "./review-check";
 import { compare, findTool, pricesInText, readPageTool, stripNulls, tikiProductTool, toolDefs, toolErrorMessage, type ToolDeps, type ToolOutput } from "./tools";
 import { sanitizeSubmit, verify, type SubmitInput, type VerifyNote } from "./verify";
 
@@ -532,6 +533,8 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   verifyDone("done", verified.notes.length ? `Đã bỏ ${verified.notes.length} chi tiết thiếu bằng chứng` : repaired ? "Đã viết lại cho khớp bằng chứng" : "Đủ bằng chứng");
   const questions = sellerQuestions(verified.result);
   if (questions) verified.result.seller_questions = questions;
+  // Soi review Tiki của món gốc (SAA-29): điểm sau khi bỏ đánh giá đáng ngờ do code tính.
+  if (origOffer?.source === "tiki") attachReviewCheck(verified.result, reviewCheck(originalMeta?.reviewItems ?? []), origOffer.url, ledger);
   emit({ event: "result", data: verified.result });
   emit({ event: "done", data: {} });
   return outcome("result", {

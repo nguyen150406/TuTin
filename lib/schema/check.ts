@@ -78,8 +78,9 @@ export type ScamSignal = z.infer<typeof ScamSignal>;
 
 export const ReviewInsight = z.object({
   on_platform: z.string().optional(), // "4,9★ / 2.300 đánh giá"
-  adjusted_rating: z.number().min(0).max(5).optional(), // chỉ Tiki
+  adjusted_rating: z.number().min(0).max(5).optional(), // chỉ Tiki, code tính (review-check.ts)
   independent_summary: z.string().optional(),
+  checked: z.string().optional(), // câu soi review Tiki do code viết (SAA-29), model không gửi
   source_ids: sourceIds,
 });
 export type ReviewInsight = z.infer<typeof ReviewInsight>;
