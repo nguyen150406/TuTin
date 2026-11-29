@@ -65,6 +65,22 @@ export function sanitizeSubmit(raw: unknown): unknown {
 
 export type VerifyNote = { rule: string; detail: string };
 
+const TIER_WORDS: Record<string, string> = { "1": "gian hàng chính hãng", "2": "nhà bán lẻ lớn", "3": "shop đánh giá cao", "4": "shop thường" };
+
+/**
+ * Chữ người dùng đọc: model đôi khi lọt từ kỹ thuật ("tier 4") và giá kiểu Mỹ ("2,495,000 ₫") dù prompt đã dặn
+ * (thấy trên bản thật 30/11). Sửa bằng code: "(tier 4)" bỏ, "tier 2" → "nhà bán lẻ lớn", giá → "2.495.000 đ".
+ */
+export function plainText(s: string): string {
+  return s
+    .replace(/\s*\((?:mức |tier\s*)[1-4]\)/gi, "")
+    .replace(/\btier\s*([1-4])\b/gi, (_, n: string) => TIER_WORDS[n])
+    .replace(/\b(\d{1,3}(?:,\d{3})+)(?=\s*(?:₫|đ|Đ|vn[dđĐ]))/gi, (m) => m.replace(/,/g, "."))
+    .replace(/(\d)\s*₫/g, "$1 đ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 const median = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b);
   const m = Math.floor(s.length / 2);
@@ -197,18 +213,18 @@ export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boo
   }
 
   const partial = opts.partial ?? false;
-  const headline = [...input.headline].slice(0, LIMITS.headlineMaxChars).join("");
+  const headline = [...plainText(input.headline)].slice(0, LIMITS.headlineMaxChars).join("");
   const result = CheckResult.parse({
     mode: "tham_dinh",
     partial,
     product,
     verdict,
     headline,
-    reasons: reasons.slice(0, LIMITS.reasonsMax),
-    scam_signals,
+    reasons: reasons.slice(0, LIMITS.reasonsMax).map((r) => ({ ...r, text: plainText(r.text) })),
+    scam_signals: scam_signals.map((x) => ({ ...x, evidence: plainText(x.evidence) })),
     review_insight: review_insight && review_insight.source_ids.length ? review_insight : undefined,
-    cheaper: cheaper.slice(0, LIMITS.cheaperMax),
-    alternatives: alternatives.slice(0, LIMITS.alternativesMax),
+    cheaper: cheaper.slice(0, LIMITS.cheaperMax).map((c) => ({ ...c, trust_reason: plainText(c.trust_reason) })),
+    alternatives: alternatives.slice(0, LIMITS.alternativesMax).map((a) => ({ ...a, why_better: plainText(a.why_better) })),
     sources,
     confidence: partial || verdict === "chua_du_du_lieu" ? "thap" : input.confidence,
   });
