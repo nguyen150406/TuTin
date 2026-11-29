@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Ledger } from "./ledger";
-import { SubmitInput, verify } from "./verify";
+import { plainText, SubmitInput, verify } from "./verify";
 
 const TIKI = "https://tiki.vn/tai-nghe-redmi-buds-6-play-p279323604.html";
 const FPT = "https://fptshop.com.vn/phu-kien/tai-nghe-bluetooth-tws-xiaomi-redmi-buds-6-play";
@@ -143,5 +143,14 @@ describe("verify (SAA-24)", () => {
     const fake = input({ product: { ...input().product, image_urls: ["https://bia.example/anh.jpg"] } });
     expect(verify(fake, ledger()).result.product.image_urls).toBeUndefined();
     expect(verify(fake, ledger(), { productImages: ["https://salt.tikicdn.com/a.jpg"] }).result.product.image_urls).toEqual(["https://salt.tikicdn.com/a.jpg"]);
+  });
+});
+
+describe("plainText", () => {
+  it("bỏ từ kỹ thuật tier, đổi giá kiểu Mỹ sang kiểu Việt", () => {
+    expect(plainText("Chỉ có một gian hàng Tiki (tier 4) với giá 2,495,000 ₫")).toBe("Chỉ có một gian hàng Tiki với giá 2.495.000 đ");
+    expect(plainText("Bán ở tier 2 giá 590,000đ")).toBe("Bán ở nhà bán lẻ lớn giá 590.000đ");
+    expect(plainText("Điểm 4,7★ · 1.200 đánh giá")).toBe("Điểm 4,7★ · 1.200 đánh giá");
+    expect(plainText("Giá 1,990,000 VNĐ")).toBe("Giá 1.990.000 VNĐ");
   });
 });
