@@ -2,13 +2,14 @@ import type { CheckResult } from "@/lib/schema/check";
 import type { CheckEvent, ErrorCode, PlanStep, StepStatus } from "@/lib/schema/events";
 import { LlmError, type LlmClient, type Message, type ToolCall, type ToolChoice, type Usage } from "@/lib/llm";
 import { LinkError, nameOnlyLink, needsName, parseLink, type ParsedLink } from "@/lib/tools/parse-link";
+import { hostCooling, hostOf } from "@/lib/tools/host-health";
 import { searchWeb, type SearchHit } from "@/lib/tools/search-web";
 import { Ledger, type CheckEvidence } from "./ledger";
 import { matchProduct, normalize } from "./match";
 import { NUDGE_SUBMIT, SYSTEM_PROMPT, TIME_UP_MESSAGE } from "./prompt";
 import { scamRules, type RuleSignal } from "./scam-rules";
 import { compare, findTool, pricesInText, readPageTool, stripNulls, tikiProductTool, toolDefs, toolErrorMessage, type ToolDeps, type ToolOutput } from "./tools";
-import { verify, type SubmitInput, type VerifyNote } from "./verify";
+import { sanitizeSubmit, verify, type SubmitInput, type VerifyNote } from "./verify";
 
 // Vòng agent (SAA-22, docs/02 mục 3).
 // Bước 0 (code): đọc link, hỏi tên nếu cần, đọc sản phẩm gốc, tìm + đọc 2–3 nhà bán lẻ lớn, so khớp.
@@ -227,7 +228,7 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   // Gõ tên (không có link): không có trang gốc nào để làm nguồn.
   if (!link.name_only) ledger.addUrl(link.canonical_url, nameHint ?? link.name_guess);
   let productName = nameHint ?? link.name_guess;
-  const toolDeps: ToolDeps = { ledger, productName, originalUrl: link.name_only ? undefined : link.canonical_url, impl: deps.tools, budget };
+  const toolDeps: ToolDeps = { ledger, productName, originalUrl: link.name_only ? undefined : link.canonical_url, impl: deps.tools, budget, failedHosts: new Map() };
 
   const runTool = async (label: string, planStep: string, run: () => Promise<ToolOutput>) => {
     const done = step(label, planStep);
@@ -276,14 +277,26 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
       }
     };
     const q1 = searchQuery(productName);
-    let picks = pickRetailers(await search(q1), link.canonical_url, limits.prefetchOffers);
+    let hits = await search(q1);
+    let picks = pickRetailers(hits, link.canonical_url, limits.prefetchOffers);
     const q2 = shortQuery(q1);
-    if (picks.length === 0 && q2 !== q1) picks = pickRetailers(await search(q2), link.canonical_url, limits.prefetchOffers);
+    if (picks.length === 0 && q2 !== q1) picks = pickRetailers((hits = await search(q2)), link.canonical_url, limits.prefetchOffers);
     searchDone("done", picks.length ? picks.map((h) => h.seller ?? h.domain).join(", ") : "Chưa thấy nhà bán lẻ lớn bán món này");
 
-    const pages = await Promise.all(
-      picks.map((h) => runTool(readPageTool.label({ url: h.url }), "p2", () => readPageTool.run({ url: h.url }, toolDeps)).then((out) => ({ h, out }))),
-    );
+    const readAll = (list: SearchHit[]) =>
+      Promise.all(list.map((h) => runTool(readPageTool.label({ url: h.url }), "p2", () => readPageTool.run({ url: h.url }, toolDeps)).then((out) => ({ h, out }))));
+    const pages = await readAll(picks);
+    // Trang chặn / quá giờ: thử nơi bán khác trong cùng kết quả tìm kiếm (một lần), thay vì để model tự đọc lại trang hỏng.
+    const failedCount = pages.filter(({ h }) => toolDeps.failedHosts!.has(hostOf(h.url))).length;
+    if (failedCount > 0) {
+      const tried = new Set(picks.map((h) => h.seller ?? h.domain));
+      const more = pickRetailers(
+        hits.filter((h) => !tried.has(h.seller ?? h.domain)),
+        link.canonical_url,
+        failedCount,
+      );
+      if (more.length) pages.push(...(await readAll(more)));
+    }
     for (const { h, out } of pages) {
       if (!out) continue;
       const o = ledger.offer(h.url);
@@ -494,7 +507,8 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
     } catch {
       return reply({ error: "Đầu vào không phải JSON hợp lệ" }, true);
     }
-    const parsed = t.schema.safeParse(stripNulls(args));
+    const cleaned = stripNulls(args);
+    const parsed = t.schema.safeParse(t.name === "submit_result" ? sanitizeSubmit(cleaned) : cleaned);
     if (!parsed.success) {
       const issues = parsed.error.issues.slice(0, 8).map((i) => `${i.path.join(".") || "(gốc)"}: ${i.message}`);
       return reply({ error: "Đầu vào sai mẫu, sửa rồi gọi lại", issues }, true);
@@ -546,7 +560,9 @@ const SEARCH_PAGE = /\/(tim-kiem|search)\b|[?&](q|key|keyword|query)=/i;
 export function pickRetailers(hits: SearchHit[], originalUrl: string, n: number): SearchHit[] {
   const seen = new Set<string>();
   const out: SearchHit[] = [];
-  for (const h of [...hits].sort((a, b) => (a.tier ?? 9) - (b.tier ?? 9))) {
+  // Trang vừa chặn đọc / quá giờ ở lượt trước (host-health) xếp cuối: còn nơi khác thì đọc nơi khác.
+  const rank = (h: SearchHit) => (h.tier ?? 9) + (hostCooling(h.url) ? 10 : 0);
+  for (const h of [...hits].sort((a, b) => rank(a) - rank(b))) {
     if (!h.tier || h.tier > 2) continue;
     if (SEARCH_PAGE.test(h.url) || /^kết quả tìm kiếm/i.test(h.title)) continue;
     if (Ledger.key(h.url) === Ledger.key(originalUrl)) continue;

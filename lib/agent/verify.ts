@@ -22,6 +22,46 @@ export const SubmitInput = CheckResult.omit({ mode: true, partial: true, sources
 });
 export type SubmitInput = z.infer<typeof SubmitInput>;
 
+const isHttpUrl = (u: unknown): u is string => {
+  if (typeof u !== "string" || !/^https?:\/\//i.test(u)) return false;
+  try {
+    new URL(u);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Dọn đầu vào submit_result trước khi kiểm Zod: model hay ghi `url: ""` cho một nguồn, làm hỏng cả lần nộp
+ * (thấy trên bản thật 30/11). Mục bắt buộc có URL (sources, cheaper) mà URL hỏng thì bỏ mục; URL không bắt buộc thì bỏ trường.
+ * Lý do / dấu hiệu trỏ tới nguồn bị bỏ sẽ được verify xử lý như mọi nguồn không có thật.
+ */
+export function sanitizeSubmit(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const o = { ...(raw as Record<string, unknown>) };
+  const keepWithUrl = (k: string) => {
+    if (Array.isArray(o[k])) o[k] = (o[k] as unknown[]).filter((x) => !x || typeof x !== "object" || isHttpUrl((x as { url?: unknown }).url));
+  };
+  keepWithUrl("sources");
+  keepWithUrl("cheaper");
+  if (Array.isArray(o.alternatives)) {
+    o.alternatives = (o.alternatives as unknown[]).map((a) => {
+      if (!a || typeof a !== "object" || !("url" in a) || isHttpUrl((a as { url?: unknown }).url)) return a;
+      const rest = { ...(a as Record<string, unknown>) };
+      delete rest.url;
+      return rest;
+    });
+  }
+  if (o.product && typeof o.product === "object") {
+    const p = { ...(o.product as Record<string, unknown>) };
+    if ("url" in p && !isHttpUrl(p.url)) delete p.url;
+    if (Array.isArray(p.image_urls)) p.image_urls = p.image_urls.filter(isHttpUrl);
+    o.product = p;
+  }
+  return o;
+}
+
 export type VerifyNote = { rule: string; detail: string };
 
 const median = (xs: number[]) => {
