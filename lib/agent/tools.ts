@@ -122,7 +122,11 @@ export const tikiSearchTool = tool({
   label: () => "Tìm trên Tiki",
   run: async ({ keyword }, deps) => {
     const items = await (deps.impl?.tikiSearch ?? tikiSearch)(keyword);
-    for (const it of items) deps.ledger.addUrl(it.url, it.name);
+    for (const it of items) {
+      // Không ghi đè dữ liệu đầy đủ của tiki_product (có người bán, tier).
+      if (it.price_vnd && !deps.ledger.offer(it.url)) deps.ledger.addOffer({ url: it.url, name: it.name, price_vnd: it.price_vnd, rating: it.rating, review_count: it.review_count, source: "tiki_search" });
+      else deps.ledger.addUrl(it.url, it.name);
+    }
     return { detail: `${items.length} kết quả`, content: items };
   },
 });

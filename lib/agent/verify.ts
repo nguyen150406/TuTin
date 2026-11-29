@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Alternative, Category, Cheaper, CheckResult, Confidence, LIMITS, Platform, Product, Reason, ScamSignal, Source } from "@/lib/schema/check";
 import { Ledger } from "./ledger";
 import type { RuleSignal } from "./scam-rules";
+import { questionGroup } from "./seller-questions";
 
 // Bước tự kiểm chứng bằng code (SAA-24, docs/02 mục 6). Chạy sau khi agent gọi submit_result.
 
@@ -154,7 +155,10 @@ export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boo
   // Bước 5 – lý do, dấu hiệu, món thay thế: bỏ mục không còn nguồn hợp lệ.
   const reasons = input.reasons.map((r) => ({ ...r, source_ids: keepIds(r.source_ids) })).filter((r) => r.source_ids.length > 0);
   const scam_signals: ScamSignal[] = input.scam_signals.map((s) => ({ ...s, source_ids: keepIds(s.source_ids) })).filter((s) => s.source_ids.length > 0);
-  const alternatives = input.alternatives
+  // Thực phẩm chức năng / thuốc: không gợi ý món khác (không phải việc của TuTin khuyên dùng sản phẩm sức khỏe).
+  const health = questionGroup(input.product.name, input.product.category) === "suc_khoe";
+  if (health && input.alternatives.length) note("thay_the", "Bỏ món thay thế cho sản phẩm sức khỏe");
+  const alternatives = (health ? [] : input.alternatives)
     .map((a) => ({ ...a, source_ids: keepIds(a.source_ids), url: a.url && ledger.has(a.url) ? a.url : undefined }))
     .filter((a) => a.source_ids.length > 0)
     .map((a) => (a.price && !(a.url && ledger.priceProven(a.url, a.price.vnd)) ? { ...a, price: undefined } : a));

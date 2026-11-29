@@ -13,7 +13,8 @@ export type StructuredOffer = {
   seller?: string;
   /** Tier do server tính (retailers.ts / Tiki Trading), không lấy từ LLM. */
   tier?: 1 | 2 | 3 | 4;
-  source: "tiki" | "read_page" | "affiliate";
+  /** tiki_search: giá trong danh sách tìm kiếm Tiki (chưa biết người bán) – đủ để chứng minh giá món thay thế. */
+  source: "tiki" | "tiki_search" | "read_page" | "affiliate";
 };
 
 /** Hợp đồng với module TryOn (docs/02 mục 14.3). */

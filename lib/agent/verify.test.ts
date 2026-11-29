@@ -146,6 +146,25 @@ describe("verify (SAA-24)", () => {
   });
 });
 
+describe("món thay thế (SAA-32)", () => {
+  const ALT = "https://tiki.vn/tai-nghe-soundpeats-air4-p1.html";
+  const alt = { name: "SoundPEATS Air4", price: { vnd: 590000 }, why_better: "4,8★ / 3.000 đánh giá", url: ALT, source_ids: ["s5"] };
+  const withAlt = (l: Ledger, name = "Redmi Buds 6 Play") =>
+    verify(input({ verdict: "can_nhac", product: { ...input().product, name }, alternatives: [alt], sources: [...input().sources, { id: "s5", title: "Tiki", url: ALT, kind: "san" }] }), l).result;
+
+  it("giá lấy từ danh sách tìm kiếm Tiki được giữ", () => {
+    const l = ledger();
+    l.addOffer({ url: ALT, name: "SoundPEATS Air4", price_vnd: 590000, source: "tiki_search" });
+    expect(withAlt(l).alternatives[0]).toMatchObject({ name: "SoundPEATS Air4", price: { vnd: 590000 }, url: ALT });
+  });
+
+  it("sản phẩm sức khỏe → bỏ món thay thế", () => {
+    const l = ledger();
+    l.addOffer({ url: ALT, name: "x", price_vnd: 590000, source: "tiki_search" });
+    expect(withAlt(l, "Viên uống bổ gan thảo dược").alternatives).toEqual([]);
+  });
+});
+
 describe("plainText", () => {
   it("bỏ từ kỹ thuật tier, đổi giá kiểu Mỹ sang kiểu Việt", () => {
     expect(plainText("Chỉ có một gian hàng Tiki (tier 4) với giá 2,495,000 ₫")).toBe("Chỉ có một gian hàng Tiki với giá 2.495.000 đ");
