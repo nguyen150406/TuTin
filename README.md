@@ -8,11 +8,18 @@ Trợ lý mua sắm đứng về phía người mua. Bạn dán link sản phẩ
 
 Mỗi câu trong kết quả đều có nguồn bấm được. Thiếu bằng chứng thì TuTin nói "chưa đủ dữ liệu", không đoán.
 
-Sau đó TuTin làm tiếp việc thay bạn: **canh giá** (đặt giá mong muốn, TuTin kiểm lại mỗi 6 giờ và gửi email khi có nơi uy tín bán rẻ hơn) và **gửi người thân xem** (link riêng, có ảnh xem trước khi dán vào Zalo).
+Sau đó TuTin làm tiếp việc thay bạn:
+
+- **Canh giá:** đặt giá mong muốn, TuTin kiểm lại mỗi 6 giờ và gửi email khi có nơi uy tín bán rẻ hơn.
+- **Gửi người thân xem:** link riêng, có ảnh xem trước khi dán vào Zalo.
+- **Câu hỏi gửi shop:** 3 câu theo loại hàng (điện tử, mỹ phẩm, thực phẩm chức năng…), chép một chạm.
+- **Soạn sẵn báo cáo shop** khi có dấu hiệu đáng ngờ, kèm chỗ gửi (trong app sàn, chongluadao.vn, tinnhiemmang.vn).
+
+Không có món cụ thể thì hỏi kiểu **"cần mua máy lọc không khí khoảng 3 triệu"**: TuTin chọn 3 lựa chọn trên Tiki đúng tầm tiền, kiểm từng món rồi mới đưa ra (chế độ tư vấn). Có thể **nói thay vì gõ** (nút Nói, tiếng Việt) và **cài TuTin như app** trên điện thoại: trên Android, bấm Chia sẻ trong app Shopee / TikTok rồi chọn TuTin.
 
 Dự án dự thi MoMo Tech Contest 2026, chủ đề Trợ lý AI và Chống lừa đảo.
 
-> **Link chạy thật:** _(điền khi deploy xong – SAA-48)_. Giám khảo dùng link có `?code=…` để có nhiều lượt hơn.
+> **Link chạy thật:** https://tutin.onrender.com (gói free của Render: lần mở đầu sau một lúc không ai dùng có thể mất khoảng 30 giây). Giám khảo dùng link có `?code=…` để có nhiều lượt hơn.
 
 ## Cách TuTin kiểm tra một món
 
@@ -22,13 +29,16 @@ link ──► đọc link ──► gom bằng chứng (code) ──► luật 
           / tên món    đọc trang, so khớp         chuyển khoản…      cần thêm dữ liệu)       nguồn, sửa giá sai
 ```
 
+0. **Chọn độ sâu theo giá trị món** (`depthFor` trong `lib/agent/runner.ts`). Món dưới 200 nghìn kiểm nhanh (ít nhà bán lẻ, ít vòng), món từ 5 triệu kiểm kỹ hơn.
 1. **Đọc link.** Tiki đọc qua API. Lazada và web nhà bán lẻ đọc trang. Shopee và TikTok Shop chặn đọc tự động, nên TuTin hỏi tên món một lần (docs/06, D30). Gõ tên không kèm link thì TuTin tìm theo tên.
-2. **Gom bằng chứng bằng code, chưa gọi model.** Tìm món ở các nhà bán lẻ lớn, đọc giá trên trang, so khớp "cùng một món" theo dung tích, phiên bản, combo (`lib/agent/match.ts`).
+2. **Gom bằng chứng bằng code, chưa gọi model.** Tìm món ở các nhà bán lẻ lớn, đọc giá trên trang, so khớp "cùng một món" theo dung tích, phiên bản, combo (`lib/agent/match.ts`). Trang nào chặn hoặc quá chậm thì tạm bỏ qua trang đó và đọc nơi khác; không nơi nào đọc được giá thì tìm trên Tiki.
 3. **Luật dấu hiệu lừa đảo chạy bằng code** (`lib/agent/scam-rules.ts`). Dấu hiệu luật tìm ra luôn có trong kết quả, model không bỏ được. Có dấu hiệu nặng thì không bao giờ kết luận "Nên mua".
 4. **Model viết kết luận** từ bằng chứng đã gom. Model được gọi thêm công cụ khi cần (tìm web, đọc trang, so khớp), có giới hạn số vòng và thời gian.
 5. **Kiểm chứng bằng code** (`lib/agent/verify.ts`). Mọi URL phải nằm trong sổ bằng chứng. Giá phải khớp dữ liệu đọc được hoặc có trong chữ trang. "Uy tín" do server xếp hạng, không lấy từ lời model. Câu nào không qua thì bị bỏ, model được viết lại một lần.
 
 Màn hình hiện từng bước theo thời gian thực (SSE). Đóng tab hay mất mạng thì lượt kiểm vẫn chạy trên server và kết quả hiện khi mở lại. Kết quả có link riêng `/r/<id>` để gửi người thân qua Zalo, kèm ảnh xem trước tiếng Việt.
+
+Chế độ tư vấn (`lib/agent/advice.ts`) dùng cùng các công cụ và cùng bước kiểm chứng. Model chỉ viết câu tìm và chọn trong danh sách Tiki mà code đã lọc theo ngân sách. Giá, người bán, nơi bán rẻ hơn và kết luận từng món đều do code lấy.
 
 Canh giá chạy theo lịch bằng workflow GitHub Actions `dinh-ky.yml`. Workflow này cũng làm nóng cache cho các ví dụ Thử nhanh. Cần secret `CRON_SECRET` và variable `APP_URL` trong GitHub.
 
@@ -48,6 +58,10 @@ Bộ đánh giá gồm sản phẩm thật kèm kết quả kỳ vọng, chạy 
   - Chữ các trang đã đọc chỉ giữ 24 giờ.
   - Trang chia sẻ không hiện link gốc người dùng đã dán.
   - Module thử đồ (đang làm) xử lý ảnh trên máy người dùng, không gửi lên server.
+
+## Trang quản trị
+
+`/quan-tri` liệt kê các lượt kiểm gần đây, xem được nhật ký từng vòng của agent. Trang được bảo vệ bằng HTTP Basic: tên đăng nhập gì cũng được, mật khẩu là `ADMIN_SECRET` (không đặt thì dùng `CRON_SECRET`). Không có cả hai biến thì trang trả 404.
 
 ## Chạy trên máy
 
@@ -75,9 +89,9 @@ Deploy: Render (gói free) theo `render.yaml`. Quy trình nhánh, CI, deploy: [d
 
 | Thư mục | Nội dung |
 |---|---|
-| `app/` | Trang (Next.js 16 App Router), `api/check` (POST bắt đầu / trả lời, SSE), `api/check/[id]` (xem lại), `r/[id]` (trang chia sẻ + ảnh xem trước) |
+| `app/` | Trang (Next.js 16 App Router), `api/check` (POST bắt đầu / trả lời, SSE), `api/check/[id]` (xem lại), `r/[id]` (trang chia sẻ + ảnh xem trước), `quan-tri` (quản trị), `chia-se` (nhận link chia sẻ từ app khác), `manifest.ts` (cài như app) |
 | `components/` | Giao diện: trang chủ, màn tiến trình, thẻ kết quả, màn lỗi; `tryon/` thuộc module thử đồ |
-| `lib/agent/` | Vòng lặp agent, sổ bằng chứng, so khớp, luật dấu hiệu, kiểm chứng, prompt |
+| `lib/agent/` | Vòng lặp agent, sổ bằng chứng, so khớp, luật dấu hiệu, kiểm chứng, prompt, chế độ tư vấn, câu hỏi gửi shop |
 | `lib/tools/` | Công cụ: đọc link, Tiki API, tìm web, đọc trang (chặn địa chỉ nội bộ), danh sách nhà bán lẻ uy tín |
 | `lib/llm/` | Lớp LLM không gắn nhà cung cấp (Groq / Anthropic), chuyển model khi 429 |
 | `lib/check/` | Chạy lượt kiểm nền, kho sự kiện, lưu Postgres, cache 24 giờ, bằng chứng cho thử đồ |
@@ -89,10 +103,51 @@ Deploy: Render (gói free) theo `render.yaml`. Quy trình nhánh, CI, deploy: [d
 
 Next.js 16 khác nhiều so với các bản cũ: đọc [AGENTS.md](AGENTS.md) trước khi viết route hay cache.
 
+## Công nghệ, tài sản và công cụ đã dùng
+
+**Công nghệ:** TypeScript, Next.js 16 (App Router, React 19), Tailwind CSS 4, PostgreSQL (Drizzle ORM), Server-Sent Events. Chạy trên Render (gói free), CI bằng GitHub Actions.
+
+**Dịch vụ bên ngoài:**
+
+| Dịch vụ | Dùng để | Bắt buộc? |
+|---|---|---|
+| Groq (`openai/gpt-oss-120b`, dự phòng `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`) | Model viết kết luận, chọn công cụ | Có (hoặc Anthropic) |
+| Tavily | Tìm web | Có |
+| API công khai của Tiki | Đọc sản phẩm Tiki, tìm trên Tiki | Không cần key |
+| Resend | Gửi email canh giá | Không |
+| Web Speech API của trình duyệt | Nhập bằng giọng nói | Không, trình duyệt không hỗ trợ thì ẩn nút |
+
+**Thư viện mã nguồn mở** (đủ danh sách và phiên bản trong `package.json`, `pnpm-lock.yaml`):
+
+| Thư viện | Giấy phép | Dùng để |
+|---|---|---|
+| next, react, react-dom | MIT | Giao diện và server |
+| tailwindcss | MIT | Giao diện |
+| zod | MIT | Kiểm dữ liệu vào ra, schema công cụ cho model |
+| drizzle-orm, drizzle-kit, postgres | Apache-2.0, MIT, Unlicense | Cơ sở dữ liệu |
+| openai (SDK) | Apache-2.0 | Gọi Groq qua API tương thích OpenAI |
+| @anthropic-ai/sdk | Apache-2.0 | Gọi Claude khi đặt `LLM_PROVIDER=anthropic` |
+| vitest, @electric-sql/pglite | MIT, Apache-2.0 | Kiểm thử (PGlite chạy Postgres trong bộ nhớ) |
+| eslint, typescript | MIT, Apache-2.0 | Kiểm tra mã |
+
+**Tài sản có sẵn:** font Be Vietnam Pro (SIL Open Font License, `assets/fonts/OFL.txt`), dùng cho giao diện và ảnh xem trước. Biểu tượng là SVG nội tuyến trong `components/icons.tsx`, không dùng thư viện biểu tượng. Không dùng logo hay giao diện của MoMo.
+
+**Công cụ AI dùng khi làm dự án:** Claude Code (Anthropic) hỗ trợ viết mã, kiểm thử và tài liệu. Mọi thay đổi đi qua pull request, CI (lint, typecheck, test) và được xem lại trước khi merge. Model dùng khi app chạy ghi ở bảng dịch vụ phía trên.
+
 ## Đóng gói mã nguồn để nộp
 
 ```bash
 git archive --format=zip -o TuTin.zip HEAD
 ```
 
-Lệnh này chỉ lấy file đã commit, nên không kèm `.env.local`, `node_modules` hay `.next`.
+Lệnh này chỉ lấy file đã commit, nên không kèm `.env.local`, `node_modules` hay `.next`. File khoảng 0,5 MB.
+
+Chạy thử trên máy sạch (đã thử ngày 30/11/2026, Node 24, không có key nào):
+
+```bash
+unzip TuTin.zip -d TuTin && cd TuTin
+corepack enable pnpm
+pnpm install --frozen-lockfile
+pnpm typecheck && pnpm lint && pnpm test   # không cần mạng, không cần key
+pnpm build && pnpm start                   # mở được trang chủ; muốn kiểm món thật thì thêm key vào .env.local
+```

@@ -1,12 +1,12 @@
 <!--
 BẢN NHÁP cho SAA-50 – hướng dẫn 1 trang A4 (PDF) gửi Ban giám khảo.
-Trước khi xuất PDF, thay 3 chỗ ⟨…⟩: link có mã giám khảo, link món đáng ngờ, ngày giờ hệ thống chạy tới.
+Trước khi xuất PDF, thay 3 chỗ ⟨…⟩: mã giám khảo (đặt trong biến JUDGE_CODES trên Render), link món đáng ngờ, ngày giờ hệ thống chạy tới.
 Giữ ≤ 1 trang A4: không thêm mục; cần thêm chữ thì bớt chữ chỗ khác.
 -->
 
 # TuTin – Hỏi trước khi mua
 
-**Mở trên điện thoại hoặc máy tính:** ⟨https://tutin-xxxx.onrender.com/?code=MÃ-GIÁM-KHẢO⟩
+**Mở trên điện thoại hoặc máy tính:** https://tutin.onrender.com/?code=⟨MÃ-GIÁM-KHẢO⟩
 
 Link này có mã riêng cho Ban giám khảo, được 100 lượt kiểm mỗi ngày. Không cần đăng nhập. Lần mở đầu có thể mất khoảng 30 giây để máy chủ khởi động.
 
@@ -30,9 +30,10 @@ Dán link: ⟨link món thực phẩm chức năng quảng cáo chữa bệnh⟩
 
 ## Thử thêm trên thẻ kết quả
 
+- **Hỏi tư vấn khi chưa có món cụ thể:** bấm ví dụ "Hỏi tư vấn: máy lọc không khí khoảng 3 triệu". TuTin đưa 3 lựa chọn đúng tầm tiền, mỗi món đã kiểm người bán và giá ở nơi khác.
 - **Gửi người thân xem:** tạo link riêng. Dán vào Zalo sẽ có ảnh tóm tắt kết luận.
 - **Canh giá giúp tôi** (khi kết luận là Cân nhắc): đặt giá mong muốn và email. TuTin kiểm lại mỗi 6 giờ và gửi email khi có nơi uy tín bán rẻ hơn.
-- **Chữ lớn:** nút ở góc trên, phóng to 125%.
+- **Chữ lớn:** nút ở góc trên, phóng to 125%. Trên Chrome có nút **Nói** để đọc tên món thay vì gõ.
 
 ## Lưu ý
 
