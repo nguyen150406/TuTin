@@ -100,6 +100,7 @@ Bí mật chỉ nằm ở Render (service `tutin` → Environment) và GitHub Se
 | `SEARCH_PROVIDER`, `SEARCH_API_KEY` | Công cụ `search_web` (mặc định Tavily) | ✓ | ✓ (cho eval) |
 | `APP_URL` | Link chia sẻ, email | tự lấy từ `RENDER_EXTERNAL_URL`; đặt khi có tên miền riêng | ✓ (biến, cho workflow cron) |
 | `CRON_SECRET` | Bảo vệ API cron | ✓ (Blueprint tự sinh) | ✓ (chép từ Render, cho workflow cron) |
+| `ADMIN_SECRET` | Mật khẩu trang `/quan-tri` (xem nhật ký từng lượt kiểm, SAA-49). Không đặt thì dùng `CRON_SECRET`; tên đăng nhập gõ gì cũng được | tùy chọn | |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Email canh giá (thiếu một trong hai → nút canh giá không hiện). `EMAIL_FROM` dạng `TuTin <canh-gia@ten-mien-da-xac-minh>`; chưa có tên miền thì dùng `onboarding@resend.dev` (chỉ gửi được tới email chủ tài khoản Resend). Đổi thì deploy lại (trang chủ đọc lúc build) | ✓ | |
 | `JUDGE_CODES` | Mã `?code=` cho giám khảo | ✓ | |
 | `DAILY_SPEND_CAP_USD` | Hạn mức chi mỗi ngày | `5`, nâng theo ngân sách | |

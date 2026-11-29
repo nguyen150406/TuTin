@@ -23,6 +23,8 @@ export const envSchema = z.object({
   SEARCH_PROVIDER: z.enum(["tavily", "exa"]).default("tavily"),
   SEARCH_API_KEY: z.string().min(1).optional(),
   CRON_SECRET: z.string().min(16).optional(),
+  // Mật khẩu trang /quan-tri (SAA-49). Không đặt thì dùng CRON_SECRET; không có cả hai thì trang tắt.
+  ADMIN_SECRET: z.string().min(16).optional(),
   RESEND_API_KEY: z.string().min(1).optional(),
   EMAIL_FROM: z.string().min(3).optional(),
   JUDGE_CODES: z
