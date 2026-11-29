@@ -81,7 +81,7 @@ export function WatchForm({ result, checkId, primary }: { result: CheckResult; c
           value={target ? target.toLocaleString("de-DE") : ""}
           onChange={(e) => setPrice(e.target.value)}
           aria-describedby="watch-price-hint"
-          className={`${field} min-h-14 text-xl font-bold tabular-nums`}
+          className={`${field} min-h-14 font-bold tabular-nums`}
         />
         <span className="text-lg font-semibold text-ink-2">đ</span>
       </div>
