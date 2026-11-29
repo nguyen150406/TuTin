@@ -176,7 +176,7 @@ interface CheckResult {
     source_id: string;
   }[];
   alternatives: { name: string; price?: Price; why_better: string; url?: string; source_ids: string[] }[];  // 0–3
-  seller_questions?: string[];         // SAA-35
+  seller_questions?: string[];         // SAA-35: code soạn từ mẫu theo ngành hàng (lib/agent/seller-questions.ts), không qua model; không có khi Đừng mua
   sources: Source[];
   confidence: "cao" | "vua" | "thap";
 }

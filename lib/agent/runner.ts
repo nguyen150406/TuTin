@@ -9,6 +9,7 @@ import { Ledger, type CheckEvidence } from "./ledger";
 import { matchProduct, normalize } from "./match";
 import { NUDGE_SUBMIT, SYSTEM_PROMPT, TIME_UP_MESSAGE } from "./prompt";
 import { scamRules, type RuleSignal } from "./scam-rules";
+import { sellerQuestions } from "./seller-questions";
 import { compare, findTool, pricesInText, readPageTool, stripNulls, tikiProductTool, toolDefs, toolErrorMessage, type ToolDeps, type ToolOutput } from "./tools";
 import { sanitizeSubmit, verify, type SubmitInput, type VerifyNote } from "./verify";
 
@@ -215,6 +216,7 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   if (deps.cache) {
     const hit = await deps.cache(cacheKey).catch(() => undefined);
     if (hit) {
+      hit.seller_questions ??= sellerQuestions(hit); // kết quả lưu trước khi có SAA-35
       const at = hit.sources[0]?.fetched_at;
       step("Dùng kết quả TuTin đã kiểm tra gần đây", "p1")("done", at ? `lúc ${new Date(at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}` : undefined);
       emit({ event: "result", data: hit });
@@ -509,6 +511,8 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   }
 
   verifyDone("done", verified.notes.length ? `Đã bỏ ${verified.notes.length} chi tiết thiếu bằng chứng` : repaired ? "Đã viết lại cho khớp bằng chứng" : "Đủ bằng chứng");
+  const questions = sellerQuestions(verified.result);
+  if (questions) verified.result.seller_questions = questions;
   emit({ event: "result", data: verified.result });
   emit({ event: "done", data: {} });
   return outcome("result", {

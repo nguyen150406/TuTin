@@ -126,6 +126,7 @@ describe("runCheck (SAA-22)", () => {
     expect(r.partial).toBe(false);
     expect(r.cheaper.map((c) => c.price.vnd)).toEqual([269000, 275000]);
     expect(r.product.seller_tier).toBe(1);
+    expect(r.seller_questions?.[0]).toContain("chính hãng"); // SAA-35: tai nghe → nhóm điện tử
     // Tin nhắn đầu có dữ liệu Tiki + nhà bán lẻ đã so khớp; giá CPS đọc từ chữ trang.
     const first = llm.requests[0].messages[0].content;
     expect(first).toContain("302000");
