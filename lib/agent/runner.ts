@@ -4,6 +4,7 @@ import { LlmError, type LlmClient, type Message, type ToolCall, type ToolChoice,
 import { LinkError, nameOnlyLink, needsName, parseLink, type ParsedLink } from "@/lib/tools/parse-link";
 import { hostCooling, hostOf } from "@/lib/tools/host-health";
 import { searchWeb, type SearchHit } from "@/lib/tools/search-web";
+import { tikiSearch, type TikiSearchItem } from "@/lib/tools/tiki";
 import { Ledger, type CheckEvidence } from "./ledger";
 import { matchProduct, normalize } from "./match";
 import { NUDGE_SUBMIT, SYSTEM_PROMPT, TIME_UP_MESSAGE } from "./prompt";
@@ -264,6 +265,9 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   // ---- Bước 0c: tìm + đọc nhà bán lẻ lớn, so khớp bằng code ----
   const offers: OfferBrief[] = [];
   if (productName) {
+    // Tìm Tiki song song (API JSON, không bị chặn như trang bán lẻ): chỉ dùng khi không nhà bán lẻ nào cho giá.
+    const tikiHits: Promise<TikiSearchItem[]> =
+      link.platform === "tiki" ? Promise.resolve([]) : withTimeout((deps.tools?.tikiSearch ?? tikiSearch)(productName), limits.toolMs).catch(() => []);
     const searchDone = step("Tìm giá ở nhà bán lẻ lớn", "p2");
     const search = async (q: string): Promise<SearchHit[]> => {
       try {
@@ -320,6 +324,32 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
         match_reason: m.reason,
         vs_original: compare(o?.price_vnd, toolDeps.originalPrice),
       });
+    }
+
+    // Không nơi nào cho giá (từ máy chủ Render, FPT Shop / Điện Máy Xanh hay chặn): lấy món khớp nhất trên Tiki.
+    if (!offers.some((o) => o.price_vnd || o.prices_in_text?.length)) {
+      const items = await tikiHits;
+      for (const it of items) ledger.addUrl(it.url, it.name);
+      const best = items.find((it) => it.price_vnd > 0 && matchProduct(productName!, it.name).verdict !== "khac_mon");
+      const out = best && (await runTool("Đọc thông tin trên Tiki", "p2", () => tikiProductTool.run({ product_id: best.id }, toolDeps)));
+      const c = out ? (out.content as { url: string; name: string }) : undefined;
+      const o = c && ledger.offer(c.url);
+      if (c && o) {
+        const m = matchProduct(productName, c.name);
+        ledger.addMatch(c.url, m.verdict);
+        offers.push({
+          url: c.url,
+          seller: o.seller ? `${o.seller} (Tiki)` : "Tiki",
+          tier: o.tier,
+          name: c.name,
+          price_vnd: o.price_vnd,
+          rating: o.rating,
+          review_count: o.review_count,
+          match: m.verdict,
+          match_reason: m.reason,
+          vs_original: compare(o.price_vnd, toolDeps.originalPrice),
+        });
+      }
     }
   }
 
