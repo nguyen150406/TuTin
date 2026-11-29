@@ -15,13 +15,13 @@
 | Vấn đề | Bằng chứng | Nguồn |
 |---|---|---|
 | Mua online gần như chỉ diễn ra trên 2 sàn | Nửa đầu 2026: Shopee 54,5%, TikTok Shop 43,4%; các sàn còn lại khoảng 2% | VnBusiness |
-| Người lớn tuổi tin nhầm quảng cáo, KOL | 49% người trên 55 tuổi từng bị lừa (khảo sát Google 2024); ca "sữa ngũ cốc chữa tiểu đường" 8 triệu | VietNamNet, VnExpress, Tuổi Trẻ |
-| Hàng giả, kém chất lượng | Khoảng 68% người mua từng gặp hàng giả / kém chất lượng | Công Thương |
+| Người lớn tuổi tin nhầm quảng cáo, KOL | 49% người trên 55 tuổi đã từng bị lừa online (khảo sát Google 2024); ca "sữa ngũ cốc chữa tiểu đường" 8 triệu | VietNamNet (cả hai con số), VnExpress, Tuổi Trẻ |
+| Hàng giả, kém chất lượng; TMĐT bị khiếu nại nhiều nhất | Năm 2025, Ủy ban Cạnh tranh Quốc gia nhận 896 đơn phản ánh của người tiêu dùng, TMĐT đứng đầu với 191 đơn (21,3%) | Công Thương |
 | Review không tin được | Review ảo được mua bán với giá vài nghìn đồng một cái | Dân trí |
 | Giá "giảm" không thật | Nâng giá trước khi sale | VietNamNet |
-| Trợ lý có sẵn đứng về phía sàn | Lazada ra mắt trợ lý Lazzie (bài nói về thị trường Malaysia, 2024): trợ lý của sàn, giúp sàn bán hàng | The Star |
+| Trợ lý có sẵn đứng về phía sàn | Lazada ra mắt trợ lý AI Lazzie (2024, bài viết từ Singapore, không nói riêng Việt Nam): trợ lý của sàn, giúp sàn bán hàng | The Star |
 
-> ⚠️ Kiểm lại từng con số với bài gốc trước khi đưa vào slide (SAA-52). Cần kiểm kỹ nhất: con số 49% (đúng khảo sát gốc?), 68% (bài Công Thương có con số này?), bài nào kể ca 8 triệu, Lazzie có ở Việt Nam không. Con số nào không tìm lại được bài gốc thì bỏ.
+> Đã mở lại bài gốc ngày 30/11/2026 (SAA-52). 54,5% / 43,4%, 49%, ca 8 triệu và "review ảo vài nghìn đồng" có đúng trong bài. Con số 68% không có trong bài Công Thương nên đã thay bằng số của Ủy ban Cạnh tranh Quốc gia trong chính bài đó. Bài về Lazzie viết từ Singapore, không khẳng định có ở Việt Nam.
 
 **Khoảnh khắc TuTin giải quyết:** người dùng **đang phân vân một món hàng** (thấy trên Shopee, TikTok, nhóm Zalo, livestream) và chưa biết: món này có thật không, giá này có hời không, có chỗ nào uy tín hơn không, có món nào đáng tiền hơn không. Hiện họ phải tự mở 5–10 tab, đọc review không biết thật giả, hoặc hỏi con cháu.
 
