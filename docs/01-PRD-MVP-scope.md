@@ -113,7 +113,7 @@ Nhóm dưới đây khớp với ưu tiên trên Jira (cập nhật 26/11: độ
 | Tự lập kế hoạch, tự chọn công cụ | Màn "TuTin đang làm" hiện kế hoạch trước; mỗi món ra kế hoạch khác nhau | SAA-22, 40 (Must) |
 | Tự kiểm chứng | Bước "Đối chiếu nguồn", dòng "đã loại 2 giá không có nguồn" | SAA-24 (Must) |
 | Minh bạch | Mọi giá có link + thời điểm; danh sách nguồn ở cuối thẻ | SAA-41 (Must) |
-| Hỏi lại khi thiếu | Một câu hỏi kèm nút trả lời nhanh, không phải form | SAA-23 (Could) |
+| Hỏi lại khi thiếu | Một câu hỏi kèm nút trả lời nhanh, không phải form. Đã làm (30/11): link sàn không đọc được tên → hỏi tên; gõ tên chung chung ("tai nghe bluetooth") → hỏi mẫu, gợi ý 3 mẫu trên Tiki, Bỏ qua = kiểm theo tên đã gõ (`lib/agent/vague.ts`) | SAA-23 (Could) |
 | Hành động tiếp | Canh giá và báo qua email; gửi người thân; mở nơi mua tốt nhất | SAA-34, 36 (Should) |
 | Thử giúp | Đặt món lên ảnh người dùng đúng kích thước, đổi size để so | E10 (Should, có công tắc tắt) |
 | Tự chọn độ sâu | Món 50k xong nhanh, món 15 triệu kiểm tra kỹ hơn | SAA-25 (Could) |

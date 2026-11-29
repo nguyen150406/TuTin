@@ -278,6 +278,29 @@ describe("runCheck (SAA-22)", () => {
     expect(out.evidence?.product_url).toBeUndefined();
   });
 
+  it("gõ tên chung chung → hỏi 1 câu kèm 3 mẫu trên Tiki, chưa gọi model (SAA-23)", async () => {
+    const llm = fakeLlm([]);
+    const vagueTools: RunDeps["tools"] = {
+      ...tools,
+      tikiSearch: async () => [
+        { id: "1", name: "Tai nghe Bluetooth Xiaomi Redmi Buds 6 Play - Hàng chính hãng", url: TIKI, price_vnd: 302000, review_count: 120, rating: 4.7 },
+        { id: "2", name: "Tai nghe Sony WF-C510", url: "https://tiki.vn/sony-p2.html", price_vnd: 1290000, review_count: 30, rating: 4.8 },
+      ],
+    };
+    const { out, events } = await run(llm, "tai nghe bluetooth", { tools: vagueTools });
+    expect(out.status).toBe("ask");
+    const ask = events.find((e) => e.event === "ask");
+    expect(ask?.event === "ask" && ask.data.quick_replies).toEqual(["Tai nghe Bluetooth Xiaomi Redmi Buds 6 Play", "Tai nghe Sony WF-C510"]);
+    expect(llm.requests).toHaveLength(0);
+  });
+
+  it("đã trả lời (hoặc Bỏ qua = gửi lại đúng tên đã gõ) → không hỏi nữa", async () => {
+    const llm = fakeLlm([[]]);
+    const { out, types } = await run(llm, "tai nghe bluetooth", {}, "tai nghe bluetooth");
+    expect(types).not.toContain("ask");
+    expect(out.status).toBe("result");
+  });
+
   it("nhà bán lẻ đều chặn đọc → lấy giá món khớp nhất trên Tiki cho model", async () => {
     const blockedTools: RunDeps["tools"] = {
       ...tools,
