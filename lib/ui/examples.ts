@@ -8,13 +8,16 @@ export type Example = {
   url: string;
   /** Link Shopee / TikTok: TuTin phải hỏi tên món → không làm nóng cache được. */
   needsName?: boolean;
+  /** Câu tư vấn (SAA-33): `url` là câu hỏi, không có cache → không làm nóng. */
+  advice?: boolean;
 };
 
 export const EXAMPLES: Example[] = [
   { label: "Tai nghe không dây khoảng 300 nghìn", url: "https://tiki.vn/tai-nghe-bluetooth-true-wireless-redmi-buds-6-play-hang-chinh-hang-p279323604.html" },
   { label: "Nồi chiên không dầu 4,2 lít", url: "https://www.lazada.vn/products/noi-chien-khong-dau-tefal-42-lit-ey401d15-i983004230.html" },
   { label: "Tai nghe không dây trên Shopee", url: "https://shopee.vn/Tai-nghe-True-Wireless-Earbuds-SoundPEATS-Freedots-Bluetooth-5.0-H%C3%A0ng-ch%C3%ADnh-h%C3%A3ng-i.313873802.9156825570", needsName: true },
+  { label: "Hỏi tư vấn: máy lọc không khí khoảng 3 triệu", url: "Cần mua máy lọc không khí cho phòng 20m², khoảng 3 triệu", advice: true },
 ];
 
 /** Ví dụ trả kết quả ngay từ cache (không cần hỏi tên). */
-export const WARM_EXAMPLES = EXAMPLES.filter((e) => !e.needsName);
+export const WARM_EXAMPLES = EXAMPLES.filter((e) => !e.needsName && !e.advice);

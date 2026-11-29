@@ -1,4 +1,4 @@
-import type { CheckResult } from "@/lib/schema/check";
+import type { AdviceResult, CheckResult } from "@/lib/schema/check";
 import type { CheckEvent, ErrorCode, PlanStep, StepStatus } from "@/lib/schema/events";
 import { LlmError, type LlmClient, type Message, type ToolCall, type ToolChoice, type Usage } from "@/lib/llm";
 import { LinkError, nameOnlyLink, needsName, parseLink, type ParsedLink } from "@/lib/tools/parse-link";
@@ -74,6 +74,8 @@ export type RunDeps = {
 export type RunOutcome = {
   status: "result" | "ask" | "error";
   result?: CheckResult;
+  /** Chế độ tư vấn (SAA-33, lib/agent/advice.ts): kết quả nhiều lựa chọn thay cho result. */
+  advice?: AdviceResult;
   notes: VerifyNote[];
   usage: Usage;
   rounds: number;

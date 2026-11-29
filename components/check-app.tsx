@@ -7,6 +7,7 @@ import { Examples, Home } from "./home";
 import { IconAlert } from "./icons";
 import { Progress } from "./progress";
 import { ResultCard } from "./result-card";
+import { AdviceCard } from "./advice-card";
 import { btn, field, Shell, TextSizeToggle, Wordmark } from "./ui";
 
 // Một trang, nhiều trạng thái: nhập → đang làm → (hỏi lại) → kết quả / lỗi (docs/03 mục 2).
@@ -156,6 +157,7 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
             checkId={state.checkId}
           />
         )}
+        {state.phase === "result" && state.result?.mode === "tu_van" && <AdviceCard advice={state.result} onCheck={begin} onNew={() => goHome()} />}
         {state.phase === "error" && (
           <ErrorView code={state.error?.code} input={state.input} onRetry={() => state.input && begin(state.input)} onNew={goHome} onPick={begin} />
         )}
