@@ -5,6 +5,7 @@ import { detectPlatform, PLATFORM_LABEL } from "@/lib/ui/check-state";
 import { EXAMPLES, WARM_EXAMPLES } from "@/lib/ui/examples";
 import { IconArrowRight, IconCheck, IconChevron, IconDocCheck, IconLink, IconSearch, IconShield, IconTag } from "./icons";
 import { btn, card, cardFlat } from "./ui";
+import { VoiceButton } from "./voice";
 
 // Trang chủ (SAA-39, docs/03 mục 3.1): một ô nhập, một nút, ví dụ "Thử nhanh" (lib/ui/examples.ts),
 // và 4 việc TuTin làm (đúng thứ tự runner chạy – lib/agent/runner.ts) để người lần đầu hiểu "agent" làm gì.
@@ -18,6 +19,7 @@ const STEPS = [
 
 export function Home({ onSubmit, initial = "" }: { onSubmit: (input: string) => void; initial?: string }) {
   const [text, setText] = useState(initial);
+  const [voiceError, setVoiceError] = useState<string>();
   const platform = detectPlatform(text);
   const submit = () => {
     const t = text.trim();
@@ -57,7 +59,8 @@ export function Home({ onSubmit, initial = "" }: { onSubmit: (input: string) => 
           className="w-full resize-none rounded-xl bg-transparent px-3 pb-2 pt-3 text-lg leading-relaxed text-ink placeholder:text-ink-3 focus:outline-none focus-visible:outline-none"
         />
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-1 pt-2">
-          <span className="px-2 text-base text-ink-3 empty:hidden sm:empty:block" aria-live="polite">
+          <VoiceButton onText={(t) => setText(t)} onError={setVoiceError} />
+          <span className="mr-auto px-2 text-base text-ink-3 empty:hidden sm:empty:block" aria-live="polite">
             {platform ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 font-semibold text-brand-ink">
                 <IconCheck className="size-4" />
@@ -75,6 +78,11 @@ export function Home({ onSubmit, initial = "" }: { onSubmit: (input: string) => 
             <IconArrowRight className="size-5" />
           </button>
         </div>
+        {voiceError && (
+          <p role="status" className="mx-2 mb-1 mt-2 rounded-xl bg-wait-soft px-3 py-2 text-base leading-relaxed text-wait">
+            {voiceError}
+          </p>
+        )}
       </form>
 
       <Examples onPick={onSubmit} />
