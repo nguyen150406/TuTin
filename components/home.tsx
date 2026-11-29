@@ -4,7 +4,7 @@ import { useState } from "react";
 import { detectPlatform, PLATFORM_LABEL } from "@/lib/ui/check-state";
 import { EXAMPLES, WARM_EXAMPLES } from "@/lib/ui/examples";
 import { IconArrowRight, IconCheck, IconChevron, IconDocCheck, IconLink, IconSearch, IconShield, IconTag } from "./icons";
-import { btn, card } from "./ui";
+import { btn, card, cardFlat } from "./ui";
 
 // Trang chủ (SAA-39, docs/03 mục 3.1): một ô nhập, một nút, ví dụ "Thử nhanh" (lib/ui/examples.ts),
 // và 4 việc TuTin làm (đúng thứ tự runner chạy – lib/agent/runner.ts) để người lần đầu hiểu "agent" làm gì.
@@ -70,7 +70,7 @@ export function Home({ onSubmit, initial = "" }: { onSubmit: (input: string) => 
               </span>
             ) : null}
           </span>
-          <button type="submit" disabled={!text.trim()} className={`${btn.primary} min-h-13 px-5 max-sm:w-full`}>
+          <button type="submit" disabled={!text.trim()} className={`${btn.primary} max-sm:w-full`}>
             Kiểm tra
             <IconArrowRight className="size-5" />
           </button>
@@ -106,7 +106,7 @@ export function Examples({ onPick, ready = false }: { onPick: (url: string) => v
   return (
     <div className="flex flex-col gap-3">
       <h2 className="text-lg font-bold text-ink">Chưa có link? Thử một món</h2>
-      <ul className={`${card} divide-y divide-line overflow-hidden shadow-none`}>
+      <ul className={`${cardFlat} divide-y divide-line overflow-hidden`}>
         {(ready ? WARM_EXAMPLES : EXAMPLES).map((ex) => (
           <li key={ex.url}>
             <button

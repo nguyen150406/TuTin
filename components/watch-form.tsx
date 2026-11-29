@@ -114,7 +114,7 @@ export function WatchForm({ result, checkId, primary }: { result: CheckResult; c
       >
         {state.phase === "busy" ? "Đang bật…" : "Bật canh giá"}
       </button>
-      <button type="button" onClick={() => setOpen(false)} className={`${btn.quiet} self-center`}>
+      <button type="button" onClick={() => setOpen(false)} className={`${btn.quiet} self-center text-lg`}>
         Để sau
       </button>
     </form>

@@ -59,7 +59,7 @@ function Ask({ question, onAnswer, onSkip }: { question: string; onAnswer: (t: s
         <button type="submit" disabled={!text.trim()} className={btn.primary}>
           Tiếp tục kiểm tra
         </button>
-        <button type="button" onClick={onSkip} className={`${btn.quiet} self-center`}>
+        <button type="button" onClick={onSkip} className={`${btn.quiet} self-center text-lg`}>
           Bỏ qua
         </button>
       </form>

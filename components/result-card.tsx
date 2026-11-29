@@ -7,7 +7,7 @@ import { isTryOnCategory } from "@/lib/schema/tryon";
 import { TryOnEntry } from "./tryon/entry";
 import { canWatch, WatchForm } from "./watch-form";
 import { IconAlert, IconCheckCircle, IconChevron, IconCopy, IconExternal, IconHelp, IconShare, IconStop } from "./icons";
-import { btn, card } from "./ui";
+import { btn, card, cardFlat } from "./ui";
 
 // Thẻ kết quả (SAA-41, docs/03 mục 3.4) dựng như một "phiếu kiểm": phần màu là kết luận, răng cưa, phần trắng là
 // 3 lý do có nguồn. Chi tiết (chỗ rẻ hơn, review, nguồn) nằm dưới, mở rộng được.
@@ -247,7 +247,7 @@ export function ResultCard({
 
       {/* Phần mở rộng */}
       {hasMore && (
-      <div className={`${card} px-5 shadow-none`}>
+      <div className={`${cardFlat} px-5`}>
         {result.cheaper.length > 0 && (
           <Section title={p.price ? "Chỗ mua rẻ hơn mà uy tín" : "Nơi mua uy tín"} defaultOpen>
             <ul className="-mx-1 flex flex-col divide-y divide-line">

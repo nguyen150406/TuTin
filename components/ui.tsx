@@ -13,13 +13,15 @@ export const btn = {
   danger: `${btnBase} min-h-14 bg-stop text-white shadow-button hover:bg-[#8f1c13]`,
   secondary: `${btnBase} min-h-13 border border-line-strong bg-surface text-ink hover:border-ink-3 hover:bg-paper`,
   outline: `${btnBase} min-h-13 border-2 border-brand bg-surface text-brand-ink hover:bg-brand-soft`,
-  quiet: "inline-flex min-h-11 items-center gap-1.5 text-lg font-semibold text-brand-ink underline decoration-brand/40 decoration-2 underline-offset-4 transition-colors hover:decoration-brand",
+  quiet: "inline-flex min-h-11 items-center gap-1.5 font-semibold text-brand-ink underline decoration-brand/40 decoration-2 underline-offset-4 transition-colors hover:decoration-brand",
 };
 
 export const field =
   "w-full rounded-xl border border-line-strong bg-surface px-4 text-lg text-ink placeholder:text-ink-3 transition-[border-color,box-shadow] duration-150 focus:border-brand focus:shadow-[0_0_0_4px_rgb(11_93_71_/_0.14)] focus:outline-none";
 
+/** Thẻ nổi (có bóng) và thẻ phẳng (danh sách, phần chi tiết). Không ghép hai lớp mâu thuẫn như `shadow-card shadow-none`. */
 export const card = "rounded-2xl border border-line bg-surface shadow-card";
+export const cardFlat = "rounded-2xl border border-line bg-surface";
 
 /** Chữ TuTin + dấu kiểm trong khiên. Bấm về trang chủ. */
 export function Wordmark({ onClick, href }: { onClick?: () => void; href?: string }) {
