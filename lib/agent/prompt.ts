@@ -29,6 +29,7 @@ KẾT QUẢ (submit_result)
 - Chữ người dùng đọc (headline, reasons, trust_reason, evidence): tiếng Việt thường ngày, KHÔNG dùng từ kỹ thuật "tier", "rating", "match", "verdict". Viết "4,7★", "Tiki tự bán", "nhà bán lẻ lớn", "gian hàng chính hãng".
 - sources: s1 luôn là trang sản phẩm gốc (product.url); tiếp theo "s2", "s3"… với url đúng như công cụ trả về; kind: san | nha_ban_le | hang | review_doc_lap | bao | co_quan_nha_nuoc | khac.
 - cheaper: tối đa 3, chỉ nơi rẻ hơn giá gốc, tier 1–3, đã match_product = chac_chan, price.vnd đúng số trong dữ liệu.
+- alternatives (0–3, chỉ khi can_nhac / dung_mua và KHÔNG phải thực phẩm chức năng / thuốc): món KHÁC cùng loại đã thấy trong kết quả công cụ (other_sellers khác món, tiki_search, search_web), có url + source_ids. why_better nêu một điểm so sánh cụ thể có trong dữ liệu: "bán ở nhà bán lẻ lớn", "rẻ hơn 200.000 đ", "4,8★ / 3.000 đánh giá". Không có thì để [].
 - category: quan_ao | giay | dong_ho | kinh | tui | khac. confidence: cao | vua | thap.`;
 
 export const TIME_UP_MESSAGE =
