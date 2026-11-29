@@ -264,6 +264,13 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   toolDeps.productName = productName;
   toolDeps.originalPrice = ledger.offer(link.canonical_url)?.price_vnd;
 
+  // ---- Độ sâu theo giá trị món (SAA-25): biết giá gốc rồi mới chọn. Giới hạn truyền vào (test) luôn thắng. ----
+  const depth = depthFor(toolDeps.originalPrice);
+  if (depth.name !== "thuong") {
+    for (const [k, v] of Object.entries(depth.limits) as [keyof RunLimits, number][]) if (deps.limits?.[k] === undefined) limits[k] = v;
+    trace.push(`độ sâu: ${depth.name} (giá gốc ${toolDeps.originalPrice?.toLocaleString("de-DE")} đ)`);
+  }
+
   // ---- Bước 0c: tìm + đọc nhà bán lẻ lớn, so khớp bằng code ----
   const offers: OfferBrief[] = [];
   if (productName) {
@@ -591,6 +598,16 @@ export function shortQuery(q: string): string {
 const SEARCH_PAGE = /\/(tim-kiem|search)\b|[?&](q|key|keyword|query)=/i;
 
 /** Chọn tối đa n trang của nhà bán lẻ tier 1–2 (mỗi nơi một trang), bỏ chính trang sản phẩm gốc và trang kết quả tìm kiếm. */
+/**
+ * Món rẻ (< 200.000 đ) kiểm nhanh: đọc 2 nơi bán, tối đa 2 vòng model, buộc nộp sớm (mục tiêu ≤ 15 giây, SAA-25).
+ * Món đắt (≥ 5 triệu) cho thêm 1 vòng để tìm review / nơi bán khác. Không biết giá (gõ tên, Shopee) thì giữ mặc định.
+ */
+export function depthFor(price: number | undefined): { name: "nhanh" | "thuong" | "sau"; limits: Partial<RunLimits> } {
+  if (price && price < 200_000) return { name: "nhanh", limits: { prefetchOffers: 2, maxRounds: 2, softMs: 12_000, hardMs: 20_000 } };
+  if (price && price >= 5_000_000) return { name: "sau", limits: { maxRounds: 4 } };
+  return { name: "thuong", limits: {} };
+}
+
 export function pickRetailers(hits: SearchHit[], originalUrl: string, n: number): SearchHit[] {
   const seen = new Set<string>();
   const out: SearchHit[] = [];
