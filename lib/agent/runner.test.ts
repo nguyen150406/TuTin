@@ -277,6 +277,31 @@ describe("runCheck (SAA-22)", () => {
     expect(out.evidence?.product_url).toBeUndefined();
   });
 
+  it("nhà bán lẻ đều chặn đọc → lấy giá món khớp nhất trên Tiki cho model", async () => {
+    const blockedTools: RunDeps["tools"] = {
+      ...tools,
+      readPage: async () => Promise.reject(new PageError("Trang chặn đọc tự động (HTTP 403)", "bi_chan")),
+      tikiSearch: async () => [
+        { id: "1", name: "Ốp lưng Redmi Buds", url: "https://tiki.vn/op-p1.html", price_vnd: 50000, review_count: 0 },
+        { id: "279323604", name: "Tai nghe Bluetooth Xiaomi Redmi Buds 6 Play", url: TIKI, price_vnd: 302000, review_count: 120 },
+      ],
+    };
+    const llm = fakeLlm([[]]);
+    const { out, events } = await run(llm, "Tai nghe Redmi Buds 6 Play", { tools: blockedTools });
+    const first = llm.requests[0].messages[0].content;
+    expect(first).toContain("302000");
+    expect(first).toContain("Tiki Trading (Tiki)");
+    expect(out.status).toBe("result");
+    expect(resultOf(events).sources.map((x) => x.url)).toContain(TIKI); // kết quả dở vẫn có nguồn Tiki
+  });
+
+  it("có nhà bán lẻ cho giá → không cần Tiki", async () => {
+    let called = 0;
+    const llm = fakeLlm([[SUBMIT]]);
+    await run(llm, "Tai nghe Redmi Buds 6 Play", { tools: { ...tools, tikiProduct: async () => (called++, tikiProduct()) } });
+    expect(called).toBe(0);
+  });
+
   it("đầu vào sai mẫu → trả lỗi cho model; model không nộp → nhắc rồi trả kết quả dở", async () => {
     const llm = fakeLlm([[call("read_page", { url: "khong-phai-url" })], [], []]);
     const { out, events } = await run(llm);
