@@ -3,6 +3,7 @@ import type { CheckEvent, ErrorCode, PlanStep, StepStatus } from "@/lib/schema/e
 import { LlmError, type LlmClient, type Message, type ToolCall, type ToolChoice, type Usage } from "@/lib/llm";
 import { LinkError, nameOnlyLink, needsName, parseLink, type ParsedLink } from "@/lib/tools/parse-link";
 import { hostCooling, hostOf } from "@/lib/tools/host-health";
+import { REVIEW_DOMAINS } from "@/lib/tools/retailers";
 import { searchWeb, type SearchHit } from "@/lib/tools/search-web";
 import { tikiSearch, type TikiSearchItem } from "@/lib/tools/tiki";
 import { Ledger, type CheckEvidence } from "./ledger";
@@ -12,7 +13,7 @@ import { scamRules, type RuleSignal } from "./scam-rules";
 import { sellerQuestions } from "./seller-questions";
 import { isVagueName, vagueQuestion, vagueSuggestions } from "./vague";
 import { attachReviewCheck, reviewCheck } from "./review-check";
-import { compare, findTool, pricesInText, readPageTool, stripNulls, tikiProductTool, toolDefs, toolErrorMessage, type ToolDeps, type ToolOutput } from "./tools";
+import { compare, findTool, pricesInText, readPageTool, reviewQuery, stripNulls, tikiProductTool, toolDefs, toolErrorMessage, type ToolDeps, type ToolOutput } from "./tools";
 import { sanitizeSubmit, verify, type SubmitInput, type VerifyNote } from "./verify";
 
 // Vòng agent (SAA-22, docs/02 mục 3).
@@ -126,6 +127,9 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
+
+/** Món từ 1 triệu thì tìm thêm review độc lập (SAA-20). */
+export const REVIEW_MIN_PRICE = 1_000_000;
 
 const ASK_NAME = "Link này không cho đọc tên sản phẩm. Bạn gõ giúp tên sản phẩm (càng đủ mẫu, dung tích càng tốt) nhé?";
 
@@ -260,6 +264,23 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
     }
   };
 
+  /** Tìm review độc lập (Tinh tế, VOZ, báo): 1 lượt tìm, lỗi thì bỏ qua. Kết quả đưa model tóm tắt khen / chê. */
+  const findReviews = async (name: string): Promise<SearchHit[]> => {
+    if ((toolDeps.budget?.search ?? 0) <= 1) return [];
+    toolDeps.budget!.search--;
+    const done = step("Tìm review độc lập", "p2");
+    try {
+      const hits = await withTimeout((deps.tools?.searchWeb ?? searchWeb)(reviewQuery(name), { domains: REVIEW_DOMAINS }), limits.toolMs + 4_000);
+      for (const h of hits) ledger.addUrl(h.url, h.title);
+      done("done", hits.length ? `${hits.length} trang: ${[...new Set(hits.map((h) => h.domain))].join(", ")}` : "Không thấy review");
+      return hits;
+    } catch (e) {
+      done("error");
+      traceToolError("Tìm review độc lập", e);
+      return [];
+    }
+  };
+
   // ---- Bước 0b: sản phẩm gốc ----
   let original: unknown;
   let originalMeta: ToolOutput["meta"];
@@ -286,10 +307,13 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
 
   // ---- Bước 0c: tìm + đọc nhà bán lẻ lớn, so khớp bằng code ----
   const offers: OfferBrief[] = [];
+  let reviewsEarly: Promise<SearchHit[]> | undefined;
   if (productName) {
     // Tìm Tiki song song (API JSON, không bị chặn như trang bán lẻ): chỉ dùng khi không nhà bán lẻ nào cho giá.
     const tikiHits: Promise<TikiSearchItem[]> =
       link.platform === "tiki" ? Promise.resolve([]) : withTimeout((deps.tools?.tikiSearch ?? tikiSearch)(productName), limits.toolMs).catch(() => []);
+    // Review độc lập (SAA-20) cho món từ 1 triệu: biết giá gốc thì tìm song song ngay, không thêm thời gian.
+    if ((toolDeps.originalPrice ?? 0) >= REVIEW_MIN_PRICE) reviewsEarly = findReviews(productName);
     const searchDone = step("Tìm giá ở nhà bán lẻ lớn", "p2");
     const search = async (q: string): Promise<SearchHit[]> => {
       try {
@@ -375,6 +399,10 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
     }
   }
 
+  // Chưa biết giá gốc (gõ tên, Shopee) mà nhà bán lẻ cùng món bán từ 1 triệu → tìm review sau khi có giá.
+  const refPrice = Math.max(0, ...offers.filter((o) => o.match !== "khac_mon").map((o) => o.price_vnd ?? 0));
+  const reviewHits = await (reviewsEarly ?? (productName && !toolDeps.originalPrice && refPrice >= REVIEW_MIN_PRICE ? findReviews(productName) : Promise.resolve([])));
+
   // ---- Bước 0d: dấu hiệu lừa đảo bằng luật (SAA-30) ----
   const scamDone = step("Soi dấu hiệu lừa đảo", "p3");
   // Tiki: URL chuẩn từ API có thể khác đường dẫn người dùng dán.
@@ -393,7 +421,7 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   if (ruleSignals.length) trace.push(`luật: ${ruleSignals.map((r) => r.code).join(", ")}`);
 
   // ---- Bước 1: model ----
-  const messages: Message[] = [{ role: "user", content: firstMessage(input.text, link, productName, nameHint, original, offers, ruleSignals) }];
+  const messages: Message[] = [{ role: "user", content: firstMessage(input.text, link, productName, nameHint, original, offers, ruleSignals, reviewHits) }];
   const tools = toolDefs();
   let submitted: SubmitInput | undefined;
   let nudged = false;
@@ -668,6 +696,7 @@ function firstMessage(
   original: unknown,
   offers: OfferBrief[],
   ruleSignals: RuleSignal[] = [],
+  reviews: SearchHit[] = [],
 ): string {
   const info = {
     product: {
@@ -678,7 +707,7 @@ function firstMessage(
       data: original,
       note:
         link.name_only
-          ? "Người dùng chỉ gõ tên, không có link: không có trang gốc. Không điền product.url / product.price. Tên mơ hồ (nhiều mẫu khác nhau) hoặc không tìm được nguồn → chua_du_du_lieu. Món quảng cáo công dụng chữa bệnh: tìm trang bán / quảng cáo để soi dấu hiệu."
+          ? "Người dùng chỉ gõ tên, không có link: không có trang gốc. Không điền product.url / product.price. Thiếu trang gốc KHÔNG phải lý do để chua_du_du_lieu: other_sellers có nơi tier 1–2 bán đúng món (chac_chan / kha_chac) thì kết luận theo nơi đó (thường nen_mua, khuyên mua ở đó). Tên mơ hồ (nhiều mẫu khác nhau) hoặc không tìm được nguồn nào → chua_du_du_lieu. Món quảng cáo công dụng chữa bệnh: tìm trang bán / quảng cáo để soi dấu hiệu."
           : link.platform === "shopee" || link.platform === "tiktok"
             ? "Không đọc được trang Shopee/TikTok: chỉ có tên. Giá gốc chưa biết – không tự đoán giá gốc, không điền product.price."
             : undefined,
@@ -686,6 +715,8 @@ function firstMessage(
     other_sellers: offers,
     // Code đã phát hiện; hệ thống tự gắn vào scam_signals (nguồn s1), model chỉ cần dùng khi kết luận.
     system_scam_signals: ruleSignals.length ? ruleSignals : undefined,
+    // Review độc lập hệ thống đã tìm (SAA-20): chỉ có tiêu đề + đoạn trích.
+    independent_reviews: reviews.length ? reviews.map((h) => ({ url: h.url, site: h.domain, title: h.title, snippet: h.snippet.slice(0, 220) })) : undefined,
   };
   return [
     "Người dùng muốn kiểm tra sản phẩm này trước khi mua.",

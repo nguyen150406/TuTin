@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { extractImages, extractProduct, htmlToText, isBlockPage, PageError, parseVnd, readPage } from "./read-page";
+import { reviewQuery } from "@/lib/agent/tools";
+import { REVIEW_DOMAINS } from "./retailers";
 import { searchWeb } from "./search-web";
 import { tikiProduct, tikiSearch } from "./tiki";
 
@@ -178,6 +180,26 @@ describe("search_web", () => {
       ["mi.com", 1],
       ["thegioididong.com", 2],
     ]);
+  });
+
+  it("review độc lập (SAA-20): chỉ hỏi các trang review; tên miền rác chỉ giữ khi được hỏi đích danh", async () => {
+    const calls: { include_domains?: string[] }[] = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      calls.push(JSON.parse(String(init.body)));
+      const results = [
+        { title: "Đánh giá Redmi Buds 6 Play", url: "https://tinhte.vn/thread/danh-gia-redmi-buds-6-play.1", content: "Pin tốt, bass hơi yếu" },
+        { title: "Review Redmi Buds 6 Play", url: "https://www.youtube.com/watch?v=abc", content: "" },
+        { title: "Facebook", url: "https://facebook.com/x", content: "" },
+      ];
+      return new Response(JSON.stringify({ results }), { status: 200 });
+    }) as typeof fetch;
+    const hits = await searchWeb("Redmi Buds 6 Play đánh giá", { domains: REVIEW_DOMAINS }, { fetchImpl, apiKey: "k", provider: "tavily" });
+    expect(calls[0].include_domains).toContain("tinhte.vn");
+    expect(hits.map((h) => h.domain)).toEqual(["tinhte.vn"]);
+    const withVideo = await searchWeb("Redmi Buds 6 Play review", { domains: ["tinhte.vn", "youtube.com"] }, { fetchImpl, apiKey: "k", provider: "tavily" });
+    expect(withVideo.map((h) => h.domain)).toEqual(["tinhte.vn", "youtube.com"]);
+    expect(reviewQuery("Redmi Buds 6 Play")).toBe("Redmi Buds 6 Play đánh giá");
+    expect(reviewQuery("review Redmi Buds 6 Play")).toBe("review Redmi Buds 6 Play");
   });
 
   it("thiếu key thì báo lỗi rõ", async () => {

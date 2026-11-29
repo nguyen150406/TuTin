@@ -56,12 +56,13 @@ async function exa(query: string, domains: string[] | undefined, max: number, ke
   return data.results ?? [];
 }
 
-function clean(raw: RawHit[], max: number): SearchHit[] {
+function clean(raw: RawHit[], max: number, allowed?: string[]): SearchHit[] {
   const seen = new Set<string>();
   const out: SearchHit[] = [];
   for (const r of raw) {
     if (!r.url || !r.title) continue;
-    if (matchDomain(r.url, JUNK_DOMAINS)) continue;
+    // Tên miền "rác" (YouTube, Facebook…) chỉ giữ khi được hỏi đích danh (vd review độc lập có YouTube).
+    if (matchDomain(r.url, JUNK_DOMAINS) && !(allowed && matchDomain(r.url, allowed))) continue;
     const key = r.url.split("#")[0];
     if (seen.has(key)) continue;
     seen.add(key);
@@ -81,7 +82,7 @@ function clean(raw: RawHit[], max: number): SearchHit[] {
 
 /**
  * Tìm trang bán hàng / review. `domains` mặc định là danh sách tier 1–2 + Tiki.
- * Truyền `domains: []` để tìm không lọc (vd review độc lập, SAA-20).
+ * Truyền `domains: []` để tìm không lọc; review độc lập (SAA-20) dùng REVIEW_DOMAINS.
  */
 export async function searchWeb(query: string, options: { domains?: string[]; max?: number } = {}, opts: Opts = {}): Promise<SearchHit[]> {
   const q = query.replace(/\s+/g, " ").trim().slice(0, 200);
@@ -97,10 +98,10 @@ export async function searchWeb(query: string, options: { domains?: string[]; ma
   const cacheKey = `${provider}|${q}|${domains.join(",")}|${max}`;
   return cache.wrap(cacheKey, async () => {
     const restricted = domains.length ? domains : undefined;
-    let hits = clean(await call(q, restricted, max, key, f), max);
+    let hits = clean(await call(q, restricted, max, key, f), max, restricted);
     if (hits.length === 0 && restricted) {
       // Lọc tên miền ra 0 kết quả: tìm rộng rồi chỉ giữ tên miền trong danh sách.
-      const wide = clean(await call(q, undefined, 10, key, f), 10);
+      const wide = clean(await call(q, undefined, 10, key, f), 10, restricted);
       hits = wide.filter((h) => matchDomain(h.url, restricted)).slice(0, max);
     }
     return hits;

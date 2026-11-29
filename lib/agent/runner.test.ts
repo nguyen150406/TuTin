@@ -160,6 +160,32 @@ describe("runCheck (SAA-22)", () => {
     expect(src?.url).toBe(TIKI);
   });
 
+  it("món từ 1 triệu → tìm review độc lập song song, đưa model tóm tắt; món rẻ thì không (SAA-20)", async () => {
+    const queries: { q: string; review: boolean }[] = [];
+    const REVIEW = "https://tinhte.vn/thread/danh-gia-redmi-buds-6-play.1";
+    const mk = (price: number): RunDeps["tools"] => ({
+      ...tools,
+      tikiProduct: async () => ({ ...(await tikiProduct()), price_vnd: price }),
+      searchWeb: async (q, o) => {
+        const review = Boolean(o?.domains?.includes("tinhte.vn"));
+        queries.push({ q, review });
+        return review ? [{ title: "Đánh giá Redmi Buds 6 Play: pin trâu, bass hơi yếu", url: REVIEW, snippet: "Pin 30 giờ, bass hơi yếu", domain: "tinhte.vn" }] : HITS;
+      },
+    });
+    const llm = fakeLlm([[SUBMIT]]);
+    const { events } = await run(llm, undefined, { tools: mk(1_500_000) });
+    expect(queries.filter((x) => x.review).map((x) => x.q)).toEqual(["Tai nghe Bluetooth Xiaomi Redmi Buds 6 Play đánh giá"]);
+    expect(llm.requests[0].messages[0].content).toContain("independent_reviews");
+    expect(llm.requests[0].messages[0].content).toContain(REVIEW);
+    expect(events.some((e) => e.event === "step" && e.data.label === "Tìm review độc lập" && e.data.status === "done")).toBe(true);
+
+    queries.length = 0;
+    const cheap = fakeLlm([[SUBMIT]]);
+    await run(cheap, undefined, { tools: mk(302_000) });
+    expect(queries.some((x) => x.review)).toBe(false);
+    expect(cheap.requests[0].messages[0].content).not.toContain("independent_reviews");
+  });
+
   it("có kết quả trong cache 24h → trả luôn, không gọi model / công cụ", async () => {
     const llm = fakeLlm([[SUBMIT]]);
     const keys: string[] = [];

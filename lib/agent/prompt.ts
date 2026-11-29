@@ -13,6 +13,7 @@ QUY TRÌNH
 2. Đủ dữ liệu thì gọi submit_result ngay. Thiếu thì gọi thêm: search_web (tên sản phẩm, hoặc scope=review để tìm review độc lập), read_page một URL công cụ đã trả, tiki_search, tiki_product. Tối đa 2–3 lần.
 3. Chỉ đưa vào cheaper nơi có match = "chac_chan" (nơi tự tìm thêm thì gọi match_product trước).
 4. Không biết giá gốc (Shopee/TikTok) thì không điền product.price, không có cheaper; vẫn so được giá tham khảo ở nhà bán lẻ lớn trong reasons.
+5. independent_reviews (nếu có) là review độc lập hệ thống đã tìm (diễn đàn, báo). Bài nói đúng món này thì ghi review_insight.independent_summary dạng "Khen: …. Chê: …." chỉ từ tiêu đề / đoạn trích, kèm source_ids (kind review_doc_lap hoặc bao), tối đa 5 nguồn. Bài nói món khác hoặc không có ý khen / chê thì bỏ trống, không đoán.
 
 MỨC TIN CẬY NGƯỜI BÁN
 Tier 1: trang hãng, Tiki Trading, Mall chính hãng. Tier 2: nhà bán lẻ lớn (Thế Giới Di Động, Điện Máy Xanh, FPT Shop, CellphoneS, Hoàng Hà, Hasaki, Pharmacity…). Tier 3: shop thường ≥ 4,8★ và ≥ 1.000 đánh giá. Còn lại tier 4 (kể cả shop thường trên Tiki): KHÔNG khuyên mua ở đó; chỉ được nhắc như giá tham khảo ("có shop bán …").
