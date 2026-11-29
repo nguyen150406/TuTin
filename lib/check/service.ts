@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isAdviceRequest, runAdvice } from "@/lib/agent/advice";
 import { runCheck, type RunDeps, type RunOutcome } from "@/lib/agent/runner";
 import { getDb } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -82,8 +83,14 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
     try {
       const llm = (deps.llm ?? createLlm)();
       const cache = repo ? (key: string) => repo.findCached(key).then((h) => h?.result) : undefined;
-      out = await (deps.run ?? runCheck)({ text: r.input, nameHint: r.answer }, emit, { cache, cacheOnly: gated?.cacheOnly, ...deps.runDeps, llm });
-      log(r.id, out, gated?.cacheOnly?.code);
+      // Câu tư vấn ("cần mua X khoảng Y tiền", SAA-33): không có cache, nên hết lượt thì báo luôn.
+      const advice = !r.answer && isAdviceRequest(r.input);
+      if (advice && gated?.cacheOnly) {
+        emit({ event: "error", data: gated.cacheOnly });
+        emit({ event: "done", data: {} });
+      } else if (advice) out = await runAdvice(r.input, emit, { ...deps.runDeps, llm });
+      else out = await (deps.run ?? runCheck)({ text: r.input, nameHint: r.answer }, emit, { cache, cacheOnly: gated?.cacheOnly, ...deps.runDeps, llm });
+      if (out) log(r.id, out, gated?.cacheOnly?.code);
     } catch (e) {
       console.error(JSON.stringify({ msg: "check_failed", check_id: r.id, error: e instanceof Error ? e.message : String(e) }));
       emit({ event: "error", data: { code: "loi_he_thong", message: "Có lỗi hệ thống, bạn thử lại sau nhé" } });

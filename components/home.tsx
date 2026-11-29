@@ -113,7 +113,7 @@ export function Home({ onSubmit, initial = "" }: { onSubmit: (input: string) => 
 export function Examples({ onPick, ready = false }: { onPick: (url: string) => void; ready?: boolean }) {
   return (
     <div className="flex flex-col gap-3">
-      <h2 className="text-lg font-bold text-ink">Chưa có link? Thử một món</h2>
+      <h2 className="text-lg font-bold text-ink">{ready ? "Chưa có link? Thử một món" : "Chưa có link? Thử một món hoặc hỏi tư vấn"}</h2>
       <ul className={`${cardFlat} divide-y divide-line overflow-hidden`}>
         {(ready ? WARM_EXAMPLES : EXAMPLES).map((ex) => (
           <li key={ex.url}>
@@ -122,7 +122,7 @@ export function Examples({ onPick, ready = false }: { onPick: (url: string) => v
               onClick={() => onPick(ex.url)}
               className="group flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-brand-soft focus-visible:bg-brand-soft"
             >
-              <IconLink className="size-5 shrink-0 text-ink-3 group-hover:text-brand" />
+              {ex.advice ? <IconSearch className="size-5 shrink-0 text-ink-3 group-hover:text-brand" /> : <IconLink className="size-5 shrink-0 text-ink-3 group-hover:text-brand" />}
               <span className="min-w-0 flex-1 text-lg text-ink">{ex.label}</span>
               <IconChevron className="size-5 shrink-0 text-ink-3 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-brand" />
             </button>

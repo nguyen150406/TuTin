@@ -63,6 +63,8 @@ Từ thẻ kết quả của đồng hồ, kính, túi, quần áo, giày → b�
 **B. Tư vấn mua** (Backlog, chỉ làm nếu dư thời gian – SAA-33)
 "Mình cần máy lọc không khí cho phòng 20m², khoảng 3 triệu" → hỏi lại tối đa 1 câu → 3 lựa chọn đã thẩm định.
 
+Đã làm (SAA-33, 30/11): `lib/agent/advice.ts`. Không có link + có ngân sách bằng tiền hoặc câu kiểu "nên mua loại nào / tư vấn" → chế độ tư vấn. Model chỉ viết câu tìm + tóm tắt nhu cầu và chọn tối đa 3 món trong danh sách Tiki do code lọc (đúng ngân sách, bỏ phụ kiện, xếp theo điểm × số đánh giá). Người bán, giá, điểm, nơi bán rẻ hơn (1 nhà bán lẻ lớn mỗi món), kết luận từng món đều do code lấy rồi qua `verify()`. Không hỏi lại: thiếu thông tin thì ghi "TuTin đã tự giả định". Model lỗi thì code tự làm thay. Chưa có trang chia sẻ cho kết quả tư vấn.
+
 ## 7. Phạm vi MVP
 
 Nhóm dưới đây khớp với ưu tiên trên Jira (cập nhật 26/11: đội 2 người, đồng đội làm riêng module TryOn). Nếu trễ, cắt theo [05-ke-hoach.md](05-ke-hoach.md) mục 6. Không bao giờ cắt **Must**.
