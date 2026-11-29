@@ -6,6 +6,8 @@ import { PLATFORM_LABEL, vnd } from "@/lib/ui/check-state";
 import { isTryOnCategory } from "@/lib/schema/tryon";
 import { TryOnEntry } from "./tryon/entry";
 import { canWatch, WatchForm } from "./watch-form";
+import { ReportDraft } from "./report-draft";
+import { shouldOfferReport } from "@/lib/ui/report";
 import { IconAlert, IconCheckCircle, IconChevron, IconCopy, IconExternal, IconHelp, IconShare, IconStop } from "./icons";
 import { btn, card, cardFlat } from "./ui";
 
@@ -243,6 +245,7 @@ export function ResultCard({
           </button>
         )}
         {watchable && result.verdict === "nen_mua" && <WatchForm result={result} checkId={checkId!} primary={false} />}
+        {shouldOfferReport(result) && <ReportDraft result={result} shareUrl={shareUrl} />}
       </div>
 
       {/* Phần mở rộng */}
