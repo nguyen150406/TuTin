@@ -5,7 +5,7 @@ import { hostCooling, resetHostHealth } from "@/lib/tools/host-health";
 import { PageError } from "@/lib/tools/read-page";
 import type { SearchHit } from "@/lib/tools/search-web";
 import type { TikiProduct } from "@/lib/tools/tiki";
-import { cacheKeyOf, pickRetailers, runCheck, searchQuery, shortQuery, type RunDeps } from "./runner";
+import { cacheKeyOf, depthFor, pickRetailers, runCheck, searchQuery, shortQuery, type RunDeps } from "./runner";
 import { compare, pricesInText, toolDefs } from "./tools";
 
 const TIKI = "https://tiki.vn/tai-nghe-redmi-buds-6-play-p279323604.html";
@@ -517,6 +517,28 @@ describe("pickRetailers + trang vừa chặn", () => {
     markHostFailed(FPT, "bi_chan");
     expect(pickRetailers(HITS, TIKI, 1).map((h) => h.seller)).toEqual(["CellphoneS"]);
     expect(pickRetailers(HITS, TIKI, 2).map((h) => h.seller)).toEqual(["CellphoneS", "FPT Shop"]);
+  });
+});
+
+describe("depthFor (SAA-25)", () => {
+  it("món rẻ kiểm nhanh, món đắt sâu hơn, không biết giá giữ mặc định", () => {
+    expect(depthFor(150_000)).toMatchObject({ name: "nhanh", limits: { prefetchOffers: 2, maxRounds: 2 } });
+    expect(depthFor(302_000).name).toBe("thuong");
+    expect(depthFor(undefined).name).toBe("thuong");
+    expect(depthFor(12_000_000)).toMatchObject({ name: "sau", limits: { maxRounds: 4 } });
+  });
+
+  it("món Tiki 150.000 đ → chỉ đọc 2 nơi bán, ghi độ sâu vào trace", async () => {
+    const read: string[] = [];
+    const cheap: RunDeps["tools"] = {
+      ...tools,
+      tikiProduct: async () => ({ ...(await tikiProduct()), price_vnd: 150_000 }),
+      searchWeb: async () => [...HITS, { title: "Tai nghe Redmi Buds 6 Play", url: "https://www.thegioididong.com/tai-nghe/redmi-buds-6-play", snippet: "", domain: "thegioididong.com", tier: 2, seller: "Thế Giới Di Động" }],
+      readPage: async (u, o) => (read.push(u), tools!.readPage!(u, o)),
+    };
+    const { out } = await run(fakeLlm([[SUBMIT]]), `Xem giúp ${TIKI}`, { tools: cheap });
+    expect(read).toHaveLength(2);
+    expect(out.trace.join("\n")).toContain("độ sâu: nhanh");
   });
 });
 
