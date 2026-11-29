@@ -31,6 +31,9 @@ export const SEARCH_DOMAINS = [...RETAILERS.map((r) => r.domain), "tiki.vn"];
 export const NO_READ_DOMAINS = ["shopee.vn", "tiktok.com", ...RETAILERS.filter((r) => !r.readable).map((r) => r.domain)];
 
 /** Kết quả tìm kiếm không dùng làm nguồn. */
+/** Review độc lập (SAA-20): diễn đàn, báo công nghệ / tiêu dùng. Không lấy YouTube: Tavily ưu tiên video mà đoạn trích gần như trống, không tóm tắt khen / chê được. */
+export const REVIEW_DOMAINS = ["tinhte.vn", "voz.vn", "genk.vn", "vnreview.vn", "vnexpress.net", "dantri.com.vn", "tuoitre.vn", "thanhnien.vn", "znews.vn", "webtretho.com"];
+
 export const JUNK_DOMAINS = ["tavily.com", "facebook.com", "youtube.com", "tiktok.com", "instagram.com", "pinterest.com", "x.com", "twitter.com"];
 
 export function domainOf(url: string): string {

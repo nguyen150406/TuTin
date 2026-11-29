@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { ToolDef } from "@/lib/llm";
 import { failureKind, hostOf, markHostFailed } from "@/lib/tools/host-health";
 import { PageError, readPage } from "@/lib/tools/read-page";
-import { retailerOf } from "@/lib/tools/retailers";
+import { retailerOf, REVIEW_DOMAINS } from "@/lib/tools/retailers";
 import { SearchError, searchWeb } from "@/lib/tools/search-web";
 import { tikiProduct, tikiSearch, type TikiReview } from "@/lib/tools/tiki";
 import { Ledger } from "./ledger";
@@ -131,6 +131,11 @@ export const tikiSearchTool = tool({
   },
 });
 
+/** Câu tìm review độc lập: tên món + "đánh giá" (khác tìm giá: thêm chữ "giá" làm mất kết quả, thêm "đánh giá" thì ra bài review). */
+export function reviewQuery(query: string): string {
+  return /đánh giá|review|trải nghiệm/i.test(query) ? query : `${query} đánh giá`;
+}
+
 export const searchWebTool = tool({
   name: "search_web",
   description:
@@ -142,7 +147,7 @@ export const searchWebTool = tool({
       if (deps.budget.search <= 0) return outOfBudget("tìm kiếm");
       deps.budget.search--;
     }
-    const hits = await (deps.impl?.searchWeb ?? searchWeb)(query, scope === "review" ? { domains: [] } : {});
+    const hits = await (deps.impl?.searchWeb ?? searchWeb)(scope === "review" ? reviewQuery(query) : query, scope === "review" ? { domains: REVIEW_DOMAINS } : {});
     for (const h of hits) deps.ledger.addUrl(h.url, h.title);
     return {
       detail: hits.length ? `${hits.length} trang: ${[...new Set(hits.map((h) => h.seller ?? h.domain))].join(", ")}` : "Không thấy trang phù hợp",
