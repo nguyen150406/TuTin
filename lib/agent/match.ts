@@ -47,15 +47,27 @@ function words(s: string): Set<string> {
   return new Set(normalize(s).split(" "));
 }
 
+/** Hàng cũ, trưng bày, tân trang ("Máy lọc … 4 Lite - Cũ", CellphoneS 1,4 triệu so với 2,49 triệu hàng mới – thấy 01/12). */
+const USED = /(^|\s)(cu(?!\s+sac)|like ?new|da kich hoat|trung bay|qua su dung|refurbished|renewed|tan trang)(\s|$)/;
+/** Mã hàng của nhà sản xuất (BHR5274GL, MQD83VN): bên bán ghi thêm thì không làm đổi món. */
+const SKU = /^[a-z]{2,5}\d{3,}[a-z]{0,4}$/;
+const COMPARISON = /(^|\s)(so sanh|vs)(\s|$)/;
+/** Tên bắt đầu bằng phụ kiện ("Lõi lọc không khí Xiaomi 4 Lite") là phụ kiện của món, không phải món. */
+const ACCESSORY_START = /^(loi loc|mang loc|bo loc|tam loc|phu kien|op lung|op |bao da|mieng dan|kinh cuong luc|cuong luc|day deo|linh kien|cu sac|cap sac|sac )/;
+
 export function matchProduct(original: string, candidate: string): MatchResult {
   const a = normalize(original);
   const b = normalize(candidate);
   if (!a || !b) return { verdict: "khac_mon", reason: "Thiếu tên để so" };
+  // Trang so sánh hai món ("So sánh A và B", "A vs B") không phải trang bán A.
+  if (COMPARISON.test(b) && !COMPARISON.test(a)) return { verdict: "khac_mon", reason: "Trang so sánh nhiều món, không phải trang bán" };
+  if (ACCESSORY_START.test(b) && !ACCESSORY_START.test(a)) return { verdict: "khac_mon", reason: "Phụ kiện của món, không phải món" };
+  if (USED.test(b) && !USED.test(a)) return { verdict: "khac_mon", reason: "Hàng cũ / trưng bày, không phải hàng mới" };
 
   const ma = modelTokens(a);
   const mb = modelTokens(b);
   const missingModel = [...ma].filter((t) => !mb.has(t));
-  const extraModel = [...mb].filter((t) => !ma.has(t) && /[a-z]/.test(t));
+  const extraModel = [...mb].filter((t) => !ma.has(t) && /[a-z]/.test(t) && !SKU.test(t));
 
   const sa = specs(a);
   const sb = specs(b);
