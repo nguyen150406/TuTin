@@ -11,7 +11,7 @@ import { matchProduct, normalize } from "./match";
 import { NUDGE_SUBMIT, SYSTEM_PROMPT, TIME_UP_MESSAGE } from "./prompt";
 import { scamRules, type RuleSignal } from "./scam-rules";
 import { sellerQuestions } from "./seller-questions";
-import { isVagueName, vagueQuestion, vagueSuggestions } from "./vague";
+import { brandFirstQuery, isVagueName, vagueQuestion, vagueSuggestions } from "./vague";
 import { attachReviewCheck, reviewCheck } from "./review-check";
 import { compare, findTool, pricesInText, readPageTool, reviewQuery, stripNulls, tikiProductTool, toolDefs, toolErrorMessage, type ToolDeps, type ToolOutput } from "./tools";
 import { sanitizeSubmit, verify, type SubmitInput, type VerifyNote } from "./verify";
@@ -221,7 +221,7 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   const typed = link.name_only ? link.name_guess : undefined;
   if (typed && !nameHint && isVagueName(typed)) {
     linkDone("done", "Tên còn chung chung");
-    const items = await withTimeout((deps.tools?.tikiSearch ?? tikiSearch)(typed), Math.min(limits.toolMs, 5_000)).catch(() => []);
+    const items = await withTimeout((deps.tools?.tikiSearch ?? tikiSearch)(brandFirstQuery(typed)), Math.min(limits.toolMs, 5_000)).catch(() => []);
     emit({ event: "ask", data: { question: vagueQuestion(typed), quick_replies: vagueSuggestions(items, typed) } });
     emit({ event: "done", data: {} });
     return outcome("ask");
@@ -331,6 +331,9 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
     let picks = pickRetailers(hits, link.canonical_url, limits.prefetchOffers);
     const q2 = shortQuery(q1);
     if (picks.length === 0 && q2 !== q1) picks = pickRetailers((hits = await search(q2)), link.canonical_url, limits.prefetchOffers);
+    // Gõ loại hàng trước + tên hãng ("sữa rửa mặt paula choice"): đưa tên hãng lên trước rồi tìm lại một lần.
+    const q3 = brandFirstQuery(q1);
+    if (picks.length === 0 && q3 !== q1 && q3 !== q2) picks = pickRetailers((hits = await search(q3)), link.canonical_url, limits.prefetchOffers);
     searchDone("done", picks.length ? picks.map((h) => h.seller ?? h.domain).join(", ") : "Chưa thấy nhà bán lẻ lớn bán món này");
 
     const readAll = (list: SearchHit[]) =>
