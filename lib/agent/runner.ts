@@ -745,10 +745,16 @@ function repairMessage(notes: VerifyNote[]): string {
 
 /** Khóa cache: sàn + mã sản phẩm (hoặc URL chuẩn); kèm tên người dùng gõ khi link không có tên. */
 export function cacheKeyOf(link: ParsedLink, nameHint?: string): string {
-  if (link.name_only) return `ten:${normalize(link.name_guess ?? "")}`;
-  const base = `${link.platform}:${link.item_id ?? Ledger.key(link.canonical_url)}`;
+  if (link.name_only) return `${CACHE_VERSION}ten:${normalize(link.name_guess ?? "")}`;
+  const base = `${CACHE_VERSION}${link.platform}:${link.item_id ?? Ledger.key(link.canonical_url)}`;
   return nameHint ? `${base}:${normalize(nameHint)}` : base;
 }
+
+/**
+ * Tăng khi cách kết luận đổi lớn để không trả lại kết quả cũ từ cache (kết quả cũ vẫn giữ cho link /r/[id]).
+ * v2 (01/12): nơi mua uy tín, lý do từ số liệu, phân tích món (PR #42).
+ */
+export const CACHE_VERSION = "v2:";
 
 function platformLabel(p: ParsedLink["platform"]): string {
   return { shopee: "Shopee", tiktok: "TikTok Shop", lazada: "Lazada", tiki: "Tiki", khac: "Trang bán hàng" }[p];

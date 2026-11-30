@@ -191,7 +191,7 @@ describe("runCheck (SAA-22)", () => {
     const keys: string[] = [];
     const cached = { ...(await run(fakeLlm([[SUBMIT]]))).out.result! };
     const { out, types } = await run(llm, TIKI, { cache: async (k) => (keys.push(k), cached) });
-    expect(keys).toEqual(["tiki:279323604"]);
+    expect(keys).toEqual(["v2:tiki:279323604"]);
     expect(out.cached).toBe(true);
     expect(llm.requests).toHaveLength(0);
     expect(types.slice(-2)).toEqual(["result", "done"]);
@@ -267,9 +267,9 @@ describe("runCheck (SAA-22)", () => {
 
   it("khóa cache: sàn + mã; kèm tên người dùng gõ khi có", () => {
     const base = { canonical_url: "https://shopee.vn/product/1/2", input_url: "", resolved: false } as const;
-    expect(cacheKeyOf({ ...base, platform: "shopee", item_id: "1.2" })).toBe("shopee:1.2");
-    expect(cacheKeyOf({ ...base, platform: "shopee", item_id: "1.2" }, "Redmi Buds 6 Play")).toBe("shopee:1.2:redmi buds 6 play");
-    expect(cacheKeyOf({ ...base, platform: "khac", canonical_url: "https://fptshop.com.vn/x?utm_source=a" })).toBe("khac:https://fptshop.com.vn/x");
+    expect(cacheKeyOf({ ...base, platform: "shopee", item_id: "1.2" })).toBe("v2:shopee:1.2");
+    expect(cacheKeyOf({ ...base, platform: "shopee", item_id: "1.2" }, "Redmi Buds 6 Play")).toBe("v2:shopee:1.2:redmi buds 6 play");
+    expect(cacheKeyOf({ ...base, platform: "khac", canonical_url: "https://fptshop.com.vn/x?utm_source=a" })).toBe("v2:khac:https://fptshop.com.vn/x");
   });
 
   it("link Shopee không có tên → hỏi người dùng, không gọi model", async () => {
@@ -316,7 +316,7 @@ describe("runCheck (SAA-22)", () => {
     const { out, events, types } = await run(llm, "Tai nghe Redmi Buds 6 Play", { tools: nameTools });
     expect(types).not.toContain("ask");
     expect(out.status).toBe("result");
-    expect(out.cacheKey).toBe("ten:tai nghe redmi buds 6 play");
+    expect(out.cacheKey).toBe("v2:ten:tai nghe redmi buds 6 play");
     expect(queries[0]).toContain("Redmi Buds 6 Play");
     const r = resultOf(events);
     expect(r.product.url).toBeUndefined(); // URL model bịa bị bỏ
