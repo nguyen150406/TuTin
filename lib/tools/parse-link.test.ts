@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assertPublicUrl, FetchError, isPrivateAddress, safeFetch } from "./http";
-import { extractUrl, LinkError, nameOnlyLink, needsName, parseLink, parseProductUrl } from "./parse-link";
+import { extractUrl, isShortLink, LinkError, nameOnlyLink, needsName, parseLink, parseProductUrl } from "./parse-link";
 
 // Link thật từ spike SAA-11 (scripts/spike/links.json). Không gọi mạng: fetch / DNS được giả lập.
 const publicDns = (async () => [{ address: "93.184.216.34", family: 4 }]) as never;
@@ -83,6 +83,18 @@ describe("parseLink", () => {
     const p = await parseLink("https://s.shopee.vn/AbC123", { fetchImpl, resolve: publicDns });
     expect(p).toMatchObject({ platform: "shopee", item_id: "11.22", name_guess: "May say toc mau", resolved: true });
     expect(needsName(p)).toBe(false);
+  });
+
+  it("link rút gọn Shopee có tiền tố vùng (vn.shp.ee) → mở ra trang sản phẩm, không có tên → hỏi tên", async () => {
+    const fetchImpl = fakeFetch({
+      "https://vn.shp.ee/LaFaBpig": { status: 301, location: "https://shopee.vn/product/212004800/4012091133?d_id=901a7&utm_content=x" },
+      "https://shopee.vn/product/212004800/4012091133?d_id=901a7&utm_content=x": { status: 200 },
+    });
+    const p = await parseLink("https://vn.shp.ee/LaFaBpig", { fetchImpl, resolve: publicDns });
+    expect(p).toMatchObject({ platform: "shopee", item_id: "212004800.4012091133", canonical_url: "https://shopee.vn/product/212004800/4012091133" });
+    expect(needsName(p)).toBe(true);
+    expect(isShortLink("https://id.shp.ee/abc")).toBe(true);
+    expect(isShortLink("https://evilshp.ee/abc")).toBe(false);
   });
 
   it("TikTok rút gọn không có tên → needsName", async () => {

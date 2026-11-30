@@ -45,7 +45,9 @@ export function extractUrl(text: string): string | undefined {
 
 export function isShortLink(raw: string): boolean {
   try {
-    return SHORT_HOSTS.includes(host(new URL(raw)));
+    // Link rút gọn Shopee có tiền tố vùng: vn.shp.ee, id.shp.ee…
+    const h = host(new URL(raw));
+    return SHORT_HOSTS.some((d) => endsWith(h, d));
   } catch {
     return false;
   }
