@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Alternative, Category, Cheaper, CheckResult, Confidence, LIMITS, Platform, Product, Reason, ReviewInsight, ScamSignal, Source } from "@/lib/schema/check";
+import { Alternative, Category, Cheaper, CheckResult, Confidence, LIMITS, Platform, Product, ProductInsight, Reason, ReviewInsight, ScamSignal, Source } from "@/lib/schema/check";
 import { Ledger } from "./ledger";
 import type { RuleSignal } from "./scam-rules";
 import { questionGroup } from "./seller-questions";
@@ -23,6 +23,7 @@ export const SubmitInput = CheckResult.omit({ mode: true, partial: true, sources
   alternatives: z.array(Alternative).default([]),
   // Điểm sau khi bỏ review đáng ngờ và câu soi review do code tính (review-check.ts, SAA-29).
   review_insight: ReviewInsight.omit({ adjusted_rating: true, checked: true }).optional(),
+  insight: ProductInsight.extend({ pros: z.array(Reason).default([]), cons: z.array(Reason).default([]) }).optional(),
 });
 export type SubmitInput = z.infer<typeof SubmitInput>;
 
@@ -80,6 +81,9 @@ export function plainText(s: string): string {
     .replace(/\btier\s*([1-4])\b/gi, (_, n: string) => TIER_WORDS[n])
     .replace(/\b(\d{1,3}(?:,\d{3})+)(?=\s*(?:₫|đ|Đ|vn[dđĐ]))/gi, (m) => m.replace(/,/g, "."))
     .replace(/(\d)\s*₫/g, "$1 đ")
+    // Điểm sao kiểu Việt: "4.8★" → "4,8★"; bỏ chữ kỹ thuật "rating".
+    .replace(/(\d)\.(\d)\s*★/g, "$1,$2★")
+    .replace(/\brating\s*/gi, "điểm ")
     .replace(/\s{2,}/g, " ")
     .trim();
 }
@@ -90,7 +94,7 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boolean; platform?: Platform; productUrl?: string; ruleSignals?: RuleSignal[]; productImages?: string[] } = {}): { result: CheckResult; notes: VerifyNote[] } {
+export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boolean; platform?: Platform; productUrl?: string; nameOnly?: boolean; ruleSignals?: RuleSignal[]; productImages?: string[] } = {}): { result: CheckResult; notes: VerifyNote[] } {
   const notes: VerifyNote[] = [];
   const note = (rule: string, detail: string) => notes.push({ rule, detail });
 
@@ -108,6 +112,13 @@ export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boo
   // Giá sản phẩm gốc: phải chứng minh được bằng URL sản phẩm.
   // Sàn và URL sản phẩm gốc do server biết từ link: không để model đổi.
   const product = { ...input.product, platform: opts.platform ?? input.product.platform ?? "khac", url: opts.productUrl ?? input.product.url };
+  if (opts.nameOnly) {
+    // Gõ tên: không có "món gốc". Model hay lấy một nơi bán làm món gốc → nơi đó biến mất khỏi danh sách nơi mua (thấy 01/12).
+    delete product.url;
+    delete product.price;
+    delete product.rating;
+    delete product.rating_count;
+  }
   if (product.price && !(product.url && ledger.priceProven(product.url, product.price.vnd))) {
     note("gia", `Bỏ giá sản phẩm ${product.price.vnd} vì không có trong dữ liệu đã đọc`);
     delete product.price;
@@ -119,6 +130,10 @@ export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boo
   if (product.url) {
     const tier = ledger.offer(product.url)?.tier;
     if (tier) product.seller_tier = tier;
+  } else {
+    // Gõ tên, không có trang gốc: không có "người bán" của món gốc (model hay điền nơi bán vừa tìm được).
+    delete product.seller_name;
+    delete product.seller_tier;
   }
 
   // Bước 3, 4 – chỗ rẻ hơn: URL có trong sổ, giá chứng minh được, so khớp chắc chắn, tier ≤ 3 do server tính, rẻ hơn giá gốc.
@@ -155,7 +170,21 @@ export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boo
   cheaper.sort((a, b) => a.tier - b.tier || a.price.vnd - b.price.vnd);
 
   // Bước 5 – lý do, dấu hiệu, món thay thế: bỏ mục không còn nguồn hợp lệ.
-  const reasons = input.reasons.map((r) => ({ ...r, source_ids: keepIds(r.source_ids) })).filter((r) => r.source_ids.length > 0);
+  // Câu có số tiền thì số đó phải có trong nguồn câu ấy trỏ tới (hoặc là chênh lệch giữa hai giá đã biết).
+  const priced = (where: string) => (r: { text: string; source_ids: string[] }) => {
+    const bad = unprovenPrices(r.text, r.source_ids, sources, ledger, product.price?.vnd);
+    if (bad.length) note("gia", `Bỏ ${where} có giá ${bad.join(", ")} không có trong nguồn: ${r.text.slice(0, 80)}`);
+    return bad.length === 0;
+  };
+  const withSources = <T extends { source_ids: string[] }>(list: T[]) => list.map((r) => ({ ...r, source_ids: keepIds(r.source_ids) })).filter((r) => r.source_ids.length > 0);
+  const reasons = withSources(input.reasons).filter(priced("lý do"));
+  const insight = input.insight
+    ? {
+        pros: withSources(input.insight.pros).filter(priced("điểm mạnh")).slice(0, LIMITS.insightItemsMax).map((r) => ({ ...r, text: plainText(r.text) })),
+        cons: withSources(input.insight.cons).filter(priced("điểm cần lưu ý")).slice(0, LIMITS.insightItemsMax).map((r) => ({ ...r, text: plainText(r.text) })),
+        best_for: input.insight.best_for ? [...plainText(input.insight.best_for)].slice(0, LIMITS.bestForMaxChars).join("") || undefined : undefined,
+      }
+    : undefined;
   const scam_signals: ScamSignal[] = input.scam_signals.map((s) => ({ ...s, source_ids: keepIds(s.source_ids) })).filter((s) => s.source_ids.length > 0);
   // Thực phẩm chức năng / thuốc: không gợi ý món khác (không phải việc của TuTin khuyên dùng sản phẩm sức khỏe).
   const health = questionGroup(input.product.name, input.product.category) === "suc_khoe";
@@ -219,7 +248,7 @@ export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boo
   }
 
   const partial = opts.partial ?? false;
-  const headline = [...plainText(input.headline)].slice(0, LIMITS.headlineMaxChars).join("");
+  const headline = clipWords(plainText(input.headline), LIMITS.headlineMaxChars);
   const result = CheckResult.parse({
     mode: "tham_dinh",
     partial,
@@ -229,10 +258,43 @@ export function verify(input: SubmitInput, ledger: Ledger, opts: { partial?: boo
     reasons: reasons.slice(0, LIMITS.reasonsMax).map((r) => ({ ...r, text: plainText(r.text) })),
     scam_signals: scam_signals.map((x) => ({ ...x, evidence: plainText(x.evidence) })),
     review_insight: review_insight && review_insight.source_ids.length ? review_insight : undefined,
+    insight: insight && (insight.pros.length || insight.cons.length) ? insight : undefined,
     cheaper: cheaper.slice(0, LIMITS.cheaperMax).map((c) => ({ ...c, trust_reason: plainText(c.trust_reason) })),
     alternatives: alternatives.slice(0, LIMITS.alternativesMax).map((a) => ({ ...a, why_better: plainText(a.why_better) })),
     sources,
     confidence: partial || verdict === "chua_du_du_lieu" ? "thap" : input.confidence,
   });
   return { result, notes };
+}
+
+const MONEY = /(\d{1,3}(?:\.\d{3})+)\s*(?:đ|₫|đồng|vnđ|vnd)(?![\p{L}])/giu;
+
+/** Số tiền trong câu (dạng "2.490.000 đ") không chứng minh được bằng nguồn câu đó trỏ tới. */
+export function unprovenPrices(text: string, ids: string[], sources: { id: string; url: string }[], ledger: Ledger, productPrice?: number): number[] {
+  const urls = ids.map((id) => sources.find((s) => s.id === id)?.url).filter((u): u is string => Boolean(u));
+  const known: number[] = productPrice ? [productPrice] : [];
+  for (const u of urls) {
+    const o = ledger.offer(u);
+    if (o?.price_vnd) known.push(o.price_vnd);
+    if (o?.max_price_vnd) known.push(o.max_price_vnd);
+  }
+  const out: number[] = [];
+  for (const m of text.matchAll(MONEY)) {
+    const v = Number(m[1].replace(/\./g, ""));
+    if (urls.some((u) => ledger.priceProven(u, v))) continue;
+    if (known.some((k) => Math.abs(k - v) <= k * 0.01)) continue;
+    // Chênh lệch giữa hai giá đã biết ("rẻ hơn 200.000 đ").
+    if (known.some((a) => known.some((b) => a > b && Math.abs(a - b - v) <= Math.max(1_000, v * 0.01)))) continue;
+    out.push(v);
+  }
+  return out;
+}
+
+/** Cắt chữ ở ranh giới từ, thêm "…" (không cắt giữa chữ: "rẻ nhất trong cá" – thấy 01/12). */
+export function clipWords(s: string, max: number): string {
+  const chars = [...s];
+  if (chars.length <= max) return s;
+  const cut = chars.slice(0, max - 1).join("");
+  const i = cut.lastIndexOf(" ");
+  return `${(i > max * 0.6 ? cut.slice(0, i) : cut).replace(/[\s,.:;–-]+$/, "")}…`;
 }

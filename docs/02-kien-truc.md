@@ -167,7 +167,12 @@ interface CheckResult {
     independent_summary?: string;      // review ngoài sàn nói gì
     source_ids: string[];
   };
-  cheaper: {                           // 0–3; đã qua match_product = "chac_chan"
+  insight?: {                          // 01/12: phân tích món – mỗi ý có nguồn (thông số / mô tả / đánh giá Tiki, review độc lập)
+    pros: { text: string; source_ids: string[] }[];   // 0–3 điểm mạnh
+    cons: { text: string; source_ids: string[] }[];   // 0–3 điểm cần lưu ý
+    best_for?: string;                 // hợp với ai, ≤ 140 ký tự
+  };
+  cheaper: {                           // 0–3; đã qua match_product = "chac_chan". Gõ tên (không có giá gốc): "nơi mua uy tín", code tự điền (lib/agent/facts.ts)
     seller: string;
     tier: TrustTier;
     price: Price;

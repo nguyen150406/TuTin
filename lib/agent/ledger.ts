@@ -10,6 +10,8 @@ export type StructuredOffer = {
   max_price_vnd?: number;
   rating?: number;
   review_count?: number;
+  /** Tiki: số đã bán. */
+  sold?: number;
   seller?: string;
   /** Tier do server tính (retailers.ts / Tiki Trading), không lấy từ LLM. */
   tier?: 1 | 2 | 3 | 4;
