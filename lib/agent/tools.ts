@@ -86,6 +86,7 @@ export const tikiProductTool = tool({
       price_vnd: p.price_vnd,
       rating: p.rating,
       review_count: p.review_count,
+      sold: p.sold,
       seller: p.seller?.name,
       // Tier 3 cần điểm + số đánh giá của SHOP (docs/02 mục 7.2); API Tiki chỉ cho số của sản phẩm → chưa xếp tier 3.
       tier: p.seller?.official ? 1 : 4,
@@ -108,7 +109,10 @@ export const tikiProductTool = tool({
         authentic_badge: p.authentic,
         in_stock: p.in_stock,
         review_days: p.review_days,
-        reviews: p.reviews.slice(0, 6).map((r) => ({ rating: r.rating, date: r.date.slice(0, 10), purchased: r.purchased, text: r.content.slice(0, 120) })),
+        // Cho phần điểm mạnh / điểm cần lưu ý (insight): thông số + đoạn đầu mô tả của người bán.
+        specs: p.specs?.slice(0, 12),
+        description: p.description ? p.description.slice(0, 500) : undefined,
+        reviews: p.reviews.slice(0, 8).map((r) => ({ rating: r.rating, date: r.date.slice(0, 10), purchased: r.purchased, text: r.content.slice(0, 150) })),
       },
       meta: { description: p.description, reviews: p.reviews.map((r) => r.content), reviewItems: p.reviews },
     };

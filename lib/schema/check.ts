@@ -104,6 +104,17 @@ export const Alternative = z.object({
 });
 export type Alternative = z.infer<typeof Alternative>;
 
+/**
+ * Phân tích món hàng cho người mua: điểm mạnh, điểm cần lưu ý, hợp với ai. Mỗi ý phải có nguồn
+ * (thông số / mô tả / đánh giá trên Tiki, review độc lập, trang nhà bán lẻ) – không lấy từ trí nhớ của model.
+ */
+export const ProductInsight = z.object({
+  pros: z.array(Reason), // 0–3
+  cons: z.array(Reason), // 0–3
+  best_for: z.string().optional(), // "Phòng ngủ dưới 25 m², người cần máy chạy êm"
+});
+export type ProductInsight = z.infer<typeof ProductInsight>;
+
 export const Confidence = z.enum(["cao", "vua", "thap"]);
 export type Confidence = z.infer<typeof Confidence>;
 
@@ -116,6 +127,7 @@ export const CheckResult = z.object({
   reasons: z.array(Reason), // 1–3, ưu tiên 3
   scam_signals: z.array(ScamSignal),
   review_insight: ReviewInsight.optional(),
+  insight: ProductInsight.optional(),
   cheaper: z.array(Cheaper), // 0–3; đã qua match_product = "chac_chan"
   alternatives: z.array(Alternative), // 0–3
   seller_questions: z.array(z.string()).optional(),
@@ -288,6 +300,8 @@ export const LIMITS = {
   cheaperMax: 3,
   alternativesMax: 3,
   adviceOptionsMax: 3,
+  insightItemsMax: 3,
+  bestForMaxChars: 140,
 } as const;
 
 /** Liệt kê chỗ vượt giới hạn; mảng rỗng = đạt. Bước kiểm chứng (SAA-24) dùng để cắt / báo lỗi. */

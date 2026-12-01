@@ -187,9 +187,14 @@ export function ResultCard({
   };
 
   const shareLabel = shared ? "Đã sao chép, dán vào Zalo nhé" : "Gửi người thân xem";
+  const buyUrl = result.verdict === "nen_mua" ? (best?.url ?? p.url) : undefined;
+  const watchPrimary = watchable && result.verdict === "can_nhac";
+  /** Nút chính đã là "Gửi người thân" thì không hiện thêm nút phụ cùng chữ (lỗi 2 nút giống nhau, 01/12). */
+  const primaryIsShare = !buyUrl && result.verdict !== "chua_du_du_lieu" && !watchPrimary;
+  const insight = result.insight;
   const primary =
-    result.verdict === "nen_mua" && (best?.url ?? p.url) ? (
-      <a href={best?.url ?? p.url} target="_blank" rel="noopener noreferrer" className={`${btn.primary} w-full`}>
+    buyUrl ? (
+      <a href={buyUrl} target="_blank" rel="noopener noreferrer" className={`${btn.primary} w-full`}>
         {best ? `Mua ở ${best.seller} · ${vnd(best.price.vnd)}` : "Mở trang sản phẩm"}
         <IconExternal className="size-5" />
       </a>
@@ -197,7 +202,7 @@ export function ResultCard({
       <button type="button" onClick={onRetryByName} className={`${btn.primary} w-full`}>
         Thử lại bằng tên sản phẩm
       </button>
-    ) : watchable && result.verdict === "can_nhac" ? (
+    ) : watchPrimary ? (
       <WatchForm result={result} checkId={checkId!} primary />
     ) : (
       <button type="button" onClick={share} className={`${result.verdict === "dung_mua" ? btn.danger : btn.primary} w-full`}>
@@ -266,6 +271,51 @@ export function ResultCard({
         )}
       </section>
 
+      {/* Phân tích món: điểm mạnh, điểm cần lưu ý, hợp với ai – mỗi ý có nguồn */}
+      {insight && (insight.pros.length > 0 || insight.cons.length > 0) && (
+        <section aria-label="Món này thế nào" className={`${cardFlat} flex flex-col gap-5 p-5`}>
+          <h2 className="text-lg font-bold text-ink">Món này thế nào</h2>
+          {insight.pros.length > 0 && (
+            <div className="flex flex-col gap-2.5">
+              <h3 className="text-base font-semibold text-go">Điểm mạnh</h3>
+              <ul className="flex flex-col gap-2.5">
+                {insight.pros.map((r, i) => (
+                  <li key={i} className="flex gap-2.5 text-lg leading-relaxed text-ink">
+                    <IconCheckCircle className="mt-1 size-5 shrink-0 text-go" />
+                    <span className="min-w-0">
+                      {r.text}
+                      <Refs ids={r.source_ids} order={order} onJump={openSources} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {insight.cons.length > 0 && (
+            <div className="flex flex-col gap-2.5">
+              <h3 className="text-base font-semibold text-wait">Cần lưu ý</h3>
+              <ul className="flex flex-col gap-2.5">
+                {insight.cons.map((r, i) => (
+                  <li key={i} className="flex gap-2.5 text-lg leading-relaxed text-ink">
+                    <IconAlert className="mt-1 size-5 shrink-0 text-wait" />
+                    <span className="min-w-0">
+                      {r.text}
+                      <Refs ids={r.source_ids} order={order} onJump={openSources} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {insight.best_for && (
+            <p className="rounded-md border border-line bg-paper px-4 py-3 text-lg leading-relaxed text-ink">
+              <span className="font-semibold">Hợp với: </span>
+              {insight.best_for}
+            </p>
+          )}
+        </section>
+      )}
+
       {/* Điểm gắn module Thử đồ (B) – docs/02 mục 14.3: ngay dưới 3 lý do */}
       {tryOn && isTryOnCategory(p.category) && <TryOnEntry result={result} checkId={checkId} />}
 
@@ -292,7 +342,8 @@ export function ResultCard({
       {/* Hành động */}
       <div className="flex flex-col gap-3">
         {primary}
-        {(result.verdict === "nen_mua" || result.verdict === "chua_du_du_lieu" || (watchable && result.verdict === "can_nhac")) && (
+        {/* Nút chính không phải chia sẻ (Nên mua / Chưa đủ dữ liệu / Cân nhắc có canh giá) → vẫn cho gửi người thân */}
+        {!primaryIsShare && (
           <button type="button" onClick={share} className={`${btn.outline} w-full`}>
             <IconShare className="size-5" />
             {shareLabel}
