@@ -194,6 +194,8 @@ interface AdviceResult {
 
 Giới hạn số lượng và độ dài (3 lý do, ≤ 90 ký tự…) kiểm bằng code sau khi nhận kết quả, không chỉ dựa vào schema.
 
+**Chế độ bảo vệ (multi-agent, 01/12):** `AnyResult` thêm `CaseResult` (`mode: "bao_ve"`) cho kiểm thanh toán / lừa đảo, hỗ trợ sau mua và người thân. `POST /api/check` nhận thêm `qr?` (payload QR giải mã trên trình duyệt, ≤ 3) và `hints?`; `input` tối đa 4.000 ký tự. Chi tiết: [10-multi-agent.md](10-multi-agent.md).
+
 ## 6. Kiểm chứng (code, theo đúng thứ tự)
 
 Trong suốt lượt chạy, runner ghi lại **mọi URL công cụ trả về** (`search_web`, `read_page`, Tiki, affiliate) và **nội dung trang đã đọc** (`read_page`, Tiki, affiliate).

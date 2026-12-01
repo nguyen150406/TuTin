@@ -1,0 +1,24 @@
+{
+  "_note": "Source Registry (Data Strategy mục 8.2 bảng sources, mục 10). Người làm hồ sơ duyệt; permission_status phải là 'approved' mới được search gateway dùng. 'denied_d30' = cấm truy cập tự động theo D30 (không Search, không Extract, không cache).",
+  "reviewed_at": "2026-12-01",
+  "sources": [
+    { "domain": "bocongan.gov.vn", "type": "co_quan_nha_nuoc", "purposes": ["scam_warning"], "permission_status": "approved" },
+    { "domain": "sbv.gov.vn", "type": "co_quan_nha_nuoc", "purposes": ["scam_warning", "payment_safety"], "permission_status": "approved" },
+    { "domain": "chinhphu.vn", "type": "co_quan_nha_nuoc", "purposes": ["scam_warning", "policy"], "permission_status": "approved" },
+    { "domain": "baochinhphu.vn", "type": "bao", "purposes": ["scam_warning"], "permission_status": "approved" },
+    { "domain": "mst.gov.vn", "type": "co_quan_nha_nuoc", "purposes": ["scam_warning"], "permission_status": "approved" },
+    { "domain": "khonggianmang.vn", "type": "co_quan_nha_nuoc", "purposes": ["scam_warning"], "permission_status": "approved" },
+    { "domain": "tinnhiemmang.vn", "type": "co_quan_nha_nuoc", "purposes": ["scam_warning"], "permission_status": "approved" },
+    { "domain": "vbpl.vn", "type": "co_quan_nha_nuoc", "purposes": ["policy"], "permission_status": "approved" },
+    { "domain": "moit.gov.vn", "type": "co_quan_nha_nuoc", "purposes": ["policy"], "permission_status": "approved" },
+    { "domain": "lazada.vn", "type": "san", "purposes": ["policy"], "permission_status": "approved" },
+    { "domain": "tiki.vn", "type": "san", "purposes": ["policy"], "permission_status": "approved" },
+    { "domain": "shopee.vn", "type": "san", "purposes": [], "permission_status": "denied_d30" },
+    { "domain": "shopee.com", "type": "san", "purposes": [], "permission_status": "denied_d30" },
+    { "domain": "shp.ee", "type": "san", "purposes": [], "permission_status": "denied_d30" },
+    { "domain": "shope.ee", "type": "san", "purposes": [], "permission_status": "denied_d30" },
+    { "domain": "tiktok.com", "type": "san", "purposes": [], "permission_status": "denied_d30" },
+    { "domain": "tiktokshop.com", "type": "san", "purposes": [], "permission_status": "denied_d30" },
+    { "domain": "tiktokv.com", "type": "san", "purposes": [], "permission_status": "denied_d30" }
+  ]
+}

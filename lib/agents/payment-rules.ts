@@ -1,0 +1,145 @@
+import { stripVi } from "@/lib/agent/scam-rules";
+import type { Severity } from "@/lib/schema/check";
+
+// Context-Aware Scam Detection – phần luật (Architecture mục 4.3; Data Strategy mục 6.2 "từ khóa chỉ là tín hiệu").
+// Chạy trên chữ ĐÃ CHE PII. Mỗi luật trả đoạn trích nguyên văn làm bằng chứng. Bỏ qua câu phủ định ngay trước
+// ("không cần chuyển khoản trước", "shop không bao giờ xin OTP"). LLM bổ sung tín hiệu ngữ cảnh (payment-scam.ts),
+// nhưng không gỡ được tín hiệu luật đã bắt.
+
+export type PaymentSignalCode =
+  | "off_platform_transfer"
+  | "deposit_request"
+  | "discount_for_transfer"
+  | "urgency_pressure"
+  | "otp_request"
+  | "credential_request"
+  | "refund_fee"
+  | "unverified_support_channel"
+  | "shipper_payment_request"
+  | "prepaid_order_conflict"
+  | "prize_lure"
+  | "remote_app_install"
+  | "task_job_scam"
+  | "authority_impersonation"
+  | "account_lock_threat"
+  | "relative_emergency"
+  | "personal_info_request"
+  | "investment_lure"
+  | "suspicious_link"
+  | "qr_mismatch"
+  | "money_request";
+
+export const SIGNAL_TEXT: Record<PaymentSignalCode, { text: string; severity: Severity }> = {
+  off_platform_transfer: { text: "Yêu cầu chuyển khoản / giao dịch ngoài sàn", severity: "nang" },
+  deposit_request: { text: "Đòi đặt cọc trước", severity: "vua" },
+  discount_for_transfer: { text: "Dụ giảm giá nếu chuyển khoản riêng", severity: "vua" },
+  urgency_pressure: { text: "Hối thúc, tạo áp lực thời gian", severity: "vua" },
+  otp_request: { text: "Xin mã OTP / mã xác nhận", severity: "nang" },
+  credential_request: { text: "Xin mật khẩu, mã PIN hoặc thông tin thẻ", severity: "nang" },
+  refund_fee: { text: "Đòi đóng phí / chuyển tiền để được hoàn tiền", severity: "nang" },
+  unverified_support_channel: { text: "Xưng nhân viên sàn / CSKH nhưng liên hệ qua kênh lạ", severity: "vua" },
+  shipper_payment_request: { text: "Shipper đòi chuyển khoản", severity: "vua" },
+  prepaid_order_conflict: { text: "Đơn đã thanh toán nhưng vẫn bị đòi trả tiền", severity: "nang" },
+  prize_lure: { text: "Báo trúng thưởng / quà tặng kèm yêu cầu", severity: "vua" },
+  remote_app_install: { text: "Bảo cài ứng dụng lạ / điều khiển từ xa", severity: "nang" },
+  task_job_scam: { text: "Việc online phải nạp tiền / làm nhiệm vụ", severity: "nang" },
+  authority_impersonation: { text: "Xưng cơ quan nhà nước, đòi chuyển tiền", severity: "nang" },
+  account_lock_threat: { text: "Dọa khóa tài khoản / phạt", severity: "vua" },
+  relative_emergency: { text: "Xưng người thân gặp nạn, cần tiền gấp", severity: "vua" },
+  personal_info_request: { text: "Xin ảnh CCCD / thông tin cá nhân", severity: "vua" },
+  investment_lure: { text: "Hứa lợi nhuận cao, chắc chắn", severity: "vua" },
+  suspicious_link: { text: "Link đáng ngờ", severity: "vua" },
+  qr_mismatch: { text: "Mã QR không khớp với điều đã nói", severity: "vua" },
+  money_request: { text: "Có yêu cầu chuyển tiền", severity: "nhe" },
+};
+
+// Mẫu viết CÓ DẤU; bản không dấu sinh tự động (stripVi). Giữ mẫu hẹp để không báo nhầm.
+const RULES: Partial<Record<PaymentSignalCode, string[]>> = {
+  off_platform_transfer: [
+    "chuyển khoản (?:trước|riêng|ngoài|thẳng|trực tiếp|qua zalo)",
+    "(?:ck|chuyển khoản|thanh toán) (?:trước|riêng) (?:cho (?:shop|mình|em|chị|anh))?",
+    "(?:đặt hàng|mua hàng|giao dịch|thanh toán|chốt đơn) (?:qua|bằng|trên) (?:zalo|facebook|messenger|fb|telegram)",
+    "(?:mua|giao dịch|thanh toán|đặt|chốt) (?:hàng )?ngoài sàn",
+    "(?:hủy|huỷ) đơn (?:trên|ở) (?:sàn|shopee|lazada|tiktok|tiki)",
+    "không (?:cần |phải )?(?:đặt|mua|thanh toán) (?:qua|trên) (?:sàn|app|shopee|lazada|tiktok)",
+    "(?:inbox|ib|nhắn tin|liên hệ|kết bạn|add) (?:shop )?(?:qua )?zalo (?:để )?(?:được )?(?:giá|đặt|mua|giảm|chốt)",
+  ],
+  deposit_request: ["(?:chuyển |đóng |gửi )?(?:tiền )?(?:đặt )?cọc(?: trước)?", "đặt cọc"],
+  discount_for_transfer: [
+    "(?:giảm|bớt|chiết khấu|rẻ hơn|tặng thêm)[^.\\n]{0,40}(?:nếu|khi) (?:chuyển khoản|ck|thanh toán trước|mua ngoài)",
+    "(?:chuyển khoản|ck)[^.\\n]{0,30}(?:được |sẽ )?(?:giảm|bớt|chiết khấu)",
+  ],
+  urgency_pressure: [
+    "(?:trong vòng|trong) \\d{1,3} ?(?:phút|giờ|tiếng)",
+    "(?:gấp|ngay bây giờ|ngay lập tức|khẩn cấp|chỉ còn hôm nay|hết hạn trong)",
+    "(?:nếu không|không thì)[^.\\n]{0,40}(?:hủy|huỷ|mất|khóa|khoá|phạt)",
+  ],
+  otp_request: [
+    "(?:gửi|đọc|cung cấp|báo|nhắn|cho)(?: lại| giúp| cho)?(?: (?:em|mình|chị|anh|shop|bên em))? (?:mã |ma )?(?:otp|xác nhận|xác thực|kích hoạt)",
+    "(?:mã|ma) (?:otp|xác nhận|xác thực)[^.\\n]{0,30}(?:gửi|đọc|cung cấp|báo|nhắn)(?: lại)? (?:cho|giúp)",
+  ],
+  credential_request: [
+    "(?:gửi|cung cấp|cho|nhập|báo)[^.\\n]{0,20}(?:mật khẩu|mã pin|số thẻ|mã cvv|cvv|thông tin thẻ|tài khoản đăng nhập)",
+    "đăng nhập (?:giúp|hộ|vào link)",
+  ],
+  refund_fee: [
+    "(?:hoàn tiền|hoàn trả|bồi thường|nhận lại tiền)[^.\\n]{0,60}(?:phí|chuyển khoản|chuyển|nạp|đóng|kích hoạt|xác minh)",
+    "(?:phí|chuyển|nạp|đóng)[^.\\n]{0,40}(?:để|mới) (?:được )?(?:hoàn tiền|nhận tiền hoàn|bồi thường)",
+  ],
+  unverified_support_channel: [
+    "(?:nhân viên|cskh|chăm sóc khách hàng|bộ phận|tổng đài|admin)[^.\\n]{0,30}(?:shopee|lazada|tiki|tiktok|sàn)",
+    "(?:shopee|lazada|tiki|tiktok)[^.\\n]{0,15}(?:cskh|hỗ trợ|chăm sóc khách hàng)",
+  ],
+  shipper_payment_request: [
+    "(?:shipper|giao hàng|bưu tá|bên vận chuyển|nhân viên giao)[^.\\n]{0,60}(?:chuyển khoản|ck|chuyển tiền|thanh toán|phí|thu thêm)",
+    "(?:chuyển khoản|ck)[^.\\n]{0,40}(?:shipper|bên giao hàng|tiền ship)",
+  ],
+  prize_lure: ["(?:trúng thưởng|trúng giải|quà tri ân|quà tặng miễn phí|khách hàng may mắn|nhận quà)"],
+  remote_app_install: ["(?:cài|tải|download)(?: đặt)? (?:app|ứng dụng|phần mềm)", "\\.apk\\b", "(?:anydesk|teamviewer|ultraviewer)"],
+  task_job_scam: ["(?:làm nhiệm vụ|nhận nhiệm vụ|việc nhẹ lương cao|cộng tác viên online|like dạo|đơn ảo|nạp tiền làm)"],
+  authority_impersonation: ["(?:công an|cảnh sát|viện kiểm sát|tòa án|toà án)[^.\\n]{0,80}(?:chuyển tiền|chuyển khoản|tạm giữ|phong tỏa|phong toả|tài khoản)"],
+  account_lock_threat: ["(?:khóa|khoá|đình chỉ|vô hiệu hóa|vô hiệu hoá) (?:tài khoản|thẻ|ví)", "tài khoản (?:của bạn )?(?:sẽ )?bị (?:khóa|khoá|phạt)"],
+  relative_emergency: ["(?:cấp cứu|tai nạn|nằm viện|bị bắt|đổi số mới)[^.\\n]{0,60}(?:chuyển|gửi|tiền)", "(?:mẹ|bố|ba|má|con|cháu) ơi[^.\\n]{0,40}(?:chuyển gấp|gửi gấp|cần tiền)"],
+  personal_info_request: ["(?:gửi|chụp|cung cấp)[^.\\n]{0,20}(?:cccd|cmnd|căn cước|ảnh chân dung|ảnh khuôn mặt|mặt trước mặt sau)"],
+  investment_lure: ["(?:lợi nhuận|lãi|hoa hồng)[^.\\n]{0,20}\\d{1,3} ?%[^.\\n]{0,20}(?:mỗi ngày|một ngày|/ngày|mỗi tuần)", "(?:cam kết|chắc chắn) (?:lãi|lời|có lời)"],
+  money_request: ["(?:chuyển khoản|chuyển tiền|ck|thanh toán|stk|số tài khoản|nạp tiền)"],
+};
+
+type Compiled = { code: PaymentSignalCode; vi: RegExp; ascii: RegExp };
+
+const COMPILED: Compiled[] = (Object.entries(RULES) as [PaymentSignalCode, string[]][]).map(([code, srcs]) => {
+  const src = srcs.map((s) => `(?:${s})`).join("|");
+  return { code, vi: new RegExp(`(?<![\\p{L}\\d])(?:${src})`, "giu"), ascii: new RegExp(`(?<![\\p{L}\\d])(?:${stripVi(src)})`, "giu") };
+});
+
+// Phủ định đứng ngay trước, cách ≤ 3 từ và KHÔNG qua dấu câu ("chưa nhận hàng, shipper bảo chuyển khoản" vẫn bắt).
+const NEGATION = /(?<![\p{L}\d])(?:không|chẳng|chưa|đừng|khong|chang|chua|ko|k)(?:\s+[^\s,.;!?]+){0,3}\s*$/iu;
+
+export type RuleHit = { code: PaymentSignalCode; index: number; length: number };
+
+/** Chạy luật trên chữ đã che. Mỗi mã lấy lần khớp đầu tiên không bị phủ định. */
+export function detectPaymentSignals(masked: string): RuleHit[] {
+  const text = masked.normalize("NFC");
+  const lower = text.toLowerCase();
+  const ascii = stripVi(lower);
+  const sameLen = ascii.length === lower.length; // bỏ dấu không đổi độ dài với NFC tiếng Việt thường gặp
+  const out: RuleHit[] = [];
+  for (const c of COMPILED) {
+    const tryRe = (re: RegExp, hay: string): RuleHit | undefined => {
+      re.lastIndex = 0;
+      for (let m = re.exec(hay); m; m = re.exec(hay)) {
+        if (m[0].length === 0) {
+          re.lastIndex++;
+          continue;
+        }
+        const before = hay.slice(Math.max(0, m.index - 30), m.index);
+        if (NEGATION.test(before) && c.code !== "money_request") continue;
+        return { code: c.code, index: m.index, length: m[0].length };
+      }
+      return undefined;
+    };
+    const hit = tryRe(c.vi, lower) ?? (sameLen ? tryRe(c.ascii, ascii) : undefined);
+    if (hit) out.push(hit);
+  }
+  return out;
+}

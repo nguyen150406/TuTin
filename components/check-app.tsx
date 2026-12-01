@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { errorView } from "@/lib/ui/check-state";
-import { useCheck } from "@/lib/ui/use-check";
-import { Examples, Home } from "./home";
+import { useCheck, type CaseExtra } from "@/lib/ui/use-check";
+import { CaseCard } from "./case-card";
+import { Examples, Home, type HomeTab } from "./home";
 import { IconAlert } from "./icons";
 import { Progress } from "./progress";
 import { ResultCard } from "./result-card";
@@ -115,12 +116,24 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
   const [large, toggleLarge] = useLargeText();
   const [draft, setDraft] = useState("");
   const [startedAt, setStartedAt] = useState<number | undefined>(undefined);
-
+  const [tab, setTab] = useState<HomeTab>("mua");
+  /** Lượt bảo vệ gần nhất (chữ + QR + gợi ý) để "Thử lại" gửi đủ, không chỉ chữ. */
+  const [lastCase, setLastCase] = useState<{ input: string; extra: CaseExtra } | undefined>(undefined);
 
   const begin = (input: string) => {
+    setLastCase(undefined);
+    setTab("mua");
     setStartedAt(Date.now());
     setDraft(input);
     start(input);
+  };
+
+  /** Chế độ bảo vệ: đi qua Orchestrator (lib/agents/orchestrator.ts). */
+  const beginCase = (input: string, extra: CaseExtra) => {
+    setLastCase({ input, extra });
+    setTab(extra.hints?.task === "sau_mua" ? "doi_tra" : "chuyen_tien");
+    setStartedAt(Date.now());
+    start(input, extra);
   };
 
   const goHome = (keep = "") => {
@@ -155,7 +168,7 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
       }
     >
       <main className="flex flex-1 flex-col">
-        {state.phase === "idle" && <Home onSubmit={begin} initial={draft} />}
+        {state.phase === "idle" && <Home onSubmit={begin} onCase={beginCase} initial={draft} initialTab={tab} />}
         {state.phase === "running" && <Progress state={state} startedAt={startedAt} />}
         {state.phase === "ask" && state.question && <Ask
             question={state.question.question}
@@ -177,8 +190,23 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
           />
         )}
         {state.phase === "result" && state.result?.mode === "tu_van" && <AdviceCard advice={state.result} onCheck={begin} onNew={() => goHome()} />}
+        {state.phase === "result" && state.result?.mode === "bao_ve" && (
+          <CaseCard
+            result={state.result}
+            checkId={state.checkId}
+            shareUrl={state.checkId ? `${window.location.origin}/r/${state.checkId}` : undefined}
+            onNew={() => goHome()}
+            onCheckProduct={begin}
+          />
+        )}
         {state.phase === "error" && (
-          <ErrorView code={state.error?.code} input={state.input} onRetry={() => state.input && begin(state.input)} onNew={goHome} onPick={begin} />
+          <ErrorView
+            code={state.error?.code}
+            input={state.input || (lastCase ? " " : undefined)}
+            onRetry={() => (lastCase ? beginCase(lastCase.input, lastCase.extra) : state.input && begin(state.input))}
+            onNew={goHome}
+            onPick={begin}
+          />
         )}
       </main>
     </Shell>

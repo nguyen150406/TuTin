@@ -63,6 +63,7 @@ export function Progress({ state, startedAt }: { state: UiState; startedAt?: num
   const rows = planStatus(state);
   const platform = state.input ? detectPlatform(state.input) : undefined;
   const seen = sourcesSeen(state.steps);
+  const doneCount = state.steps.filter((x) => x.status === "done").length;
   const online = useOnline();
 
   return (
@@ -103,7 +104,7 @@ export function Progress({ state, startedAt }: { state: UiState; startedAt?: num
           </ol>
         )}
         <p className="mt-5 flex items-center justify-between border-t border-line pt-4 text-base text-ink-3">
-          <span>{seen > 0 ? `Đã xem ${seen} nguồn` : "Đang bắt đầu"}</span>
+          <span>{seen > 0 ? `Đã xem ${seen} nguồn` : doneCount > 0 ? `Xong ${doneCount} việc` : "Đang bắt đầu"}</span>
           <span className="tabular-nums">{seconds} giây</span>
         </p>
       </div>
@@ -114,7 +115,7 @@ export function Progress({ state, startedAt }: { state: UiState; startedAt?: num
           Điện thoại đang mất mạng. TuTin vẫn kiểm tra tiếp, có mạng lại là thấy kết quả.
         </p>
       )}
-      {online && now - t0 > SLOW_MS && <p className="text-base leading-relaxed text-ink-2">Món này cần kiểm tra kỹ hơn một chút, gần xong rồi.</p>}
+      {online && now - t0 > SLOW_MS && <p className="text-base leading-relaxed text-ink-2">Việc này cần kiểm tra kỹ hơn một chút, gần xong rồi.</p>}
     </section>
   );
 }

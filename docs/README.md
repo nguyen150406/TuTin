@@ -16,6 +16,7 @@
 | [07-backlog.md](07-backlog.md) | 10 epic, 59 task, tiêu chí xong (bản gốc của Jira SAA) | A |
 | [08-van-hanh.md](08-van-hanh.md) | Nhánh → CI → Render (gói free, một môi trường); Jira tự chuyển trạng thái; bí mật; giám sát; xử lý sự cố | A |
 | [09-spike-nguon-du-lieu.md](09-spike-nguon-du-lieu.md) | Kết quả SAA-11: mỗi nguồn (Tiki, Shopee, Lazada, TikTok, nhà bán lẻ) lấy được gì, nguồn chính / dự phòng | A |
+| [10-multi-agent.md](10-multi-agent.md) | Chế độ bảo vệ multi-agent: Orchestrator + 4 agent, services (PII, VietQR, URL, search gateway D30), người thân nhận cảnh báo, việc còn thiếu | A |
 | [nop-bai/](nop-bai/) | Bản nháp hồ sơ nộp thi: hướng dẫn 1 trang (SAA-50), nội dung slide (SAA-52), kịch bản demo + video (SAA-55, SAA-53), hỏi đáp (SAA-56) | A |
 
 ## Quy tắc giữ tài liệu thống nhất

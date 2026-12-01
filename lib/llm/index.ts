@@ -39,6 +39,22 @@ export class RoutedLlm implements LlmClient {
   }
 }
 
+/**
+ * Client thay thế khi chưa cấu hình LLM (thiếu key): báo lỗi lúc gọi thay vì lúc tạo. Chế độ bảo vệ dùng để
+ * các agent tự chạy bằng luật (fail safely, Architecture mục 11); luồng thẩm định vẫn báo lỗi như cũ.
+ */
+export class UnavailableLlm implements LlmClient {
+  readonly provider = "groq" as const;
+  readonly parallelTools = false;
+  constructor(
+    readonly model: string,
+    private readonly reason: string,
+  ) {}
+  async chat(): Promise<ChatResponse> {
+    throw new LlmError(this.reason, "thieu_key");
+  }
+}
+
 /** Tạo client theo LLM_PROVIDER / LLM_MODEL / LLM_FALLBACK_MODEL / LLM_EFFORT (D29). Đổi nhà cung cấp không cần sửa code. */
 export function createLlm(e: Env = env()): LlmClient {
   const make = (model: string): LlmClient =>

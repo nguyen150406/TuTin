@@ -106,6 +106,10 @@ Bí mật chỉ nằm ở Render (service `tutin` → Environment) và GitHub Se
 | `DAILY_SPEND_CAP_USD` | Hạn mức chi mỗi ngày | `5`, nâng theo ngân sách | |
 | `CHECKS_PER_IP_PER_DAY`, `CHECKS_PER_CODE_PER_DAY` | Lượt chạy agent mỗi ngày theo IP / mã giám khảo (02 mục 11) | `15` / `100` | |
 | `TRYON_ENABLED` | Công tắc TryOn | `false`; bật khi module xong, quyết định cuối 02/12 | |
+| `CASSO_LOOKUP_ENABLED`, `CASSO_ACCESS_TOKEN` | Tra tên người nhận (Casso VietQR) cho chế độ bảo vệ | `false` / trống; chỉ bật khi Casso xác nhận use case, token chỉ scope lookup (docs/10) | |
+| `SCAM_PROVIDER_ENABLED` | Nguồn cảnh báo STK / SĐT của đối tác | `false` (chưa có đối tác → `NOT_AUTHORIZED`) | |
+| `URL_REPUTATION_PROVIDER`, `GOOGLE_API_KEY` | Kiểm link nguy hiểm | `disabled`; `safe_browsing` chỉ phi thương mại, `web_risk` khi thương mại | |
+| `SEARCH_MAX_CREDITS_PER_SESSION`, `SEARCH_MAX_ROUNDS` | Ngân sách Tavily mỗi lượt bảo vệ | `6`, `2` | |
 | `SHOPEE_*`, `ACCESSTRADE_*` | Affiliate (nếu được duyệt) | tùy | |
 | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` | Mục 2.1 | | ✓ |
 

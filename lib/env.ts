@@ -36,6 +36,18 @@ export const envSchema = z.object({
   CHECKS_PER_IP_PER_DAY: z.coerce.number().int().nonnegative().default(15),
   CHECKS_PER_CODE_PER_DAY: z.coerce.number().int().nonnegative().default(100),
   TRYON_ENABLED: bool.default(false),
+  // ---- Chế độ bảo vệ multi-agent (TuTin_Data_Strategy_Tavily_VietQR.md mục 15) ----
+  // Casso VietQR Account Lookup: tắt tới khi nhà cung cấp cho phép đúng use case (mục 5.2). Token chỉ có scope lookup.
+  CASSO_LOOKUP_ENABLED: bool.default(false),
+  CASSO_ACCESS_TOKEN: z.string().min(1).optional(),
+  // Nguồn cảnh báo STK / SĐT của đối tác: chưa có quyền → tắt (trạng thái NOT_AUTHORIZED, không giả lập).
+  SCAM_PROVIDER_ENABLED: bool.default(false),
+  // Kiểm URL: Safe Browsing chỉ cho mục đích phi thương mại; thương mại hóa → web_risk.
+  URL_REPUTATION_PROVIDER: z.enum(["disabled", "safe_browsing", "web_risk"]).default("disabled"),
+  GOOGLE_API_KEY: z.string().min(1).optional(),
+  // Ngân sách Tavily mỗi phiên bảo vệ (credit) và số vòng xác minh bổ sung.
+  SEARCH_MAX_CREDITS_PER_SESSION: z.coerce.number().int().min(0).max(20).default(6),
+  SEARCH_MAX_ROUNDS: z.coerce.number().int().min(0).max(3).default(2),
 });
 
 export type Env = z.infer<typeof envSchema>;

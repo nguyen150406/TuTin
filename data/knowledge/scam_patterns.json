@@ -1,0 +1,225 @@
+{
+  "_note": "Scam Knowledge Base (Data Strategy mục 6.2). Do nhóm soạn từ các thủ đoạn phổ biến; TẤT CẢ đang ở trạng thái 'draft' – chưa gắn nguồn chính thức đã kiểm duyệt. Bằng chứng của một phát hiện luôn là đoạn trích trong nội dung người dùng gửi; kịch bản chỉ cung cấp tên thủ đoạn + hướng dẫn xử lý. Khi bổ sung nguồn (bocongan.gov.vn, sbv.gov.vn…) và kiểm duyệt: điền source {title, url, published_at} và đổi review_status thành 'reviewed'.",
+  "patterns": [
+    {
+      "pattern_id": "SC_OFF_PLATFORM_DEPOSIT",
+      "category": "off_platform",
+      "title": "Đòi đặt cọc / chuyển khoản ngoài sàn",
+      "signals": ["off_platform_transfer", "deposit_request"],
+      "counterexamples": ["Đặt cọc qua tính năng thanh toán chính thức của sàn hoặc hợp đồng có hóa đơn"],
+      "required_evidence": ["message_excerpt"],
+      "guidance": "Không chuyển cọc ngoài sàn. Chỉ đặt và trả tiền trong ứng dụng sàn để được bảo vệ khi có tranh chấp.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_DISCOUNT_FOR_TRANSFER",
+      "category": "off_platform",
+      "title": "Dụ giảm giá nếu chuyển khoản riêng",
+      "signals": ["discount_for_transfer"],
+      "counterexamples": ["Mã giảm giá hiển thị ngay trong trang thanh toán của sàn"],
+      "required_evidence": ["message_excerpt"],
+      "guidance": "Giảm giá thật thì áp được trong ứng dụng sàn. Đừng hủy đơn trên sàn để chuyển khoản riêng.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_OFF_PLATFORM",
+      "category": "off_platform",
+      "title": "Kéo người mua giao dịch ngoài sàn",
+      "signals": ["off_platform_transfer"],
+      "counterexamples": ["Cửa hàng có hóa đơn, địa chỉ thật và bạn đã kiểm tra tên người nhận trong app ngân hàng"],
+      "required_evidence": ["message_excerpt"],
+      "guidance": "Giao dịch ngoài sàn mất quyền khiếu nại / hoàn tiền của sàn. Quay lại đặt hàng trong ứng dụng.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_REFUND_FEE",
+      "category": "refund_impersonation",
+      "title": "Giả hoàn tiền nhưng đòi đóng phí / chuyển tiền",
+      "signals": ["refund_fee"],
+      "counterexamples": ["Phí gửi trả hàng do sàn công bố trong trang yêu cầu trả hàng"],
+      "required_evidence": ["message_excerpt", "applicable_policy_or_official_warning"],
+      "guidance": "Hoàn tiền thật không bắt bạn chuyển thêm tiền hay đọc mã. Kiểm tra trạng thái hoàn tiền trong ứng dụng sàn.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_FAKE_SUPPORT",
+      "category": "impersonation",
+      "title": "Giả nhân viên sàn / chăm sóc khách hàng qua kênh lạ",
+      "signals": ["unverified_support_channel"],
+      "counterexamples": ["Tin nhắn trong mục Chat với sàn của ứng dụng chính thức"],
+      "required_evidence": ["message_excerpt"],
+      "guidance": "Nhân viên sàn không liên hệ qua Zalo, Telegram hay link lạ để xử lý đơn. Tự mở ứng dụng sàn và vào mục hỗ trợ.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_SHIPPER_PREPAID",
+      "category": "fake_shipper",
+      "title": "Shipper đòi trả tiền cho đơn đã thanh toán",
+      "signals": ["shipper_payment_request", "prepaid_order_conflict"],
+      "counterexamples": ["Đơn COD và số tiền trùng với số trong ứng dụng"],
+      "required_evidence": ["message_excerpt", "order_status_from_user"],
+      "guidance": "Đơn đã thanh toán thì không trả thêm. Mở ứng dụng sàn xem trạng thái đơn và số tiền phải trả trước khi đưa tiền.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_SHIPPER_TRANSFER",
+      "category": "fake_shipper",
+      "title": "Shipper đòi chuyển khoản phí / tiền hàng qua tài khoản lạ",
+      "signals": ["shipper_payment_request"],
+      "counterexamples": ["Đơn COD, bạn trả đúng số tiền ứng dụng ghi, có thể trả tiền mặt khi nhận"],
+      "required_evidence": ["message_excerpt"],
+      "guidance": "So số tiền với ứng dụng. Không chuyển khoản trước khi nhận hàng cho số tài khoản lạ.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_OTP_THEFT",
+      "category": "credential_theft",
+      "title": "Xin mã OTP / mã xác nhận",
+      "signals": ["otp_request"],
+      "counterexamples": [],
+      "required_evidence": ["message_excerpt"],
+      "guidance": "Không đọc hay gửi mã OTP cho bất kỳ ai, kể cả người xưng nhân viên ngân hàng, sàn hay shipper.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_CREDENTIAL",
+      "category": "credential_theft",
+      "title": "Xin mật khẩu, mã PIN hoặc thông tin thẻ",
+      "signals": ["credential_request"],
+      "counterexamples": [],
+      "required_evidence": ["message_excerpt"],
+      "guidance": "Không cung cấp mật khẩu, mã PIN, số thẻ hay CVV. Nếu đã lỡ gửi, gọi ngay tổng đài ngân hàng để khóa.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_FAKE_LINK",
+      "category": "phishing",
+      "title": "Link giả trang sàn / ngân hàng",
+      "signals": ["suspicious_link"],
+      "counterexamples": ["Link thuộc đúng tên miền chính thức"],
+      "required_evidence": ["url_check"],
+      "guidance": "Không bấm link, không đăng nhập. Tự mở ứng dụng chính thức hoặc gõ địa chỉ trang thật.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_PRIZE",
+      "category": "prize_lure",
+      "title": "Báo trúng thưởng / quà tri ân rồi đòi phí",
+      "signals": ["prize_lure"],
+      "counterexamples": ["Chương trình công bố trên trang chính thức, không thu phí nhận quà"],
+      "required_evidence": ["message_excerpt"],
+      "guidance": "Quà thật không bắt đóng phí trước. Không chuyển tiền để nhận thưởng.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_REMOTE_APP",
+      "category": "malware",
+      "title": "Bảo cài ứng dụng lạ / điều khiển máy từ xa",
+      "signals": ["remote_app_install"],
+      "counterexamples": [],
+      "required_evidence": ["message_excerpt"],
+      "guidance": "Không cài ứng dụng theo link người lạ gửi (file .apk, phần mềm điều khiển từ xa). Ứng dụng này có thể đọc được tin nhắn OTP.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_TASK_JOB",
+      "category": "task_scam",
+      "title": "Việc nhẹ lương cao / làm nhiệm vụ phải nạp tiền",
+      "signals": ["task_job_scam"],
+      "counterexamples": [],
+      "required_evidence": ["message_excerpt"],
+      "guidance": "Công việc thật không bắt bạn nạp tiền để nhận hoa hồng. Dừng lại, không nạp thêm để \"rút tiền\".",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_AUTHORITY",
+      "category": "impersonation",
+      "title": "Giả công an / cơ quan nhà nước yêu cầu chuyển tiền",
+      "signals": ["authority_impersonation"],
+      "counterexamples": [],
+      "required_evidence": ["message_excerpt"],
+      "guidance": "Cơ quan nhà nước không làm việc qua điện thoại để yêu cầu chuyển tiền hay \"tạm giữ\" tài khoản. Cúp máy và hỏi trực tiếp tại trụ sở.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_ACCOUNT_LOCK",
+      "category": "phishing",
+      "title": "Dọa khóa tài khoản để ép làm theo",
+      "signals": ["account_lock_threat"],
+      "counterexamples": ["Thông báo trong ứng dụng chính thức"],
+      "required_evidence": ["message_excerpt"],
+      "guidance": "Đừng làm theo tin nhắn dọa khóa tài khoản. Mở ứng dụng chính thức hoặc gọi tổng đài in trên thẻ để hỏi.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_RELATIVE_EMERGENCY",
+      "category": "impersonation",
+      "title": "Giả người thân gặp nạn, cần tiền gấp",
+      "signals": ["relative_emergency"],
+      "counterexamples": [],
+      "required_evidence": ["message_excerpt"],
+      "guidance": "Gọi điện trực tiếp (số cũ bạn đã lưu) hoặc gọi video cho người thân để kiểm tra trước khi chuyển tiền.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_QR_SWAP",
+      "category": "qr",
+      "title": "Mã QR không khớp người nhận / số tiền đã nói",
+      "signals": ["qr_mismatch"],
+      "counterexamples": ["Người bán giải thích và tên trong app ngân hàng khớp với tên cửa hàng"],
+      "required_evidence": ["qr_payload"],
+      "guidance": "Trước khi bấm chuyển, đọc kỹ tên người nhận và số tiền trong app ngân hàng; không khớp thì dừng.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_PERSONAL_INFO",
+      "category": "credential_theft",
+      "title": "Xin ảnh CCCD / ảnh chân dung / thông tin cá nhân",
+      "signals": ["personal_info_request"],
+      "counterexamples": ["Thủ tục mở tài khoản trong ứng dụng chính thức"],
+      "required_evidence": ["message_excerpt"],
+      "guidance": "Không gửi ảnh CCCD, ảnh khuôn mặt hay thông tin cá nhân cho người lạ – có thể bị dùng mở tài khoản, vay tiền.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_INVESTMENT",
+      "category": "investment",
+      "title": "Hứa lợi nhuận cao, chắc chắn",
+      "signals": ["investment_lure"],
+      "counterexamples": [],
+      "required_evidence": ["message_excerpt"],
+      "guidance": "Không có đầu tư nào chắc chắn lãi cao mỗi ngày. Không nạp tiền theo hướng dẫn trong nhóm chat.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
+      "pattern_id": "SC_URGENCY",
+      "category": "pressure",
+      "title": "Hối thúc, tạo áp lực thời gian",
+      "signals": ["urgency_pressure"],
+      "counterexamples": ["Khuyến mãi có thời hạn hiển thị trong ứng dụng sàn"],
+      "required_evidence": ["message_excerpt"],
+      "guidance": "Kẻ gian thường hối thúc để bạn không kịp kiểm tra. Dừng lại, hỏi người thân hoặc kiểm tra trong ứng dụng chính thức.",
+      "source": null,
+      "review_status": "draft"
+    }
+  ]
+}

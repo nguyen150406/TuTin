@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { detectPlatform, PLATFORM_LABEL } from "@/lib/ui/check-state";
 import { EXAMPLES, WARM_EXAMPLES } from "@/lib/ui/examples";
-import { IconArrowRight, IconCheck, IconChevron, IconDocCheck, IconLink, IconSearch, IconShield, IconTag } from "./icons";
+import type { CaseExtra } from "@/lib/ui/use-check";
+import { IconArrowRight, IconBox, IconCheck, IconChevron, IconDocCheck, IconLink, IconSearch, IconShield, IconTag, IconUsers } from "./icons";
+import { AfterSalesForm, PaymentForm } from "./protect-form";
 import { btn, card, cardFlat } from "./ui";
 import { VoiceButton } from "./voice";
 
@@ -17,7 +20,86 @@ const STEPS = [
   { icon: IconDocCheck, title: "Kiểm lại từng câu", text: "Câu nào không có nguồn bấm mở được thì bỏ." },
 ];
 
-export function Home({ onSubmit, initial = "" }: { onSubmit: (input: string) => void; initial?: string }) {
+export type HomeTab = "mua" | "chuyen_tien" | "doi_tra";
+
+const TABS: { id: HomeTab; label: string; icon: typeof IconTag }[] = [
+  { id: "mua", label: "Mua hàng", icon: IconTag },
+  { id: "chuyen_tien", label: "Chuyển tiền", icon: IconShield },
+  { id: "doi_tra", label: "Đổi trả", icon: IconBox },
+];
+
+const PROTECT_STEPS = [
+  { icon: IconShield, title: "Che thông tin riêng tư", text: "Số tài khoản, số điện thoại, mã OTP được che trước khi xử lý." },
+  { icon: IconSearch, title: "Nhiều trợ lý cùng soi", text: "Thanh toán, lừa đảo, đổi trả, người thân – mỗi trợ lý một việc, chạy song song." },
+  { icon: IconDocCheck, title: "Có bằng chứng mới nói", text: "Mỗi dấu hiệu trỏ về câu trong tin nhắn hoặc nguồn chính thức." },
+  { icon: IconUsers, title: "Người thân hỗ trợ khi cần", text: "Chỉ báo người thân đã đồng ý, và chỉ khi bạn bấm gửi." },
+];
+
+/** Trang chủ có 3 việc. Tab "Mua hàng" là luồng thẩm định có sẵn; hai tab còn lại đi qua Orchestrator (chế độ bảo vệ). */
+export function Home({ onSubmit, onCase, initial = "", initialTab = "mua" }: { onSubmit: (input: string) => void; onCase?: (input: string, extra: CaseExtra) => void; initial?: string; initialTab?: HomeTab }) {
+  const [tab, setTab] = useState<HomeTab>(initialTab);
+  return (
+    <section className="flex flex-col gap-7">
+      {onCase && (
+        <div role="tablist" aria-label="Bạn cần TuTin giúp việc gì" className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-surface p-1">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className="flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-2 text-base font-semibold text-ink-2 transition-colors hover:text-ink aria-selected:bg-brand aria-selected:text-white"
+            >
+              <t.icon className="size-5 shrink-0 max-sm:hidden" />
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {tab === "mua" || !onCase ? <ProductHome onSubmit={onSubmit} initial={initial} /> : <ProtectHome tab={tab} onCase={onCase} />}
+    </section>
+  );
+}
+
+function ProtectHome({ tab, onCase }: { tab: Exclude<HomeTab, "mua">; onCase: (input: string, extra: CaseExtra) => void }) {
+  return (
+    <div className="flex flex-col gap-9">
+      <div className="flex flex-col gap-3">
+        <h1 className="text-[2rem] font-extrabold leading-[1.15] tracking-[-0.025em] text-ink sm:text-[2.5rem]">{tab === "chuyen_tien" ? "Sắp chuyển tiền?" : "Hàng nhận bị sai, bị lỗi?"}</h1>
+        <p className="max-w-[36ch] text-lg leading-relaxed text-ink-2">
+          {tab === "chuyen_tien"
+            ? "Dán tin nhắn hoặc thêm ảnh mã QR. TuTin soi dấu hiệu lừa đảo trước khi bạn mất tiền."
+            : "Kể TuTin nghe bạn đặt gì, nhận gì. TuTin chỉ ra chỗ sai, bằng chứng còn thiếu và soạn sẵn khiếu nại."}
+        </p>
+      </div>
+      {tab === "chuyen_tien" ? <PaymentForm onSubmit={onCase} /> : <AfterSalesForm onSubmit={onCase} />}
+      <div className="flex flex-col gap-4">
+        <h2 className="text-lg font-bold text-ink">TuTin làm gì khi bạn bấm Kiểm tra</h2>
+        <ol className="flex flex-col">
+          {PROTECT_STEPS.map((s, i) => (
+            <li key={s.title} className="relative flex gap-4 pb-5 last:pb-0">
+              {i < PROTECT_STEPS.length - 1 && <span aria-hidden className="absolute left-5 top-11 bottom-1 w-px bg-line-strong" />}
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-brand">
+                <s.icon className="size-5" />
+              </span>
+              <div className="min-w-0 pt-1.5">
+                <p className="text-lg font-semibold leading-snug text-ink">{s.title}</p>
+                <p className="text-base leading-relaxed text-ink-2">{s.text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p className="text-base leading-relaxed text-ink-3">TuTin không chuyển tiền, không chặn giao dịch, không truy cập tài khoản ngân hàng của bạn.</p>
+        <Link href="/nguoi-than" className={`${btn.quiet} self-start text-lg`}>
+          <IconUsers className="size-5" /> Người thân nhận cảnh báo
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function ProductHome({ onSubmit, initial = "" }: { onSubmit: (input: string) => void; initial?: string }) {
   const [text, setText] = useState(initial);
   const [voiceError, setVoiceError] = useState<string>();
   const platform = detectPlatform(text);

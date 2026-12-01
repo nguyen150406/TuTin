@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   }
   const parsed = CheckRequest.safeParse(body);
   if (!parsed.success) {
-    return Response.json({ code: "loi_dau_vao", message: "Cần {input} (≤ 2.000 ký tự) hoặc {check_id, answer}" }, { status: 400 });
+    return Response.json({ code: "loi_dau_vao", message: "Cần {input} (≤ 4.000 ký tự, có thể kèm {qr, hints}) hoặc {check_id, answer}" }, { status: 400 });
   }
   const started = await startCheck(parsed.data, { client: clientOf(req) });
   if ("error" in started) {

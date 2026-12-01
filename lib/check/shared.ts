@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { cache } from "react";
-import type { CheckResult } from "@/lib/schema/check";
+import type { CaseResult, CheckResult } from "@/lib/schema/check";
 import { defaultRepo } from "./service";
 import { checkStore, toView } from "./store";
 
@@ -16,6 +16,26 @@ export const loadShared = cache(async (id: string): Promise<SharedResult | undef
   await connection(); // đọc theo request: kho bộ nhớ dùng Date.now() để xét hạn – không được chạy lúc prerender
   return loadFinished(id);
 });
+
+export type SharedCase = { id: string; result: CaseResult; checkedAt: number };
+
+/**
+ * Phiếu kiểm chế độ bảo vệ đã xong (trang chia sẻ, cảnh báo người thân). Kết quả không có PII thô: STK / SĐT / OTP
+ * đã che bằng code trước khi vào CaseResult; chữ người dùng dán không được trả ra.
+ */
+export const loadSharedCase = cache(async (id: string): Promise<SharedCase | undefined> => {
+  await connection();
+  return loadFinishedCase(id);
+});
+
+export async function loadFinishedCase(id: string): Promise<SharedCase | undefined> {
+  if (!UUID.test(id)) return undefined;
+  const record = checkStore.get(id) ?? (await defaultRepo()?.load(id).catch(() => undefined));
+  if (!record) return undefined;
+  const view = toView(record);
+  if (view.status !== "done" || view.result?.mode !== "bao_ve") return undefined;
+  return { id, result: view.result, checkedAt: Date.parse(view.result.checked_at) || record.updated_at };
+}
 
 /** Kết quả thẩm định đã xong của một lượt (bộ nhớ trước, rồi DB). Dùng chung cho trang chia sẻ và canh giá. */
 export async function loadFinished(id: string): Promise<SharedResult | undefined> {

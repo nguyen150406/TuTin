@@ -1,0 +1,60 @@
+{
+  "_note": "Policy Knowledge Base (Data Strategy mục 7.2). Nhóm nhập tay từ nguồn được phép; KHÔNG crawler. Shopee/TikTok: chỉ lưu đường dẫn tham chiếu, không truy cập tự động (D30). return_days chỉ điền khi đã kiểm duyệt theo đúng loại đơn và thời điểm; đang để null → TuTin không tự đặt hạn, chỉ tính hạn theo số ngày người dùng đọc trong ứng dụng.",
+  "policies": [
+    {
+      "policy_id": "VN_LAW_19_2023",
+      "platform": "all",
+      "topic": "consumer_rights",
+      "title": "Luật Bảo vệ quyền lợi người tiêu dùng số 19/2023/QH15",
+      "summary": "Luật quy định quyền của người tiêu dùng, gồm cả khi mua hàng từ xa (trực tuyến); có hiệu lực từ 01/07/2024.",
+      "source_url": "https://vanban.chinhphu.vn/?docid=208363&pageid=27160",
+      "effective_from": "2024-07-01",
+      "return_days": null,
+      "review_status": "draft"
+    },
+    {
+      "policy_id": "SHOPEE_RETURN_IN_APP",
+      "platform": "shopee",
+      "topic": "return",
+      "title": "Shopee – yêu cầu Trả hàng/Hoàn tiền trong ứng dụng",
+      "summary": "Gửi yêu cầu Trả hàng/Hoàn tiền ngay trong ứng dụng Shopee (Đơn mua → chọn đơn), trong thời hạn ứng dụng hiển thị cho đơn đó.",
+      "source_url": "https://help.shopee.vn/",
+      "effective_from": null,
+      "return_days": null,
+      "review_status": "draft"
+    },
+    {
+      "policy_id": "TIKTOK_RETURN_IN_APP",
+      "platform": "tiktok",
+      "topic": "return",
+      "title": "TikTok Shop – yêu cầu Hoàn tiền/Trả hàng trong ứng dụng",
+      "summary": "Gửi yêu cầu trong mục Đơn hàng của ứng dụng TikTok, trong thời hạn ứng dụng hiển thị cho đơn đó.",
+      "source_url": "https://seller-vn.tiktok.com/university",
+      "effective_from": null,
+      "return_days": null,
+      "review_status": "draft"
+    },
+    {
+      "policy_id": "LAZADA_RETURN_IN_APP",
+      "platform": "lazada",
+      "topic": "return",
+      "title": "Lazada – yêu cầu trả hàng trong mục Đơn hàng",
+      "summary": "Gửi yêu cầu trả hàng trong mục Đơn hàng của tôi trên Lazada, trong thời hạn trang đơn hàng hiển thị.",
+      "source_url": "https://www.lazada.vn/helpcenter/",
+      "effective_from": null,
+      "return_days": null,
+      "review_status": "draft"
+    },
+    {
+      "policy_id": "TIKI_RETURN_IN_APP",
+      "platform": "tiki",
+      "topic": "return",
+      "title": "Tiki – yêu cầu đổi trả trong mục Đơn hàng",
+      "summary": "Gửi yêu cầu đổi trả trong mục Quản lý đơn hàng của Tiki, trong thời hạn trang đơn hàng hiển thị.",
+      "source_url": "https://hotro.tiki.vn/",
+      "effective_from": null,
+      "return_days": null,
+      "review_status": "draft"
+    }
+  ]
+}

@@ -139,3 +139,37 @@ export const IconMic = ({ className }: P) => (
     <path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" />
   </svg>
 );
+
+/** Mã QR (chế độ bảo vệ: tải ảnh QR chuyển khoản). */
+export const IconQr = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <rect x="3" y="3" width="7" height="7" rx="1" />
+    <rect x="14" y="3" width="7" height="7" rx="1" />
+    <rect x="3" y="14" width="7" height="7" rx="1" />
+    <path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" />
+  </svg>
+);
+
+/** Người thân (Family Guardian). */
+export const IconUsers = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20c.6-3.4 3.3-5.5 6.5-5.5s5.9 2.1 6.5 5.5" />
+    <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.7 2.6 3 5.2" />
+  </svg>
+);
+
+export const IconCalendar = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <rect x="3" y="4.5" width="18" height="16" rx="2" />
+    <path d="M3 9.5h18M8 2.5v4M16 2.5v4" />
+  </svg>
+);
+
+/** Hộp hàng (hỗ trợ sau mua). */
+export const IconBox = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M21 8 12 3 3 8v8l9 5 9-5z" />
+    <path d="m3 8 9 5 9-5M12 13v8" />
+  </svg>
+);

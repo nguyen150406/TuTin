@@ -14,6 +14,20 @@ export const POLL_GIVE_UP_MS = 4 * 60_000;
 
 const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
+export type CaseExtra = {
+  qr?: string[];
+  hints?: {
+    task?: "auto" | "thanh_toan" | "sau_mua" | "gia_dinh";
+    for_relative?: boolean;
+    order_paid?: boolean;
+    expected_name?: string;
+    platform?: "shopee" | "tiktok" | "lazada" | "tiki" | "khac";
+    received_at?: string;
+    return_days?: number;
+    family_owner?: string;
+  };
+};
+
 export function useCheck() {
   const [state, dispatch] = useReducer(reduce, INITIAL);
   const streaming = useRef(false);
@@ -59,10 +73,10 @@ export function useCheck() {
   }, []);
 
   const run = useCallback(
-    async (body: Record<string, string>) => {
+    async (body: Record<string, unknown>) => {
       stopPolling();
       streaming.current = true;
-      let id: string | undefined = body.check_id;
+      let id = typeof body.check_id === "string" ? body.check_id : undefined;
       try {
         const res = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         if (!res.ok || !res.body) {
@@ -101,10 +115,11 @@ export function useCheck() {
     [poll],
   );
 
+  /** extra: chế độ bảo vệ – payload QR đã giải mã trên máy + gợi ý từ form (lib/check/service.ts CaseHintsSchema). */
   const start = useCallback(
-    (input: string) => {
+    (input: string, extra?: CaseExtra) => {
       dispatch({ type: "start", input });
-      void run({ input });
+      void run({ input, ...(extra?.qr?.length ? { qr: extra.qr } : {}), ...(extra?.hints ? { hints: extra.hints } : {}) });
     },
     [run],
   );
