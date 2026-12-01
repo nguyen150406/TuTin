@@ -14,8 +14,10 @@ export async function POST(req: NextRequest) {
   if (!deps) return notEnabled();
   const parsed = InviteRequest.safeParse(await req.json().catch(() => undefined));
   if (!parsed.success) return badInput("Cần tên của bạn, tên gọi người thân và email hợp lệ");
+  // Không lấy được IP thì dùng chung một ô đếm, không bỏ qua giới hạn (lời mời là email gửi tới địa chỉ người khác).
   const ip = clientIp(req.headers);
-  if (ip && !(await defaultLimitStore().reserve(`family:${hashIp(ip, env().CRON_SECRET)}`, vnDay(), INVITES_PER_IP_PER_DAY).catch(() => true))) {
+  const bucket = ip ? hashIp(ip, env().CRON_SECRET) : "khong-ro-ip";
+  if (!(await defaultLimitStore().reserve(`family:${bucket}`, vnDay(), INVITES_PER_IP_PER_DAY).catch(() => true))) {
     return Response.json({ code: "het_luot", message: "Hôm nay bạn đã gửi nhiều lời mời, mai thử lại nhé" }, { status: 429 });
   }
   try {

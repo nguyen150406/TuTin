@@ -76,6 +76,17 @@ export function routeByRules(input: string, hints: CaseHints = {}, qrCount = 0):
   return { kind: "product" };
 }
 
+// Dấu hiệu tiền / lừa đảo trong chữ đã bỏ dấu (stripVi) – dùng khi LLM định tuyến lỗi.
+const MONEY_CUE = /(?<![\p{L}\d])(?:chuyen(?! doi)|nap tien|coc|stk|so tai khoan|ck|ngan hang|hoan tien|nhan (?:lai )?tien|zalo|telegram|trung thuong|otp|cong an|toa an)(?![\p{L}\d])/iu;
+
+/**
+ * LLM định tuyến lỗi: có dấu hiệu tiền hoặc link lạ (link sản phẩm đã được luật bắt trước đó) → kiểm thanh toán;
+ * còn lại → kiểm món hàng (luồng chính, không đoán là lừa đảo).
+ */
+export function fallbackIntent(text: string): "thanh_toan" | "kiem_mon_hang" {
+  return MONEY_CUE.test(stripVi(text)) || extractUrls(text, 1).length > 0 ? "thanh_toan" : "kiem_mon_hang";
+}
+
 const RouteInput = z.object({ intent: z.enum(["kiem_mon_hang", "thanh_toan", "sau_mua", "tu_van", "khac"]) });
 
 export type CaseRequest = { raw: string; qrs: string[]; hints: CaseHints; route: Extract<Route, { kind: "case" | "ambiguous" }> };
@@ -160,8 +171,8 @@ export async function runCase(req: CaseRequest, emit: (e: CheckEvent) => void, d
     rounds++;
     usage.input_tokens += res.usage.input_tokens;
     usage.output_tokens += res.usage.output_tokens;
-    const intent = res.data?.intent ?? "thanh_toan";
-    trace.push(`route LLM: ${intent}${res.data ? "" : ` (lỗi: ${res.error}, mặc định thanh_toan)`}`);
+    const intent = res.data?.intent ?? fallbackIntent(pii.masked);
+    trace.push(`route LLM: ${intent}${res.data ? "" : ` (lỗi: ${res.error}, mặc định ${intent})`}`);
     doneRoute("done", { kiem_mon_hang: "Kiểm món hàng", thanh_toan: "Kiểm yêu cầu thanh toán", sau_mua: "Hỗ trợ sau mua", tu_van: "Tư vấn chọn mua", khac: "Kiểm dấu hiệu lừa đảo" }[intent]);
     if (intent === "kiem_mon_hang" || intent === "tu_van") {
       const out = intent === "tu_van" ? await runAdvice(req.raw, emit, deps) : await runCheck({ text: req.raw }, emit, deps);
@@ -190,8 +201,12 @@ export async function runCase(req: CaseRequest, emit: (e: CheckEvent) => void, d
           : a === "shopping"
             ? runShopping(ctx, findProductLink(req.raw) ?? "", { tools: deps.tools, parseLink: deps.parseLink, cache: deps.cache, cacheOnly: deps.cacheOnly, now: deps.now, sleep: deps.sleep })
             : Promise.reject(new Error(`agent không hỗ trợ ở bước này: ${a}`));
-    const timeout = new Promise<AgentReport>((resolve) => setTimeout(() => resolve(failed(a, new Error("hết giờ"))), Math.max(1_000, deadline - nowMs() - 2_000)));
-    return Promise.race([p.catch((e) => failed(a, e)), timeout]);
+    // Hủy hẹn giờ khi agent xong: không để lại timer chạy tiếp và không ghi "hết giờ" nhầm vào trace.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<AgentReport>((resolve) => {
+      timer = setTimeout(() => resolve(failed(a, new Error("hết giờ"))), Math.max(1_000, deadline - nowMs() - 2_000));
+    });
+    return Promise.race([p.catch((e) => failed(a, e)), timeout]).finally(() => clearTimeout(timer));
   };
   const wave1 = route.agents.filter((a) => a !== "family_guardian");
   reports.push(...(await Promise.all(wave1.map(runAgent))));

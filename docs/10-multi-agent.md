@@ -12,7 +12,7 @@ POST /api/check {input, qr?, hints?}
             ├─ advice  → runAdvice  (luồng cũ)
             └─ case / ambiguous → runCase (Orchestrator Agent)
                  1. Input Gateway: scanPii (che STK, SĐT, OTP, CCCD, thẻ, email; link bỏ query) + decodeQrPayload
-                 2. ambiguous → LLM route_request (1 lượt nhỏ) → có thể chuyển về runCheck / runAdvice
+                 2. ambiguous (chữ ≥ 60 ký tự có dáng tin nhắn; tên sản phẩm dài vẫn là product) → LLM route_request (1 lượt nhỏ) → có thể chuyển về runCheck / runAdvice; LLM lỗi → có dấu hiệu tiền / link thì kiểm thanh toán, còn lại kiểm món hàng
                  3. Agent nghiệp vụ SONG SONG: payment_scam · after_sales · shopping (khi có link sản phẩm)
                  4. Agent đề nghị agent khác (requests) → Orchestrator gọi thêm 1 đợt (agent không gọi chéo)
                  5. Vòng xác minh bổ sung (≤ SEARCH_MAX_ROUNDS, ngân sách credit) qua search gateway
@@ -57,8 +57,9 @@ Yêu cầu: `POST /api/check {input ≤ 4000, qr?: string[] ≤ 3, hints?}` – 
 - Không có tài khoản: khóa thiết bị ngẫu nhiên trong localStorage, server chỉ lưu HMAC.
 - Người nhận tự bấm đồng ý (`/nguoi-than/xac-nhan`); chủ thu hồi ở `/nguoi-than`.
 - `POST /api/family/alert` chỉ khi người dùng bấm; kiểm consent lúc gửi; email chỉ có kết luận + dấu hiệu do code viết + link phiếu đã che; idempotency key chống gửi lặp; chỉ báo "đã gửi" khi Resend nhận.
-- API trả số người nhận theo `sent`, `duplicate`, `pending` và `failed`. `pending` nghĩa là lần gửi trước chưa có xác nhận.
-- Bật khi có `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL`; không có thì chỉ còn nút "Gửi người thân xem" (link `/r/[id]`).
+- API trả số người nhận theo `sent`, `duplicate`, `pending` và `failed`. `pending` nghĩa là lần gửi trước chưa có xác nhận; lượt kẹt "đang gửi" quá 10 phút (`STALE_SENDING_MS`) thì gửi lại được.
+- Lời mời chưa trả lời hết hạn sau 7 ngày (`INVITE_TTL_MS`): không đồng ý được nữa, không chiếm chỗ trong 3 liên kết, mời lại được. Mỗi IP tối đa 5 lời mời/ngày; không xác định được IP thì dùng chung một ô đếm.
+- Bật khi có `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL`, và trên production phải có `CRON_SECRET` (khóa HMAC); thiếu thì chỉ còn nút "Gửi người thân xem" (link `/r/[id]`).
 
 ## 5. Chưa làm / phụ thuộc bên ngoài
 

@@ -4,7 +4,7 @@ import type { CaseResult } from "@/lib/schema/check";
 import type { CheckEvent } from "@/lib/schema/events";
 import { buildVietQr } from "@/lib/services/vietqr";
 import { addDays } from "./after-sales";
-import { routeByRules, runCase, type CaseRequest } from "./orchestrator";
+import { fallbackIntent, routeByRules, runCase, type CaseRequest } from "./orchestrator";
 import { detectPaymentSignals } from "./payment-rules";
 import { maxRisk, paymentRisk } from "./risk-policy";
 import * as shopping from "./shopping";
@@ -92,6 +92,22 @@ describe("luật thanh toán", () => {
   it("bắt dấu hiệu, bỏ qua câu phủ định ngay trước", () => {
     expect(detectPaymentSignals("Bạn chuyển khoản trước giúp shop nhé").map((h) => h.code)).toContain("off_platform_transfer");
     expect(detectPaymentSignals("Shop không yêu cầu chuyển khoản trước, thanh toán khi nhận").map((h) => h.code)).not.toContain("off_platform_transfer");
+  });
+
+  it("luật theo ranh giới từ và đúng dấu: không bắt nhầm 'cốc', 'check', 'Coca'; vẫn bắt chữ không dấu", () => {
+    const codes = (t: string) => detectPaymentSignals(t).map((h) => h.code);
+    expect(codes("Mua cốc giữ nhiệt 500ml")).toEqual([]);
+    expect(codes("check đơn giúp em, Coca cola giảm giá")).toEqual([]);
+    expect(codes("nắp chai bị hở")).toEqual([]);
+    expect(codes("dat coc truoc 200k nhe")).toContain("deposit_request");
+    expect(codes("chuyen khoản truoc cho shop")).toContain("off_platform_transfer");
+    expect(codes("Shop bảo ck trước 500k")).toContain("off_platform_transfer");
+  });
+
+  it("LLM định tuyến lỗi: có dấu hiệu tiền mới kiểm thanh toán, còn lại kiểm món hàng", () => {
+    expect(fallbackIntent("Tôi được người lạ nhắn bảo chuyển khoản 2 triệu để nhận quà")).toBe("thanh_toan");
+    expect(fallbackIntent("Tôi đang phân vân cái nồi chiên Philips HD9252 có bền không, mọi người dùng thấy sao?")).toBe("kiem_mon_hang");
+    expect(fallbackIntent("Cáp chuyển đổi USB-C sang HDMI, mình dùng cho laptop được không ạ?")).toBe("kiem_mon_hang");
     expect(detectPaymentSignals("Chưa nhận hàng, shipper bảo chuyển khoản phí ship").map((h) => h.code)).toContain("shipper_payment_request");
     expect(detectPaymentSignals("giá 500k chuyển khoản trước nhé").map((h) => h.code)).toContain("off_platform_transfer");
     expect(detectPaymentSignals("ban gui ma otp cho minh nhe").map((h) => h.code)).toContain("otp_request");

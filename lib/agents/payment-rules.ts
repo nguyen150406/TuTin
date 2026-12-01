@@ -57,7 +57,7 @@ export const SIGNAL_TEXT: Record<PaymentSignalCode, { text: string; severity: Se
 const RULES: Partial<Record<PaymentSignalCode, string[]>> = {
   off_platform_transfer: [
     "chuyển khoản (?:trước|riêng|ngoài|thẳng|trực tiếp|qua zalo)",
-    "(?:ck|chuyển khoản|thanh toán) (?:trước|riêng) (?:cho (?:shop|mình|em|chị|anh))?",
+    "(?:ck|chuyển khoản|thanh toán) (?:trước|riêng)(?: cho (?:shop|mình|em|chị|anh))?",
     "(?:đặt hàng|mua hàng|giao dịch|thanh toán|chốt đơn) (?:qua|bằng|trên) (?:zalo|facebook|messenger|fb|telegram)",
     "(?:mua|giao dịch|thanh toán|đặt|chốt) (?:hàng )?ngoài sàn",
     "(?:hủy|huỷ) đơn (?:trên|ở) (?:sàn|shopee|lazada|tiktok|tiki)",
@@ -105,11 +105,24 @@ const RULES: Partial<Record<PaymentSignalCode, string[]>> = {
   money_request: ["(?:chuyển khoản|chuyển tiền|ck|thanh toán|stk|số tài khoản|nạp tiền)"],
 };
 
-type Compiled = { code: PaymentSignalCode; vi: RegExp; ascii: RegExp };
+type Compiled = { code: PaymentSignalCode; re: RegExp };
+
+/**
+ * Mẫu chấp nhận cả chữ có dấu ĐÚNG lẫn chữ không dấu, theo từng chữ cái: "cọc" → "c[ọo]c".
+ * Nhờ vậy "coc" (gõ không dấu) vẫn khớp, còn "cốc" (cái cốc) hay "nắp" (khác "nạp") thì không.
+ */
+const tolerant = (src: string) =>
+  [...src]
+    .map((ch) => {
+      const base = stripVi(ch);
+      return base !== ch && /\p{L}/u.test(ch) ? `[${ch}${base}]` : ch;
+    })
+    .join("");
 
 const COMPILED: Compiled[] = (Object.entries(RULES) as [PaymentSignalCode, string[]][]).map(([code, srcs]) => {
-  const src = srcs.map((s) => `(?:${s})`).join("|");
-  return { code, vi: new RegExp(`(?<![\\p{L}\\d])(?:${src})`, "giu"), ascii: new RegExp(`(?<![\\p{L}\\d])(?:${stripVi(src)})`, "giu") };
+  const src = tolerant(srcs.map((s) => `(?:${s})`).join("|"));
+  // Chặn cả hai đầu theo ranh giới từ: "ck" không khớp trong "check", "coc" không khớp trong "coca".
+  return { code, re: new RegExp(`(?<![\\p{L}\\d])(?:${src})(?![\\p{L}\\d])`, "giu") };
 });
 
 // Phủ định đứng ngay trước, cách ≤ 3 từ và KHÔNG qua dấu câu ("chưa nhận hàng, shipper bảo chuyển khoản" vẫn bắt).
@@ -119,27 +132,20 @@ export type RuleHit = { code: PaymentSignalCode; index: number; length: number }
 
 /** Chạy luật trên chữ đã che. Mỗi mã lấy lần khớp đầu tiên không bị phủ định. */
 export function detectPaymentSignals(masked: string): RuleHit[] {
-  const text = masked.normalize("NFC");
-  const lower = text.toLowerCase();
-  const ascii = stripVi(lower);
-  const sameLen = ascii.length === lower.length; // bỏ dấu không đổi độ dài với NFC tiếng Việt thường gặp
+  const lower = masked.normalize("NFC").toLowerCase();
   const out: RuleHit[] = [];
   for (const c of COMPILED) {
-    const tryRe = (re: RegExp, hay: string): RuleHit | undefined => {
-      re.lastIndex = 0;
-      for (let m = re.exec(hay); m; m = re.exec(hay)) {
-        if (m[0].length === 0) {
-          re.lastIndex++;
-          continue;
-        }
-        const before = hay.slice(Math.max(0, m.index - 30), m.index);
-        if (NEGATION.test(before) && c.code !== "money_request") continue;
-        return { code: c.code, index: m.index, length: m[0].length };
+    c.re.lastIndex = 0;
+    for (let m = c.re.exec(lower); m; m = c.re.exec(lower)) {
+      if (m[0].length === 0) {
+        c.re.lastIndex++;
+        continue;
       }
-      return undefined;
-    };
-    const hit = tryRe(c.vi, lower) ?? (sameLen ? tryRe(c.ascii, ascii) : undefined);
-    if (hit) out.push(hit);
+      const before = lower.slice(Math.max(0, m.index - 30), m.index);
+      if (NEGATION.test(before) && c.code !== "money_request") continue;
+      out.push({ code: c.code, index: m.index, length: m[0].length });
+      break;
+    }
   }
   return out;
 }

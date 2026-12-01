@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
-import { and, count, eq, gt, inArray, ne } from "drizzle-orm";
+import { and, count, eq, gt, inArray, lt, ne } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/lib/db";
 import { family_alerts, family_links } from "@/lib/db/schema";
@@ -15,6 +15,12 @@ import { CASE_VERDICT_LABEL, type CaseResult } from "@/lib/schema/check";
 
 export const MAX_LINKS_PER_OWNER = 3;
 export const MAX_ALERTS_PER_DAY = 10;
+/** Lời mời chưa trả lời quá hạn này thì hết hiệu lực (link trong email không dùng mãi được). */
+export const INVITE_TTL_MS = 7 * 86_400_000;
+/** Lượt gửi kẹt ở "đang gửi" lâu hơn (máy chủ khởi động lại giữa chừng) thì cho gửi lại. */
+export const STALE_SENDING_MS = 10 * 60_000;
+
+const expiredInvite = (l: Pick<FamilyLink, "status" | "created_at">, now: Date) => l.status === "pending" && now.getTime() - new Date(l.created_at).getTime() > INVITE_TTL_MS;
 
 export type LinkStatus = "pending" | "active" | "revoked" | "declined";
 type AlertClaim = "claimed" | "sending" | "sent";
@@ -66,9 +72,10 @@ const base = (appUrl: string) => appUrl.replace(/\/$/, "");
 
 export type LinkView = { id: string; recipient_label: string; email: string; status: LinkStatus };
 
-export async function listLinks(ownerKey: string, d: Pick<FamilyDeps, "store" | "secret">): Promise<LinkView[]> {
+export async function listLinks(ownerKey: string, d: Pick<FamilyDeps, "store" | "secret" | "now">): Promise<LinkView[]> {
   const links = await d.store.byOwner(ownerHash(ownerKey, d.secret));
-  return links.filter((l) => l.status === "pending" || l.status === "active").map((l) => ({ id: l.id, recipient_label: l.recipient_label, email: l.recipient_email ? maskEmail(l.recipient_email) : "", status: l.status }));
+  const now = (d.now ?? (() => new Date()))();
+  return links.filter((l) => (l.status === "pending" || l.status === "active") && !expiredInvite(l, now)).map((l) => ({ id: l.id, recipient_label: l.recipient_label, email: l.recipient_email ? maskEmail(l.recipient_email) : "", status: l.status }));
 }
 
 export async function countActive(ownerKey: string, d: Pick<FamilyDeps, "store" | "secret">): Promise<number> {
@@ -78,7 +85,9 @@ export async function countActive(ownerKey: string, d: Pick<FamilyDeps, "store" 
 
 export async function invite(req: z.infer<typeof InviteRequest>, d: FamilyDeps): Promise<LinkView> {
   const oh = ownerHash(req.owner_key, d.secret);
-  const existing = (await d.store.byOwner(oh)).filter((l) => l.status === "pending" || l.status === "active");
+  const now = (d.now ?? (() => new Date()))();
+  // Lời mời đã hết hạn không chiếm chỗ và không chặn mời lại cùng email.
+  const existing = (await d.store.byOwner(oh)).filter((l) => (l.status === "pending" || l.status === "active") && !expiredInvite(l, now));
   if (existing.length >= MAX_LINKS_PER_OWNER) throw new FamilyError(`Mỗi máy liên kết tối đa ${MAX_LINKS_PER_OWNER} người thân`, "qua_nhieu", 409);
   if (existing.some((l) => l.recipient_email?.toLowerCase() === req.email.toLowerCase())) throw new FamilyError("Người này đã được mời", "qua_nhieu", 409);
   const link: FamilyLink = {
@@ -89,7 +98,7 @@ export async function invite(req: z.infer<typeof InviteRequest>, d: FamilyDeps):
     recipient_email: req.email,
     status: "pending",
     confirm_token: randomBytes(24).toString("base64url"),
-    created_at: (d.now ?? (() => new Date()))(),
+    created_at: now,
   };
   const url = `${base(d.appUrl)}/nguoi-than/xac-nhan?t=${encodeURIComponent(link.confirm_token)}`;
   const who = escapeHtml(req.owner_label);
@@ -114,6 +123,7 @@ export async function respond(token: string, accept: boolean, d: Pick<FamilyDeps
   const now = (d.now ?? (() => new Date()))();
   if (accept) {
     if (link.status === "revoked" || link.status === "declined") throw new FamilyError("Lời mời đã bị hủy", "khong_thay", 410);
+    if (expiredInvite(link, now)) throw new FamilyError("Lời mời đã hết hạn, bạn nhờ người mời gửi lại nhé", "khong_thay", 410);
     await d.store.update(link.id, { status: "active", confirmed_at: now });
     return { owner_label: link.owner_label, status: "active" };
   }
@@ -162,8 +172,13 @@ export async function sendAlert(
     } catch {
       out.failed++;
     }
-    // Khi mailer đã nhận, lỗi ghi trạng thái vẫn phải giữ chỗ để lần thử lại không gửi trùng.
-    await d.store.finishAlert(key, sent);
+    // Khi mailer đã nhận mà ghi trạng thái lỗi: chỗ giữ vẫn còn ("đang gửi") nên lần bấm lại không gửi trùng;
+    // không ném lỗi để những người thân còn lại vẫn được gửi.
+    try {
+      await d.store.finishAlert(key, sent);
+    } catch (e) {
+      console.error(JSON.stringify({ msg: "family_alert_finish_failed", error: e instanceof Error ? e.message : String(e) }));
+    }
     if (sent) out.sent++;
   }
   if (!out.sent && !out.duplicate && !out.pending && !out.failed) throw new FamilyError("Chưa có người thân nào đồng ý nhận cảnh báo", "chua_dong_y", 409);
@@ -221,9 +236,21 @@ export function dbFamilyStore(db: Db): FamilyStore {
       const [row] = await db.insert(family_alerts)
         .values({ id, link_id: linkId, check_id: checkId, idempotency_key: key, status: "sending" })
         .onConflictDoUpdate({ target: family_alerts.idempotency_key, set: { idempotency_key: key } })
-        .returning({ id: family_alerts.id, status: family_alerts.status });
+        .returning({ id: family_alerts.id, status: family_alerts.status, created_at: family_alerts.created_at });
       if (row.id === id) return "claimed";
-      return row.status === "sent" ? "sent" : "sending";
+      if (row.status === "sent") return "sent";
+      // Kẹt ở "đang gửi" quá lâu: giành lại chỗ. Điều kiện "vẫn cũ" nằm trong câu UPDATE nên chỉ một lượt giành được
+      // (lượt đầu đặt created_at mới; không so bằng mốc thời gian vì Postgres lưu tới micro giây).
+      const cutoff = new Date(Date.now() - STALE_SENDING_MS);
+      if (row.created_at < cutoff) {
+        const taken = await db
+          .update(family_alerts)
+          .set({ created_at: new Date() })
+          .where(and(eq(family_alerts.idempotency_key, key), eq(family_alerts.status, "sending"), lt(family_alerts.created_at, cutoff)))
+          .returning({ id: family_alerts.id });
+        if (taken.length) return "claimed";
+      }
+      return "sending";
     },
     async finishAlert(key, ok) {
       // Gửi lỗi: xóa chỗ giữ để người dùng bấm lại được.
@@ -260,7 +287,7 @@ export function memoryFamilyStore(): FamilyStore {
     },
     async claimAlert(key, linkId) {
       const existing = alerts.get(key);
-      if (existing) return existing.ok ? "sent" : "sending";
+      if (existing && (existing.ok || Date.now() - existing.at <= STALE_SENDING_MS)) return existing.ok ? "sent" : "sending";
       alerts.set(key, { link: linkId, at: Date.now() });
       return "claimed";
     },

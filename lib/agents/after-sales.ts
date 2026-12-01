@@ -19,8 +19,9 @@ const SIZE_RE = /(?:đặt|order|mua|chọn)[^.\n]{0,60}?(?:size|sz|cỡ)\s*([a-
 
 const ISSUE_RULES: { issue: AfterSalesSummary["issue"]; re: RegExp; text: string }[] = [
   { issue: "giao_sai", re: /(giao|gửi|ship) (sai|nhầm|lộn)|nhận (sai|nhầm)|không đúng (màu|size|mẫu|loại|phân loại)/iu, text: "Hàng giao không đúng đơn đã đặt" },
-  { issue: "hang_loi", re: /(bị |hàng )?(lỗi|hỏng|vỡ|móp|rách|bể|không lên nguồn|không hoạt động|chảy nước|trầy)/iu, text: "Hàng nhận bị lỗi / hư hỏng (theo mô tả của bạn)" },
-  { issue: "thieu_hang", re: /(thiếu|không đủ|giao thiếu|thiếu hàng|thiếu phụ kiện)/iu, text: "Giao thiếu hàng / phụ kiện" },
+  // Có ranh giới từ; "xin lỗi" (lời xin lỗi của shop) không phải hàng lỗi.
+  { issue: "hang_loi", re: /(?<![\p{L}])(?<!xin )(bị |hàng )?(lỗi|hỏng|vỡ|móp|rách|bể|không lên nguồn|không hoạt động|chảy nước|trầy)(?![\p{L}])/iu, text: "Hàng nhận bị lỗi / hư hỏng (theo mô tả của bạn)" },
+  { issue: "thieu_hang", re: /(?<![\p{L}])(thiếu|không đủ|giao thiếu|thiếu hàng|thiếu phụ kiện)(?![\p{L}])/iu, text: "Giao thiếu hàng / phụ kiện" },
   { issue: "khac_mo_ta", re: /(khác|không giống) (mô tả|hình|ảnh|quảng cáo)|không như (hình|quảng cáo)/iu, text: "Hàng khác mô tả / hình ảnh" },
 ];
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Mail, Mailer } from "@/lib/mail";
 import type { CaseResult } from "@/lib/schema/check";
 import { countActive, invite, listLinks, memoryFamilyStore, respond, revokeByOwner, sendAlert, type FamilyDeps } from "./service";
@@ -134,6 +134,43 @@ describe("Family consent + cảnh báo", () => {
   });
 });
 
+describe("hạn lời mời, lượt gửi kẹt, lỗi ghi trạng thái", () => {
+  it("lời mời quá 7 ngày không đồng ý được, không chiếm chỗ và mời lại được", async () => {
+    let now = new Date("2026-12-01T00:00:00Z");
+    const d = { ...deps(), now: () => now };
+    await invite({ owner_key: OWNER, owner_label: "Mẹ", recipient_label: "Con", email: "con@example.com" }, d);
+    now = new Date("2026-12-09T00:00:00Z");
+    await expect(respond(tokenFrom(d.sent[0]), true, d)).rejects.toMatchObject({ status: 410 });
+    expect(await listLinks(OWNER, d)).toEqual([]);
+    await invite({ owner_key: OWNER, owner_label: "Mẹ", recipient_label: "Con", email: "con@example.com" }, d);
+    await respond(tokenFrom(d.sent[1]), true, d);
+    expect(await countActive(OWNER, d)).toBe(1);
+  });
+
+  it("lượt 'đang gửi' quá 10 phút thì gửi lại được", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-01T00:00:00Z") });
+    try {
+      const store = memoryFamilyStore();
+      expect(await store.claimAlert("k", "l1", CHECK)).toBe("claimed");
+      expect(await store.claimAlert("k", "l1", CHECK)).toBe("sending");
+      vi.setSystemTime(new Date("2026-12-01T00:11:00Z"));
+      expect(await store.claimAlert("k", "l1", CHECK)).toBe("claimed");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("email đã gửi mà ghi trạng thái lỗi: vẫn báo đã gửi, không ném lỗi", async () => {
+    const d = deps();
+    await invite({ owner_key: OWNER, owner_label: "Mẹ", recipient_label: "Con", email: "con@example.com" }, d);
+    await respond(tokenFrom(d.sent[0]), true, d);
+    const store = { ...d.store, finishAlert: async () => { throw new Error("db down"); } };
+    const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await sendAlert(OWNER, CHECK, { ...d, store, loadCase: async () => highCase })).toMatchObject({ sent: 1, failed: 0 });
+    err.mockRestore();
+  });
+});
+
 describe("dbFamilyStore trên Postgres thật (PGlite + migration drizzle/)", () => {
   it("consent, idempotency key unique, thu hồi xóa email; lượt bảo vệ lưu chữ đã che", async () => {
     const { PGlite } = await import("@electric-sql/pglite");
@@ -152,6 +189,12 @@ describe("dbFamilyStore trên Postgres thật (PGlite + migration drizzle/)", ()
     await d.store.finishAlert("pending-test", false);
     expect(await sendAlert(OWNER, CHECK, { ...d, loadCase: async () => highCase })).toEqual({ sent: 1, duplicate: 0, pending: 0, failed: 0 });
     expect(await sendAlert(OWNER, CHECK, { ...d, loadCase: async () => highCase })).toEqual({ sent: 0, duplicate: 1, pending: 0, failed: 0 });
+    // Lượt kẹt "đang gửi" quá 10 phút (máy chủ khởi động lại giữa chừng) thì giành lại được, và chỉ một lần.
+    expect(await d.store.claimAlert("stale-test", link.id, CHECK)).toBe("claimed");
+    const { eq } = await import("drizzle-orm");
+    await db.update(schema.family_alerts).set({ created_at: new Date(Date.now() - 11 * 60_000) }).where(eq(schema.family_alerts.idempotency_key, "stale-test"));
+    expect(await d.store.claimAlert("stale-test", link.id, CHECK)).toBe("claimed");
+    expect(await d.store.claimAlert("stale-test", link.id, CHECK)).toBe("sending");
     await revokeByOwner(OWNER, link.id, d);
     const rows = await db.select().from(schema.family_links);
     expect(rows[0]).toMatchObject({ status: "revoked", recipient_email: null });
