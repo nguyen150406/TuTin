@@ -49,13 +49,13 @@ describe("Family consent + cảnh báo", () => {
     await respond(tokenFrom(d.sent[0]), true, d);
     expect(await countActive(OWNER, d)).toBe(1);
     const r1 = await sendAlert(OWNER, CHECK, { ...d, loadCase: async () => highCase });
-    expect(r1).toEqual({ sent: 1, duplicate: 0, failed: 0 });
+    expect(r1).toEqual({ sent: 1, duplicate: 0, pending: 0, failed: 0 });
     const alert = d.sent[1];
     expect(alert.to).toBe("con@example.com");
     expect(alert.text).toContain("https://tutin.test/r/" + CHECK);
     expect(alert.text).not.toContain("gửi mã OTP cho"); // không gửi đoạn trích tin nhắn
     const r2 = await sendAlert(OWNER, CHECK, { ...d, loadCase: async () => highCase });
-    expect(r2).toEqual({ sent: 0, duplicate: 1, failed: 0 });
+    expect(r2).toEqual({ sent: 0, duplicate: 1, pending: 0, failed: 0 });
   });
 
   it("thu hồi → không gửi nữa; người nhận tự hủy được", async () => {
@@ -65,6 +65,50 @@ describe("Family consent + cảnh báo", () => {
     await revokeByOwner(OWNER, link.id, d);
     await expect(sendAlert(OWNER, CHECK, { ...d, loadCase: async () => highCase })).rejects.toMatchObject({ code: "chua_dong_y" });
     expect(await listLinks(OWNER, d)).toEqual([]);
+  });
+
+  it("bỏ qua người rút đồng ý trong lúc đang gửi một đợt cảnh báo", async () => {
+    const d = deps();
+    await invite({ owner_key: OWNER, owner_label: "Bố", recipient_label: "Con", email: "first@example.com" }, d);
+    await invite({ owner_key: OWNER, owner_label: "Bố", recipient_label: "Cháu", email: "second@example.com" }, d);
+    const [firstToken, secondToken] = d.sent.map(tokenFrom);
+    await respond(firstToken, true, d);
+    await respond(secondToken, true, d);
+    const recipients: string[] = [];
+    const mailer: Mailer = {
+      async send(mail) {
+        recipients.push(mail.to);
+        if (mail.to === "first@example.com") await respond(secondToken, false, d);
+      },
+    };
+
+    await expect(sendAlert(OWNER, CHECK, { ...d, mailer, loadCase: async () => highCase })).resolves.toEqual({ sent: 1, duplicate: 0, pending: 0, failed: 0 });
+    expect(recipients).toEqual(["first@example.com"]);
+  });
+
+  it("lượt gửi đồng thời chưa được xác nhận và có thể thử lại sau lỗi", async () => {
+    const d = deps();
+    await invite({ owner_key: OWNER, owner_label: "Bố", recipient_label: "Con", email: "recipient@example.invalid" }, d);
+    await respond(tokenFrom(d.sent[0]), true, d);
+    const { promise: started, resolve: start } = Promise.withResolvers<void>();
+    const { promise: blocked, resolve: unblock } = Promise.withResolvers<void>();
+    const mailer: Mailer = {
+      async send() {
+        start();
+        await blocked;
+        throw new Error("mail down");
+      },
+    };
+    const loadCase = async () => highCase;
+    const first = sendAlert(OWNER, CHECK, { ...d, mailer, loadCase });
+    await started;
+    try {
+      expect(await sendAlert(OWNER, CHECK, { ...d, mailer, loadCase })).toEqual({ sent: 0, duplicate: 0, pending: 1, failed: 0 });
+    } finally {
+      unblock();
+    }
+    expect(await first).toEqual({ sent: 0, duplicate: 0, pending: 0, failed: 1 });
+    expect(await sendAlert(OWNER, CHECK, { ...d, loadCase })).toEqual({ sent: 1, duplicate: 0, pending: 0, failed: 0 });
   });
 
   it("phiếu không có rủi ro → không báo", async () => {
@@ -103,8 +147,11 @@ describe("dbFamilyStore trên Postgres thật (PGlite + migration drizzle/)", ()
     const link = await invite({ owner_key: OWNER, owner_label: "Mẹ", recipient_label: "Con", email: "con@example.com" }, d);
     await respond(tokenFrom(d.sent[0]), true, d);
     expect(await countActive(OWNER, d)).toBe(1);
-    expect(await sendAlert(OWNER, CHECK, { ...d, loadCase: async () => highCase })).toEqual({ sent: 1, duplicate: 0, failed: 0 });
-    expect(await sendAlert(OWNER, CHECK, { ...d, loadCase: async () => highCase })).toEqual({ sent: 0, duplicate: 1, failed: 0 });
+    expect(await d.store.claimAlert("pending-test", link.id, CHECK)).toBe("claimed");
+    expect(await d.store.claimAlert("pending-test", link.id, CHECK)).toBe("sending");
+    await d.store.finishAlert("pending-test", false);
+    expect(await sendAlert(OWNER, CHECK, { ...d, loadCase: async () => highCase })).toEqual({ sent: 1, duplicate: 0, pending: 0, failed: 0 });
+    expect(await sendAlert(OWNER, CHECK, { ...d, loadCase: async () => highCase })).toEqual({ sent: 0, duplicate: 1, pending: 0, failed: 0 });
     await revokeByOwner(OWNER, link.id, d);
     const rows = await db.select().from(schema.family_links);
     expect(rows[0]).toMatchObject({ status: "revoked", recipient_email: null });

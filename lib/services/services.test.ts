@@ -3,12 +3,18 @@ import { lookupBeneficiary, lookupScamIndicator, namesMatch } from "./account-lo
 import { BANK_SNAPSHOT, bankDirectory, findBankInText } from "./banks";
 import { isD30Denied, matchPatterns, retrievePolicies, SCAM_PATTERNS } from "./knowledge";
 import { parseMoney } from "./money";
-import { hasPii, luhn, scanPii } from "./pii";
+import { hasPii, luhn, maskAccount, scanPii } from "./pii";
 import { searchPublicEvidence } from "./search-gateway";
 import { checkUrl, extractUrls, heuristics } from "./url-check";
 import { buildVietQr, crc16, decodeQrPayload } from "./vietqr";
 
 describe("PII masking", () => {
+  it("che toàn bộ tài khoản ngắn và giữ đuôi khi có đủ chữ số", () => {
+    expect(maskAccount("12")).toBe("••••");
+    expect(maskAccount("0034")).toBe("••••");
+    expect(maskAccount("001234")).toBe("•••• 1234");
+  });
+
   it("che OTP, SĐT, STK, email; giữ số tiền", () => {
     const s = scanPii("Mã OTP của bạn là 123456. Gọi 0912 345 678, STK 0123456789 Vietcombank, mail a.b@gmail.com, chuyển 1.500.000đ");
     expect(s.masked).not.toMatch(/123456(?!\d)|0912|0123456789|a\.b@gmail/);

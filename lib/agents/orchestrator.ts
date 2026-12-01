@@ -1,12 +1,15 @@
 import { z } from "zod";
 import { isAdviceRequest, runAdvice } from "@/lib/agent/advice";
 import { runCheck, type RunDeps, type RunOutcome } from "@/lib/agent/runner";
+import { stripVi } from "@/lib/agent/scam-rules";
 import type { Usage } from "@/lib/llm";
 import { AgentName as AgentNameSchema, CaseResult, type AgentName, type CaseAction, type CaseTask, type CaseVerdict, type EvidenceItem, type Finding, type RiskLevel } from "@/lib/schema/check";
 import type { CheckEvent, PlanStep, StepStatus } from "@/lib/schema/events";
 import { describeCounts, scanPii } from "@/lib/services/pii";
 import { searchPublicEvidence, type SearchBudget } from "@/lib/services/search-gateway";
+import { extractUrls } from "@/lib/services/url-check";
 import { decodeQrPayload } from "@/lib/services/vietqr";
+import { nameOnlyLink } from "@/lib/tools/parse-link";
 import { runAfterSales } from "./after-sales";
 import { EvidenceBook, validateFindings } from "./evidence";
 import { mentionsFamily, runFamilyGuardian } from "./family";
@@ -39,6 +42,8 @@ const PLAN_LABEL: Record<string, string> = {
 const AGENT_PLAN: Partial<Record<AgentName, string>> = { shopping: "p_shop", payment_scam: "p_pay", after_sales: "p_after", family_guardian: "p_family" };
 
 const AFTER_RE = /(?<![\p{L}])(nhận (được )?hàng|giao (sai|nhầm|thiếu)|nhận (sai|nhầm)|bị lỗi|bị hỏng|hàng lỗi|đổi trả|trả hàng|đổi hàng|khiếu nại|hoàn hàng|khác mô tả|không giống (hình|mô tả))(?![\p{L}])|(?<![\p{L}])(đặt|order|mua)(?![\p{L}])[^.\n]{0,80}(nhưng|mà|lại|thì)\s+(lại\s+)?(nhận|giao|ship|gửi)(?![\p{L}])/iu;
+const MESSAGE_RE = /\n|(?<![\p{L}])(?:chao (?:anh|chi|em|ban)|(?:anh|chi|em|ban|con|chau) oi|(?:toi|tui|minh|to) (?:co|da|dang|vua|nhan|muon|thay|mua|bi)|(?:shop|ho) (?:bao|noi|keu|nhan|gui|yeu cau)|hom (?:qua|truoc)|nhan tin|vui long|kinh gui|quy khach|giup (?:em|minh|anh|chi))(?![\p{L}])/iu;
+const MESSAGE_END_RE = /(?<![\p{L}])(?:nhé|nha|ạ)\s*[.!?]?$/iu;
 
 export type Route = { kind: "product" } | { kind: "advice" } | { kind: "case"; task: CaseTask; agents: AgentName[] } | { kind: "ambiguous" };
 
@@ -64,8 +69,10 @@ export function routeByRules(input: string, hints: CaseHints = {}, qrCount = 0):
   if (hints.for_relative) return { kind: "case", task: "gia_dinh", agents: ["payment_scam"] };
   if (productLink) return { kind: "product" };
   if (isAdviceRequest(text)) return { kind: "advice" };
-  // Chữ dài, không link, không khớp luật: có thể là tin nhắn → hỏi LLM. Chữ ngắn: tìm món theo tên (luồng cũ).
-  if (text.length >= 60 && !/https?:\/\//i.test(text)) return { kind: "ambiguous" };
+  // Tên sản phẩm sao chép từ sàn thường dài. Dành định tuyến mơ hồ cho tin nhắn, link trần hoặc chữ quá dài để là tên.
+  if (text.length >= 60 && !/https?:\/\//i.test(text)) {
+    if (MESSAGE_RE.test(stripVi(text)) || MESSAGE_END_RE.test(text) || extractUrls(text, 1).length || !nameOnlyLink(text)) return { kind: "ambiguous" };
+  }
   return { kind: "product" };
 }
 
@@ -229,7 +236,9 @@ export async function runCase(req: CaseRequest, emit: (e: CheckEvent) => void, d
   const all = [...reports.flatMap((r) => r.findings), ...extraFindings];
   const { kept, dropped } = validateFindings(all, evidence);
   for (const d of dropped) trace.push(`validator: bỏ ${d.id} (${d.why})`);
-  const risk: RiskLevel = maxRisk(...reports.map((r) => r.risk_level), ...kept.filter((f) => f.severity === "nang").map(() => "high" as RiskLevel));
+  // Kết quả mua hàng tốt vẫn không xác minh được yêu cầu thanh toán đi kèm.
+  const agentRisks = reports.map((r) => r.agent === "shopping" && r.risk_level === "low" ? "unknown" : r.risk_level);
+  const risk: RiskLevel = maxRisk(...agentRisks, ...kept.filter((f) => f.severity === "nang").map(() => "high" as RiskLevel));
   doneCheck("done", `${kept.length} phát hiện có nguồn${dropped.length ? `, bỏ ${dropped.length}` : ""}`);
 
   const pay = reports.find((r) => r.agent === "payment_scam");

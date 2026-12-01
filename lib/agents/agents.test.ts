@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LlmError, type ChatRequest, type ChatResponse, type LlmClient } from "@/lib/llm";
 import type { CaseResult } from "@/lib/schema/check";
 import type { CheckEvent } from "@/lib/schema/events";
@@ -7,6 +7,7 @@ import { addDays } from "./after-sales";
 import { routeByRules, runCase, type CaseRequest } from "./orchestrator";
 import { detectPaymentSignals } from "./payment-rules";
 import { maxRisk, paymentRisk } from "./risk-policy";
+import * as shopping from "./shopping";
 import type { AgentServices, CaseHints } from "./types";
 
 // Kịch bản demo D01–D08 (Architecture mục 10). LLM giả lập: hoặc lỗi (chạy bằng luật), hoặc trả tool call định sẵn.
@@ -78,6 +79,12 @@ describe("định tuyến (Orchestrator, rules-first)", () => {
   it("có mã QR → Payment; chữ dài không khớp luật → hỏi LLM", () => {
     expect(routeByRules("", {}, 1)).toMatchObject({ kind: "case", agents: ["payment_scam"] });
     expect(routeByRules("Chào em, chị là người bên công ty du lịch, hôm qua có nói chuyện với em về chuyến đi tháng sau đó").kind).toBe("ambiguous");
+    expect(routeByRules("Chao em, chi la nguoi ben cong ty du lich, hom qua co noi chuyen voi em ve chuyen di thang sau do").kind).toBe("ambiguous");
+  });
+  it("giữ luồng thẩm định cho tên món dài sao chép từ sàn", () => {
+    expect(routeByRules("Tai nghe Bluetooth Sony WH-1000XM5 chống ồn chủ động phiên bản màu đen").kind).toBe("product");
+    expect(routeByRules("Kem chống nắng dịu nhẹ cho trẻ em và em bé dạng sữa chai lớn 150 ml").kind).toBe("product");
+    expect(routeByRules("Bộ lọc không khí dùng trong phòng lớn và phòng ngủ gia đình loại A").kind).toBe("product");
   });
 });
 
@@ -94,7 +101,7 @@ describe("luật thanh toán", () => {
 describe("Risk Policy Engine", () => {
   it("không hạ mức; NO_MATCH không thành an toàn; thiếu ngữ cảnh → chưa đủ dữ liệu", () => {
     const f = (severity: "nang" | "vua" | "nhe") => ({ id: "x", agent: "payment_scam" as const, code: "c" + severity, text: "t", severity, evidence_ids: ["e1"], assessment: "observed_risk_signal" as const });
-    expect(paymentRisk({ findings: [f("nang")], hasPaymentContext: true, enoughText: true, urlReputations: ["NO_MATCH"], lookup: { status: "LOOKUP_OK", name_match: "true" } }).risk).toBe("high");
+    expect(paymentRisk({ findings: [f("nang")], hasPaymentContext: true, enoughText: true, urlReputations: ["NO_MATCH"], verifiedContext: true }).risk).toBe("high");
     expect(paymentRisk({ findings: [], hasPaymentContext: false, enoughText: false, urlReputations: [] }).verdict).toBe("chua_du_du_lieu");
     expect(paymentRisk({ findings: [], hasPaymentContext: true, enoughText: true, urlReputations: ["NO_MATCH"] }).verdict).toBe("chua_thay_dau_hieu");
     expect(maxRisk("low", "high", "medium")).toBe("high");
@@ -170,22 +177,130 @@ describe("kịch bản demo", () => {
     expect(result.verdict).toBe("rui_ro_cao");
   });
 
-  it("D08 – QR không có trong danh sách cảnh báo: không đánh đồng với an toàn", async () => {
+  it("D08 – chỉ có QR và thiếu quyền tra cứu: chưa đủ dữ liệu", async () => {
     const qr = buildVietQr({ bin: "970436", account: "0011223344", amount: 250000 });
     const { result } = await run("", { qrs: [qr] });
     expect(result.payment?.bank?.short_name).toBe("Vietcombank");
     expect(result.payment?.account_masked).toBe("•••• 3344");
     expect(result.payment?.indicator_status).toBe("NOT_AUTHORIZED");
-    expect(result.risk_level).not.toBe("high");
+    expect(result.payment?.lookup_status).toBe("NOT_AUTHORIZED");
+    expect(result.risk_level).toBe("unknown");
+    expect(result.verdict).toBe("chua_du_du_lieu");
     expect(result.headline).not.toMatch(/an toàn/i);
     expect(result.missing_information.join(" ")).toMatch(/Không thấy cảnh báo không có nghĩa là an toàn/);
     expect(JSON.stringify(result)).not.toContain("0011223344");
+    expect(result.actions.some((action) => action.type === "verify_official")).toBe(true);
+  });
+
+  it.each(["Xin mọi người xem giúp mã QR này với nhé", "Cho mình hỏi QR này ghi 250.000đ có đúng không?"])("QR chưa được xác minh dù có thêm mô tả: %s", async (text) => {
+    const qr = buildVietQr({ bin: "970436", account: "0011223344", amount: 250000 });
+    const { result } = await run(text, { qrs: [qr], hints: { for_relative: true } });
+    expect(result.risk_level).toBe("unknown");
+    expect(result.verdict).toBe("chua_du_du_lieu");
+    expect(result.family?.simple_steps[0]).toContain("chưa đủ dữ liệu");
+  });
+
+  it("tên trả về từ tra cứu chỉ đủ để đối chiếu khi có tên kỳ vọng", async () => {
+    const qr = buildVietQr({ bin: "970436", account: "0011223344" });
+    const fetchImpl: typeof fetch = async (input) => String(input).endsWith("/lookup")
+      ? Response.json({ data: { accountName: "CUA HANG MAU" } })
+      : new Response(null, { status: 500 });
+    const options = { qrs: [qr], services: { lookup: { enabled: true, accessToken: "fixture" }, fetchImpl } };
+
+    const unchecked = (await run("", options)).result;
+    expect(unchecked.payment).toMatchObject({ lookup_status: "LOOKUP_OK", name_match: "unknown", indicator_status: "NOT_AUTHORIZED" });
+    expect(unchecked.risk_level).toBe("unknown");
+
+    const matched = (await run("", { ...options, hints: { expected_name: "CUA HANG MAU" } })).result;
+    expect(matched.payment?.name_match).toBe("true");
+    expect(matched.risk_level).toBe("low");
+  });
+
+  it("thẩm định món hàng không làm mức rủi ro thấp khi QR chưa được xác minh", async () => {
+    const stub = vi.spyOn(shopping, "runShopping").mockResolvedValue({
+      agent: "shopping", status: "complete", risk_level: "low", findings: [], missing_information: [],
+      recommended_actions: [], usage: { input_tokens: 0, output_tokens: 0 }, rounds: 0, searches: 0, trace: [],
+    });
+    try {
+      const qr = buildVietQr({ bin: "970436", account: "0011223344" });
+      const { result } = await run("https://tiki.vn/p279323604.html", { qrs: [qr] });
+      expect(stub).toHaveBeenCalledOnce();
+      expect(result).toMatchObject({ risk_level: "unknown", verdict: "chua_du_du_lieu" });
+    } finally {
+      stub.mockRestore();
+    }
   });
 
   it("QR số tiền khác tin nhắn → mâu thuẫn", async () => {
     const qr = buildVietQr({ bin: "970422", account: "123456789", amount: 900000 });
     const { result } = await run("Bạn chuyển 500k tiền hàng theo mã này nhé", { qrs: [qr] });
     expect(result.findings.find((f) => f.code === "qr_mismatch")?.assessment).toBe("contradiction");
+  });
+
+  it("kiểm đủ ba mã VietQR, giữ bằng chứng riêng và nhận ra mâu thuẫn từ các mã sau", async () => {
+    const qrs = [
+      buildVietQr({ bin: "970436", account: "0011223344", amount: 500000 }),
+      buildVietQr({ bin: "970436", account: "0011225566", amount: 600000 }),
+      buildVietQr({ bin: "970436", account: "0011227788", amount: 700000 }),
+    ];
+    const { result } = await run("Bạn chuyển 500k tiền hàng theo mã này nhé", { qrs, services: { searchRounds: 0 } });
+    const evidence = result.evidence.filter((item) => item.source_type === "user_qr");
+    expect(evidence.map((item) => item.excerpt)).toEqual([
+      expect.stringContaining("3344"),
+      expect.stringContaining("5566"),
+      expect.stringContaining("7788"),
+    ]);
+    expect(result.findings.find((item) => item.code === "qr_mismatch")?.evidence_ids).toEqual(expect.arrayContaining([evidence[1].id, evidence[2].id]));
+    expect(result.payment?.account_masked).toBe("•••• 3344");
+    expect(result.verdict).toBe("can_xac_minh");
+  });
+
+  it("giữ đúng bằng chứng khi một QR sai số tiền và QR khác sai tên", async () => {
+    const qrs = [
+      buildVietQr({ bin: "970436", account: "0011223344", amount: 600000, name: "CUA HANG MAU A" }),
+      buildVietQr({ bin: "970436", account: "0011225566", amount: 500000, name: "CUA HANG MAU B" }),
+    ];
+    const { result } = await run("Bạn chuyển 500k tiền hàng theo mã này nhé", { qrs, hints: { expected_name: "CUA HANG MAU A" }, services: { searchRounds: 0 } });
+    const qrEvidence = result.evidence.filter((item) => item.source_type === "user_qr");
+    const sourcesFor = (code: string) => qrEvidence.filter((item) => result.findings.find((finding) => finding.code === code)?.evidence_ids.includes(item.id));
+    expect(sourcesFor("qr_mismatch")).toEqual([qrEvidence[0]]);
+    expect(sourcesFor("qr_name_mismatch")).toEqual([qrEvidence[1]]);
+    expect(result.actions.filter((item) => item.label === "Mã QR không khớp người nhận / số tiền đã nói")).toHaveLength(1);
+  });
+
+  it("giữ kết quả so tên QR mà không phát tên hoặc nội dung chuyển khoản thô", async () => {
+    const name = "NGUYEN MAU A";
+    const purpose = "buyer@example.invalid";
+    const expectedName = "TRAN MAU B";
+    const qr = buildVietQr({ bin: "970436", account: "0011223344", name, purpose });
+    const { result, events } = await run("", { qrs: [qr], hints: { expected_name: expectedName }, services: { searchRounds: 0 } });
+    expect(result.findings.find((item) => item.code === "qr_name_mismatch")?.text).toContain("Tên trong mã QR không khớp");
+    const serialized = JSON.stringify(events);
+    for (const value of [name, purpose, expectedName, "0011223344"]) expect(serialized).not.toContain(value);
+  });
+
+  it("lọc tên, ghi chú và đuôi tài khoản QR khi đọc lại phiếu cũ", async () => {
+    const { CheckStore, toView } = await import("@/lib/check/store");
+    const qr = buildVietQr({ bin: "970436", account: "0011223344" });
+    const { result } = await run("", { qrs: [qr] });
+    const qrEvidence = result.evidence.find((item) => item.source_type === "user_qr")!;
+    const archived = {
+      ...result,
+      payment: { ...result.payment!, qr_name: "NGUYEN MAU A", purpose: "buyer@example.invalid" },
+      evidence: [
+        { ...qrEvidence, label: "Mã QR bạn tải lên (giải mã trên máy bạn)", excerpt: `${qrEvidence.excerpt} · tên in trong mã: NGUYEN MAU A` },
+        { ...qrEvidence, id: "old-hint", source_type: "user_text" as const, label: "Tên người nhận bạn được báo", excerpt: "TRAN MAU B" },
+      ],
+    };
+    const store = new CheckStore();
+    const record = store.create("(mã QR)");
+    store.append(record.id, { event: "step", data: { id: "qr", label: "Đọc mã QR", status: "done", detail: "Vietcombank · •••• 3344" } });
+    store.append(record.id, { event: "result", data: archived });
+    const view = toView(record);
+    expect(view.result?.mode === "bao_ve" && view.result.evidence[0].excerpt).toBe(qrEvidence.excerpt?.replace("•••• 3344", "••••"));
+    expect(view.result?.mode === "bao_ve" && view.result.payment?.account_masked).toBe("••••");
+    const serialized = JSON.stringify(view);
+    for (const value of ["NGUYEN MAU A", "TRAN MAU B", "buyer@example.invalid", "3344"]) expect(serialized).not.toContain(value);
   });
 
   it("link giả trang sàn → dấu hiệu nặng (không mở link)", async () => {

@@ -12,7 +12,7 @@ export function SharedCaseView({ id, result, checkedAt }: { id: string; result: 
   const at = new Date(checkedAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" });
   return (
     <Shell header={<Wordmark href="/" />}>
-      <p className="mb-5 flex flex-wrap items-center justify-between gap-x-3 rounded-xl border border-line bg-surface px-4 py-2 text-base text-ink-2">
+      <p className="mb-5 flex flex-wrap items-center justify-between gap-x-3 rounded-md border border-line bg-surface px-4 py-2.5 text-base text-ink-2">
         <span>Người thân gửi bạn phiếu kiểm TuTin lúc {at}. Hãy gọi điện cho họ nếu thấy rủi ro.</span>
         <Link href="/" className={`${btn.quiet} text-base`}>
           Mở TuTin

@@ -23,6 +23,8 @@ export function simpleSteps(task: CaseTask, risk: RiskLevel): string[] {
     return ["Giữ nguyên hàng, hộp và tem nhãn, chưa vứt đi.", "Chụp ảnh và quay video hàng nhận được.", "Gửi yêu cầu đổi trả ngay trong ứng dụng mua hàng – nhờ con cháu làm giúp nếu khó."];
   if (risk === "medium")
     return ["Chưa chuyển tiền vội.", "Mở app ngân hàng, đọc kỹ tên người nhận và số tiền.", "Thấy không chắc thì gửi kết quả này cho người thân cùng xem."];
+  if (risk === "unknown")
+    return ["TuTin chưa đủ dữ liệu để kết luận.", "Chưa chuyển tiền nếu chưa tự xác minh người nhận và số tiền trong app ngân hàng.", "Có thể gửi phiếu này cho người thân xem cùng."];
   return ["Chưa thấy dấu hiệu đáng kể trong nội dung đã kiểm.", "Vẫn đọc kỹ tên người nhận trong app ngân hàng trước khi bấm chuyển.", "Không đọc mã OTP cho bất kỳ ai."];
 }
 

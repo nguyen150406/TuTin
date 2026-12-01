@@ -23,12 +23,12 @@ export function CancelWatch({ token }: { token: string }) {
     <main className="flex flex-col gap-5 pt-6">
       {state.phase === "done" ? (
         <>
-          <h1 className="text-[1.75rem] font-extrabold leading-tight text-ink">Đã hủy canh giá</h1>
+          <h1 className="font-serif text-[1.875rem] font-semibold leading-tight text-ink">Đã hủy canh giá</h1>
           <p className="text-lg leading-relaxed text-ink-2">{state.text ? `TuTin sẽ không gửi email về "${state.text}" nữa.` : "TuTin sẽ không gửi email nữa."} Email của bạn đã được xóa.</p>
         </>
       ) : (
         <>
-          <h1 className="text-[1.75rem] font-extrabold leading-tight text-ink">Hủy canh giá?</h1>
+          <h1 className="font-serif text-[1.875rem] font-semibold leading-tight text-ink">Hủy canh giá?</h1>
           <p className="text-lg leading-relaxed text-ink-2">Bấm nút dưới đây, TuTin sẽ dừng canh giá và xóa email của bạn.</p>
           {state.phase === "error" && (
             <p role="alert" className="text-lg font-semibold text-stop">

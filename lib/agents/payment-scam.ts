@@ -1,11 +1,12 @@
 import { z } from "zod";
-import type { CaseAction, Finding, IndicatorStatus, PaymentSummary, Severity } from "@/lib/schema/check";
-import { fingerprint, lookupBeneficiary, lookupScamIndicator, namesMatch, type LookupOutcome } from "@/lib/services/account-lookup";
+import type { CaseAction, Finding, PaymentSummary, Severity } from "@/lib/schema/check";
+import { fingerprint, lookupBeneficiary, lookupScamIndicator, namesMatch } from "@/lib/services/account-lookup";
 import { bankDirectory, findBankInText, type Bank } from "@/lib/services/banks";
 import { matchPatterns } from "@/lib/services/knowledge";
 import { formatVnd, parseMoney } from "@/lib/services/money";
 import { maskAccount } from "@/lib/services/pii";
 import { checkUrl, extractUrls, type UrlCheck } from "@/lib/services/url-check";
+import type { DecodedQr } from "@/lib/services/vietqr";
 import { snippetAround, validateFindings } from "./evidence";
 import { callStructured } from "./llm-call";
 import { detectPaymentSignals, SIGNAL_TEXT, type PaymentSignalCode } from "./payment-rules";
@@ -49,6 +50,18 @@ const AssessInput = z.object({
 });
 
 const PREPAID_RE = /(?<![\p{L}])(đã (?:thanh toán|trả tiền|chuyển khoản|ck|trả trước)|thanh toán (?:online|qua ví|bằng thẻ|trước)|da thanh toan|da tra tien)/iu;
+const SEVERITY_ORDER: Record<Severity, number> = { nhe: 0, vua: 1, nang: 2 };
+
+// Một kịch bản hướng dẫn chung cho cả hai mâu thuẫn. Phiếu giữ từng phát hiện và bằng chứng riêng.
+const patternSignal = (code: string) => code === "qr_name_mismatch" ? "qr_mismatch" : code;
+
+type PaymentTarget = {
+  account: string;
+  bin?: string;
+  bank?: Bank;
+  qr?: Extract<DecodedQr, { kind: "vietqr" }>;
+  qrEvidence?: string;
+};
 
 export async function runPaymentScam(ctx: AgentContext): Promise<AgentReport> {
   const usage = emptyUsage();
@@ -61,7 +74,14 @@ export async function runPaymentScam(ctx: AgentContext): Promise<AgentReport> {
   let seq = 0;
   const fid = () => `pay${++seq}`;
   const add = (code: string, text: string, severity: Severity, evidence_ids: string[], assessment: Finding["assessment"] = "observed_risk_signal") => {
-    if (found.has(code)) return;
+    const existing = findings.find((finding) => finding.code === code);
+    if (existing) {
+      if (SEVERITY_ORDER[severity] > SEVERITY_ORDER[existing.severity]) {
+        Object.assign(existing, { text, severity, assessment });
+      }
+      existing.evidence_ids = [...new Set([...existing.evidence_ids, ...evidence_ids])];
+      return;
+    }
     found.add(code);
     findings.push({ id: fid(), agent: "payment_scam", code, text, severity, evidence_ids, assessment });
   };
@@ -71,7 +91,10 @@ export async function runPaymentScam(ctx: AgentContext): Promise<AgentReport> {
   const doneRules = ctx.step("Soi dấu hiệu trong tin nhắn", PLAN);
   const hits = detectPaymentSignals(text);
   for (const h of hits) {
-    if (h.code === "money_request") continue;
+    if (h.code === "money_request") {
+      found.add(h.code);
+      continue;
+    }
     const ev = ctx.evidence.quote(snippetAround(text, h.index, h.length));
     const meta = SIGNAL_TEXT[h.code];
     add(h.code, meta.text, meta.severity, ev ? [ev] : []);
@@ -92,10 +115,11 @@ export async function runPaymentScam(ctx: AgentContext): Promise<AgentReport> {
 
   // 2. Mã QR + 3. danh bạ ngân hàng + tra cứu.
   let payment: PaymentSummary | undefined;
-  let lookup: LookupOutcome | undefined;
-  const urlTargets = extractUrls(text);
-  const vietqrs = ctx.qrs.filter((q) => q.kind === "vietqr");
+  const accountVerification: boolean[] = [];
+  const amounts = parseMoney(text);
+  const urlTargets: string[] = [];
   for (const q of ctx.qrs) if (q.kind === "url") urlTargets.push(q.url);
+  urlTargets.push(...extractUrls(text));
   const accountEntity = ctx.pii.entities.find((e) => e.type === "account");
   if (ctx.qrs.length || accountEntity) {
     const doneQr = ctx.step(ctx.qrs.length ? "Đọc mã QR" : "Đọc số tài khoản trong tin nhắn", PLAN);
@@ -106,74 +130,90 @@ export async function runPaymentScam(ctx: AgentContext): Promise<AgentReport> {
           ? { source_type: "api", label: "VietQR – danh bạ ngân hàng", url: "https://api.vietqr.io/v2/banks", verification_status: "verified_by_api" }
           : { source_type: "knowledge_base", label: "Danh bạ ngân hàng (bản chụp, VietQR API không phản hồi)", verification_status: "draft_knowledge" },
       );
-    let bin: string | undefined;
-    let account: string | undefined;
-    let bank: Bank | undefined;
-    let qrEv: string | undefined;
-    const q = vietqrs[0];
-    if (q && q.kind === "vietqr") {
-      bin = q.bin;
-      account = q.account;
-      bank = dir.banks.find((b) => b.bin === q.bin);
+    const targets: PaymentTarget[] = [];
+    for (const [index, q] of ctx.qrs.entries()) {
+      const label = ctx.qrs.length === 1 ? "Mã QR bạn tải lên" : `Mã QR ${index + 1} bạn tải lên`;
+      if (q.kind === "emv_other") {
+        const ev = ctx.evidence.add({ source_type: "user_qr", label, excerpt: q.note, verification_status: "observed_not_independently_verified" });
+        add("qr_non_vietqr", q.note, "nhe", [ev], "info");
+        continue;
+      }
+      if (q.kind === "text") {
+        ctx.evidence.add({ source_type: "user_qr", label, excerpt: "Không đọc được thông tin chuyển khoản hoặc đường dẫn từ mã này.", verification_status: "unverified" });
+      }
+      if (q.kind !== "vietqr") continue;
+
+      const bank = dir.banks.find((b) => b.bin === q.bin);
       const amountText = q.amount_vnd ? ` · ${formatVnd(q.amount_vnd)}` : " · không ghi số tiền";
-      qrEv = ctx.evidence.add({
+      const qrEvidence = ctx.evidence.add({
         source_type: "user_qr",
-        label: "Mã QR bạn tải lên (giải mã trên máy bạn)",
-        excerpt: `VietQR · ${bank?.short_name ?? `mã ngân hàng ${q.bin}`} · ${maskAccount(q.account)}${amountText}${q.name ? ` · tên in trong mã: ${q.name}` : ""}`,
+        label,
+        excerpt: `VietQR · ${bank?.short_name ?? `mã ngân hàng ${q.bin}`} · ${maskAccount(q.account)}${amountText}`,
         verification_status: "observed_not_independently_verified",
       });
-      if (!q.crc_ok) add("qr_invalid", "Mã QR sai mã kiểm tra – có thể đã bị chỉnh sửa", "vua", [qrEv], "contradiction");
-      if (!bank) add("qr_unknown_bank", `Mã ngân hàng ${q.bin} trong QR không có trong danh bạ VietQR`, "vua", [qrEv, dirEv()], "contradiction");
-      // Số tiền QR khác số tiền nói trong tin nhắn.
-      const mentions = parseMoney(text);
-      if (q.amount_vnd && mentions.length && !mentions.some((m) => m.vnd === q.amount_vnd)) {
-        const ev = ctx.evidence.quote(mentions[0].text) ?? qrEv;
-        add("qr_mismatch", `Số tiền trong QR (${formatVnd(q.amount_vnd)}) khác số tiền trong tin nhắn (${formatVnd(mentions[0].vnd)})`, "vua", [qrEv, ev].filter(Boolean) as string[], "contradiction");
+      if (!q.crc_ok) add("qr_invalid", "Mã QR sai mã kiểm tra – có thể đã bị chỉnh sửa", "vua", [qrEvidence], "contradiction");
+      if (!bank) add("qr_unknown_bank", "Mã ngân hàng trong QR không có trong danh bạ VietQR", "vua", [qrEvidence, dirEv()], "contradiction");
+      if (q.amount_vnd && amounts.length && !amounts.some((m) => m.vnd === q.amount_vnd)) {
+        const ev = ctx.evidence.quote(amounts[0].text);
+        add("qr_mismatch", "Số tiền trong mã QR không khớp số tiền trong tin nhắn", "vua", ev ? [qrEvidence, ev] : [qrEvidence], "contradiction");
       }
       if (q.name && ctx.hints.expected_name && !namesMatch(q.name, ctx.hints.expected_name)) {
-        const hintEv = ctx.evidence.add({ source_type: "user_text", label: "Tên người nhận bạn được báo", excerpt: ctx.hints.expected_name.slice(0, 80), verification_status: "observed_not_independently_verified" });
-        add("qr_mismatch", `Tên trong mã QR không khớp tên bạn được báo`, "vua", [qrEv, hintEv], "contradiction");
+        const hintEvidence = ctx.evidence.add({ source_type: "user_text", label: "Tên người nhận bạn được báo", verification_status: "observed_not_independently_verified" });
+        add("qr_name_mismatch", "Tên trong mã QR không khớp tên bạn được báo", "vua", [qrEvidence, hintEvidence], "contradiction");
       }
-    } else if (q === undefined && ctx.qrs[0]?.kind === "emv_other") {
-      const ev = ctx.evidence.add({ source_type: "user_qr", label: "Mã QR bạn tải lên", excerpt: ctx.qrs[0].note, verification_status: "observed_not_independently_verified" });
-      add("qr_non_vietqr", ctx.qrs[0].note, "nhe", [ev], "info");
+      targets.push({ bin: q.bin, account: q.account, bank, qr: q, qrEvidence });
     }
-    if (!account && accountEntity) {
-      account = accountEntity.raw.replace(/\D/g, "");
-      bank = findBankInText(text, dir.banks);
-      bin = bank?.bin;
+    if (!targets.length && accountEntity) {
+      const bank = findBankInText(text, dir.banks);
+      targets.push({ account: accountEntity.raw.replace(/\D/g, ""), bank, bin: bank?.bin });
     }
-    if (account) {
-      if (bin) {
-        lookup = await lookupBeneficiary({ bin, account, expectedName: ctx.hints.expected_name ?? (q?.kind === "vietqr" ? q.name : undefined) }, { ...ctx.services.lookup, fetchImpl: ctx.services.fetchImpl }, ctx.now);
+
+    const checks = await Promise.all(targets.map(async (target) => {
+      const { account, bin, qr } = target;
+      const expectedName = ctx.hints.expected_name ?? qr?.name;
+      const [lookup, indicator] = await Promise.all([
+        bin ? lookupBeneficiary({ bin, account, expectedName }, { ...ctx.services.lookup, fetchImpl: ctx.services.fetchImpl }, ctx.now) : undefined,
+        lookupScamIndicator({ type: "account", fingerprint: fingerprint(account, ctx.services.fingerprintSecret) }, ctx.services.scamProvider),
+      ]);
+      return { ...target, lookup, indicator };
+    }));
+
+    for (const { account, bin, bank, qr, qrEvidence, lookup, indicator } of checks) {
+      const maskedAccount = maskAccount(account);
+      const evidenceWithQr = (id: string) => qrEvidence ? [qrEvidence, id] : [id];
+      accountVerification.push(
+        (lookup?.status === "LOOKUP_OK" && lookup.name_match === "true") || indicator.status === "NO_MATCH",
+      );
+      if (lookup) {
         trace.push(`lookup: ${lookup.status}`);
         if (lookup.status === "LOOKUP_OK") {
-          const ev = ctx.evidence.add({ source_type: "api", label: "Tra cứu tên người nhận (Casso VietQR)", excerpt: `Kết quả: ${lookup.name_match === "true" ? "tên khớp" : lookup.name_match === "false" ? "tên KHÔNG khớp" : "đã có tên người nhận (chưa có tên để so)"}`, verification_status: "verified_by_api" });
-          if (lookup.name_match === "false") add("lookup_name_mismatch", "Tên chủ tài khoản không khớp với tên bạn được báo", "nang", [ev], "contradiction");
+          const ev = ctx.evidence.add({ source_type: "api", label: "Tra cứu tên người nhận (Casso VietQR)", excerpt: `${maskedAccount}: ${lookup.name_match === "true" ? "tên khớp" : lookup.name_match === "false" ? "tên không khớp" : "đã có tên người nhận (chưa có tên để so)"}`, verification_status: "verified_by_api" });
+          if (lookup.name_match === "false") add("lookup_name_mismatch", "Tên chủ tài khoản không khớp với tên bạn được báo", "nang", evidenceWithQr(ev), "contradiction");
         }
       } else missing.push("Chưa biết tài khoản thuộc ngân hàng nào nên chưa tra được tên người nhận.");
-      const fp = fingerprint(account, ctx.services.fingerprintSecret);
-      const ind = await lookupScamIndicator({ type: "account", fingerprint: fp }, ctx.services.scamProvider);
-      if (ind.status === "MATCH_FOUND") {
-        const ev = ctx.evidence.add({ source_type: "api", label: ind.source ?? "Nguồn cảnh báo được cấp quyền", excerpt: "Số tài khoản có trong danh sách cảnh báo", verification_status: "verified_by_api" });
-        add("account_reported", "Số tài khoản có trong danh sách cảnh báo của nguồn được cấp quyền", "nang", [ev], "verified");
+      if (indicator.status === "MATCH_FOUND") {
+        const ev = ctx.evidence.add({ source_type: "api", label: indicator.source ?? "Nguồn cảnh báo được cấp quyền", excerpt: `${maskedAccount}: có trong danh sách cảnh báo`, verification_status: "verified_by_api" });
+        add("account_reported", "Số tài khoản có trong danh sách cảnh báo của nguồn được cấp quyền", "nang", evidenceWithQr(ev), "verified");
       }
-      payment = {
-        qr_valid: q?.kind === "vietqr" ? q.crc_ok : undefined,
+      // Giữ hợp đồng payment hiện có. Các mã khác vẫn tham gia kết luận và có bằng chứng riêng.
+      payment ??= {
+        qr_valid: qr?.crc_ok,
         bank: bank ? { bin: bank.bin, name: bank.name, short_name: bank.short_name } : bin ? { bin, name: `Mã ngân hàng ${bin}` } : undefined,
-        account_masked: maskAccount(account),
-        qr_name: q?.kind === "vietqr" ? q.name : undefined,
-        amount_vnd: q?.kind === "vietqr" ? q.amount_vnd : undefined,
-        purpose: q?.kind === "vietqr" ? q.purpose?.slice(0, 80) : undefined,
+        account_masked: maskedAccount,
+        amount_vnd: qr?.amount_vnd,
         lookup_status: lookup?.status ?? (bin ? "NOT_AUTHORIZED" : "INPUT_INVALID"),
         name_match: lookup?.name_match ?? "unknown",
-        indicator_status: ind.status,
+        indicator_status: indicator.status,
         urls: [],
       };
       if (!lookup || lookup.status !== "LOOKUP_OK") missing.push("Chưa xác minh được tên chủ tài khoản qua nguồn tra cứu – hãy xem tên người nhận trong app ngân hàng trước khi bấm chuyển.");
-      if (ind.status !== "MATCH_FOUND") missing.push("Chưa tra được số tài khoản trong danh sách cảnh báo (TuTin chưa có quyền truy cập nguồn cảnh báo). Không thấy cảnh báo không có nghĩa là an toàn.");
+      if (indicator.status === "NOT_AUTHORIZED") missing.push("Chưa tra được số tài khoản trong danh sách cảnh báo (TuTin chưa có quyền truy cập nguồn cảnh báo). Không thấy cảnh báo không có nghĩa là an toàn.");
+      else if (indicator.status === "SOURCE_UNAVAILABLE" || indicator.status === "STALE_DATA") missing.push("Chưa xác minh được số tài khoản qua nguồn cảnh báo hiện hành.");
     }
-    doneQr("done", payment?.bank ? `${payment.bank.short_name ?? payment.bank.name} · ${payment.account_masked}` : "Đã đọc");
+    const detail = ctx.qrs.length > 1
+      ? `${ctx.qrs.length} mã QR đã đọc`
+      : payment?.bank ? `${payment.bank.short_name ?? payment.bank.name} · ${payment.account_masked}` : "Đã đọc";
+    doneQr("done", detail);
   }
 
   // 4. Link: kiểm tên miền, không mở link.
@@ -248,7 +288,7 @@ export async function runPaymentScam(ctx: AgentContext): Promise<AgentReport> {
   }
 
   // 6. Kịch bản (Scam KB) → hướng dẫn xử lý. Kịch bản draft luôn kèm nhãn.
-  const signalSet = new Set(findings.map((f) => f.code).concat(found.has("money_request") ? ["money_request"] : []));
+  const signalSet = new Set(findings.map((f) => patternSignal(f.code)).concat(found.has("money_request") ? ["money_request"] : []));
   const patterns = matchPatterns(signalSet);
   const usedDraft = patterns.some((p) => p.review_status !== "reviewed");
   for (const p of patterns) {
@@ -261,23 +301,30 @@ export async function runPaymentScam(ctx: AgentContext): Promise<AgentReport> {
     });
     actions.push({ type: "advise", label: p.title, text: p.guidance, requires_authorization: false });
     // Gắn kịch bản vào các phát hiện thuộc kịch bản (giải thích thêm, không thay bằng chứng gốc).
-    for (const f of findings) if (p.signals.includes(f.code) && !f.evidence_ids.includes(ev)) f.evidence_ids.push(ev);
+    for (const f of findings) if (p.signals.includes(patternSignal(f.code)) && !f.evidence_ids.includes(ev)) f.evidence_ids.push(ev);
   }
 
   // 7. Evidence Validator rồi Risk Policy Engine (code): tín hiệu không có bằng chứng không được tính vào mức rủi ro.
   const { kept, dropped } = validateFindings(findings, ctx.evidence);
   for (const d of dropped) trace.push(`validator: bỏ ${d.id} (${d.why})`);
   findings.splice(0, findings.length, ...kept);
-  const hasPaymentContext = signalSet.has("money_request") || Boolean(payment) || parseMoney(text).length > 0 || urlChecks.length > 0;
+  const hasPaymentText = signalSet.has("money_request") || amounts.length > 0;
+  const hasPaymentContext = hasPaymentText || Boolean(payment) || urlChecks.length > 0;
+  const verification = [...accountVerification, ...urlChecks.map((c) => c.reputation === "NO_MATCH" && !c.official)];
+  const unreadableQr = ctx.qrs.some((q) => q.kind === "text" || q.kind === "emv_other");
   const { risk, verdict } = paymentRisk({
     findings,
     hasPaymentContext,
-    enoughText: text.trim().length >= 25,
-    urlReputations: urlChecks.map((c) => c.reputation as IndicatorStatus),
-    lookup: lookup ? { status: lookup.status, name_match: lookup.name_match } : undefined,
+    enoughText: ctx.qrs.length === 0 && hasPaymentText && text.replace(/https?:\/\/\S+/gi, "").trim().length >= 25,
+    verifiedContext: !unreadableQr && verification.length > 0 && verification.every(Boolean),
+    urlReputations: urlChecks.map((c) => c.reputation),
   });
 
-  if (verdict === "chua_du_du_lieu") missing.push("Chưa thấy yêu cầu chuyển tiền, mã QR hay link để kiểm. Bạn dán thêm đoạn tin nhắn có yêu cầu thanh toán, hoặc tải ảnh mã QR.");
+  if (verdict === "chua_du_du_lieu") {
+    missing.push(hasPaymentContext
+      ? "Chưa đủ thông tin để đánh giá yêu cầu thanh toán. Bạn có thể dán thêm đoạn trao đổi về khoản tiền này."
+      : "Chưa đọc được yêu cầu chuyển tiền, mã QR thanh toán hay link để kiểm. Bạn có thể dán thêm đoạn tin nhắn hoặc tải mã QR chuyển khoản.");
+  }
   if (hasPaymentContext) actions.push({ type: "verify_official", label: "Kiểm tra trong app chính thức", text: "Mở app ngân hàng / app sàn, đọc kỹ tên người nhận và số tiền trước khi bấm chuyển. Đơn trên sàn thì chỉ thanh toán trong app sàn.", requires_authorization: false });
   if (risk === "high")
     actions.push({

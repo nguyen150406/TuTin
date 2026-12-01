@@ -212,10 +212,7 @@ export const PaymentSummary = z.object({
   bank: z.object({ bin: z.string(), name: z.string(), short_name: z.string().optional() }).optional(),
   /** "•••• 6789" – không bao giờ là số đầy đủ. */
   account_masked: z.string().optional(),
-  /** Tên người nhận ghi trong mã QR (thẻ 59), nếu có. */
-  qr_name: z.string().optional(),
   amount_vnd: z.number().int().positive().optional(),
-  purpose: z.string().optional(),
   lookup_status: LookupStatus,
   name_match: z.enum(["true", "false", "unknown"]),
   indicator_status: IndicatorStatus,

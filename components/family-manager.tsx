@@ -64,15 +64,15 @@ export function FamilyManager({ enabled }: { enabled: boolean }) {
   return (
     <Shell header={<Wordmark href="/" />}>
       <main className="flex flex-col gap-7">
-        <div className="flex flex-col gap-3">
-          <h1 className="flex items-center gap-3 text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em] text-ink">
-            <IconUsers className="size-8 text-brand" /> Người thân nhận cảnh báo
+        <div className="flex flex-col gap-3 border-b border-line pb-4">
+          <h1 className="flex items-center gap-3 font-serif text-[1.875rem] font-semibold leading-tight tracking-[-0.02em] text-ink">
+            <IconUsers className="size-8 shrink-0 text-brand" /> Người thân nhận cảnh báo
           </h1>
           <p className="text-lg leading-relaxed text-ink-2">Khi TuTin thấy rủi ro (đòi chuyển tiền lạ, xin mã OTP…), bạn có thể bấm gửi một email ngắn cho người thân đã đồng ý. TuTin không gửi gì nếu bạn không bấm, và người thân không xem được lịch sử của bạn.</p>
         </div>
 
         {!enabled ? (
-          <p className="rounded-2xl border border-line bg-surface p-5 text-lg leading-relaxed text-ink-2">Máy chủ này chưa bật gửi email nên chưa liên kết được người thân. Bạn vẫn dùng nút &ldquo;Gửi người thân xem&rdquo; trên phiếu kiểm để chia sẻ qua Zalo nhé.</p>
+          <p className="rounded-lg border border-line bg-surface p-5 text-lg leading-relaxed text-ink-2">Máy chủ này chưa bật gửi email nên chưa liên kết được người thân. Bạn vẫn dùng nút &ldquo;Gửi người thân xem&rdquo; trên phiếu kiểm để chia sẻ qua Zalo nhé.</p>
         ) : (
           <>
             {links.length > 0 && (

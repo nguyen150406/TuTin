@@ -17,6 +17,7 @@ export const MAX_LINKS_PER_OWNER = 3;
 export const MAX_ALERTS_PER_DAY = 10;
 
 export type LinkStatus = "pending" | "active" | "revoked" | "declined";
+type AlertClaim = "claimed" | "sending" | "sent";
 export type FamilyLink = {
   id: string;
   owner_hash: string;
@@ -33,8 +34,8 @@ export interface FamilyStore {
   byOwner(ownerHash: string): Promise<FamilyLink[]>;
   byToken(token: string): Promise<FamilyLink | undefined>;
   update(id: string, patch: Partial<Pick<FamilyLink, "status" | "recipient_email">> & { confirmed_at?: Date; revoked_at?: Date }): Promise<void>;
-  /** Giữ chỗ gửi; false = đã có (gửi trùng). */
-  claimAlert(key: string, linkId: string, checkId: string): Promise<boolean>;
+  /** Giữ chỗ hoặc trả trạng thái của lượt gửi đã có. */
+  claimAlert(key: string, linkId: string, checkId: string): Promise<AlertClaim>;
   finishAlert(key: string, ok: boolean): Promise<void>;
   alertsSince(linkIds: string[], since: Date): Promise<number>;
 }
@@ -131,7 +132,7 @@ export async function sendAlert(
   ownerKey: string,
   checkId: string,
   d: FamilyDeps & { loadCase: (id: string) => Promise<CaseResult | undefined> },
-): Promise<{ sent: number; duplicate: number; failed: number }> {
+): Promise<{ sent: number; duplicate: number; pending: number; failed: number }> {
   const res = await d.loadCase(checkId);
   if (!res) throw new FamilyError("Không tìm thấy phiếu kiểm", "khong_thay", 404);
   if (res.risk_level !== "high" && res.risk_level !== "medium") throw new FamilyError("Phiếu kiểm này không có rủi ro cần báo", "khong_can_bao", 422);
@@ -140,23 +141,32 @@ export async function sendAlert(
   const now = (d.now ?? (() => new Date()))();
   if ((await d.store.alertsSince(links.map((l) => l.id), new Date(now.getTime() - 86_400_000))) >= MAX_ALERTS_PER_DAY) throw new FamilyError("Đã gửi nhiều cảnh báo hôm nay", "het_luot", 429);
   const share = `${base(d.appUrl)}/r/${checkId}`;
-  const out = { sent: 0, duplicate: 0, failed: 0 };
+  const out = { sent: 0, duplicate: 0, pending: 0, failed: 0 };
   for (const l of links) {
     const key = createHash("sha256").update(`${l.id}:${checkId}`).digest("hex");
-    if (!(await d.store.claimAlert(key, l.id, checkId))) {
-      out.duplicate++;
+    const claim = await d.store.claimAlert(key, l.id, checkId);
+    if (claim !== "claimed") {
+      if (claim === "sent") out.duplicate++;
+      else out.pending++;
       continue;
     }
-    const mail = alertMail(l.owner_label, res, share, `${base(d.appUrl)}/nguoi-than/xac-nhan?t=${encodeURIComponent(l.confirm_token)}`);
+    let sent = false;
     try {
-      await d.mailer.send({ to: l.recipient_email!, ...mail });
-      await d.store.finishAlert(key, true);
-      out.sent++;
+      // Người nhận có thể đã rút đồng ý từ lúc đọc danh sách hoặc trong lúc giữ chỗ.
+      const current = await d.store.byToken(l.confirm_token);
+      if (current?.status === "active" && current.recipient_email) {
+        const mail = alertMail(current.owner_label, res, share, `${base(d.appUrl)}/nguoi-than/xac-nhan?t=${encodeURIComponent(current.confirm_token)}`);
+        await d.mailer.send({ to: current.recipient_email, ...mail });
+        sent = true;
+      }
     } catch {
-      await d.store.finishAlert(key, false);
       out.failed++;
     }
+    // Khi mailer đã nhận, lỗi ghi trạng thái vẫn phải giữ chỗ để lần thử lại không gửi trùng.
+    await d.store.finishAlert(key, sent);
+    if (sent) out.sent++;
   }
+  if (!out.sent && !out.duplicate && !out.pending && !out.failed) throw new FamilyError("Chưa có người thân nào đồng ý nhận cảnh báo", "chua_dong_y", 409);
   return out;
 }
 
@@ -206,8 +216,14 @@ export function dbFamilyStore(db: Db): FamilyStore {
       await db.update(family_links).set(patch).where(eq(family_links.id, id));
     },
     async claimAlert(key, linkId, checkId) {
-      const rows = await db.insert(family_alerts).values({ id: randomUUID(), link_id: linkId, check_id: checkId, idempotency_key: key, status: "sending" }).onConflictDoNothing().returning({ id: family_alerts.id });
-      return rows.length > 0;
+      const id = randomUUID();
+      // Giữ nguyên hàng đã có và đọc trạng thái trong cùng câu lệnh.
+      const [row] = await db.insert(family_alerts)
+        .values({ id, link_id: linkId, check_id: checkId, idempotency_key: key, status: "sending" })
+        .onConflictDoUpdate({ target: family_alerts.idempotency_key, set: { idempotency_key: key } })
+        .returning({ id: family_alerts.id, status: family_alerts.status });
+      if (row.id === id) return "claimed";
+      return row.status === "sent" ? "sent" : "sending";
     },
     async finishAlert(key, ok) {
       // Gửi lỗi: xóa chỗ giữ để người dùng bấm lại được.
@@ -243,9 +259,10 @@ export function memoryFamilyStore(): FamilyStore {
       if ("recipient_email" in patch) l.recipient_email = patch.recipient_email ?? null;
     },
     async claimAlert(key, linkId) {
-      if (alerts.has(key)) return false;
+      const existing = alerts.get(key);
+      if (existing) return existing.ok ? "sent" : "sending";
       alerts.set(key, { link: linkId, at: Date.now() });
-      return true;
+      return "claimed";
     },
     async finishAlert(key, ok) {
       if (ok) alerts.get(key)!.ok = true;

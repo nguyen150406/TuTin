@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import { errorView } from "@/lib/ui/check-state";
 import { useCheck, type CaseExtra } from "@/lib/ui/use-check";
+import { AdviceCard } from "./advice-card";
 import { CaseCard } from "./case-card";
 import { Examples, Home, type HomeTab } from "./home";
 import { IconAlert } from "./icons";
 import { Progress } from "./progress";
 import { ResultCard } from "./result-card";
-import { AdviceCard } from "./advice-card";
 import { btn, field, Shell, TextSizeToggle, Wordmark } from "./ui";
 
 // Một trang, nhiều trạng thái: nhập → đang làm → (hỏi lại) → kết quả / lỗi (docs/03 mục 2).
@@ -38,16 +38,16 @@ const looksLikeLink = (s: string) => /https?:\/\/|www\.|\.vn\b|\.com\b|shp\.ee|t
 function Ask({ question, quickReplies, onAnswer, onSkip }: { question: string; quickReplies: string[]; onAnswer: (t: string) => void; onSkip: () => void }) {
   const [text, setText] = useState("");
   return (
-    <section className="flex flex-col gap-5">
+    <section className="flex flex-col gap-5 rounded-lg border border-line-strong bg-surface p-5 sm:p-6">
       <div className="flex flex-col gap-2">
-        <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em] text-ink">TuTin cần bạn giúp một chút</h1>
+        <h1 className="font-serif text-[1.875rem] font-semibold leading-tight tracking-[-0.02em] text-ink">TuTin cần bạn giúp một chút</h1>
         <p className="text-lg leading-relaxed text-ink-2">{question}</p>
       </div>
       {quickReplies.length > 0 && (
         <ul aria-label="Gợi ý trả lời nhanh" className="flex flex-col gap-2">
           {quickReplies.map((r) => (
             <li key={r}>
-              <button type="button" onClick={() => onAnswer(r)} className="flex min-h-13 w-full items-center rounded-xl border border-line-strong bg-surface px-4 py-3 text-left text-lg font-semibold leading-snug text-ink transition-colors hover:border-brand hover:bg-brand-soft">
+              <button type="button" onClick={() => onAnswer(r)} className="flex min-h-13 w-full items-center rounded-md border border-line-strong bg-paper px-4 py-3 text-left text-lg font-semibold leading-snug text-ink transition-colors hover:border-brand hover:bg-brand-soft">
                 {r}
               </button>
             </li>
@@ -83,15 +83,30 @@ function Ask({ question, quickReplies, onAnswer, onSkip }: { question: string; q
   );
 }
 
-function ErrorView({ code, input, onRetry, onNew, onPick }: { code?: string; input?: string; onRetry: () => void; onNew: (keep: string) => void; onPick: (url: string) => void }) {
-  const t = errorView(code, input);
+function ErrorView({
+  code,
+  input,
+  isCase,
+  onRetry,
+  onNew,
+  onPick,
+}: {
+  code?: string;
+  input?: string;
+  isCase: boolean;
+  onRetry: () => void;
+  onNew: (keep: string) => void;
+  onPick: (url: string) => void;
+}) {
+  // Với lượt bảo vệ chỉ gửi mã QR (input rỗng), truyền ký tự giữ chỗ để nút Thử lại vẫn hiện đúng.
+  const t = errorView(code, input || (isCase ? "(qr)" : undefined));
   return (
-    <section className="flex flex-col gap-5">
+    <section className="flex flex-col gap-5 rounded-lg border border-line-strong bg-surface p-5 sm:p-6">
       <div role="alert" className="flex flex-col gap-3">
-        <span className="flex size-12 items-center justify-center rounded-full bg-wait-soft text-wait ring-1 ring-wait-line">
+        <span className="flex size-12 items-center justify-center rounded-md border border-wait-line bg-wait-soft text-wait">
           <IconAlert className="size-6" />
         </span>
-        <p className="text-[1.5rem] font-extrabold leading-tight tracking-[-0.01em] text-ink">{t.title}</p>
+        <p className="font-serif text-[1.625rem] font-semibold leading-tight tracking-[-0.015em] text-ink">{t.title}</p>
         <p className="text-lg leading-relaxed text-ink-2">{t.next}</p>
       </div>
       {t.retry && (
@@ -99,10 +114,10 @@ function ErrorView({ code, input, onRetry, onNew, onPick }: { code?: string; inp
           Thử lại
         </button>
       )}
-      <button type="button" onClick={() => onNew(t.clearInput ? "" : (input ?? ""))} className={btn.secondary}>
-        Nhập link khác
+      <button type="button" onClick={() => onNew(t.clearInput || isCase ? "" : (input ?? ""))} className={btn.secondary}>
+        {isCase ? "Kiểm tra việc khác" : "Nhập link khác"}
       </button>
-      {t.examples && (
+      {t.examples && !isCase && (
         <div className="mt-2">
           <Examples onPick={onPick} ready />
         </div>
@@ -139,30 +154,29 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
   const goHome = (keep = "") => {
     setDraft(keep);
     setStartedAt(undefined);
+    if (typeof window !== "undefined") {
+      if (window.location.hash) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      window.scrollTo({ top: 0 });
+    }
     reset();
   };
 
+  // Mở trang với ?q=… (từ nút "Kiểm tra lại" ở /r/[id] hoặc nút Chia sẻ Android /chia-se) → chạy ngay.
   useEffect(() => {
-    // Link giám khảo ?code=…: proxy.ts đã lưu cookie, bỏ mã khỏi thanh địa chỉ.
-    // ?q=<link> (nút "Kiểm tra lại" trên trang chia sẻ /r/[id]) → chạy kiểm tra luôn.
-    const url = new URL(window.location.href);
-    const q = url.searchParams.get("q")?.trim();
-    if (url.searchParams.has("code") || url.searchParams.has("q")) {
-      url.searchParams.delete("code");
-      url.searchParams.delete("q");
-      window.history.replaceState(null, "", url);
-    }
-    // Địa chỉ trang chỉ đọc được trên trình duyệt (sau khi gắn) → bắt đầu lượt kiểm trong effect.
+    const q = new URLSearchParams(window.location.search).get("q")?.trim();
+    if (!q) return;
+    window.history.replaceState(null, "", "/");
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (q && !url.searchParams.has("id")) begin(q.slice(0, 2000));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy một lần khi mở trang
+    begin(q);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
     <Shell
+      wide={state.phase === "idle"}
       header={
         <>
-          <Wordmark onClick={() => goHome()} />
+          <Wordmark onClick={() => goHome()} subtitle="Kiểm chứng độc lập cho người mua Việt Nam" />
           <TextSizeToggle large={large} onToggle={toggleLarge} />
         </>
       }
@@ -170,23 +184,24 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
       <main className="flex flex-1 flex-col">
         {state.phase === "idle" && <Home onSubmit={begin} onCase={beginCase} initial={draft} initialTab={tab} />}
         {state.phase === "running" && <Progress state={state} startedAt={startedAt} />}
-        {state.phase === "ask" && state.question && <Ask
+        {state.phase === "ask" && state.question && (
+          <Ask
             question={state.question.question}
             quickReplies={state.question.quick_replies}
-            onAnswer={answer}
-            onSkip={() => (state.input && !looksLikeLink(state.input) ? answer(state.input) : goHome(state.input ?? ""))}
-          />}
+            onAnswer={(t) => answer(t)}
+            onSkip={() => (state.input && !looksLikeLink(state.input) ? answer(state.input) : goHome())}
+          />
+        )}
         {state.phase === "result" && state.result?.mode === "tham_dinh" && (
-          <ResultCard result={state.result} onRecheck={() => {
-              const again = state.input ?? (state.result?.mode === "tham_dinh" ? state.result.product.url : undefined);
-              if (again) begin(again);
-            }}
+          <ResultCard
+            result={state.result}
+            onRecheck={() => state.input && begin(state.input)}
             onNew={() => goHome()}
-            onRetryByName={() => goHome("")}
+            onRetryByName={() => begin(state.result?.mode === "tham_dinh" ? state.result.product.name : "")}
             shareUrl={state.checkId ? `${window.location.origin}/r/${state.checkId}` : undefined}
             tryOn={tryOn}
-            watch={watch}
             checkId={state.checkId}
+            watch={watch}
           />
         )}
         {state.phase === "result" && state.result?.mode === "tu_van" && <AdviceCard advice={state.result} onCheck={begin} onNew={() => goHome()} />}
@@ -202,7 +217,8 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
         {state.phase === "error" && (
           <ErrorView
             code={state.error?.code}
-            input={state.input || (lastCase ? " " : undefined)}
+            input={state.input}
+            isCase={Boolean(lastCase)}
             onRetry={() => (lastCase ? beginCase(lastCase.input, lastCase.extra) : state.input && begin(state.input))}
             onNew={goHome}
             onPick={begin}

@@ -49,7 +49,7 @@ LLM lỗi / thiếu key → mọi agent chạy bằng luật (`UnavailableLlm`),
 
 Mỗi `Finding` trỏ tới `EvidenceItem` (user_text / user_qr / api / public_web / knowledge_base / rule). Finding không có bằng chứng hợp lệ bị bỏ (trừ `unverified`/`info` mức nhẹ).
 
-Yêu cầu: `POST /api/check {input ≤ 4000, qr?: string[] ≤ 3, hints?}` – `hints` xem `CaseHintsSchema` trong `lib/check/service.ts`.
+Yêu cầu: `POST /api/check {input ≤ 4000, qr?: string[] ≤ 3, hints?}` – `hints` xem `CaseHintsSchema` trong `lib/check/service.ts`. Mọi mã VietQR đều tham gia kết luận và có bằng chứng riêng. `payment` tóm tắt mã VietQR đầu tiên. Tên và nội dung chuyển khoản trong mã chỉ dùng nội bộ. Với mã QR thiếu nguồn xác minh, phiếu trả `chua_du_du_lieu` nếu chưa có dấu hiệu rủi ro, kể cả khi người dùng ghi kèm số tiền.
 
 ## 4. Người thân (Family Guardian)
 
@@ -57,6 +57,7 @@ Yêu cầu: `POST /api/check {input ≤ 4000, qr?: string[] ≤ 3, hints?}` – 
 - Không có tài khoản: khóa thiết bị ngẫu nhiên trong localStorage, server chỉ lưu HMAC.
 - Người nhận tự bấm đồng ý (`/nguoi-than/xac-nhan`); chủ thu hồi ở `/nguoi-than`.
 - `POST /api/family/alert` chỉ khi người dùng bấm; kiểm consent lúc gửi; email chỉ có kết luận + dấu hiệu do code viết + link phiếu đã che; idempotency key chống gửi lặp; chỉ báo "đã gửi" khi Resend nhận.
+- API trả số người nhận theo `sent`, `duplicate`, `pending` và `failed`. `pending` nghĩa là lần gửi trước chưa có xác nhận.
 - Bật khi có `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL`; không có thì chỉ còn nút "Gửi người thân xem" (link `/r/[id]`).
 
 ## 5. Chưa làm / phụ thuộc bên ngoài

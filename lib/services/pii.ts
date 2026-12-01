@@ -48,8 +48,11 @@ export function luhn(num: string): boolean {
   return sum % 10 === 0;
 }
 
-/** "•••• 6789" – dạng duy nhất được phép hiển thị / lưu cho số tài khoản. */
-export const maskAccount = (acc: string) => `•••• ${tail(onlyDigits(acc), 4)}`;
+/** Chỉ giữ 4 số cuối khi có thể che ít nhất một chữ số. */
+export function maskAccount(acc: string): string {
+  const digits = onlyDigits(acc);
+  return digits.length > 4 ? `•••• ${tail(digits, 4)}` : "••••";
+}
 
 type Rule = { type: PiiType; re: RegExp; mask: (m: RegExpExecArray) => string | undefined; group?: number };
 

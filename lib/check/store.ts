@@ -1,4 +1,4 @@
-import type { AnyResult } from "@/lib/schema/check";
+import { PaymentSummary, type AnyResult, type CaseResult } from "@/lib/schema/check";
 import type { CheckEvent, PlanStep, StepStatus } from "@/lib/schema/events";
 
 // Kho lượt kiểm trong bộ nhớ (SAA-26). Đủ cho một instance Render free; SAA-13 thay bằng Postgres
@@ -113,17 +113,44 @@ export class CheckStore {
   }
 }
 
+const LEGACY_QR_LABEL = "Mã QR bạn tải lên (giải mã trên máy bạn)";
+const redactLegacyAccountTail = (text: string) => text.replace(/•••• \d{1,4}(?!\d)/g, "••••");
+
+function redactOldQrDetails(result: CaseResult, legacyQr: boolean): CaseResult {
+  const payment = result.payment && PaymentSummary.parse(result.payment);
+  if (legacyQr && payment?.account_masked) payment.account_masked = redactLegacyAccountTail(payment.account_masked);
+  const evidence = result.evidence.map((item) => {
+    if (item.source_type === "user_qr" && item.excerpt) {
+      const excerpt = item.excerpt.split(" · tên in trong mã: ", 1)[0];
+      return { ...item, excerpt: item.label === LEGACY_QR_LABEL ? redactLegacyAccountTail(excerpt) : excerpt };
+    }
+    if (item.source_type === "user_text" && item.label === "Tên người nhận bạn được báo" && item.excerpt) {
+      return { ...item, excerpt: undefined };
+    }
+    return item;
+  });
+  return { ...result, payment, evidence };
+}
+
 export function toView(r: CheckRecord): CheckView {
   const steps = new Map<string, StepView>();
   const view: CheckView = { id: r.id, status: r.status, steps: [] };
+  let legacyQr = false;
   for (const e of r.events) {
     if (e.event === "plan") view.plan = e.data.steps;
     else if (e.event === "step") steps.set(e.data.id, { ...steps.get(e.data.id), ...e.data });
     else if (e.event === "ask") view.question = e.data;
-    else if (e.event === "result") view.result = e.data;
+    else if (e.event === "result") {
+      if (e.data.mode === "bao_ve") {
+        legacyQr = e.data.evidence.some((item) => item.source_type === "user_qr" && item.label === LEGACY_QR_LABEL);
+        view.result = redactOldQrDetails(e.data, legacyQr);
+      } else view.result = e.data;
+    }
     else if (e.event === "error") view.error = e.data;
   }
-  view.steps = [...steps.values()];
+  view.steps = [...steps.values()].map((step) => legacyQr && step.label === "Đọc mã QR" && step.detail
+    ? { ...step, detail: redactLegacyAccountTail(step.detail) }
+    : step);
   return view;
 }
 
