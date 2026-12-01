@@ -2,36 +2,38 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { IconLogo, IconTextSize } from "./icons";
 
-// Từ vựng giao diện dùng chung (SAA-44): một kiểu nút chính, một kiểu nút phụ, một kiểu ô nhập.
-// Màn nào cũng lấy từ đây để nút "Kiểm tra" và nút "Canh giá" trông như cùng một sản phẩm.
+// Từ vựng giao diện dùng chung (Báo Tiêu Dùng, DESIGN.md):
+// Đường nét gọn (rounded-md / rounded-lg), ranh giới 1px rõ nét, vùng chạm ≥ 48px, chữ thân bài ≥ 18px.
 
 const btnBase =
-  "inline-flex items-center justify-center gap-2 rounded-xl px-6 text-lg font-semibold transition-[background-color,border-color,color,transform] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:active:translate-y-0";
+  "inline-flex items-center justify-center gap-2 rounded-md px-5 text-lg font-semibold transition-[background-color,border-color,color,transform] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:active:translate-y-0";
 
 export const btn = {
-  primary: `${btnBase} min-h-14 bg-brand text-white shadow-button hover:bg-brand-hover disabled:bg-line disabled:text-ink-3 disabled:shadow-none`,
-  danger: `${btnBase} min-h-14 bg-stop text-white shadow-button hover:bg-[#8f1c13]`,
-  secondary: `${btnBase} min-h-13 border border-line-strong bg-surface text-ink hover:border-ink-3 hover:bg-paper`,
-  outline: `${btnBase} min-h-13 border-2 border-brand bg-surface text-brand-ink hover:bg-brand-soft`,
-  quiet: "inline-flex min-h-11 items-center gap-1.5 font-semibold text-brand-ink underline decoration-brand/40 decoration-2 underline-offset-4 transition-colors hover:decoration-brand",
+  primary: `${btnBase} min-h-14 bg-brand text-white hover:bg-brand-hover disabled:border disabled:border-line-strong disabled:bg-surface-alt disabled:text-ink-2`,
+  danger: `${btnBase} min-h-14 bg-stop text-white hover:bg-stop-hover`,
+  secondary: `${btnBase} min-h-13 border border-ink bg-surface text-ink hover:bg-surface-alt`,
+  outline: `${btnBase} min-h-13 border border-brand bg-surface text-brand-ink hover:bg-brand-soft`,
+  quiet:
+    "inline-flex min-h-12 items-center gap-1.5 rounded-md px-1 font-semibold text-brand-ink underline decoration-brand/40 decoration-2 underline-offset-4 transition-colors hover:decoration-brand",
 };
 
 export const field =
-  "w-full rounded-xl border border-line-strong bg-surface px-4 text-lg text-ink placeholder:text-ink-3 transition-[border-color,box-shadow] duration-150 focus:border-brand focus:shadow-[0_0_0_4px_rgb(11_93_71_/_0.14)] focus:outline-none";
+  "w-full rounded-md border border-line-strong bg-paper px-4 text-lg text-ink placeholder:text-ink-3 transition-[border-color,box-shadow,background-color] duration-150 focus:border-brand focus:bg-surface focus:shadow-[0_0_0_3px_rgb(22_42_69_/_0.14)] focus:outline-none";
 
-/** Thẻ nổi (có bóng) và thẻ phẳng (danh sách, phần chi tiết). Không ghép hai lớp mâu thuẫn như `shadow-card shadow-none`. */
-export const card = "rounded-2xl border border-line bg-surface shadow-card";
-export const cardFlat = "rounded-2xl border border-line bg-surface";
+/** Tờ phiếu kiểm chứng (bỏ bóng đổ nặng, dùng đường kẻ biên tập). */
+export const card = "rounded-lg border border-line-strong bg-surface";
+export const cardFlat = "rounded-lg border border-line bg-surface";
 
-/** Chữ TuTin + dấu kiểm trong khiên. Bấm về trang chủ. */
-export function Wordmark({ onClick, href }: { onClick?: () => void; href?: string }) {
+/** Nhãn báo TuTin + dấu khiên kiểm chứng. Bấm về trang chủ. */
+export function Wordmark({ onClick, href, subtitle }: { onClick?: () => void; href?: string; subtitle?: string }) {
   const inner = (
     <>
-      <IconLogo className="size-8 text-brand" />
-      <span className="text-[1.375rem] font-extrabold tracking-[-0.02em] text-ink">TuTin</span>
+      <IconLogo className="size-8 shrink-0 text-brand" />
+      <span className="font-serif text-[1.625rem] font-bold tracking-[-0.02em] text-ink">TuTin</span>
+      {subtitle && <span className="hidden border-l border-line-strong pl-3 text-base text-ink-3 lg:inline">{subtitle}</span>}
     </>
   );
-  const cls = "flex min-h-11 items-center gap-2 rounded-lg";
+  const cls = "flex min-h-12 min-w-0 items-center gap-2.5 rounded-md pr-2";
   return href ? (
     <Link href={href} className={cls} aria-label="TuTin – về trang chủ">
       {inner}
@@ -43,13 +45,14 @@ export function Wordmark({ onClick, href }: { onClick?: () => void; href?: strin
   );
 }
 
+/** Nút phóng chữ 125% cho người lớn tuổi: vùng chạm ≥ 48px, chữ ≥ 16px. */
 export function TextSizeToggle({ large, onToggle }: { large: boolean; onToggle: () => void }) {
   return (
     <button
       type="button"
       onClick={onToggle}
       aria-pressed={large}
-      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line-strong bg-surface px-4 text-base font-semibold text-ink-2 transition-colors hover:border-ink-3 aria-pressed:border-brand aria-pressed:bg-brand-soft aria-pressed:text-brand-ink"
+      className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-md border border-line-strong bg-surface px-4 text-base font-semibold text-ink transition-colors hover:border-ink hover:bg-surface-alt aria-pressed:border-brand aria-pressed:bg-brand-soft aria-pressed:text-brand-ink"
     >
       <IconTextSize className="size-5" />
       {large ? "Chữ thường" : "Chữ lớn"}
@@ -57,11 +60,11 @@ export function TextSizeToggle({ large, onToggle }: { large: boolean; onToggle: 
   );
 }
 
-/** Khung trang: cột giữa, đầu trang có logo (+ nút chữ lớn nếu có). */
-export function Shell({ header, children }: { header: ReactNode; children: ReactNode }) {
+/** Khung trang: trang chủ mở rộng 2 cột báo chí (max-w-5xl); các màn chi tiết giữ trục đọc tập trung (max-w-2xl). */
+export function Shell({ header, children, wide = false }: { header: ReactNode; children: ReactNode; wide?: boolean }) {
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-5 pb-14 pt-3 sm:px-6 sm:pt-6">
-      <header className="mb-7 flex items-center justify-between gap-3">{header}</header>
+    <div className={`mx-auto flex w-full flex-1 flex-col px-4 pb-16 pt-3 sm:px-6 sm:pt-5 ${wide ? "max-w-5xl" : "max-w-2xl"}`}>
+      <header className="mb-6 flex items-center justify-between gap-2 border-b border-ink pb-3 sm:mb-8">{header}</header>
       {children}
     </div>
   );

@@ -1,43 +1,46 @@
 @import "tailwindcss";
 
 /*
- * Hệ màu TuTin – "phiếu kiểm" (SAA-44, docs/03 mục 6).
- * Nền giấy hơi ngả xanh, mực xanh lục đậm cho chữ, một màu thương hiệu xanh ngọc đậm cho hành động.
- * Bốn màu kết luận tách riêng khỏi màu thương hiệu; mọi cặp chữ / nền đạt ≥ 4,5:1.
- * Nền sáng cố định: người dùng mở trên điện thoại giữa ban ngày, người lớn tuổi đọc dễ hơn.
+ * Hệ màu TuTin – "Báo Tiêu Dùng" (DESIGN.md).
+ * Nền giấy ấm dịu nắng (#faf6ee), tờ nội dung trắng (#ffffff), mực than (#171513),
+ * xanh Phổ mực báo (#162a45) cho hành động chính và gạch nung (#993a10) cho điểm nhấn biên tập.
+ * Bốn màu kết luận tách riêng hoàn toàn; mọi cặp chữ/nền đạt ≥ 4,5:1 ngoài trời nắng.
  */
 @theme {
   --font-sans: var(--font-bvp), system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-mono: var(--font-jbmono), ui-monospace, monospace;
 
-  --color-paper: #f3f6f3;
+  --color-paper: #faf6ee;
   --color-surface: #ffffff;
-  --color-ink: #12201b;
-  --color-ink-2: #3f4f48;
-  --color-ink-3: #5b6a64;
-  --color-line: #d9e2dd;
-  --color-line-strong: #b4c3bb;
+  --color-surface-alt: #f2ece0;
+  --color-ink: #171513;
+  --color-ink-2: #433e37;
+  --color-ink-3: #655e54;
+  --color-line: #ddd5c7;
+  --color-line-strong: #b3a896;
 
-  --color-brand: #0b5d47;
-  --color-brand-hover: #084a39;
-  --color-brand-ink: #0a4f3d;
-  --color-brand-soft: #e1efe8;
+  --color-brand: #162a45;
+  --color-brand-hover: #0f1f34;
+  --color-brand-ink: #162a45;
+  --color-brand-soft: #e9eef4;
+  --color-accent: #993a10;
 
-  --color-go: #156a39;
-  --color-go-soft: #e4f3e9;
-  --color-go-line: #b3dbc1;
-  --color-wait: #874a00;
-  --color-wait-soft: #fff2d8;
-  --color-wait-line: #efcb8a;
-  --color-stop: #ad2318;
-  --color-stop-soft: #fdebe8;
-  --color-stop-line: #f1b7ae;
+  --color-go: #13663b;
+  --color-go-soft: #e8f3ec;
+  --color-go-line: #a8d4ba;
+  --color-wait: #8a4900;
+  --color-wait-soft: #fdf2de;
+  --color-wait-line: #ebc687;
+  --color-stop: #b42318;
+  --color-stop-hover: #911b12;
+  --color-stop-soft: #fceceb;
+  --color-stop-line: #eeb4af;
   --color-unknown: #42526a;
-  --color-unknown-soft: #edf0f5;
-  --color-unknown-line: #c7d0dc;
+  --color-unknown-soft: #eef1f5;
+  --color-unknown-line: #c6cfd9;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --shadow-card: 0 1px 2px rgb(18 32 27 / 0.06), 0 8px 24px -12px rgb(18 32 27 / 0.18);
-  --shadow-button: 0 1px 2px rgb(8 74 57 / 0.3);
 }
 
 :root {
@@ -54,14 +57,14 @@ body {
 }
 
 ::selection {
-  background: #c9e4d8;
+  background: #d5e1ee;
   color: var(--color-ink);
 }
 
 :focus-visible {
   outline: 3px solid var(--color-brand);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: 4px;
 }
 
 h1,
@@ -70,44 +73,28 @@ h3 {
   text-wrap: balance;
 }
 
-/* Đường răng cưa của phiếu: nét đứt + hai khuyết tròn màu nền ở hai mép. */
+/* Đường kẻ biên tập dưới phần kết luận của phiếu kiểm chứng. */
 .perforation {
-  position: relative;
-  border-top: 2px dashed var(--color-line-strong);
-}
-.perforation::before,
-.perforation::after {
-  content: "";
-  position: absolute;
-  top: -11px;
-  width: 20px;
-  height: 20px;
-  border-radius: 9999px;
-  background: var(--color-paper);
-  border: 1px solid var(--color-line);
-}
-.perforation::before {
-  left: -11px;
-  clip-path: inset(0 0 0 50%);
-}
-.perforation::after {
-  right: -11px;
-  clip-path: inset(0 50% 0 0);
+  border-top: 1px solid var(--color-line-strong);
 }
 
-/* Khoảnh khắc duy nhất có chuyển động riêng: phiếu kết luận "đóng dấu" khi hiện ra. */
+.verdict-double-rule {
+  border-bottom: 3px double var(--color-line-strong);
+}
+
+/* Khoảnh khắc chuyển động duy nhất: phiếu kết luận hiện ra gọn, rõ, tắt khi giảm chuyển động. */
 @keyframes stamp {
   from {
-    transform: scale(0.97);
-    box-shadow: 0 0 0 rgb(18 32 27 / 0);
+    opacity: 0.92;
+    transform: translateY(4px);
   }
   to {
-    transform: scale(1);
-    box-shadow: var(--shadow-card);
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 .stamp {
-  animation: stamp 420ms var(--ease-out-expo) both;
+  animation: stamp 320ms var(--ease-out-expo) both;
 }
 @media (prefers-reduced-motion: reduce) {
   .stamp {

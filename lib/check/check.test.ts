@@ -49,7 +49,11 @@ describe("CheckRequest", () => {
     expect(CheckRequest.safeParse({ input: " https://tiki.vn/x " }).success).toBe(true);
     expect(CheckRequest.safeParse({ check_id: crypto.randomUUID(), answer: "Redmi Buds 6" }).success).toBe(true);
     expect(CheckRequest.safeParse({ input: "" }).success).toBe(false);
-    expect(CheckRequest.safeParse({ input: "x".repeat(2001) }).success).toBe(false);
+    // Chế độ bảo vệ: dán được đoạn chat dài (≤ 4.000 ký tự), hoặc chỉ gửi mã QR đã giải mã trên trình duyệt.
+    expect(CheckRequest.safeParse({ input: "x".repeat(4000) }).success).toBe(true);
+    expect(CheckRequest.safeParse({ input: "x".repeat(4001) }).success).toBe(false);
+    expect(CheckRequest.safeParse({ input: "", qr: ["000201010211"] }).success).toBe(true);
+    expect(CheckRequest.safeParse({ input: "chuyển khoản", hints: { task: "thanh_toan", return_days: 0 } }).success).toBe(false);
     expect(CheckRequest.safeParse({ check_id: "abc", answer: "x" }).success).toBe(false);
   });
 });

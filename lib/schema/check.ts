@@ -148,7 +148,149 @@ export const AdviceResult = z.object({
 });
 export type AdviceResult = z.infer<typeof AdviceResult>;
 
-export const AnyResult = z.discriminatedUnion("mode", [CheckResult, AdviceResult]);
+// ---------- Chế độ bảo vệ (multi-agent, TuTin_MVP_MultiAgent_Architecture.md mục 7–8) ----------
+// Orchestrator gọi 1..n agent nghiệp vụ (Shopping, Payment & Scam, After-Sales, Family Guardian); mỗi agent trả
+// AgentReport (lib/agents/types.ts), Orchestrator gộp + Risk Policy Engine (code) → CaseResult.
+// Không chứa PII thô: số tài khoản, số điện thoại… đã che bằng code trước khi vào đây (lib/services/pii.ts).
+
+export const AgentName = z.enum(["orchestrator", "shopping", "payment_scam", "after_sales", "family_guardian"]);
+export type AgentName = z.infer<typeof AgentName>;
+
+export const CaseTask = z.enum(["thanh_toan", "sau_mua", "gia_dinh", "tong_hop"]);
+export type CaseTask = z.infer<typeof CaseTask>;
+
+/** Kết luận theo loại nhiệm vụ (mục 8): không áp nhãn mua hàng cho mọi trường hợp. */
+export const CaseVerdict = z.enum([
+  // Kiểm tra thanh toán
+  "chua_thay_dau_hieu",
+  "can_xac_minh",
+  "rui_ro_cao",
+  // Hỗ trợ sau mua
+  "co_co_so",
+  "can_bo_sung",
+  "chua_xac_dinh",
+  // Chung
+  "chua_du_du_lieu",
+]);
+export type CaseVerdict = z.infer<typeof CaseVerdict>;
+
+/** low chỉ nghĩa là chưa thấy tín hiệu đáng kể trong dữ liệu đã kiểm – không bảo đảm an toàn. */
+export const RiskLevel = z.enum(["high", "medium", "low", "unknown"]);
+export type RiskLevel = z.infer<typeof RiskLevel>;
+
+export const EvidenceItem = z.object({
+  id: z.string().min(1), // "e1"…
+  source_type: z.enum(["user_text", "user_qr", "api", "public_web", "knowledge_base", "rule"]),
+  /** Tên nguồn hiển thị: "Tin nhắn bạn dán", "Mã QR", "VietQR – danh bạ ngân hàng"… */
+  label: z.string().min(1),
+  url: z.url().optional(),
+  /** Đoạn trích (đã che PII). Với user_text: phải xuất hiện nguyên văn trong chữ đã che. */
+  excerpt: z.string().optional(),
+  verification_status: z.enum(["observed_not_independently_verified", "verified_by_api", "official_source", "draft_knowledge", "unverified"]),
+  /** Server ghi, không lấy từ LLM. */
+  retrieved_at: z.iso.datetime(),
+});
+export type EvidenceItem = z.infer<typeof EvidenceItem>;
+
+export const Finding = z.object({
+  id: z.string().min(1),
+  agent: AgentName,
+  /** Mã tín hiệu (vd off_platform_transfer) – lib/agents/payment-rules.ts, after-sales.ts. */
+  code: z.string().min(1),
+  text: z.string().min(1),
+  severity: Severity,
+  evidence_ids: z.array(z.string().min(1)),
+  assessment: z.enum(["observed_risk_signal", "verified", "contradiction", "unverified", "info"]),
+});
+export type Finding = z.infer<typeof Finding>;
+
+export const CaseAction = z.object({
+  type: z.enum(["advise", "verify_official", "incident", "copy_complaint", "add_calendar", "share_family", "alert_family", "recheck_product"]),
+  label: z.string().min(1),
+  text: z.string().optional(),
+  /** Cần người dùng bấm xác nhận / có quyền (consent) mới thực thi (human-in-the-loop). */
+  requires_authorization: z.boolean(),
+});
+export type CaseAction = z.infer<typeof CaseAction>;
+
+export const LookupStatus = z.enum(["LOOKUP_OK", "ACCOUNT_NOT_FOUND", "BANK_UNSUPPORTED", "INPUT_INVALID", "NOT_AUTHORIZED", "RATE_LIMITED", "SOURCE_UNAVAILABLE", "MANUAL_UNVERIFIED"]);
+export type LookupStatus = z.infer<typeof LookupStatus>;
+
+export const IndicatorStatus = z.enum(["MATCH_FOUND", "NO_MATCH", "NOT_AUTHORIZED", "SOURCE_UNAVAILABLE", "STALE_DATA"]);
+export type IndicatorStatus = z.infer<typeof IndicatorStatus>;
+
+export const PaymentSummary = z.object({
+  qr_valid: z.boolean().optional(),
+  bank: z.object({ bin: z.string(), name: z.string(), short_name: z.string().optional() }).optional(),
+  /** "•••• 6789" – không bao giờ là số đầy đủ. */
+  account_masked: z.string().optional(),
+  amount_vnd: z.number().int().positive().optional(),
+  lookup_status: LookupStatus,
+  name_match: z.enum(["true", "false", "unknown"]),
+  indicator_status: IndicatorStatus,
+  urls: z.array(z.object({ host: z.string(), status: IndicatorStatus, notes: z.array(z.string()) })),
+});
+export type PaymentSummary = z.infer<typeof PaymentSummary>;
+
+export const AfterSalesSummary = z.object({
+  issue: z.enum(["giao_sai", "hang_loi", "thieu_hang", "khac_mo_ta", "khong_ro"]),
+  differences: z.array(z.object({ attribute: z.string(), ordered: z.string(), received: z.string(), evidence_ids: z.array(z.string()) })),
+  checklist: z.array(z.object({ item: z.string(), have: z.boolean() })),
+  complaint_draft: z.string().optional(),
+  deadline: z.object({ date: z.iso.date(), basis: z.string() }).optional(),
+  policy_notes: z.array(z.object({ text: z.string(), evidence_ids: z.array(z.string()) })),
+});
+export type AfterSalesSummary = z.infer<typeof AfterSalesSummary>;
+
+export const FamilySummary = z.object({
+  verdict: z.enum(["co_the_tu_xu_ly", "de_xuat_nho_nguoi_than"]),
+  simple_steps: z.array(z.string()),
+  /** Có người thân đã đồng ý nhận cảnh báo (consent active) – nút gửi chỉ hiện khi true. */
+  can_alert: z.boolean(),
+});
+export type FamilySummary = z.infer<typeof FamilySummary>;
+
+export const ProductSummary = z.object({
+  name: z.string(),
+  verdict: Verdict,
+  headline: z.string(),
+  url: z.url().optional(),
+});
+
+export const CaseResult = z.object({
+  mode: z.literal("bao_ve"),
+  partial: z.boolean(),
+  task: CaseTask,
+  verdict: CaseVerdict,
+  risk_level: RiskLevel,
+  headline: z.string().min(1),
+  /** Agent đã chạy trong lượt (Orchestrator luôn có). */
+  agents: z.array(AgentName),
+  findings: z.array(Finding),
+  evidence: z.array(EvidenceItem),
+  missing_information: z.array(z.string()),
+  actions: z.array(CaseAction),
+  payment: PaymentSummary.optional(),
+  after_sales: AfterSalesSummary.optional(),
+  family: FamilySummary.optional(),
+  product: ProductSummary.optional(),
+  /** Có kết quả tham khảo từ dữ liệu mô phỏng / bản nháp chưa kiểm duyệt (luôn hiện nhãn). */
+  uses_draft_knowledge: z.boolean(),
+  checked_at: z.iso.datetime(),
+});
+export type CaseResult = z.infer<typeof CaseResult>;
+
+export const CASE_VERDICT_LABEL: Record<CaseVerdict, string> = {
+  chua_thay_dau_hieu: "Chưa thấy dấu hiệu đáng kể",
+  can_xac_minh: "Cần xác minh",
+  rui_ro_cao: "Rủi ro cao – không chuyển tiền",
+  co_co_so: "Có cơ sở yêu cầu xử lý",
+  can_bo_sung: "Cần bổ sung bằng chứng",
+  chua_xac_dinh: "Chưa xác định được",
+  chua_du_du_lieu: "Chưa đủ dữ liệu",
+};
+
+export const AnyResult = z.discriminatedUnion("mode", [CheckResult, AdviceResult, CaseResult]);
 export type AnyResult = z.infer<typeof AnyResult>;
 
 /** Giới hạn số lượng / độ dài: kiểm bằng code sau khi nhận kết quả (docs/02 mục 5). */

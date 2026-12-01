@@ -89,8 +89,8 @@ export function VoiceButton({ onText, onError }: { onText: (text: string, final:
       type="button"
       onClick={toggle}
       aria-pressed={listening}
-      className={`inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-base font-semibold transition-colors ${
-        listening ? "bg-stop-soft text-stop ring-1 ring-stop-line" : "text-brand-ink hover:bg-brand-soft"
+      className={`inline-flex min-h-12 items-center gap-2 rounded-md px-3.5 text-base font-semibold transition-colors ${
+        listening ? "bg-stop text-white" : "border border-line-strong bg-surface text-ink hover:border-ink hover:bg-surface-alt"
       }`}
     >
       <span className="relative flex size-5 items-center justify-center">

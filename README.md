@@ -127,6 +127,7 @@ Next.js 16 khác nhiều so với các bản cũ: đọc [AGENTS.md](AGENTS.md) 
 | drizzle-orm, drizzle-kit, postgres | Apache-2.0, MIT, Unlicense | Cơ sở dữ liệu |
 | openai (SDK) | Apache-2.0 | Gọi Groq qua API tương thích OpenAI |
 | @anthropic-ai/sdk | Apache-2.0 | Gọi Claude khi đặt `LLM_PROVIDER=anthropic` |
+| jsqr | Apache-2.0 | Giải mã ảnh mã QR ngay trên trình duyệt (chế độ bảo vệ) |
 | vitest, @electric-sql/pglite | MIT, Apache-2.0 | Kiểm thử (PGlite chạy Postgres trong bộ nhớ) |
 | eslint, typescript | MIT, Apache-2.0 | Kiểm tra mã |
 

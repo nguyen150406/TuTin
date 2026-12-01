@@ -89,5 +89,48 @@ export const watches = pgTable(
   (t) => [index("watches_status_idx").on(t.status, t.last_checked_at), index("watches_email_idx").on(t.email, t.status)],
 );
 
+/**
+ * Người thân nhận cảnh báo (Family Guardian – Architecture mục 4.5; Data Strategy mục 7.3, bảng family_links).
+ * Không có tài khoản: chủ là một khóa thiết bị ngẫu nhiên (chỉ lưu HMAC). Người nhận phải tự bấm đồng ý (consent).
+ * Email người nhận xóa về null khi liên kết bị thu hồi / từ chối.
+ */
+export const family_links = pgTable(
+  "family_links",
+  {
+    id: uuid("id").primaryKey(),
+    owner_hash: text("owner_hash").notNull(),
+    /** Tên người dùng muốn người thân thấy trong email ("Mẹ Lan"). */
+    owner_label: text("owner_label").notNull(),
+    /** Tên gọi người nhận ("Con gái"). */
+    recipient_label: text("recipient_label").notNull(),
+    recipient_email: text("recipient_email"),
+    /** pending | active | revoked | declined */
+    status: text("status").notNull().default("pending"),
+    /** Phạm vi: chỉ nhận cảnh báo rủi ro (không xem lịch sử). */
+    scope: text("scope").notNull().default("risk_alerts"),
+    confirm_token: text("confirm_token").notNull().unique(),
+    created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    confirmed_at: timestamp("confirmed_at", { withTimezone: true }),
+    revoked_at: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [index("family_links_owner_idx").on(t.owner_hash, t.status)],
+);
+
+/** Nhật ký cảnh báo đã gửi; idempotency_key = băm(link + lượt kiểm) → không gửi trùng. */
+export const family_alerts = pgTable(
+  "family_alerts",
+  {
+    id: uuid("id").primaryKey(),
+    link_id: uuid("link_id").notNull(),
+    check_id: uuid("check_id").notNull(),
+    idempotency_key: text("idempotency_key").notNull().unique(),
+    /** sending | sent | failed */
+    status: text("status").notNull(),
+    created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    sent_at: timestamp("sent_at", { withTimezone: true }),
+  },
+  (t) => [index("family_alerts_link_idx").on(t.link_id, t.created_at)],
+);
+
 export type CheckRow = typeof checks.$inferSelect;
 export type NewCheckRow = typeof checks.$inferInsert;

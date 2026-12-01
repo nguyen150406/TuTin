@@ -13,6 +13,7 @@ describe("isAdviceRequest / parseBudget (SAA-33)", () => {
     ["Tư vấn giúp mình máy hút bụi", true],
     ["Nồi chiên không dầu Philips HD9252 4.1 lít", false],
     ["Tai nghe Redmi Buds 6 Play", false],
+    ["Cáp chuyển đổi USB-C sang HDMI 4K 60Hz Ugreen dùng cho MacBook", false],
     ["https://tiki.vn/x-p1.html khoảng 3 triệu", false],
   ])("%s → %s", (t, want) => {
     expect(isAdviceRequest(t)).toBe(want);

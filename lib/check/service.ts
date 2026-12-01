@@ -1,11 +1,17 @@
 import { z } from "zod";
 import { isAdviceRequest, runAdvice } from "@/lib/agent/advice";
 import { runCheck, type RunDeps, type RunOutcome } from "@/lib/agent/runner";
+import { routeByRules, runCase, type Route } from "@/lib/agents/orchestrator";
+import type { AgentServices } from "@/lib/agents/types";
+import { countActive, familyEnabled, familyStore, serverSecret } from "@/lib/family";
+import { OwnerKey } from "@/lib/family/service";
+import { Platform } from "@/lib/schema/check";
+import { scanPii } from "@/lib/services/pii";
 import { getDb } from "@/lib/db";
 import { env } from "@/lib/env";
 import { dbLimitStore, gate, memoryLimitStore, type Client, type LimitConfig, type LimitStore } from "@/lib/limits";
 import { estimateCost } from "@/lib/limits/cost";
-import { createLlm, type LlmClient } from "@/lib/llm";
+import { createLlm, UnavailableLlm, type LlmClient } from "@/lib/llm";
 import type { CheckEvent } from "@/lib/schema/events";
 import { rememberEvidence } from "./evidence";
 import { defaultRepo, type CheckRepo } from "./repo";
@@ -16,8 +22,27 @@ import { checkStore, type CheckRecord, type CheckStore } from "./store";
 // Lượt chạy KHÔNG phụ thuộc kết nối của client: mất kết nối thì runner vẫn chạy và lưu kết quả,
 // client lấy lại bằng GET /api/check/[id] (docs/02 mục 8).
 
+/** Gợi ý từ form chế độ bảo vệ (người dùng tự điền, không xác minh) – lib/agents/types.ts CaseHints. */
+export const CaseHintsSchema = z.object({
+  task: z.enum(["auto", "thanh_toan", "sau_mua", "gia_dinh"]).optional(),
+  for_relative: z.boolean().optional(),
+  order_paid: z.boolean().optional(),
+  expected_name: z.string().trim().min(1).max(80).optional(),
+  platform: Platform.optional(),
+  received_at: z.iso.date().optional(),
+  return_days: z.number().int().min(1).max(365).optional(),
+  family_owner: OwnerKey.optional(),
+});
+
 export const CheckRequest = z.union([
-  z.object({ input: z.string().trim().min(1).max(2000) }),
+  z
+    .object({
+      input: z.string().trim().max(4000).default(""),
+      /** Payload mã QR đã giải mã TRÊN TRÌNH DUYỆT (ảnh không gửi lên server). */
+      qr: z.array(z.string().trim().min(1).max(1000)).max(3).optional(),
+      hints: CaseHintsSchema.optional(),
+    })
+    .refine((v) => v.input.length > 0 || (v.qr?.length ?? 0) > 0, { message: "Cần chữ hoặc mã QR" }),
   z.object({ check_id: z.uuid(), answer: z.string().trim().min(1).max(200) }),
 ]);
 export type CheckRequest = z.infer<typeof CheckRequest>;
@@ -34,7 +59,24 @@ export type StartDeps = {
   limitConfig?: LimitConfig;
   /** Người gọi (IP đã băm / mã giám khảo) – route tính từ request. */
   client?: Client;
+  /** Service cho các agent chế độ bảo vệ (test thay được). Bỏ trống = theo biến môi trường. */
+  services?: AgentServices;
+  runCase?: typeof runCase;
 };
+
+/** Service xác định mà các agent được gọi, cấu hình theo biến môi trường (Data Strategy mục 15). */
+export function defaultServices(): AgentServices {
+  const e = env();
+  return {
+    lookup: { enabled: e.CASSO_LOOKUP_ENABLED, accessToken: e.CASSO_ACCESS_TOKEN },
+    scamProvider: { enabled: e.SCAM_PROVIDER_ENABLED },
+    urlReputation: { provider: e.URL_REPUTATION_PROVIDER, apiKey: e.GOOGLE_API_KEY },
+    fingerprintSecret: serverSecret(),
+    searchCredits: e.SEARCH_MAX_CREDITS_PER_SESSION,
+    searchRounds: e.SEARCH_MAX_ROUNDS,
+    familyActiveLinks: familyEnabled() ? (key) => countActive(key, { store: familyStore(), secret: serverSecret() }) : undefined,
+  };
+}
 
 export type Started = { record: CheckRecord; done: Promise<void> } | { error: { status: number; code: string; message: string } };
 
@@ -58,8 +100,13 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
   const store = deps.store ?? checkStore;
   const repo = deps.repo === null ? undefined : (deps.repo ?? defaultRepo());
   let record: CheckRecord | undefined;
-  if ("input" in req) record = store.create(req.input);
-  else {
+  let route: Route | undefined;
+  if ("input" in req) {
+    // Orchestrator định tuyến bằng luật trước (đồng bộ): lượt bảo vệ (tin nhắn, QR, đơn hàng) chỉ lưu chữ ĐÃ CHE PII.
+    route = routeByRules(req.input, req.hints ?? {}, req.qr?.length ?? 0);
+    const isCase = route.kind === "case" || route.kind === "ambiguous";
+    record = store.create(isCase ? scanPii(req.input).masked || "(mã QR)" : req.input);
+  } else {
     record = store.resume(req.check_id, req.answer);
     if (!record && repo) {
       // Server đã khởi động lại giữa lúc hỏi và lúc trả lời: lấy từ DB.
@@ -81,13 +128,29 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
   const done = (async () => {
     let out: RunOutcome | undefined;
     try {
-      const llm = (deps.llm ?? createLlm)();
+      const isCaseRoute = route?.kind === "case" || route?.kind === "ambiguous";
+      let llm: LlmClient;
+      try {
+        llm = (deps.llm ?? createLlm)();
+      } catch (e) {
+        // Lượt bảo vệ vẫn chạy được bằng luật khi chưa cấu hình LLM; luồng thẩm định giữ hành vi cũ (báo lỗi).
+        if (!isCaseRoute) throw e;
+        llm = new UnavailableLlm("none", e instanceof Error ? e.message : "Chưa cấu hình LLM");
+      }
       const cache = repo ? (key: string) => repo.findCached(key).then((h) => h?.result) : undefined;
-      // Câu tư vấn ("cần mua X khoảng Y tiền", SAA-33): không có cache, nên hết lượt thì báo luôn.
+      // Câu tư vấn ("cần mua X khoảng Y tiền", SAA-33) và lượt bảo vệ: không có cache, nên hết lượt thì báo luôn.
       const advice = !r.answer && isAdviceRequest(r.input);
-      if (advice && gated?.cacheOnly) {
+      const caseRoute = route?.kind === "case" || route?.kind === "ambiguous" ? route : undefined;
+      if ((advice || caseRoute) && gated?.cacheOnly) {
         emit({ event: "error", data: gated.cacheOnly });
         emit({ event: "done", data: {} });
+      } else if (caseRoute && "input" in req) {
+        // Chữ thô chỉ sống trong bộ nhớ của lượt chạy; Orchestrator tự che trước khi gửi LLM / tìm kiếm.
+        out = await (deps.runCase ?? runCase)(
+          { raw: req.input, qrs: req.qr ?? [], hints: req.hints ?? {}, route: caseRoute },
+          emit,
+          { ...deps.runDeps, llm, cache, services: deps.services ?? defaultServices() },
+        );
       } else if (advice) out = await runAdvice(r.input, emit, { ...deps.runDeps, llm });
       else out = await (deps.run ?? runCheck)({ text: r.input, nameHint: r.answer }, emit, { cache, cacheOnly: gated?.cacheOnly, ...deps.runDeps, llm });
       if (out) log(r.id, out, gated?.cacheOnly?.code);
@@ -153,7 +216,9 @@ function log(id: string, out: RunOutcome, limited?: string): void {
       msg: "check_done",
       check_id: id,
       status: out.status,
-      verdict: out.result?.verdict,
+      verdict: out.result?.verdict ?? out.case?.verdict,
+      mode: out.case ? "bao_ve" : out.advice ? "tu_van" : "tham_dinh",
+      agents: out.case?.agents,
       partial: out.result?.partial,
       cached: out.cached ?? false,
       submitted: out.submitted,
