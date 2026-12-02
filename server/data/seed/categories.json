@@ -1,0 +1,58 @@
+[
+  {
+    "slug": "phones-tablets",
+    "name": "Điện thoại & máy tính bảng",
+    "icon": "smartphone",
+    "description": "Điện thoại thông minh và máy tính bảng",
+    "order": 1
+  },
+  {
+    "slug": "audio",
+    "name": "Âm thanh & phụ kiện",
+    "icon": "headphones",
+    "description": "Tai nghe, loa Bluetooth, sạc dự phòng",
+    "order": 2
+  },
+  {
+    "slug": "home-appliances",
+    "name": "Gia dụng điện",
+    "icon": "plug",
+    "description": "Máy lọc không khí, nồi chiên, robot hút bụi",
+    "order": 3
+  },
+  {
+    "slug": "home-kitchen",
+    "name": "Nhà bếp & đời sống",
+    "icon": "cooking-pot",
+    "description": "Dụng cụ nhà bếp, chăn ga, đồ gia đình",
+    "order": 4
+  },
+  {
+    "slug": "beauty",
+    "name": "Làm đẹp & chăm sóc cá nhân",
+    "icon": "sparkles",
+    "description": "Chăm sóc da, tóc và răng miệng",
+    "order": 5
+  },
+  {
+    "slug": "fashion",
+    "name": "Thời trang & phong cách",
+    "icon": "shirt",
+    "description": "Balo, giày, đồng hồ, ví",
+    "order": 6
+  },
+  {
+    "slug": "pets",
+    "name": "Thú cưng",
+    "icon": "paw-print",
+    "description": "Thức ăn, cát vệ sinh, phụ kiện thú cưng",
+    "order": 7
+  },
+  {
+    "slug": "computing",
+    "name": "Phụ kiện máy tính",
+    "icon": "keyboard",
+    "description": "Bàn phím, chuột, webcam, hub",
+    "order": 8
+  }
+]

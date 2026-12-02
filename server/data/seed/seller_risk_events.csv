@@ -1,0 +1,25 @@
+event_code,seller_code,event_type,severity,event_date,description,is_synthetic,evidence_reference
+EVT-0001,SLR-027,OFF_PLATFORM_PAYMENT_REQUEST,CRITICAL,2026-11-17T00:00:00.000Z,"Người mua báo cáo: người bán yêu cầu chuyển khoản trước qua Zalo, ngoài nền tảng (báo cáo mô phỏng).",true,report:SLR-027:chat-278
+EVT-0002,SLR-027,ACCOUNT_VERIFICATION_MISSING,LOW,2026-11-11T00:00:00.000Z,Chưa hoàn tất xác minh danh tính.,true,system:verification
+EVT-0003,SLR-028,OFF_PLATFORM_PAYMENT_REQUEST,CRITICAL,2026-11-19T00:00:00.000Z,"Người mua báo cáo: người bán yêu cầu chuyển khoản trước qua Zalo, ngoài nền tảng (báo cáo mô phỏng).",true,report:SLR-028:chat-553
+EVT-0004,SLR-028,ACCOUNT_VERIFICATION_MISSING,LOW,2026-11-11T00:00:00.000Z,Chưa hoàn tất xác minh danh tính.,true,system:verification
+EVT-0005,SLR-029,OFF_PLATFORM_PAYMENT_REQUEST,CRITICAL,2026-11-21T00:00:00.000Z,"Người mua báo cáo: người bán yêu cầu chuyển khoản trước qua Zalo, ngoài nền tảng (báo cáo mô phỏng).",true,report:SLR-029:chat-431
+EVT-0006,SLR-029,ACCOUNT_VERIFICATION_MISSING,LOW,2026-11-11T00:00:00.000Z,Chưa hoàn tất xác minh danh tính.,true,system:verification
+EVT-0007,SLR-024,REVIEW_BURST_DETECTED,HIGH,2026-11-21T00:00:00.000Z,Hệ thống ghi nhận hàng chục đánh giá gần giống nhau trong 48 giờ (mô phỏng).,true,system:review-burst:SLR-024
+EVT-0008,SLR-025,REVIEW_BURST_DETECTED,HIGH,2026-11-23T00:00:00.000Z,Hệ thống ghi nhận hàng chục đánh giá gần giống nhau trong 48 giờ (mô phỏng).,true,system:review-burst:SLR-025
+EVT-0009,SLR-026,REVIEW_BURST_DETECTED,HIGH,2026-11-21T00:00:00.000Z,Hệ thống ghi nhận hàng chục đánh giá gần giống nhau trong 48 giờ (mô phỏng).,true,system:review-burst:SLR-026
+EVT-0010,SLR-020,PRICE_ANOMALY_FLAG,HIGH,2026-11-26T00:00:00.000Z,Giá niêm yết thấp bất thường so với các gian hàng khác (mô phỏng).,true,system:price-anomaly:SLR-020
+EVT-0011,SLR-021,PRICE_ANOMALY_FLAG,HIGH,2026-11-24T00:00:00.000Z,Giá niêm yết thấp bất thường so với các gian hàng khác (mô phỏng).,true,system:price-anomaly:SLR-021
+EVT-0012,SLR-022,PRICE_ANOMALY_FLAG,HIGH,2026-11-28T00:00:00.000Z,Giá niêm yết thấp bất thường so với các gian hàng khác (mô phỏng).,true,system:price-anomaly:SLR-022
+EVT-0013,SLR-023,PRICE_ANOMALY_FLAG,HIGH,2026-11-26T00:00:00.000Z,Giá niêm yết thấp bất thường so với các gian hàng khác (mô phỏng).,true,system:price-anomaly:SLR-023
+EVT-0014,SLR-030,COMPLAINT_SPIKE,HIGH,2026-11-19T00:00:00.000Z,Số khiếu nại tăng trong 30 ngày gần nhất (mô phỏng).,true,system:complaints:SLR-030
+EVT-0015,SLR-030,LATE_SHIPPING,MEDIUM,2026-10-15T00:00:00.000Z,Nhiều đơn giao trễ hơn cam kết.,true,system:shipping:SLR-030
+EVT-0016,SLR-031,COMPLAINT_SPIKE,HIGH,2026-11-02T00:00:00.000Z,Số khiếu nại tăng trong 30 ngày gần nhất (mô phỏng).,true,system:complaints:SLR-031
+EVT-0017,SLR-031,LATE_SHIPPING,MEDIUM,2026-11-13T00:00:00.000Z,Nhiều đơn giao trễ hơn cam kết.,true,system:shipping:SLR-031
+EVT-0018,SLR-032,COMPLAINT_SPIKE,HIGH,2026-11-08T00:00:00.000Z,Số khiếu nại tăng trong 30 ngày gần nhất (mô phỏng).,true,system:complaints:SLR-032
+EVT-0019,SLR-032,LATE_SHIPPING,MEDIUM,2026-11-18T00:00:00.000Z,Nhiều đơn giao trễ hơn cam kết.,true,system:shipping:SLR-032
+EVT-0020,SLR-033,LISTING_SPEC_MISMATCH,MEDIUM,2026-11-02T00:00:00.000Z,Thông số niêm yết khác thông số sản phẩm trong danh mục (mô phỏng).,true,system:spec-check:SLR-033
+EVT-0021,SLR-034,LISTING_SPEC_MISMATCH,MEDIUM,2026-11-12T00:00:00.000Z,Thông số niêm yết khác thông số sản phẩm trong danh mục (mô phỏng).,true,system:spec-check:SLR-034
+EVT-0022,SLR-006,LATE_SHIPPING,LOW,2026-09-07T00:00:00.000Z,Một số đơn giao chậm 1 ngày do thời tiết.,true,system:shipping:SLR-006
+EVT-0023,SLR-011,LATE_SHIPPING,LOW,2026-09-14T00:00:00.000Z,Một số đơn giao chậm 1 ngày do thời tiết.,true,system:shipping:SLR-011
+EVT-0024,SLR-012,LATE_SHIPPING,LOW,2026-10-21T00:00:00.000Z,Một số đơn giao chậm 1 ngày do thời tiết.,true,system:shipping:SLR-012

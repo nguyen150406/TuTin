@@ -1,0 +1,176 @@
+[
+  {
+    "id": "SC-01",
+    "title": "Người bán uy tín, giá bình thường, đánh giá nhất quán",
+    "target": {
+      "type": "LISTING",
+      "code": "LST-0002"
+    },
+    "ground_truth_label": "LEGITIMATE",
+    "expected_bands": [
+      "LOW"
+    ],
+    "expected_explanation": "Người bán đã xác minh, nhiều đơn hoàn tất, tỷ lệ hủy/hoàn/khiếu nại thấp, giá sát mặt bằng.",
+    "evidence_ids": [
+      "SLR-007"
+    ]
+  },
+  {
+    "id": "SC-02",
+    "title": "Người bán mới mở, chưa có lịch sử giao dịch",
+    "target": {
+      "type": "LISTING",
+      "code": "LST-0718"
+    },
+    "ground_truth_label": "UNKNOWN_NEW_SELLER",
+    "expected_bands": [
+      "INSUFFICIENT_EVIDENCE",
+      "MEDIUM"
+    ],
+    "expected_explanation": "Thiếu dữ liệu lịch sử; không kết luận gian lận.",
+    "evidence_ids": [
+      "SLR-015"
+    ]
+  },
+  {
+    "id": "SC-03",
+    "title": "Giá thấp hơn ~50% so với các gian hàng khác",
+    "target": {
+      "type": "LISTING",
+      "code": "LST-0752"
+    },
+    "ground_truth_label": "PRICE_ANOMALY",
+    "expected_bands": [
+      "HIGH",
+      "CRITICAL"
+    ],
+    "expected_explanation": "Tín hiệu giá bất thường mạnh so với các niêm yết tương đương.",
+    "evidence_ids": [
+      "LST-0752",
+      "EVT-0012"
+    ]
+  },
+  {
+    "id": "SC-04",
+    "title": "30 đánh giá gần giống nhau trong thời gian ngắn",
+    "target": {
+      "type": "LISTING",
+      "code": "LST-0760"
+    },
+    "ground_truth_label": "REVIEW_MANIPULATION",
+    "expected_bands": [
+      "HIGH",
+      "CRITICAL"
+    ],
+    "expected_explanation": "Cụm đánh giá trùng lặp và tập trung theo thời gian.",
+    "evidence_ids": [
+      "REV-02568",
+      "REV-02569",
+      "REV-02570",
+      "REV-02571",
+      "REV-02572"
+    ]
+  },
+  {
+    "id": "SC-05",
+    "title": "Người bán yêu cầu chuyển tiền ngoài nền tảng",
+    "target": {
+      "type": "LISTING",
+      "code": "LST-0775"
+    },
+    "ground_truth_label": "OFF_PLATFORM_PAYMENT",
+    "expected_bands": [
+      "CRITICAL"
+    ],
+    "expected_explanation": "Cảnh báo an toàn nghiêm trọng: không chuyển khoản ngoài sàn.",
+    "evidence_ids": [
+      "EVT-0001",
+      "EVT-0002"
+    ]
+  },
+  {
+    "id": "SC-06",
+    "title": "Tiêu đề/thông số niêm yết mâu thuẫn với sản phẩm",
+    "target": {
+      "type": "LISTING",
+      "code": "LST-0787"
+    },
+    "ground_truth_label": "LISTING_INCONSISTENCY",
+    "expected_bands": [
+      "MEDIUM",
+      "HIGH"
+    ],
+    "expected_explanation": "Thông số hoặc mã model niêm yết không khớp danh mục.",
+    "evidence_ids": [
+      "LST-0787"
+    ]
+  },
+  {
+    "id": "SC-07",
+    "title": "Tỷ lệ hủy/hoàn/khiếu nại cao",
+    "target": {
+      "type": "LISTING",
+      "code": "LST-0016"
+    },
+    "ground_truth_label": "SELLER_RELIABILITY",
+    "expected_bands": [
+      "MEDIUM",
+      "HIGH"
+    ],
+    "expected_explanation": "Các chỉ số vận hành của người bán kém.",
+    "evidence_ids": [
+      "SLR-032",
+      "EVT-0018",
+      "EVT-0019"
+    ]
+  },
+  {
+    "id": "SC-08",
+    "title": "Sản phẩm ít đánh giá và không có niêm yết so sánh",
+    "target": {
+      "type": "LISTING",
+      "code": "LST-0738"
+    },
+    "ground_truth_label": "INSUFFICIENT_DATA",
+    "expected_bands": [
+      "INSUFFICIENT_EVIDENCE"
+    ],
+    "expected_explanation": "Không đủ bằng chứng để đánh giá.",
+    "evidence_ids": [
+      "LST-0738"
+    ]
+  },
+  {
+    "id": "SC-09",
+    "title": "Người bán chưa xác minh nhưng chỉ số tốt",
+    "target": {
+      "type": "LISTING",
+      "code": "LST-0003"
+    },
+    "ground_truth_label": "UNVERIFIED_BUT_OK",
+    "expected_bands": [
+      "LOW",
+      "MEDIUM"
+    ],
+    "expected_explanation": "Phải nêu rõ thiếu xác minh như một điểm bất định.",
+    "evidence_ids": [
+      "SLR-036"
+    ]
+  },
+  {
+    "id": "SC-10",
+    "title": "Người bán bình thường có một đánh giá tiêu cực",
+    "target": {
+      "type": "LISTING",
+      "code": "LST-0001"
+    },
+    "ground_truth_label": "LEGITIMATE",
+    "expected_bands": [
+      "LOW"
+    ],
+    "expected_explanation": "Một đánh giá xấu không được phạt quá mức.",
+    "evidence_ids": [
+      "REV-02662"
+    ]
+  }
+]

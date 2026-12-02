@@ -1,0 +1,32 @@
+{
+  "name": "trustmart-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=../.env src/index.js",
+    "start": "node --env-file-if-exists=../.env src/index.js",
+    "seed:generate": "node src/seed/generate.js",
+    "seed": "node --env-file-if-exists=../.env src/seed/run.js",
+    "test": "vitest run",
+    "seed:shop": "node --env-file-if-exists=../.env src/seed/shop.js"
+  },
+  "dependencies": {
+    "@faker-js/faker": "^10.6.0",
+    "@google/genai": "^1.0.0",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "express": "^4.21.0",
+    "express-rate-limit": "^7.4.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.8.0",
+    "papaparse": "^5.4.1",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "supertest": "^7.0.0",
+    "vitest": "^2.1.0",
+    "mongodb-memory-server": "^10.1.0"
+  }
+}

@@ -1,0 +1,783 @@
+{
+ "source": "https://commons.wikimedia.org",
+ "retrievedAt": "2026-12-02T17:13:48.029Z",
+ "types": {
+  "earbuds": [
+   {
+    "file": "wm/earbuds-1.jpg",
+    "title": "File:ActiveSound wireless earbuds by Hykker (POJM200483).jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/ActiveSound_wireless_earbuds_by_Hykker_%28POJM200483%29.jpg/960px-ActiveSound_wireless_earbuds_by_Hykker_%28POJM200483%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:ActiveSound_wireless_earbuds_by_Hykker_(POJM200483).jpg",
+    "author": "Warszawska róg Szerokiej w Tomaszowie Mazowieckim, w województwie łódzkim, PL, EU",
+    "license": "Public domain",
+    "licenseUrl": ""
+   },
+   {
+    "file": "wm/earbuds-3.jpg",
+    "title": "File:Yamaha TW-E3A Earbuds Customize, Japan; April 2021 (01).jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Yamaha_TW-E3A_Earbuds_Customize%2C_Japan%3B_April_2021_%2801%29.jpg/960px-Yamaha_TW-E3A_Earbuds_Customize%2C_Japan%3B_April_2021_%2801%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Yamaha_TW-E3A_Earbuds_Customize,_Japan;_April_2021_(01).jpg",
+    "author": "MIKI Yoshihito. (#mikiyoshihito)",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+   },
+   {
+    "file": "wm/earbuds-7.jpg",
+    "title": "File:Earfun wireless black headphones, September 2024 24.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Earfun_wireless_black_headphones%2C_September_2024_24.jpg/960px-Earfun_wireless_black_headphones%2C_September_2024_24.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Earfun_wireless_black_headphones,_September_2024_24.jpg",
+    "author": "Chenspec",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   }
+  ],
+  "headphones": [
+   {
+    "file": "wm/headphones-0.jpg",
+    "title": "File:Headphones 1.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Headphones_1.jpg/960px-Headphones_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Headphones_1.jpg",
+    "author": "No machine-readable author provided. PJ assumed (based on copyright claims).",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/"
+   },
+   {
+    "file": "wm/headphones-2.jpg",
+    "title": "File:Bose QuietComfort 25 Acoustic Noise Cancelling Headphones with Carry Case.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/Bose_QuietComfort_25_Acoustic_Noise_Cancelling_Headphones_with_Carry_Case.jpg/960px-Bose_QuietComfort_25_Acoustic_Noise_Cancelling_Headphones_with_Carry_Case.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Bose_QuietComfort_25_Acoustic_Noise_Cancelling_Headphones_with_Carry_Case.jpg",
+    "author": "Florian Fuchs",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+   },
+   {
+    "file": "wm/headphones-4.jpg",
+    "title": "File:Sony WH-CH510 Bluetooth Over-Ear Headphone.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Sony_WH-CH510_Bluetooth_Over-Ear_Headphone.jpg/960px-Sony_WH-CH510_Bluetooth_Over-Ear_Headphone.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Sony_WH-CH510_Bluetooth_Over-Ear_Headphone.jpg",
+    "author": "RPSkokie",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/headphones-6.jpg",
+    "title": "File:Headphones with glasses.JPG",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Headphones_with_glasses.JPG/960px-Headphones_with_glasses.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Headphones_with_glasses.JPG",
+    "author": "Darekm135",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+   },
+   {
+    "file": "wm/headphones-7.jpg",
+    "title": "File:Turquoise Headphones.jpg",
+    "thumb": "https://upload.wikimedia.org/wikipedia/commons/8/8e/Turquoise_Headphones.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "page": "https://commons.wikimedia.org/wiki/File:Turquoise_Headphones.jpg",
+    "author": "Clarissa Savel",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   }
+  ],
+  "speaker": [
+   {
+    "file": "wm/speaker-0.jpg",
+    "title": "File:QFX R-40 Portable Bluetooth Speaker.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/QFX_R-40_Portable_Bluetooth_Speaker.jpg/960px-QFX_R-40_Portable_Bluetooth_Speaker.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:QFX_R-40_Portable_Bluetooth_Speaker.jpg",
+    "author": "TaurusEmerald",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/speaker-1.jpg",
+    "title": "File:JBL CHARGE3 という Portable Bluetooth Speaker 、疲れない音ですね。車載するよ！ (28494681635).jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/JBL_CHARGE3_%E3%81%A8%E3%81%84%E3%81%86_Portable_Bluetooth_Speaker_%E3%80%81%E7%96%B2%E3%82%8C%E3%81%AA%E3%81%84%E9%9F%B3%E3%81%A7%E3%81%99%E3%81%AD%E3%80%82%E8%BB%8A%E8%BC%89%E3%81%99%E3%82%8B%E3%82%88%EF%BC%81_%2828494681635%29.jpg/960px-JBL_CHARGE3_%E3%81%A8%E3%81%84%E3%81%86_Portable_Bluetooth_Speaker_%E3%80%81%E7%96%B2%E3%82%8C%E3%81%AA%E3%81%84%E9%9F%B3%E3%81%A7%E3%81%99%E3%81%AD%E3%80%82%E8%BB%8A%E8%BC%89%E3%81%99%E3%82%8B%E3%82%88%EF%BC%81_%2828494681635%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:JBL_CHARGE3_%E3%81%A8%E3%81%84%E3%81%86_Portable_Bluetooth_Speaker_%E3%80%81%E7%96%B2%E3%82%8C%E3%81%AA%E3%81%84%E9%9F%B3%E3%81%A7%E3%81%99%E3%81%AD%E3%80%82%E8%BB%8A%E8%BC%89%E3%81%99%E3%82%8B%E3%82%88%EF%BC%81_(28494681635).jpg",
+    "author": "Masahiko OHKUBO from Kobe, Japan",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+   },
+   {
+    "file": "wm/speaker-3.jpg",
+    "title": "File:UE Boom 2.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/UE_Boom_2.jpg/960px-UE_Boom_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:UE_Boom_2.jpg",
+    "author": "fish161174",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+   },
+   {
+    "file": "wm/speaker-5.jpg",
+    "title": "File:The faces of deaftat.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/The_faces_of_deaftat.jpg/960px-The_faces_of_deaftat.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:The_faces_of_deaftat.jpg",
+    "author": "Laiyaj",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/speaker-6.jpg",
+    "title": "File:JBL Flip 4.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/JBL_Flip_4.jpg/960px-JBL_Flip_4.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:JBL_Flip_4.jpg",
+    "author": "Freekhou5",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/speaker-7.jpg",
+    "title": "File:Audio-blur-close-up-1034653.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Audio-blur-close-up-1034653.jpg/960px-Audio-blur-close-up-1034653.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Audio-blur-close-up-1034653.jpg",
+    "author": "Tom Swinnen",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+   }
+  ],
+  "wired": [
+   {
+    "file": "wm/wired-0.jpg",
+    "title": "File:Earphones BW 2011-12-10 15-49-08.JPG",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Earphones_BW_2011-12-10_15-49-08.JPG/960px-Earphones_BW_2011-12-10_15-49-08.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Earphones_BW_2011-12-10_15-49-08.JPG",
+    "author": "Berthold Werner",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+   },
+   {
+    "file": "wm/wired-4.jpg",
+    "title": "File:Headphones with glasses.JPG",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Headphones_with_glasses.JPG/960px-Headphones_with_glasses.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Headphones_with_glasses.JPG",
+    "author": "Darekm135",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+   }
+  ],
+  "powerbank": [
+   {
+    "file": "wm/powerbank-1.jpg",
+    "title": "File:Cheero powerbank & Samsung Galaxy S4 20140910.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Cheero_powerbank_%26_Samsung_Galaxy_S4_20140910.jpg/960px-Cheero_powerbank_%26_Samsung_Galaxy_S4_20140910.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Cheero_powerbank_%26_Samsung_Galaxy_S4_20140910.jpg",
+    "author": "Japanexperterna",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+   },
+   {
+    "file": "wm/powerbank-4.jpg",
+    "title": "File:Emtec portable Wi-Fi HDD.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Emtec_portable_Wi-Fi_HDD.jpg/960px-Emtec_portable_Wi-Fi_HDD.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Emtec_portable_Wi-Fi_HDD.jpg",
+    "author": "Cjp24",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   }
+  ],
+  "purifier": [
+   {
+    "file": "wm/purifier-0.jpg",
+    "title": "File:Air Purifier (Levoit LV-H133) (49317867758).jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Air_Purifier_%28Levoit_LV-H133%29_%2849317867758%29.jpg/960px-Air_Purifier_%28Levoit_LV-H133%29_%2849317867758%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Air_Purifier_(Levoit_LV-H133)_(49317867758).jpg",
+    "author": "Home Air Quality Guides",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+   },
+   {
+    "file": "wm/purifier-1.jpg",
+    "title": "File:Air Purifier (Levoit LV-H133) (49318569587).jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/Air_Purifier_%28Levoit_LV-H133%29_%2849318569587%29.jpg/960px-Air_Purifier_%28Levoit_LV-H133%29_%2849318569587%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Air_Purifier_(Levoit_LV-H133)_(49318569587).jpg",
+    "author": "Home Air Quality Guides",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+   },
+   {
+    "file": "wm/purifier-4.jpg",
+    "title": "File:Xiaomi Smart Air Purifier 2S.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Xiaomi_Smart_Air_Purifier_2S.jpg/960px-Xiaomi_Smart_Air_Purifier_2S.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Xiaomi_Smart_Air_Purifier_2S.jpg",
+    "author": "GEEK KAZU",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+   },
+   {
+    "file": "wm/purifier-5.jpg",
+    "title": "File:Air Purifier (Levoit Core 300) (49317752928).jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Air_Purifier_%28Levoit_Core_300%29_%2849317752928%29.jpg/960px-Air_Purifier_%28Levoit_Core_300%29_%2849317752928%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Air_Purifier_(Levoit_Core_300)_(49317752928).jpg",
+    "author": "Home Air Quality Guides",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+   },
+   {
+    "file": "wm/purifier-6.jpg",
+    "title": "File:Air Purifier (Levoit LV-H133) (49318568107).jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Air_Purifier_%28Levoit_LV-H133%29_%2849318568107%29.jpg/960px-Air_Purifier_%28Levoit_LV-H133%29_%2849318568107%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Air_Purifier_(Levoit_LV-H133)_(49318568107).jpg",
+    "author": "Home Air Quality Guides",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+   },
+   {
+    "file": "wm/purifier-7.jpg",
+    "title": "File:Baren B-757 air purifier.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Baren_B-757_air_purifier.jpg/960px-Baren_B-757_air_purifier.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Baren_B-757_air_purifier.jpg",
+    "author": "Morn",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+   }
+  ],
+  "robovac": [
+   {
+    "file": "wm/robovac-0.jpg",
+    "title": "File:Robot vacuum cleaner concept study 1994.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Robot_vacuum_cleaner_concept_study_1994.jpg/960px-Robot_vacuum_cleaner_concept_study_1994.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Robot_vacuum_cleaner_concept_study_1994.jpg",
+    "author": "TiHa",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/robovac-2.jpg",
+    "title": "File:Mopping vacuum cleaner robotic.jpg",
+    "thumb": "https://upload.wikimedia.org/wikipedia/commons/2/21/Mopping_vacuum_cleaner_robotic.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "page": "https://commons.wikimedia.org/wiki/File:Mopping_vacuum_cleaner_robotic.jpg",
+    "author": "Mamirobothk",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+   },
+   {
+    "file": "wm/robovac-4.jpg",
+    "title": "File:Robot Vacuum - Charging (50841204983).jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Robot_Vacuum_-_Charging_%2850841204983%29.jpg/960px-Robot_Vacuum_-_Charging_%2850841204983%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Robot_Vacuum_-_Charging_(50841204983).jpg",
+    "author": "ajay_suresh",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+   },
+   {
+    "file": "wm/robovac-5.jpg",
+    "title": "File:UMAX U-Smart Robot Vacuum (50757397567).jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/UMAX_U-Smart_Robot_Vacuum_%2850757397567%29.jpg/960px-UMAX_U-Smart_Robot_Vacuum_%2850757397567%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:UMAX_U-Smart_Robot_Vacuum_(50757397567).jpg",
+    "author": "Jirka Matousek from Brussels Taipei Hong Kong Singapore Prague Shenzhen",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+   }
+  ],
+  "airfryer": [
+   {
+    "file": "wm/airfryer-7.jpg",
+    "title": "File:Clickon Air Fryer.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Clickon_Air_Fryer.jpg/960px-Clickon_Air_Fryer.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Clickon_Air_Fryer.jpg",
+    "author": "Kskhh",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/airfryer-3.jpg",
+    "title": "File:Air Fryer 2020.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Air_Fryer_2020.jpg/960px-Air_Fryer_2020.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Air_Fryer_2020.jpg",
+    "author": "I am R.",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+   },
+   {
+    "file": "wm/airfryer-6.jpg",
+    "title": "File:Beggar's Chicken in convection oven.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Beggar%27s_Chicken_in_convection_oven.jpg/960px-Beggar%27s_Chicken_in_convection_oven.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Beggar%27s_Chicken_in_convection_oven.jpg",
+    "author": "NeoBatfreak",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/airfryer-1.jpg",
+    "title": "File:Tabletop convection oven.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Tabletop_convection_oven.jpg/960px-Tabletop_convection_oven.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Tabletop_convection_oven.jpg",
+    "author": "Bagoto",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   }
+  ],
+  "ricecooker": [
+   {
+    "file": "wm/ricecooker-0.jpg",
+    "title": "File:Panasonic RICE COOKER SR-L15H8.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/Panasonic_RICE_COOKER_SR-L15H8.jpg/960px-Panasonic_RICE_COOKER_SR-L15H8.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Panasonic_RICE_COOKER_SR-L15H8.jpg",
+    "author": "Dinkun Chen",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/ricecooker-1.jpg",
+    "title": "File:Panasonic RICE COOKER SR-DQ102-N.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/Panasonic_RICE_COOKER_SR-DQ102-N.jpg/960px-Panasonic_RICE_COOKER_SR-DQ102-N.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Panasonic_RICE_COOKER_SR-DQ102-N.jpg",
+    "author": "Dinkun Chen",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/ricecooker-4.jpg",
+    "title": "File:Philips HD4711 in showroom 20100825.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Philips_HD4711_in_showroom_20100825.jpg/960px-Philips_HD4711_in_showroom_20100825.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Philips_HD4711_in_showroom_20100825.jpg",
+    "author": "Ask27",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+   },
+   {
+    "file": "wm/ricecooker-5.jpg",
+    "title": "File:Hanabishi HRC-10WS 20130912 Rice cooker.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Hanabishi_HRC-10WS_20130912_Rice_cooker.jpg/960px-Hanabishi_HRC-10WS_20130912_Rice_cooker.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Hanabishi_HRC-10WS_20130912_Rice_cooker.jpg",
+    "author": "Hans Olav Lien",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+   },
+   {
+    "file": "wm/ricecooker-7.jpg",
+    "title": "File:Sanyo Rice Cooker (4643347985).jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Sanyo_Rice_Cooker_%284643347985%29.jpg/960px-Sanyo_Rice_Cooker_%284643347985%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Sanyo_Rice_Cooker_(4643347985).jpg",
+    "author": "Julie Magro",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+   }
+  ],
+  "fan": [
+   {
+    "file": "wm/fan-2.jpg",
+    "title": "File:National pedestal fan (1).jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/National_pedestal_fan_%281%29.jpg/960px-National_pedestal_fan_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:National_pedestal_fan_(1).jpg",
+    "author": "Bindydad123",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/fan-4.jpg",
+    "title": "File:Havells pedestal fan (2026).jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Havells_pedestal_fan_%282026%29.jpg/960px-Havells_pedestal_fan_%282026%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Havells_pedestal_fan_(2026).jpg",
+    "author": "Gpkp",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/fan-6.jpg",
+    "title": "File:Onelectricfan.JPG",
+    "thumb": "https://upload.wikimedia.org/wikipedia/commons/8/80/Onelectricfan.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "page": "https://commons.wikimedia.org/wiki/File:Onelectricfan.JPG",
+    "author": "Ryomaandres",
+    "license": "Public domain",
+    "licenseUrl": ""
+   },
+   {
+    "file": "wm/fan-7.jpg",
+    "title": "File:Hatari standing fan.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Hatari_standing_fan.jpg/960px-Hatari_standing_fan.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Hatari_standing_fan.jpg",
+    "author": "Ben plc",
+    "license": "Public domain",
+    "licenseUrl": ""
+   },
+   {
+    "file": "wm/fan-5.jpg",
+    "title": "File:Indian pedestal fan.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Indian_pedestal_fan.jpg/960px-Indian_pedestal_fan.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Indian_pedestal_fan.jpg",
+    "author": "arun",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   }
+  ],
+  "keyboard": [
+   {
+    "file": "wm/keyboard-0.jpg",
+    "title": "File:Mechanical Keyboard.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Mechanical_Keyboard.jpg/960px-Mechanical_Keyboard.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Mechanical_Keyboard.jpg",
+    "author": "SolarMainframe",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/keyboard-1.jpg",
+    "title": "File:Beautiful Mechanical Keyboard.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/Beautiful_Mechanical_Keyboard.jpg/960px-Beautiful_Mechanical_Keyboard.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Beautiful_Mechanical_Keyboard.jpg",
+    "author": "Anirban Saha",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/keyboard-6.jpg",
+    "title": "File:Lingbao JIGUANSHI Mechanical Gaming Keyboard.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Lingbao_JIGUANSHI_Mechanical_Gaming_Keyboard.jpg/960px-Lingbao_JIGUANSHI_Mechanical_Gaming_Keyboard.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Lingbao_JIGUANSHI_Mechanical_Gaming_Keyboard.jpg",
+    "author": "Morn",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   }
+  ],
+  "mouse": [
+   {
+    "file": "wm/mouse-0.jpg",
+    "title": "File:A wireless computer mouse.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/A_wireless_computer_mouse.jpg/960px-A_wireless_computer_mouse.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:A_wireless_computer_mouse.jpg",
+    "author": "Pixloom",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/mouse-1.jpg",
+    "title": "File:A black wireless computer mouse.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/A_black_wireless_computer_mouse.jpg/960px-A_black_wireless_computer_mouse.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:A_black_wireless_computer_mouse.jpg",
+    "author": "Pixloom",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/mouse-3.jpg",
+    "title": "File:Wireless Logilink Computer mouse with USB Micro Dongle.JPG",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Wireless_Logilink_Computer_mouse_with_USB_Micro_Dongle.JPG/960px-Wireless_Logilink_Computer_mouse_with_USB_Micro_Dongle.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Wireless_Logilink_Computer_mouse_with_USB_Micro_Dongle.JPG",
+    "author": "Mattes",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+   },
+   {
+    "file": "wm/mouse-4.jpg",
+    "title": "File:Wireless mouse block.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Wireless_mouse_block.jpg/960px-Wireless_mouse_block.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Wireless_mouse_block.jpg",
+    "author": "SanthoshKhan Annadhurai",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/mouse-5.jpg",
+    "title": "File:Wireless computer mouse.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Wireless_computer_mouse.jpg/960px-Wireless_computer_mouse.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Wireless_computer_mouse.jpg",
+    "author": "sarang 사랑",
+    "license": "Public domain",
+    "licenseUrl": ""
+   },
+   {
+    "file": "wm/mouse-6.jpg",
+    "title": "File:Acer computer mouse on paper.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Acer_computer_mouse_on_paper.jpg/960px-Acer_computer_mouse_on_paper.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Acer_computer_mouse_on_paper.jpg",
+    "author": "Bhullargraphic",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/mouse-7.jpg",
+    "title": "File:ProtoArc Wireless Computer Mouse.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/ProtoArc_Wireless_Computer_Mouse.jpg/960px-ProtoArc_Wireless_Computer_Mouse.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:ProtoArc_Wireless_Computer_Mouse.jpg",
+    "author": "TaurusEmerald",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   }
+  ],
+  "laptopstand": [
+   {
+    "file": "wm/laptopstand-0.jpg",
+    "title": "File:Laptop cooler.JPG",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Laptop_cooler.JPG/960px-Laptop_cooler.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Laptop_cooler.JPG",
+    "author": "User:Littletung",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/"
+   },
+   {
+    "file": "wm/laptopstand-3.jpg",
+    "title": "File:Laptop stand.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Laptop_stand.jpg/960px-Laptop_stand.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Laptop_stand.jpg",
+    "author": "Solijon Solayev",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/laptopstand-4.jpg",
+    "title": "File:Trust Notebook Cooling Stand Xtreme.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Trust_Notebook_Cooling_Stand_Xtreme.jpg/960px-Trust_Notebook_Cooling_Stand_Xtreme.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Trust_Notebook_Cooling_Stand_Xtreme.jpg",
+    "author": "Air fans",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/laptopstand-7.jpg",
+    "title": "File:Targus Lap Chill Mat, AWE55EU.JPG",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Targus_Lap_Chill_Mat%2C_AWE55EU.JPG/960px-Targus_Lap_Chill_Mat%2C_AWE55EU.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Targus_Lap_Chill_Mat,_AWE55EU.JPG",
+    "author": "Jin Zan",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+   }
+  ],
+  "hub": [
+   {
+    "file": "wm/hub-2.jpg",
+    "title": "File:USB-C Digital AV Multiport Adapter.jpeg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/USB-C_Digital_AV_Multiport_Adapter.jpeg/960px-USB-C_Digital_AV_Multiport_Adapter.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:USB-C_Digital_AV_Multiport_Adapter.jpeg",
+    "author": "Thefreeencyclopedia1",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/hub-4.jpg",
+    "title": "File:USB OTG Type-C Adapter - A.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/USB_OTG_Type-C_Adapter_-_A.jpg/960px-USB_OTG_Type-C_Adapter_-_A.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:USB_OTG_Type-C_Adapter_-_A.jpg",
+    "author": "Fructibus",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+   },
+   {
+    "file": "wm/hub-7.jpg",
+    "title": "File:TUNEWEAR-ALMIGHTY-DOCK-nano1 02.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/TUNEWEAR-ALMIGHTY-DOCK-nano1_02.jpg/960px-TUNEWEAR-ALMIGHTY-DOCK-nano1_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:TUNEWEAR-ALMIGHTY-DOCK-nano1_02.jpg",
+    "author": "RuinDig/Yuki Uchida",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+   }
+  ],
+  "webcam": [
+   {
+    "file": "wm/webcam-0.jpg",
+    "title": "File:Fancy webcam on computer screen.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/Fancy_webcam_on_computer_screen.jpg/960px-Fancy_webcam_on_computer_screen.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Fancy_webcam_on_computer_screen.jpg",
+    "author": "Peter Placzek",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/webcam-1.jpg",
+    "title": "File:Webcam on computer screen.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/Webcam_on_computer_screen.jpg/960px-Webcam_on_computer_screen.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Webcam_on_computer_screen.jpg",
+    "author": "Peterhcharlton",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+   },
+   {
+    "file": "wm/webcam-2.jpg",
+    "title": "File:USB webcam for PC.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/USB_webcam_for_PC.jpg/960px-USB_webcam_for_PC.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:USB_webcam_for_PC.jpg",
+    "author": "WrS.tm.pl",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+   },
+   {
+    "file": "wm/webcam-3.jpg",
+    "title": "File:Webcam 01.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Webcam_01.jpg/960px-Webcam_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Webcam_01.jpg",
+    "author": "Pmwiki1",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+   },
+   {
+    "file": "wm/webcam-4.jpg",
+    "title": "File:Webcam (Logitech c922).jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Webcam_%28Logitech_c922%29.jpg/960px-Webcam_%28Logitech_c922%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Webcam_(Logitech_c922).jpg",
+    "author": "Zsinytwiki",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+   }
+  ],
+  "dogfood": [
+   {
+    "file": "wm/dogfood-0.jpg",
+    "title": "File:Pile of Kibble Dog Food (51049786351).jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Pile_of_Kibble_Dog_Food_%2851049786351%29.jpg/960px-Pile_of_Kibble_Dog_Food_%2851049786351%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Pile_of_Kibble_Dog_Food_(51049786351).jpg",
+    "author": "Megan Marrs",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+   },
+   {
+    "file": "wm/dogfood-2.jpg",
+    "title": "File:Kibbles How Others See Me.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Kibbles_How_Others_See_Me.jpg/960px-Kibbles_How_Others_See_Me.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Kibbles_How_Others_See_Me.jpg",
+    "author": "carterse",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+   },
+   {
+    "file": "wm/dogfood-1.jpg",
+    "title": "File:Dog Food (1).jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/Dog_Food_%281%29.jpg/960px-Dog_Food_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Dog_Food_(1).jpg",
+    "author": "Alisha Vargas",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+   }
+  ],
+  "catlitter": [
+   {
+    "file": "wm/catlitter-3.jpg",
+    "title": "File:Litter box 1 2017-12-27.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Litter_box_1_2017-12-27.jpg/960px-Litter_box_1_2017-12-27.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Litter_box_1_2017-12-27.jpg",
+    "author": "FASTILY",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/catlitter-5.jpg",
+    "title": "File:Fresh cat litter.JPG",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Fresh_cat_litter.JPG/960px-Fresh_cat_litter.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Fresh_cat_litter.JPG",
+    "author": "CambridgeBayWeather",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+   },
+   {
+    "file": "wm/catlitter-7.jpg",
+    "title": "File:Japanese litter box.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Japanese_litter_box.jpg/960px-Japanese_litter_box.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Japanese_litter_box.jpg",
+    "author": "Ocdp",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+   },
+   {
+    "file": "wm/catlitter-1.jpg",
+    "title": "File:Blue cat-shaped litter scoop or sifter - back view 01.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Blue_cat-shaped_litter_scoop_or_sifter_-_back_view_01.jpg/960px-Blue_cat-shaped_litter_scoop_or_sifter_-_back_view_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Blue_cat-shaped_litter_scoop_or_sifter_-_back_view_01.jpg",
+    "author": "ELTORO.VET",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+   }
+  ],
+  "petbed": [
+   {
+    "file": "wm/petbed-0.jpg",
+    "title": "File:Dog sleeping in a dog bed.JPG",
+    "thumb": "https://upload.wikimedia.org/wikipedia/commons/f/f4/Dog_sleeping_in_a_dog_bed.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "page": "https://commons.wikimedia.org/wiki/File:Dog_sleeping_in_a_dog_bed.JPG",
+    "author": "Tomwsulcer",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+   },
+   {
+    "file": "wm/petbed-2.jpg",
+    "title": "File:Small dog in doggy bed.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Small_dog_in_doggy_bed.jpg/960px-Small_dog_in_doggy_bed.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Small_dog_in_doggy_bed.jpg",
+    "author": "KarinaHolosko",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/petbed-3.jpg",
+    "title": "File:Dog Bed Shops at Merrick Park.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/Dog_Bed_Shops_at_Merrick_Park.jpg/960px-Dog_Bed_Shops_at_Merrick_Park.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Dog_Bed_Shops_at_Merrick_Park.jpg",
+    "author": "Phillip Pessar",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+   },
+   {
+    "file": "wm/petbed-4.jpg",
+    "title": "File:Jackshund in dog bed.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Jackshund_in_dog_bed.jpg/960px-Jackshund_in_dog_bed.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Jackshund_in_dog_bed.jpg",
+    "author": "D Eaketts",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/petbed-6.jpg",
+    "title": "File:The Dog's Bed.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/The_Dog%27s_Bed.jpg/960px-The_Dog%27s_Bed.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:The_Dog%27s_Bed.jpg",
+    "author": "Petteri Sulonen",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+   },
+   {
+    "file": "wm/petbed-7.jpg",
+    "title": "File:This dog is \"comfy\"- 2013-12-27 10-51.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/This_dog_is_%22comfy%22-_2013-12-27_10-51.jpg/960px-This_dog_is_%22comfy%22-_2013-12-27_10-51.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:This_dog_is_%22comfy%22-_2013-12-27_10-51.jpg",
+    "author": "User:Austurges",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+   }
+  ],
+  "cattree": [
+   {
+    "file": "wm/cattree-0.jpg",
+    "title": "File:Homemade cat tree.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Homemade_cat_tree.jpg/960px-Homemade_cat_tree.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Homemade_cat_tree.jpg",
+    "author": "mi2starsfan",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+   },
+   {
+    "file": "wm/cattree-2.jpg",
+    "title": "File:Momma Cat in the cat tree 2 (48763023117).jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Momma_Cat_in_the_cat_tree_2_%2848763023117%29.jpg/960px-Momma_Cat_in_the_cat_tree_2_%2848763023117%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Momma_Cat_in_the_cat_tree_2_(48763023117).jpg",
+    "author": "James St. John",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+   },
+   {
+    "file": "wm/cattree-3.jpg",
+    "title": "File:Simba Laying in a Cat Tree.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Simba_Laying_in_a_Cat_Tree.jpg/960px-Simba_Laying_in_a_Cat_Tree.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Simba_Laying_in_a_Cat_Tree.jpg",
+    "author": "Kaitlynlombardo34",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   {
+    "file": "wm/cattree-4.jpg",
+    "title": "File:Cat tower - March 2025 - Sarah Stierch.jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Cat_tower_-_March_2025_-_Sarah_Stierch.jpg/960px-Cat_tower_-_March_2025_-_Sarah_Stierch.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Cat_tower_-_March_2025_-_Sarah_Stierch.jpg",
+    "author": "Missvain",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+   },
+   {
+    "file": "wm/cattree-7.jpg",
+    "title": "File:Momma Cat in the cat tree 1 (48762515323).jpg",
+    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Momma_Cat_in_the_cat_tree_1_%2848762515323%29.jpg/960px-Momma_Cat_in_the_cat_tree_1_%2848762515323%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Momma_Cat_in_the_cat_tree_1_(48762515323).jpg",
+    "author": "James St. John",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+   }
+  ]
+ },
+ "curated": true
+}

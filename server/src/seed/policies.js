@@ -1,0 +1,30 @@
+// FAQ / policy documents (synthetic, for the demo marketplace "TrustMart").
+const P = (slug, topic, title, body) => ({ slug, topic, title, body, is_synthetic: true });
+
+export const POLICIES = [
+  P('doi-tra-7-ngay', 'returns', 'Chính sách đổi trả 7 ngày', 'Người mua có thể yêu cầu đổi trả trong 7 ngày kể từ khi nhận hàng nếu sản phẩm lỗi nhà sản xuất, giao sai mẫu hoặc thiếu phụ kiện. Sản phẩm cần còn đầy đủ hộp và phụ kiện. Chính sách này áp dụng trong môi trường mô phỏng TrustMart.'),
+  P('hoan-tien', 'refunds', 'Quy trình hoàn tiền', 'Sau khi yêu cầu đổi trả được chấp nhận, tiền được hoàn về phương thức thanh toán ban đầu trong 3–7 ngày làm việc. Trong bản demo, thanh toán là mô phỏng nên không có giao dịch ngân hàng thật.'),
+  P('van-chuyen', 'shipping', 'Phí và thời gian vận chuyển', 'Phí vận chuyển do từng niêm yết quy định và được hiển thị trước khi đặt hàng. Một đơn gồm nhiều sản phẩm của cùng người bán chỉ tính phí vận chuyển cao nhất trong các niêm yết. Hệ thống không tự áp dụng mã giảm giá nào ngoài giá niêm yết.'),
+  P('thanh-toan-an-toan', 'payment-safety', 'Thanh toán an toàn trên nền tảng', 'Luôn thanh toán trong ứng dụng. Không chuyển khoản trực tiếp cho người bán, không chia sẻ OTP, mật khẩu ngân hàng hoặc số thẻ qua tin nhắn. Người bán yêu cầu giao dịch ngoài nền tảng là tín hiệu cảnh báo nghiêm trọng.'),
+  P('thanh-toan-mo-phong', 'payment-safety', 'Thanh toán mô phỏng', 'Thanh toán trong phiên bản này là mô phỏng: không phát sinh giao dịch ngân hàng thật. Người dùng chọn mô phỏng thành công hoặc thất bại để kiểm thử luồng đặt hàng.'),
+  P('canh-bao-ngoai-san', 'payment-safety', 'Cảnh báo giao dịch ngoài sàn', 'Các lời mời liên hệ qua Zalo/Facebook/Telegram để chuyển khoản trước, đặt cọc ngoài sàn hoặc “giảm giá nếu không đặt trên app” là dấu hiệu rủi ro cao. Hãy dừng giao dịch và báo cáo người bán.'),
+  P('diem-rui-ro', 'trust', 'Chỉ số rủi ro hoạt động thế nào', 'Chỉ số rủi ro (0–100) là chỉ số kinh nghiệm (heuristic), không phải xác suất gian lận. Nó tổng hợp tín hiệu: xác minh người bán, tuổi tài khoản, lịch sử đơn hàng, tỷ lệ hủy/hoàn/khiếu nại, độ lệch giá, cụm đánh giá bất thường, mâu thuẫn thông số và yêu cầu thanh toán ngoài sàn.'),
+  P('khong-co-tin-hieu', 'trust', '“Không thấy tín hiệu đáng ngờ” nghĩa là gì', 'Kết quả mức rủi ro thấp chỉ có nghĩa hệ thống không tìm thấy tín hiệu đáng ngờ trong dữ liệu hiện có; không bảo đảm người bán an toàn tuyệt đối. Luôn kiểm tra chính sách đổi trả và thanh toán trong ứng dụng.'),
+  P('thieu-bang-chung', 'trust', 'Khi nào trả về “Chưa đủ bằng chứng”', 'Khi người bán mới, ít đánh giá và không có niêm yết so sánh, hệ thống trả về INSUFFICIENT_EVIDENCE thay vì ép ra kết luận nên mua hay không.'),
+  P('du-lieu-mo-phong', 'demo-data', 'Về dữ liệu mô phỏng', 'Sản phẩm, người bán, đánh giá và đơn hàng lịch sử trong TrustMart là dữ liệu mô phỏng ("Demo data"). Thương hiệu là hư cấu. Đánh giá mô phỏng không phải ý kiến của khách hàng thật.'),
+  P('huy-hieu-xac-minh', 'trust', 'Ý nghĩa huy hiệu xác minh', 'VERIFIED: đã hoàn tất xác minh danh tính (mô phỏng). PENDING: đang chờ xác minh. UNVERIFIED: chưa xác minh — đây là điểm bất định, không phải kết luận người bán xấu.'),
+  P('chinh-sach-danh-gia', 'reviews', 'Chính sách đánh giá', 'Đánh giá phải dựa trên trải nghiệm thực tế. Hệ thống phát hiện nội dung lặp lại, cụm đánh giá dồn dập và nội dung chứa chỉ dẫn lạ. Đánh giá bị gắn cờ sẽ không được tính là bằng chứng tích cực.'),
+  P('mua-hang-xac-thuc', 'reviews', 'Nhãn “mua hàng đã xác thực”', 'Trong dữ liệu mô phỏng, nhãn này chỉ là thuộc tính mô phỏng, không chứng minh có giao dịch thật.'),
+  P('bao-hanh', 'warranty', 'Chính sách bảo hành', 'Thời gian bảo hành hiển thị theo thông tin sản phẩm. Với dữ liệu mô phỏng, thời gian bảo hành chỉ mang tính minh họa.'),
+  P('ngan-sach', 'budget', 'Trợ lý ngân sách', 'Trợ lý ngân sách dùng phép tính của máy chủ để tính tổng tiền hàng, phí vận chuyển và so sánh với ngân sách bạn đặt. Trợ lý không bịa mã giảm giá hay phí vận chuyển.'),
+  P('xac-nhan-dat-hang', 'checkout', 'Xác nhận trước khi đặt hàng', 'Mọi đơn hàng cần bạn xác nhận rõ ràng sau khi xem tổng tiền cuối cùng. Trợ lý AI chỉ có thể chuẩn bị đơn, không thể tự đặt hàng hay thanh toán.'),
+  P('ton-kho', 'checkout', 'Kiểm tra tồn kho', 'Tồn kho được kiểm tra lại khi tạo đơn. Nếu số lượng thay đổi giữa giỏ hàng và thanh toán, hệ thống sẽ báo và yêu cầu xem lại.'),
+  P('huy-don', 'orders', 'Hủy đơn hàng', 'Đơn chưa thanh toán có thể hủy; tồn kho sẽ được hoàn lại. Đơn đã thanh toán mô phỏng cần được xử lý theo quy trình hoàn tiền.'),
+  P('quyen-rieng-tu', 'privacy', 'Quyền riêng tư', 'Không nhập số thẻ, mật khẩu ngân hàng hoặc OTP vào khung chat. Hệ thống không lưu thông tin thẻ. Dữ liệu demo nên là dữ liệu hư cấu.'),
+  P('bao-cao-sai', 'trust', 'Báo cáo kết quả rủi ro sai', 'Nếu bạn cho rằng báo cáo rủi ro không chính xác, hãy dùng nút “Báo cáo kết quả sai” để quản trị viên xem xét.'),
+  P('nguoi-ban-demo', 'sellers', 'Người bán trên TrustMart (demo)', 'Người bán demo là hư cấu. Người bán có thể tạo và chỉnh sửa niêm yết của chính mình; quản trị viên quản lý danh mục và nhập dữ liệu.'),
+  P('bao-mat-tai-khoan', 'security', 'Bảo mật tài khoản', 'Dùng mật khẩu riêng, không chia sẻ mã đăng nhập. Phiên đăng nhập sử dụng JWT có thời hạn.'),
+  P('khieu-nai', 'support', 'Gửi khiếu nại', 'Bạn có thể liên hệ hỗ trợ trong 30 ngày sau khi nhận hàng. Khiếu nại được ghi vào nhật ký kiểm toán.'),
+  P('so-sanh-gia', 'pricing', 'So sánh giá giữa các niêm yết', 'Hệ thống so sánh giá của một niêm yết với các niêm yết khác của cùng sản phẩm trong cơ sở dữ liệu nội bộ. Giá thấp bất thường là tín hiệu cần kiểm tra, không phải kết luận gian lận.'),
+  P('nguon-du-lieu', 'demo-data', 'Nguồn gốc dữ liệu', 'Dữ liệu seed được sinh ngẫu nhiên có kiểm soát (hạt giống cố định) và ghi nguồn trong sources_manifest. Hệ thống không thu thập dữ liệu từ Shopee, Lazada hay Tiki.'),
+];

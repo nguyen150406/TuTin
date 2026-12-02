@@ -1,0 +1,19 @@
+# secrets — never commit
+.env
+.env.*
+!.env.example
+
+# dependencies / build output
+node_modules
+client/dist
+client/public/images
+
+# local data and tooling
+server/.data
+*.log
+*.tmp
+.playwright-mcp
+.vercel
+
+# scratch tests
+server/tests/_tmp/
