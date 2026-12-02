@@ -72,6 +72,17 @@ describe("planAllocation", () => {
     expect(it.moves).toEqual([]);
   });
 
+  it("sàn nào cũng còn đủ bán trên 30 ngày → không bắt người bán sửa số dù lệch nhiều", () => {
+    const setAt = new Date(now.getTime() - 3600_000 / 2);
+    const rows: AllocRow[] = [
+      { sku: "A", channel: "shopee", qty: 450, set_at: setAt },
+      { sku: "A", channel: "tiktok", qty: 450, set_at: setAt },
+    ];
+    const it = planAllocation(shop({ shopee: 3, tiktok: 1 }, 1000), rows).items[0];
+    expect(it.change).toBe(false);
+    expect(it.reason).toMatch(/trên 30 ngày/);
+  });
+
   it("khóa sàn / khóa sản phẩm: trợ lý không đụng tới", () => {
     const setAt = new Date(now.getTime() - 2 * DAY);
     const rows: AllocRow[] = [

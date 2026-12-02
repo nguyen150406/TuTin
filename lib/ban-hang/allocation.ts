@@ -20,6 +20,8 @@ export type AllocRow = { sku: string; channel: AllocChannel; qty: number; set_at
 
 /** Số ngày dự phòng cho bán ngoài sàn (QR MoMo, kênh khác) khi tính phần giữ lại trong kho. */
 const OFF_PLATFORM_DAYS = 7;
+/** Chỉ chia lại khi có sàn đang bán còn đủ hàng dưới chừng này ngày (sàn nào cũng còn dư thì không bắt người bán sửa số). */
+export const SHORT_COVER_DAYS = 30;
 const DAY = 86_400_000;
 const counts = (s: Line["status"]) => s === "hoan_thanh" || s === "dang_xu_ly";
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -201,8 +203,9 @@ export function planAllocation(d: ShopData, rows: AllocRow[], settings: Partial<
     const threshold = Math.max(2, Math.ceil(stock * 0.08));
     const starving = free.some((c) => velocity(p.sku, c) > 0 && (cur.get(c) ?? 0) === 0 && target.get(c)! > 0);
     const overListed = diff > 0 && stock - reserve - fixed < free.reduce((t, c) => t + (cur.get(c) ?? 0), 0);
+    const short = free.some((c) => velocity(p.sku, c) > 0 && (cur.get(c) ?? 0) / velocity(p.sku, c) < SHORT_COVER_DAYS);
     // Không có món nào phải chuyển (vd kho quá ít, mọi hạn mức đều 0) → không bắt người bán sửa gì.
-    const change = !skuLocked && free.length > 0 && moves.length > 0 && (firstTime || diff / 2 >= threshold || starving || overListed);
+    const change = !skuLocked && free.length > 0 && moves.length > 0 && (firstTime || starving || overListed || (short && diff / 2 >= threshold));
 
     const channels: ChannelPlan[] = list.map((c) => {
       const v = velocity(p.sku, c);
@@ -215,7 +218,7 @@ export function planAllocation(d: ShopData, rows: AllocRow[], settings: Partial<
     if (skuLocked) reason = "Bạn đã khóa sản phẩm này – trợ lý không chia lại.";
     else if (!free.length) reason = "Mọi sàn của sản phẩm này đang bị khóa.";
     else if (firstTime) reason = `Chia lần đầu theo tốc độ bán 28 ngày qua, giữ ${reserve} món trong kho dự phòng${vOff > 0 ? " (có bán ngoài sàn qua QR MoMo)" : ""}.`;
-    else if (!change) reason = "Các sàn đang đủ hàng tương đương nhau – chưa cần chia lại.";
+    else if (!change) reason = short ? "Các sàn đang đủ hàng tương đương nhau – chưa cần chia lại." : `Sàn nào cũng còn đủ bán trên ${SHORT_COVER_DAYS} ngày – chưa cần chia lại.`;
     else {
       const main = moves.filter((m) => m.from && m.to).sort((a, b) => b.qty - a.qty)[0];
       if (main) {
@@ -233,7 +236,7 @@ export function planAllocation(d: ShopData, rows: AllocRow[], settings: Partial<
   return {
     channels: ALLOC_CHANNELS.filter((c) => shopChannels.has(c)).map((c) => ({ channel: c, name: CHANNELS[c].name, locked: lockedCh.has(c) })),
     settings: s,
-    method: `Mỗi sàn một hạn mức. Giữ lại ${s.reserve_pct}% tồn kho (hoặc đủ ${OFF_PLATFORM_DAYS} ngày bán ngoài sàn nếu nhiều hơn), mỗi sàn tối thiểu ${s.min_per_channel} món, phần còn lại chia theo tốc độ bán để số ngày đủ bán trên các sàn bằng nhau. Chỉ chia lại khi lệch từ 8% tồn kho trở lên hoặc có sàn đang bán mà hết hạn mức.`,
+    method: `Mỗi sàn một hạn mức. Giữ lại ${s.reserve_pct}% tồn kho (hoặc đủ ${OFF_PLATFORM_DAYS} ngày bán ngoài sàn nếu nhiều hơn), mỗi sàn tối thiểu ${s.min_per_channel} món, phần còn lại chia theo tốc độ bán để số ngày đủ bán trên các sàn bằng nhau. Chỉ chia lại khi có sàn còn đủ bán dưới ${SHORT_COVER_DAYS} ngày và lệch từ 8% tồn kho trở lên, hoặc có sàn đang bán mà hết hạn mức.`,
     items,
     summary: { skus: items.length, changed: changed.length, moved_units: changed.reduce((t, i) => t + i.moved_units, 0) },
   };
