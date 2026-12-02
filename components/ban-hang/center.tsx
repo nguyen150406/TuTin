@@ -1,12 +1,14 @@
 "use client";
 
-import { BadgeCheck, BarChart3, Bot, Boxes, Calculator, Clapperboard, Coins, FileUp, LayoutDashboard, Package, Pencil, Percent, Plus, Receipt, Scale, Send, Sparkles, Store, TrendingUp, Wallet, Wand2 } from "lucide-react";
+import { BadgeCheck, BarChart3, Bot, Boxes, Calculator, Clapperboard, Coins, FileUp, LayoutDashboard, Package, Pencil, Percent, Plus, QrCode, Receipt, Scale, Send, Sparkles, Store, TrendingUp, Wallet, Wand2 } from "lucide-react";
 import { useState } from "react";
 import type { InventoryItem, InventoryRes, OverviewRes, ProductsRes } from "@/lib/ban-hang/api-types";
 import { AlertsPanel } from "./alerts-panel";
 import { useApi } from "./api";
 import { SellerAssistant } from "./assistant";
 import { FundingPanel } from "./funding-panel";
+import { MomoPanel } from "./momo-panel";
+import { StockAllocPanel } from "./stock-alloc-panel";
 import { ProfitTax } from "./profit";
 import { ImportData, ProductForm } from "./import";
 import { ListingStudio } from "./listing";
@@ -25,6 +27,7 @@ const TABS = [
   { key: "profit", label: "Lãi thật & thuế", Icon: Calculator },
   { key: "products", label: "Sản phẩm theo sàn", Icon: Package },
   { key: "inventory", label: "Tồn kho & nhập hàng", Icon: Boxes },
+  { key: "momo", label: "Thu tiền MoMo", Icon: QrCode },
   { key: "listing", label: "Đăng sản phẩm", Icon: Wand2 },
   { key: "video", label: "Video quảng cáo", Icon: Clapperboard },
   { key: "reconcile", label: "Đối soát", Icon: Scale },
@@ -85,6 +88,7 @@ export function SellerCenter({ account }: { account: Account }) {
       {tab === "profit" && <ProfitTax key={`l${ver}`} ask={ask} />}
       {tab === "products" && <Products key={`p${ver}`} />}
       {tab === "inventory" && <Inventory key={`i${ver}`} />}
+      {tab === "momo" && <MomoPanel onChanged={() => setVer((v) => v + 1)} />}
       {tab === "import" && <ImportData onSaved={() => setVer((v) => v + 1)} />}
       {tab === "listing" && (
         <ListingStudio
@@ -369,6 +373,7 @@ function Inventory() {
   return (
     <div className="space-y-5">
       <InventoryTable horizon={horizon} lead={lead} setHorizon={setHorizon} setLead={setLead} />
+      <StockAllocPanel />
       <FundingPanel horizon={horizon} lead={lead} />
     </div>
   );

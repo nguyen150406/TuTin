@@ -352,3 +352,5 @@ export const ban_hang_listings = pgTable(
 
 // Bảng phần "lãi thật" của Kênh người bán (mốc phí theo ngày, chi phí quảng cáo / vận hành).
 export * from "./schema-ban-hang-lai";
+// Bảng chia tồn kho giữa các sàn và thu tiền qua MoMo.
+export * from "./schema-ban-hang-kho";

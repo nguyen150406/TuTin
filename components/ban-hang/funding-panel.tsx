@@ -6,7 +6,7 @@ import { useApi } from "./api";
 import { ErrorBox, Kpi, Spinner, StockBadge, TONE, vnd, vndShort } from "./ui";
 
 // Vốn nhập hàng: lô nào đáng nhập (còn lãi sau phí sàn, giá vốn), tiền shop có đủ không, thiếu thì vay có lợi không.
-// Phần MoMo là ĐỀ XUẤT TÍCH HỢP: chỉ tính toán và mở trang giới thiệu Vay Nhanh, chưa kết nối API của MoMo.
+// Phần Vay Nhanh là ĐỀ XUẤT: chỉ tính toán và mở trang giới thiệu, chưa kết nối dịch vụ vay của MoMo (thu tiền qua MoMo ở momo-panel.tsx).
 
 type FundingItem = {
   sku: string;
@@ -153,7 +153,7 @@ function FundingBody({ d }: { d: FundingRes }) {
         </table>
       </div>
       <p className="flex items-start gap-1.5 border-t border-line px-5 py-2 text-xs text-ink-mute">
-        <Info size={13} className="mt-0.5 shrink-0" aria-hidden /> {d.disclaimer} Phần MoMo là đề xuất tích hợp: TuTin chưa kết nối API của MoMo, nút chỉ mở trang giới thiệu Vay Nhanh.
+        <Info size={13} className="mt-0.5 shrink-0" aria-hidden /> {d.disclaimer} Phần Vay Nhanh là đề xuất: TuTin chưa kết nối dịch vụ vay của MoMo, nút chỉ mở trang giới thiệu Vay Nhanh.
       </p>
     </>
   );

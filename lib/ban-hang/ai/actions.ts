@@ -3,12 +3,13 @@ import { z } from "zod";
 import { ban_hang_listings } from "@/lib/db/schema";
 import type { Product } from "../analytics";
 import { BhError } from "../auth";
-import { CHANNELS, CHANNEL_KEYS } from "../channels";
+import { CHANNELS, CHANNEL_KEYS, type Channel } from "../channels";
 import { analyzeFile, commitImport, KIND_LABEL, KINDS } from "../importer";
 import { generateListing, type ListingDraft } from "../listing";
 import { LISTING_CHANNELS, type ListingChannel } from "../listing-rules";
 import { defaultPeriod, explainRecon, reconcile } from "../reconcile";
 import { FeeInput, loadFeeForm, saveFees, SaveListingInput, saveListing, upsertProduct, type FeeForm } from "../store";
+import { autoRebalance } from "../stock-alloc";
 import { generateScript } from "../video";
 import { noAi } from "./gemini";
 import { findProduct, norm, tool, type Attachment, type Card, type Tool, type ToolCtx, type Undo } from "./tools";
@@ -379,7 +380,11 @@ export const ACTIONS: Record<string, Tool> = {
       ctx.changed = true;
       await ctx.reload?.();
       ctx.cards.push({ type: "thay_doi", title: `Đã nhập file ${f.name}`, data: { rows: [{ label: `${KIND_LABEL[a.loai]} · ${CHANNELS[a.san].name}`, before: `${preview.total_rows} dòng trong file`, after: `đã lưu ${r.saved} dòng${r.skipped ? `, bỏ qua ${r.skipped}` : ""} (${Math.round(preview.quality * 100)}% dòng hợp lệ)` }], undo: [{ method: "DELETE", path: `/nhap?id=${r.import_id}` }] } });
-      return { saved: r.saved, skipped: r.skipped, quality: preview.quality, mapping_source: preview.mapping_source };
+      // Có đơn mới / tồn kho mới → trợ lý chia lại tồn kho giữa các sàn (nếu người bán bật tự động).
+      const run = a.loai !== "quyet_toan" && r.saved ? await autoRebalance(db, accountId, "tu_dong").catch(() => null) : null;
+      if (run)
+        ctx.cards.push({ type: "thay_doi", title: `Trợ lý đã tự chia lại tồn kho ${run.changes.length} sản phẩm`, data: { rows: run.changes.slice(0, 12).map((c) => ({ label: `${c.name} (${c.sku})`, before: Object.entries(c.before).map(([k, v]) => `${CHANNELS[k as Channel]?.name ?? k} ${v}`).join(" · ") || "chưa chia", after: Object.entries(c.after).map(([k, v]) => `${CHANNELS[k as Channel]?.name ?? k} ${v}`).join(" · ") })), undo: [{ method: "POST", path: "/phan-bo/hoan-tac", body: { run_id: run.id } }] } });
+      return { saved: r.saved, skipped: r.skipped, quality: preview.quality, mapping_source: preview.mapping_source, rebalanced: run ? { skus: run.changes.length, moved_units: run.moved_units } : null };
     },
   }),
 };

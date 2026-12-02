@@ -6,14 +6,15 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ChatCard } from "@/lib/ban-hang/api-types";
 import { api } from "./api";
+import { MomoPaymentCard } from "./momo-panel";
 import { ChannelChip, TONE } from "./ui";
 import { drawFrame, loadImg, pickMime, type Script } from "./video";
 
 // Thẻ kết quả các việc agent đã làm trong khung Trợ lý AI: bản nháp niêm yết, thay đổi dữ liệu (có hoàn tác),
 // video (tự dựng ngay trên trình duyệt), file tải về, thư khiếu nại. Giao diện theo TrustMart (card / btn-* / chip).
 
-export type ActionCard = Extract<ChatCard, { type: "niem_yet" | "thay_doi" | "video" | "tai_file" | "khieu_nai" }>;
-export const isActionCard = (c: ChatCard): c is ActionCard => ["niem_yet", "thay_doi", "video", "tai_file", "khieu_nai"].includes(c.type);
+export type ActionCard = Extract<ChatCard, { type: "niem_yet" | "thay_doi" | "video" | "tai_file" | "khieu_nai" | "momo" }>;
+export const isActionCard = (c: ChatCard): c is ActionCard => ["niem_yet", "thay_doi", "video", "tai_file", "khieu_nai", "momo"].includes(c.type);
 const CH_NAME: Record<string, string> = { shopee: "Shopee", tiktok: "TikTok Shop", lazada: "Lazada", tiki: "Tiki", khac: "Khác" };
 
 function useCopy() {
@@ -32,6 +33,7 @@ export function ActionCardView({ c, fresh, shopName, onUndone, onChanged, goTab 
   if (c.type === "niem_yet") return <ListingCard c={c} goTab={goTab} />;
   if (c.type === "thay_doi") return <ChangeCard c={c} onUndone={onUndone} onChanged={onChanged} />;
   if (c.type === "video") return <VideoCard c={c} shopName={shopName} autoRender={fresh} />;
+  if (c.type === "momo") return <MomoPaymentCard initial={c.data.payment} onPaid={onChanged} />;
   if (c.type === "tai_file")
     return (
       <div className="card flex flex-wrap items-center gap-3 p-4 text-sm">

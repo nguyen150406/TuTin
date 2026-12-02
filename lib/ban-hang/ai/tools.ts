@@ -5,6 +5,7 @@ import { CHANNELS, CHANNEL_KEYS } from "../channels";
 import type { ListingDraft } from "../listing";
 import type { Issue } from "../listing-rules";
 import { defaultPeriod, reconcile, type Payout } from "../reconcile";
+import type { MomoPaymentView } from "../momo-qr";
 import type { Script } from "../video";
 import type { AiProvider, FunctionDecl } from "./gemini";
 
@@ -24,7 +25,8 @@ export type Card =
   | { type: "thay_doi"; title: string; data: { rows: { label: string; before: string; after: string }[]; undo: Undo[]; saved_listing?: string; note?: string } }
   | { type: "video"; title: string; data: { script: Script; issues: Issue[]; mode: string; photos: string[]; format: "9:16" | "1:1"; file: string } }
   | { type: "tai_file"; title: string; data: { url: string; label: string; note?: string } }
-  | { type: "khieu_nai"; title: string; data: { mode: string; summary: string; disputes: { channel: string; subject: string; body: string }[] } };
+  | { type: "khieu_nai"; title: string; data: { mode: string; summary: string; disputes: { channel: string; subject: string; body: string }[] } }
+  | { type: "momo"; title: string; data: { payment: MomoPaymentView } };
 
 /** Tệp người bán gửi kèm lệnh: ảnh (base64, đã thu nhỏ ở trình duyệt) hoặc file CSV/Excel từ sàn. */
 export type Attachment = { kind: "image"; name: string; mimeType: "image/jpeg" | "image/png" | "image/webp"; data: string } | { kind: "file"; name: string; content: string; encoding: "text" | "base64" };
@@ -40,6 +42,7 @@ export type ToolCtx = {
   // ---- chỉ có khi chạy trong API (công cụ làm việc cần)
   db?: Db;
   accountId?: string;
+  appUrl?: string;
   shopName?: string;
   ai?: AiProvider;
   attachments?: Attachment[];

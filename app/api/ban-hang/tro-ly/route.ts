@@ -4,6 +4,7 @@ import { loadShopData } from "@/lib/ban-hang/analytics";
 import type { ListingDraft } from "@/lib/ban-hang/listing";
 import { loadPayouts } from "@/lib/ban-hang/reconcile";
 import { bhError, limitPerIp, noStore, parseBody, requireAccount } from "@/lib/ban-hang/http";
+import { env } from "@/lib/env";
 
 // POST /api/ban-hang/tro-ly {message, history[], attachments[], pending_draft?} → agent người bán: trả lời bằng số liệu
 // của shop và tự làm việc được giao (niêm yết, giá – tồn kho, video, nhập file, file đăng hàng loạt, khiếu nại, biểu phí).
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
         payouts,
         db,
         accountId: account.id,
+        appUrl: env().APP_URL ?? new URL(req.url).origin,
         reload: load,
       },
       sellerAi(),

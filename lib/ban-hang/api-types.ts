@@ -2,11 +2,14 @@
 // Lấy thẳng từ kiểu trả về của hàm máy chủ; Date đổi thành chuỗi như khi đi qua JSON.
 import type { ban_hang_channel_fees, ban_hang_imports, ban_hang_listings } from "@/lib/db/schema";
 import type { inventoryForecast, overview, productPerformance } from "./analytics";
+import type { AllocPlan } from "./allocation";
 import type { Account } from "./auth";
 import type { Card } from "./ai/tools";
 import type { ListingDraft } from "./listing";
+import type { MomoPaymentView } from "./momo-qr";
 import type { Issue } from "./listing-rules";
 import type { explainRecon, ReconResult } from "./reconcile";
+import type { AllocRun } from "./stock-alloc";
 import type { Script } from "./video";
 
 export type Jsonify<T> = T extends Date ? string : T extends (infer U)[] ? Jsonify<U>[] : T extends object ? { [K in keyof T]: Jsonify<T[K]> } : T;
@@ -37,3 +40,10 @@ export type ReconRes = ReconRun | { empty: true };
 
 export type ChatCard = Jsonify<Card>;
 export type VideoScriptRes = { script: Script; mode: string; issues: Issue[] };
+
+// Chia tồn kho giữa các sàn + thu tiền MoMo.
+export type AllocPlanRes = Jsonify<AllocPlan>;
+export type AllocRunRow = Jsonify<AllocRun>;
+export type AllocRes = { plan: AllocPlanRes; runs: AllocRunRow[] };
+export type MomoPaymentRow = Jsonify<MomoPaymentView>;
+export type MomoListRes = { configured: boolean; env: "sandbox" | "production" | null; min_vnd: number; max_vnd: number; items: MomoPaymentRow[] };

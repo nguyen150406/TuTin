@@ -58,6 +58,12 @@ export const envSchema = z.object({
   GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
   // Model đọc ảnh (ảnh → niêm yết). Để trống = dùng GEMINI_MODEL.
   GEMINI_MODEL_VISION: z.string().min(1).optional(),
+  // Thu tiền đơn ngoài sàn qua cổng thanh toán MoMo (lib/ban-hang/momo.ts). Thiếu khóa thì tính năng tắt.
+  // Mặc định môi trường thử nghiệm của MoMo; chạy thật đổi MOMO_API_URL sang https://payment.momo.vn + khóa production.
+  MOMO_PARTNER_CODE: z.string().min(1).optional(),
+  MOMO_ACCESS_KEY: z.string().min(1).optional(),
+  MOMO_SECRET_KEY: z.string().min(1).optional(),
+  MOMO_API_URL: z.url().default("https://test-payment.momo.vn"),
 });
 
 export type Env = z.infer<typeof envSchema>;

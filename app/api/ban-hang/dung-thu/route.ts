@@ -1,6 +1,7 @@
 import { createDemoAccount, createSession } from "@/lib/ban-hang/auth";
 import { sellerDb } from "@/lib/ban-hang/db";
 import { seedDemoShop } from "@/lib/ban-hang/demo";
+import { seedDemoAllocations } from "@/lib/ban-hang/demo-kho";
 import { seedDemoInsights } from "@/lib/ban-hang/demo-lai";
 import { bhError, limitPerIp, noStore, setSessionCookie } from "@/lib/ban-hang/http";
 
@@ -13,6 +14,8 @@ export async function POST(req: Request) {
     await seedDemoShop(db, account.id);
     // Phần mẫu "lãi thật" (mốc phí, chi phí, đơn QR MoMo) lỗi thì shop mẫu vẫn dùng được với dữ liệu 4 sàn.
     await seedDemoInsights(db, account.id).catch((e) => console.warn(JSON.stringify({ msg: "ban_hang_demo_insights_failed", error: e instanceof Error ? e.message.slice(0, 200) : String(e) })));
+    // Hạn mức mẫu chia đều từ 12 ngày trước (đã lệch) → trợ lý chia tồn kho có việc để làm ngay.
+    await seedDemoAllocations(db, account.id).catch((e) => console.warn(JSON.stringify({ msg: "ban_hang_demo_alloc_failed", error: e instanceof Error ? e.message.slice(0, 200) : String(e) })));
     await setSessionCookie(await createSession(db, account.id));
     return Response.json({ account }, { status: 201, headers: noStore });
   } catch (e) {

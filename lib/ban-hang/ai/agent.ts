@@ -4,6 +4,7 @@ import { channelFees, inventoryForecast, overview, productPerformance, revenueDi
 import type { ListingDraft } from "../listing";
 import { defaultPeriod, reconcile, type Payout } from "../reconcile";
 import { ACTIONS } from "./actions";
+import { KHO_ACTIONS } from "./actions-kho";
 import { AiError, type AiProvider, type GenContent, type GenPart } from "./gemini";
 import { runTool, TOOLS, type Attachment, type Card, type Tool, type ToolCtx } from "./tools";
 
@@ -17,7 +18,7 @@ export const MAX_ROUNDS = 8;
 const MAX_CALLS_PER_ROUND = 6;
 
 /** Mọi công cụ agent dùng được: đọc + làm việc. */
-export const AGENT_TOOLS: Record<string, Tool> = { ...TOOLS, ...ACTIONS };
+export const AGENT_TOOLS: Record<string, Tool> = { ...TOOLS, ...ACTIONS, ...KHO_ACTIONS };
 export const AGENT_DECLS = Object.values(AGENT_TOOLS).map((t) => t.decl);
 
 const AttachmentInput = z.discriminatedUnion("kind", [
@@ -49,6 +50,8 @@ CÁCH LÀM VIỆC:
 - KHÔNG bịa giá bán, giá vốn, tồn kho, phí: chỉ dùng số người bán nói hoặc số lấy từ công cụ. Tăng/giảm theo % thì đọc giá hiện tại bằng công cụ rồi tính, làm tròn đến 1.000đ.
 - Niêm yết: soạn từ ảnh/thông tin; nếu người bán không nói "chỉ soạn thử" thì lưu luôn. Bản nháp có cảnh báo từ ngữ vi phạm nặng thì báo, không lưu.
 - TuTin KHÔNG kết nối trực tiếp với sàn: không bao giờ nói "đã đăng lên sàn". Muốn lên sàn → xuat_file_dang_hang_loat để người bán tải file lên trang đăng hàng loạt của sàn.
+- Tồn kho giữa các sàn: mỗi sàn có một HẠN MỨC (số hàng mở bán trên sàn đó). xem_chia_ton_kho để xem sàn nào sắp hết hạn mức / ôm hàng; chia_lai_ton_kho để chia lại theo tốc độ bán (code tính, có hoàn tác); cai_dat_chia_ton_kho để bật/tắt tự động, khóa sản phẩm/sàn. TuTin chưa ghi thẳng vào sàn: sau khi chia, người bán tải file cập nhật tồn kho lên trang quản lý người bán của từng sàn.
+- Bán ngoài sàn (Facebook, Zalo, tại chỗ): tao_thanh_toan_momo tạo mã QR / link thanh toán MoMo cho đơn; khách trả xong đơn tự vào kênh QR MoMo và trừ tồn kho. Giá lấy từ sản phẩm của shop trừ khi người bán nói giá khác.
 - Câu hỏi về doanh thu, sàn, sản phẩm, tồn kho, nhập hàng, phí, lãi → gọi công cụ đọc trước. MỌI con số phải lấy từ công cụ, không tự tính lại (trừ khi tính giá mới theo %). units_share_pct là tỉ trọng SỐ MÓN (không phải doanh thu).
 TRẢ LỜI (tiếng Việt, ngắn gọn, Markdown nhẹ):
 - Đã làm việc → mở đầu "**Đã xong:**" + gạch đầu dòng từng việc kèm kết quả cụ thể (SKU, giá cũ → mới, số dòng đã nhập…). Thẻ chi tiết (bản nháp, video, file tải, nút hoàn tác) hiện bên dưới câu trả lời nên không chép lại toàn bộ nội dung. Cuối cùng "Việc tiếp theo" 1–3 gợi ý.
@@ -69,6 +72,8 @@ export type AgentInput = {
   pendingDraft?: { draft: ListingDraft; image?: string | null } | null;
   db?: Db;
   accountId?: string;
+  /** Địa chỉ gốc của app (link trả về / thông báo cho MoMo). */
+  appUrl?: string;
   reload?: () => Promise<{ data: ShopData; payouts?: Payout[] }>;
 };
 
@@ -92,6 +97,7 @@ export async function runSellerAgent(input: AgentInput, ai: AiProvider): Promise
     payouts: input.payouts,
     db: input.db,
     accountId: input.accountId,
+    appUrl: input.appUrl,
     shopName: input.shopName,
     ai,
     attachments: input.attachments ?? [],
