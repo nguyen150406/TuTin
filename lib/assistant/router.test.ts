@@ -225,6 +225,49 @@ describe("TuTin – trang sản phẩm", () => {
   });
 });
 
+describe("TuTin – hội thoại nhiều lượt", () => {
+  // Gửi lần lượt như trình duyệt: memory của lượt trước (không có thì giữ cái cũ), lịch sử 8 câu gần nhất.
+  async function chat(...msgs: string[]) {
+    let memory: AssistantRequest["memory"];
+    const out: AssistantResponse[] = [];
+    for (const m of msgs) {
+      const r = await ask(m, { memory });
+      memory = r.memory ?? memory;
+      out.push(r);
+    }
+    return out;
+  }
+  it("hết món “loại khác” thì nói đã xem hết, “so sánh món 1 và 2” vẫn so đúng danh sách vừa thấy", async () => {
+    const [, cheaper, other, cmp] = await chat("tìm tai nghe bluetooth dưới 500k", "rẻ hơn", "loại khác", "so sánh món 1 và 2");
+    expect(textOf(other)).toMatch(/không còn/);
+    expect(textOf(other)).not.toMatch(/chưa bán/);
+    const ids = block(cheaper, "products")!.items.slice(0, 2).map((i) => i.product.id);
+    expect(block(cmp, "compare")!.items.map((i) => i.id)).toEqual(ids);
+  });
+  it("“chọn loại tốt hơn” chỉ nâng ngân sách 1,5 lần, không thành “không giới hạn”", async () => {
+    const [, first, better] = await chat("quà cho mẹ", "500k", "chọn loại tốt hơn");
+    expect(block(first, "cart")!.cart.budget).toBe(500_000);
+    expect(block(better, "cart")!.cart.budget).toBe(750_000);
+  });
+  it("sửa giỏ bằng lời: bỏ / đổi / thêm; sàn chưa bán thì nói thật, không thêm bừa", async () => {
+    const [c0, drop, swap, addNo, addOk] = await chat("soạn giỏ đi cắm trại 2 người 2 triệu", "bỏ ghế", "đổi bếp khác", "thêm đèn pin", "thêm kem chống nắng");
+    const slots = (r: AssistantResponse) => block(r, "cart")!.cart.items.map((i) => i.slot);
+    const bep = (r: AssistantResponse) => block(r, "cart")!.cart.items.find((i) => /bếp/i.test(i.slot))?.product.id;
+    expect(slots(c0).some((x) => /ghế/i.test(x))).toBe(true);
+    expect(slots(drop).some((x) => /ghế/i.test(x))).toBe(false);
+    expect(textOf(drop)).toMatch(/Đã bỏ/);
+    expect(bep(swap)).not.toBe(bep(drop));
+    expect(textOf(swap)).toMatch(/Đã đổi/);
+    expect(textOf(addNo)).toMatch(/chưa bán “đèn pin”/);
+    expect(block(addOk, "cart")!.cart.items.some((i) => i.product.name.toLowerCase().includes("kem chống nắng"))).toBe(true);
+    expect(block(addOk, "cart")!.cart.total).toBeLessThanOrEqual(2_000_000);
+  });
+  it("nói số đo ngay sau khi tìm áo → chọn size cho món vừa xem, không đem số đo đi tìm hàng", async () => {
+    const [, size] = await chat("áo thun nam", "mình cao 1m70 nặng 65kg");
+    expect(size.usage.route).toBe("luat:size");
+  });
+});
+
 describe("TuTin – các câu người dùng thật hay gõ", () => {
   const names = (r: AssistantResponse) => block(r, "products")?.items.map((i) => i.product.name.toLowerCase()) ?? [];
   it("quà cho sếp: giỏ quà công sở, không có gấu bông; “năm mới” không bị hiểu là sếp nam", async () => {
@@ -242,6 +285,57 @@ describe("TuTin – các câu người dùng thật hay gõ", () => {
     const r = await ask("chuẩn bị đi Đà Lạt 3 ngày 2 đêm khoảng 2 triệu");
     expect(r.usage.route).toBe("luat:soan_gio");
     expect(block(r, "cart")!.cart.total).toBeLessThanOrEqual(2_000_000);
+  });
+  it("hỏi chính sách sàn (mã giảm, phí giao, hạn trả, thanh toán) trả lời bằng luật, đúng bảng giá", async () => {
+    const vc = await ask("mã giảm giá nào đang có");
+    expect(vc.usage.route).toBe("luat:chinh_sach");
+    expect(textOf(vc)).toMatch(/CHOMAU10/);
+    expect(textOf(await ask("phí ship bao nhiêu"))).toMatch(/16\.500đ/);
+    expect(textOf(await ask("được trả hàng trong mấy ngày"))).toMatch(/15 ngày/);
+    expect(textOf(await ask("thanh toán bằng gì"))).toMatch(/trả khi nhận hàng/);
+    // Gọi tên món kèm chữ khuyến mãi là tìm hàng, không phải hỏi chính sách.
+    const s = await ask("tai nghe freeship");
+    expect(s.usage.route).toBe("luat:tim_hang");
+    expect(textOf(s)).toMatch(/khớp “tai nghe”/);
+    expect(textOf(await ask("tìm tai nghe đang giảm giá"))).toMatch(/giảm nhiều nhất trước/);
+  });
+  it("quà sinh nhật cho bé không cần chữ “cho”; quà cho mẹ 60 tuổi không có túi chườm đau bụng kinh", async () => {
+    expect(textOf(await ask("con trai 5 tuổi sinh nhật nên mua gì"))).toMatch(/đồ chơi/);
+    const cart = block(await ask("mua quà cho mẹ 60 tuổi tầm 500k"), "cart")!.cart;
+    expect(cart.items.some((i) => /kinh/i.test(i.product.name))).toBe(false);
+  });
+  it("kem chống nắng không lẫn mũ / khẩu trang chống nắng", async () => {
+    const n = names(await ask("có kem chống nắng nào cho da dầu không"));
+    expect(n.length).toBeGreaterThan(0);
+    expect(n.every((x) => x.includes("kem chống nắng"))).toBe(true);
+  });
+  it("số đo kỹ thuật không bị đọc thành tiền; “ông bà” không bị hiểu là “bố”", async () => {
+    expect(textOf(await ask("sạc dự phòng 20000mah"))).not.toMatch(/khoảng giá/);
+    expect(block(await ask("quà tết cho ông bà 2 triệu"), "cart")!.cart.need).toMatch(/ông bà/);
+    expect(block(await ask("quà cho bà ngoại 1 triệu"), "cart")!.cart.need).toMatch(/bà$/);
+    expect(block(await ask("qua cho ba 500k"), "cart")!.cart.need).toMatch(/bố/);
+  });
+  it("“đồ dùng nhà bếp … 3 triệu” là nhu cầu → soạn giỏ; “bàn phím cơ cho dân văn phòng” → tìm bàn phím", async () => {
+    expect((await ask("đồ dùng nhà bếp cho người mới ra ở riêng 3 triệu")).usage.route).toBe("luat:soan_gio");
+    const n = names(await ask("bàn phím cơ cho dân văn phòng"));
+    expect(n.length).toBeGreaterThan(0);
+    expect(n.every((x) => x.includes("bàn phím"))).toBe(true);
+  });
+  it("gần đúng thì không đưa món khác loại; mua cho bé thì lọc đồ dành cho bé hoặc nói thật", async () => {
+    expect(names(await ask("nước hoa nam dưới 1 triệu")).some((x) => /viên giặt|nước xả/.test(x))).toBe(false);
+    expect(textOf(await ask("tìm áo khoác nữ dưới 500k"))).toMatch(/chưa bán “áo khoác nữ”/);
+    expect(names(await ask("sữa cho bé 1 tuổi")).every((x) => x.includes("bé"))).toBe(true);
+    expect(textOf(await ask("áo cho bé gái 3 tuổi"))).toMatch(/cỡ người lớn/);
+    expect(textOf(await ask("tã cho bé 6 tháng"))).toMatch(/chưa bán/);
+    expect(names(await ask("đồ chơi cho bé")).length).toBeGreaterThan(3);
+  });
+  it("gọi tên cả danh mục → món nổi bật của mục; “đèn ngủ” sàn chưa bán thì nói thật", async () => {
+    const r = await ask("đồ ăn vặt cho buổi xem phim");
+    expect(r.usage.route).toBe("luat:danh_muc");
+    expect(block(r, "products")!.items.every((i) => i.product.cat === "an-vat")).toBe(true);
+    const pet = await ask("đồ thú cưng dưới 200k");
+    expect(block(pet, "products")!.items.every((i) => i.product.cat === "thu-cung" && i.product.price <= 200_000)).toBe(true);
+    expect(textOf(await ask("đèn ngủ"))).toMatch(/chưa bán “đèn ngủ”/);
   });
   it("sàn chỉ có đồ dùng kèm thì nói rõ chưa bán món chính", async () => {
     expect(textOf(await ask("xe đạp cho bé"))).toMatch(/chưa bán “xe đạp”/);

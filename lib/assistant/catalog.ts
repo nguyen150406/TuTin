@@ -92,7 +92,9 @@ export type Find = {
   max?: number;
   who?: Who;
   exclude?: Set<string>;
-  sort?: "phu_hop" | "gia_thap" | "gia_cao" | "ban_chay" | "danh_gia";
+  /** Chỉ xét các món này (vị trí người dùng tự thêm vào giỏ: đã chọn sẵn món khớp đúng). */
+  ids?: string[];
+  sort?: "phu_hop" | "gia_thap" | "gia_cao" | "ban_chay" | "danh_gia" | "giam_gia";
 };
 
 export type Scored = { p: Product; score: number; rel: number; q: number };
@@ -103,6 +105,7 @@ export function findProducts(f: Find, limit = 30): Scored[] {
   const heads = f.heads?.flatMap((h, i) => variantsOf(h).map((v, j) => ({ v, i, raw: j === 0 ? h : undefined })));
   for (const p of PRODUCTS) {
     if (f.exclude?.has(p.id)) continue;
+    if (f.ids && !f.ids.includes(p.id)) continue;
     if (f.min !== undefined && p.price < f.min) continue;
     if (f.max !== undefined && p.price > f.max) continue;
     if (f.cats?.length && !f.cats.includes(p.cat) && !heads) continue;
@@ -135,6 +138,7 @@ export function findProducts(f: Find, limit = 30): Scored[] {
     gia_cao: (a, b) => b.p.price - a.p.price || b.score - a.score,
     ban_chay: (a, b) => b.p.sold - a.p.sold,
     danh_gia: (a, b) => b.q - a.q,
+    giam_gia: (a, b) => discountOf(b.p) - discountOf(a.p) || b.score - a.score,
   };
   // Lọc món khớp quá yếu so với món khớp nhất (tìm "tai nghe" không lẫn "giá đỡ tai nghe" lên đầu).
   // Xếp theo giá / bán chạy thì lọc chặt hơn: "tai nghe rẻ nhất" không được ra "bộ vệ sinh tai nghe".
@@ -186,6 +190,19 @@ export function namesLike(texts: string[], cats: string[], limit = 10): string[]
 const NEED_STOP = new Set(
   "cho toi minh em anh chi can mua tim giup voi co khong nao cai chiec mot nhung cac loai hang san pham de la va hay thi o nhe a ah duoc muon dang nen gi tot re dep xin y bi khi lau nhieu rat qua lam sap di ve nay do the nhu sao ai roi nua cung con moi them phai se da cua tu den trong tren duoi hon ngay thang nam tuoi khoang tam het bao ok nha oi hai ba bon nguoi viec chuan sau truoc luc lan dau gium ban than nhi vay chut xiu trieu k nghin".split(" "),
 );
+// Cùng danh sách, có dấu: câu gõ có dấu thì "bàn" (bàn phím) không bị coi là "bạn", "đèn" không phải "đến", "tủ" không phải "từ".
+const NEED_STOP_ACC = new Set(
+  "cho tôi mình em anh chị cần mua tìm giúp với có không nào cái chiếc một những các loại hàng sản phẩm để là và hay thì ở nhé à ạ được muốn đang nên gì tốt rẻ đẹp xin ý bị khi lâu nhiều rất quá làm sắp đi về này đó thế như sao ai rồi nữa cũng còn mới thêm phải sẽ đã của từ đến trong trên dưới hơn ngày tháng năm tuổi khoảng tầm hết bao ok nha ơi hai ba bốn người việc chuẩn sau trước lúc lần đầu giùm bạn thân nhỉ vậy chút xíu triệu k nghìn ngàn"
+    .split(" ")
+    .map((w) => w.normalize("NFC")),
+);
+/** Lời đệm / từ không mang tên hàng. Câu có dấu thì so đúng dấu (chữ gõ không dấu trong câu đó vẫn so kiểu không dấu). */
+function isStop(w: string, accented: boolean): boolean {
+  const l = w.toLowerCase().normalize("NFC");
+  const f = fold(l);
+  if (!accented || f === l) return NEED_STOP.has(f);
+  return NEED_STOP_ACC.has(l);
+}
 
 /**
  * Món trên sàn có tên chứa từ / cụm từ trong câu kể nhu cầu ("đau lưng khi ngồi" → đai lưng chống đau lưng,
@@ -238,10 +255,10 @@ export function isTypeWord(query: string): boolean {
     }
   }
   const ws = query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  const i = ws.findIndex((w) => !NEED_STOP.has(fold(w)));
+  const accented = ws.some((w) => fold(w) !== w);
+  const i = ws.findIndex((w) => !isStop(w, accented));
   if (i < 0) return false;
   const word = ws[i];
-  const accented = ws.some((w) => fold(w) !== w);
   return (accented ? firstWords.v.has(vkey(word)) : firstWords.f.has(fold(word))) || commonTypeAt(ws, i);
 }
 
@@ -249,7 +266,7 @@ export function isTypeWord(query: string): boolean {
 const GENERIC_TYPE = new Set(["do", "bo", "set", "combo", "qua", "hop", "goi", "mon", "dung", "phu", "kien", "tap"]);
 // Loại hàng thường gặp dù sàn chưa bán (để báo "chưa có" thay vì soạn cả giỏ hay gọi model). So đúng dấu.
 const COMMON_TYPES = new Set(
-  "lều|quần|áo|váy|đầm|giày|dép|mũ|nón|kính|túi|ví|balo|ba lô|đèn|quạt|nồi|chảo|bình|ly|cốc|gối|chăn|nệm|thảm|võng|ghế|bàn|kệ|tủ|máy|sạc|pin|loa|chuột|bút|vở|sách|son|son môi|nước hoa|đồng hồ|tai nghe|ô dù|áo mưa|điện thoại|laptop|tivi|tủ lạnh|xe đạp|bàn phím"
+  "lều|quần|áo|váy|đầm|giày|dép|mũ|nón|kính|túi|ví|balo|ba lô|đèn|quạt|nồi|chảo|bình|ly|cốc|gối|chăn|nệm|thảm|võng|ghế|bàn|kệ|tủ|máy|sạc|pin|loa|chuột|bút|vở|sách|son|son môi|nước hoa|đồng hồ|tai nghe|ô dù|áo mưa|điện thoại|laptop|tivi|tủ lạnh|xe đạp|bàn phím|tã|bỉm|bình sữa|sữa bột|xe đẩy|nôi|núm ti|máy hút sữa"
     .split("|")
     .map((p) => p.split(" ").map(vkey).join(" ")),
 );
@@ -287,15 +304,20 @@ export function namesType(words: string[]): boolean {
     }
   }
   const ws = words.map((w) => w.toLowerCase()).filter(Boolean);
-  const keyOf = keyFor(ws.some((w) => fold(w) !== w));
+  const acc = ws.some((w) => fold(w) !== w);
+  const keyOf = keyFor(acc);
+  // "đồ dùng nhà bếp", "dụng cụ học tập": chữ sau "đồ dùng / dụng cụ / vật dụng" là nơi dùng, cả cụm là một nhu cầu.
+  const skip = new Set<number>();
+  for (let i = 0; i + 1 < ws.length; i++) if (/^(do dung|dung cu|vat dung)$/.test(`${fold(ws[i])} ${fold(ws[i + 1])}`)) [i + 2, i + 3].forEach((k) => skip.add(k));
   for (let i = 0; i < ws.length; i++) {
+    if (skip.has(i)) continue;
     const f = fold(ws[i]);
-    if (i + 1 < ws.length) {
+    if (i + 1 < ws.length && !skip.has(i + 1)) {
       const f2 = fold(ws[i + 1]);
-      if (!(GENERIC_TYPE.has(f) && GENERIC_TYPE.has(f2)) && !NEED_STOP.has(f2) && (typeIndex.bi.get(`${keyOf(ws[i])} ${keyOf(ws[i + 1])}`) ?? 0) >= 2) return true;
+      if (!(GENERIC_TYPE.has(f) && GENERIC_TYPE.has(f2)) && !isStop(ws[i + 1], acc) && (typeIndex.bi.get(`${keyOf(ws[i])} ${keyOf(ws[i + 1])}`) ?? 0) >= 2) return true;
     }
     if (commonTypeAt(ws, i)) return true;
-    if (NEED_STOP.has(f) || GENERIC_TYPE.has(f)) continue;
+    if (isStop(ws[i], acc) || GENERIC_TYPE.has(f)) continue;
     // Một chữ chỉ tính là tên loại hàng khi chữ sau nó trong tên sản phẩm đa dạng ("áo thun / áo khoác"),
     // không phải nửa đầu của một từ ghép cố định ("đồng" luôn đi với "hồ", "thức" với "ăn").
     const n = typeIndex.uni.get(keyOf(ws[i])) ?? 0;

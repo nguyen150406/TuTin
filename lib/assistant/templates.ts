@@ -17,6 +17,8 @@ export type Slot = {
   priority: 1 | 2 | 3;
   qty?: number;
   why?: string;
+  /** Chỉ chọn trong các món này (người dùng nói "thêm đèn pin": đã lọc sẵn món đúng loại). */
+  ids?: string[];
 };
 
 export type Plan = { need: string; slots: Slot[]; source: "mau" | "model"; recipient?: string };
@@ -206,7 +208,7 @@ function giftSlots(r: Recipient | undefined): Slot[] {
       { slot: "Máy massage", heads: ["may massage"], cats: ["suc-khoe"], priority: 1, why: "thư giãn cổ vai gáy" },
       g === "nam" ? { slot: "Ví da nam", heads: ["vi nam", "vi da"], cats: ["tui-xach"], priority: 2 } : { slot: "Khăn lụa / túi xách", heads: ["khan lua", "tui xach nu", "khan choang"], cats: ["phu-kien-thoi-trang", "tui-xach"], priority: 2 },
       { slot: "Đồ ăn bổ dưỡng", heads: ["yen", "hat macca", "hat dieu", "hop qua"], cats: ["an-vat"], priority: 2 },
-      { slot: "Gối / túi chườm", heads: ["tui chuom", "goi massage", "goi tua lung", "goi ke co", "goi co"], avoid: ["dau goi", "bao goi"], cats: ["suc-khoe", "noi-that"], priority: 3 },
+      { slot: "Gối / túi chườm", heads: ["tui chuom", "goi massage", "goi tua lung", "goi ke co", "goi co"], avoid: ["dau goi", "bao goi", "bung kinh"], cats: ["suc-khoe", "noi-that"], priority: 3 },
     ];
   if (r?.relation === "sếp / đồng nghiệp")
     return [

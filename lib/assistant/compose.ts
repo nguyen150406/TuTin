@@ -15,9 +15,9 @@ const WEAR = new Set(["thoi-trang", "giay-dep", "the-thao", "gym", "phu-kien-tho
 type Cand = { s: Scored; cost: number; util: number };
 
 function candidates(slot: Slot, who: Who, max: number | undefined, exclude: Set<string>): Scored[] {
-  let c = findProducts({ heads: slot.heads, prefer: slot.prefer, avoid: slot.avoid, cats: slot.cats, who, max, exclude }, PER_SLOT * 2);
+  let c = findProducts({ heads: slot.heads, prefer: slot.prefer, avoid: slot.avoid, cats: slot.cats, who, max, exclude, ids: slot.ids }, PER_SLOT * 2);
   // Hồ sơ lọc mất hết (vd món chỉ ghi "nữ" mà hồ sơ là nam) → bỏ lọc hồ sơ, giữ lọc người nhận.
-  if (!c.length && who.profile && !who.gender) c = findProducts({ heads: slot.heads, prefer: slot.prefer, avoid: slot.avoid, cats: slot.cats, max, exclude }, PER_SLOT * 2);
+  if (!c.length && who.profile && !who.gender) c = findProducts({ heads: slot.heads, prefer: slot.prefer, avoid: slot.avoid, cats: slot.cats, max, exclude, ids: slot.ids }, PER_SLOT * 2);
   return c.slice(0, PER_SLOT);
 }
 
@@ -81,13 +81,25 @@ export function composeCart(plan: Plan, opts: { budget?: number; who: Who; text:
   const order = slots.map((s, i) => i).sort((a, b) => slots[a].priority - slots[b].priority);
   const seen = new Set<string>();
   for (const i of order) {
-    groups[i] = groups[i].filter((c) => !seen.has(c.s.p.id));
+    const rest = groups[i].filter((c) => !seen.has(c.s.p.id));
+    // Vị trí người dùng tự thêm ("thêm đèn pin") không bị vị trí khác giành hết món.
+    groups[i] = rest.length || !slots[i].ids ? rest : groups[i];
     groups[i].slice(0, 3).forEach((c) => seen.add(c.s.p.id));
   }
 
   let picks: (number | undefined)[];
   if (opts.budget) picks = optimize(groups, opts.budget);
   else picks = groups.map((g) => (g.length ? g.reduce((bi, c, j) => (c.util > g[bi].util ? j : bi), 0) : undefined));
+
+  // Cùng một món được chọn ở hai vị trí (chỉ xảy ra với vị trí tự thêm): giữ ở vị trí ưu tiên hơn.
+  const taken = new Set<string>();
+  for (const i of order) {
+    const j = picks[i];
+    if (j === undefined) continue;
+    const id = groups[i][j].s.p.id;
+    if (taken.has(id)) picks[i] = undefined;
+    else taken.add(id);
+  }
 
   const items: CartItem[] = [];
   const missing: ComposedCart["missing"] = [];

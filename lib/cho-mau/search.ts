@@ -29,9 +29,9 @@ const SYNONYMS: Record<string, string[]> = {
   "chong on": ["anc", "khu on", "noise cancelling"],
   "ba lo": ["balo", "backpack"],
   "noi chien": ["noi chien khong dau", "air fryer"],
-  "kem chong nang": ["chong nang", "sunscreen"],
+  "kem chong nang": ["sua chong nang", "gel chong nang", "xit chong nang", "sunscreen"],
   "sua rua mat": ["cleanser", "rua mat"],
-  "binh nuoc": ["binh giu nhiet", "chai nuoc", "binh dung nuoc"],
+  "binh nuoc": ["binh giu nhiet", "binh dung nuoc", "binh nuoc the thao"],
   "binh giu nhiet": ["binh nuoc", "ly giu nhiet", "coc giu nhiet"],
   "loa": ["speaker", "loa bluetooth"],
   "chuot": ["mouse"],
@@ -216,7 +216,11 @@ export function matchScore(p: Searchable, q: string, catName = ""): number {
   // Câu dài (≥ 3 từ) được thiếu một từ (vd "nồi cơm điện mini" vẫn ra nồi cơm điện), bị trừ điểm.
   if (miss > (words.length >= 3 ? 1 : 0) || inName < Math.ceil(words.length / 2)) return 0;
   // Đủ mọi từ trong tên (chỉ không liền nhau: "áo thun cổ tròn nam") gần bằng khớp cả cụm.
-  if (!miss && inName === words.length) return 8 + (phraseWordIndex(name, words[0]) <= 1 ? 1 : 0) - acc;
+  // Tên món nằm tận cuối tên ("túi bọc quần áo treo tủ" khi tìm "tủ quần áo"): món khác loại, chỉ tính là gần đúng.
+  if (!miss && inName === words.length) {
+    const at = phraseWordIndex(name, words[0]);
+    return (at > 4 ? 6.5 : 8 + (at <= 1 ? 1 : 0)) - acc;
+  }
   return Math.max(0.1, (s - miss) / words.length + (variants.some((v) => hay.includes(v)) ? 2 : 0) - acc / 2.5);
 }
 

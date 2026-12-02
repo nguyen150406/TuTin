@@ -28,6 +28,8 @@ export const Memory = z.object({
   /** Kế hoạch giỏ gần nhất (đổi ngân sách không cần gọi model lại). */
   plan: z.unknown().optional(),
   budget: z.number().int().optional(),
+  /** Món người dùng đã bảo đổi đi trong giỏ soạn (không đưa lại khi soạn lại). */
+  skip: z.array(z.string().max(14)).max(20).optional(),
   /** Đơn đang nói tới. */
   order_id: z.string().max(10).optional(),
   /** Các dòng hàng vừa đề xuất (giỏ soạn / món gợi ý) – để "đặt luôn", "thêm hết vào giỏ". */
