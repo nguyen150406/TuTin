@@ -7,7 +7,7 @@ export function MessagePage({ title, children, action }: { title: string; childr
   return (
     <Shell header={<Wordmark href="/" />}>
       <main className="flex flex-col gap-5 pt-6">
-        <h1 className="font-serif text-[1.875rem] font-semibold leading-tight tracking-[-0.02em] text-ink">{title}</h1>
+        <h1 className="text-[1.875rem] font-extrabold tracking-[-0.03em] leading-tight text-ink">{title}</h1>
         <p className="text-lg leading-relaxed text-ink-2">{children}</p>
         {action}
         <Link href="/" className={action ? btn.secondary : btn.primary}>

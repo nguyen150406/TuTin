@@ -29,12 +29,12 @@ export function FamilyConsent({ token }: { token: string }) {
       <main className="flex flex-col gap-5 pt-6">
         {state.phase === "done" ? (
           <>
-            <h1 className="font-serif text-[1.875rem] font-semibold leading-tight text-ink">Đã lưu lựa chọn của bạn</h1>
+            <h1 className="text-[1.875rem] font-extrabold tracking-[-0.03em] leading-tight text-ink">Đã lưu lựa chọn của bạn</h1>
             <p className="text-lg leading-relaxed text-ink-2">{state.text}</p>
           </>
         ) : (
           <>
-            <h1 className="font-serif text-[1.875rem] font-semibold leading-tight text-ink">Nhận cảnh báo cho người thân?</h1>
+            <h1 className="text-[1.875rem] font-extrabold tracking-[-0.03em] leading-tight text-ink">Nhận cảnh báo cho người thân?</h1>
             <p className="text-lg leading-relaxed text-ink-2">
               Khi người thân dùng TuTin và thấy rủi ro (ví dụ bị đòi chuyển tiền, xin mã OTP), họ có thể bấm gửi cho bạn một email ngắn kèm phiếu kiểm đã che số tài khoản, số điện thoại. TuTin không gửi gì nếu họ không bấm.
             </p>

@@ -17,10 +17,10 @@ const [bold, medium] = await Promise.all([readFile(join(fontDir, "BeVietnamPro-B
 
 // Cùng tông với thẻ kết quả (components/result-card.tsx).
 const TONE: Record<Verdict, { bg: string; fg: string; border: string }> = {
-  nen_mua: { bg: "#e8f3ec", fg: "#13663b", border: "#a8d4ba" },
-  can_nhac: { bg: "#fdf2de", fg: "#8a4900", border: "#ebc687" },
-  dung_mua: { bg: "#b42318", fg: "#ffffff", border: "#b42318" },
-  chua_du_du_lieu: { bg: "#eef1f5", fg: "#42526a", border: "#c6cfd9" },
+  nen_mua: { bg: "#e2f5ec", fg: "#0e7a55", border: "#a6dcc4" },
+  can_nhac: { bg: "#fdf1dc", fg: "#9a5a00", border: "#f0cd8e" },
+  dung_mua: { bg: "#cf2f33", fg: "#ffffff", border: "#cf2f33" },
+  chua_du_du_lieu: { bg: "#ecf0f5", fg: "#4f6283", border: "#c9d3e0" },
 };
 
 /** Biểu tượng vẽ bằng SVG (font không có ký tự ✓ ✕): màu đi kèm chữ, không chỉ dựa vào màu. */
@@ -49,7 +49,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   if (!shared) {
     return new ImageResponse(
       (
-        <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#faf6ee", fontFamily: "BVP", fontSize: 64, fontWeight: 700, color: "#162a45" }}>
+        <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#f1f6fb", fontFamily: "BVP", fontSize: 64, fontWeight: 700, color: "#1c4d8d" }}>
           TuTin – Kiểm chứng trước khi mua
         </div>
       ),
@@ -61,20 +61,20 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const reason = r.reasons[0]?.text ?? r.scam_signals[0]?.evidence;
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "#faf6ee", padding: "56px 64px", fontFamily: "BVP", color: "#171513" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "2px solid #171513", paddingBottom: 20 }}>
-          <div style={{ fontSize: 40, fontWeight: 700, color: "#162a45" }}>TuTin</div>
-          <div style={{ fontSize: 26, fontWeight: 500, color: "#433e37" }}>Kiểm chứng độc lập trước khi mua</div>
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "#f1f6fb", padding: "56px 64px", fontFamily: "BVP", color: "#0f2854" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "2px solid #0f2854", paddingBottom: 20 }}>
+          <div style={{ fontSize: 40, fontWeight: 700, color: "#1c4d8d" }}>TuTin</div>
+          <div style={{ fontSize: 26, fontWeight: 500, color: "#2b3f61" }}>Kiểm chứng độc lập trước khi mua</div>
         </div>
-        <div style={{ marginTop: 32, fontSize: 40, fontWeight: 600, lineHeight: 1.3, color: "#171513", display: "flex" }}>{clip(r.product.name, 90)}</div>
-        <div style={{ marginTop: 28, display: "flex", flexDirection: "column", background: t.bg, border: `3px solid ${t.border}`, borderRadius: 12, padding: "28px 36px", color: r.verdict === "dung_mua" ? "#ffffff" : "#171513" }}>
+        <div style={{ marginTop: 32, fontSize: 40, fontWeight: 600, lineHeight: 1.3, color: "#0f2854", display: "flex" }}>{clip(r.product.name, 90)}</div>
+        <div style={{ marginTop: 28, display: "flex", flexDirection: "column", background: t.bg, border: `3px solid ${t.border}`, borderRadius: 12, padding: "28px 36px", color: r.verdict === "dung_mua" ? "#ffffff" : "#0f2854" }}>
           <div style={{ display: "flex", alignItems: "center", fontSize: 58, fontWeight: 700, color: t.fg }}>
             <Mark verdict={r.verdict} color={t.fg} />
             {VERDICT_LABEL[r.verdict].toUpperCase()}
           </div>
           <div style={{ marginTop: 16, fontSize: 34, fontWeight: 500, lineHeight: 1.35, display: "flex" }}>{clip(r.headline, 90)}</div>
         </div>
-        {reason && <div style={{ marginTop: 26, fontSize: 30, fontWeight: 500, color: "#433e37", lineHeight: 1.4, display: "flex" }}>{clip(reason, 110)}</div>}
+        {reason && <div style={{ marginTop: 26, fontSize: 30, fontWeight: 500, color: "#2b3f61", lineHeight: 1.4, display: "flex" }}>{clip(reason, 110)}</div>}
       </div>
     ),
     { ...size, fonts },

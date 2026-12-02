@@ -22,12 +22,12 @@ export function ReportDraft({ result, shareUrl }: { result: CheckResult; shareUr
     );
 
   return (
-    <section aria-label="Báo cáo shop" className="flex flex-col gap-4 rounded-lg border border-line-strong bg-surface p-5">
+    <section aria-label="Báo cáo shop" className="flex flex-col gap-4 rounded-lg bg-surface p-5 shadow-card">
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-bold text-ink">Báo cáo shop này</h2>
         <p className="text-base leading-relaxed text-ink-2">TuTin đã soạn sẵn từ các dấu hiệu ở trên. Bạn đọc lại rồi chép; khi dán vào chỗ gửi có thể sửa thêm.</p>
       </div>
-      <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md border border-line bg-paper p-4 font-sans text-base leading-relaxed text-ink">{text}</pre>
+      <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-2xl bg-paper p-4 font-sans text-base leading-relaxed text-ink">{text}</pre>
       <button
         type="button"
         onClick={() => navigator.clipboard?.writeText(text).then(() => setCopied(true), () => undefined)}

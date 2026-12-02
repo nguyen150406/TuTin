@@ -41,7 +41,7 @@ export function WatchForm({ result, checkId, primary }: { result: CheckResult; c
 
   if (state.phase === "done") {
     return (
-      <p role="status" className="flex items-start gap-3 rounded-md border border-go-line bg-go-soft p-4 text-lg leading-relaxed text-go">
+      <p role="status" className="flex items-start gap-3 rounded-2xl bg-go-soft p-4 text-lg leading-relaxed text-go">
         <IconCheckCircle className="mt-1 size-5 shrink-0" />
         Đã bật. TuTin sẽ kiểm tra mỗi 6 giờ trong 30 ngày. Kiểm tra email để xác nhận hoặc hủy.
       </p>

@@ -3,7 +3,7 @@
 import type { AdviceResult } from "@/lib/schema/check";
 import { vnd } from "@/lib/ui/check-state";
 import { IconAlert, IconCheckCircle, IconExternal, IconHelp, IconStop } from "./icons";
-import { btn, card, cardFlat } from "./ui";
+import { btn, card, cardFlat, refChip } from "./ui";
 
 // Kết quả chế độ tư vấn (SAA-33): tờ gợi ý tối đa 3 lựa chọn theo phong cách Báo Tiêu Dùng.
 
@@ -18,7 +18,7 @@ export function AdviceCard({ advice, onCheck, onNew }: { advice: AdviceResult; o
   return (
     <article className="flex flex-col gap-6">
       <header className="flex flex-col gap-2 border-b border-line pb-4">
-        <h1 className="font-serif text-[1.75rem] font-semibold leading-snug tracking-[-0.015em] text-ink">{advice.need_summary}</h1>
+        <h1 className="text-[1.75rem] font-extrabold tracking-[-0.03em] leading-snug text-ink">{advice.need_summary}</h1>
         <p className="text-lg leading-relaxed text-ink-2">
           {advice.options.length} lựa chọn TuTin đã kiểm người bán, điểm đánh giá và giá ở nơi khác.
         </p>
@@ -39,7 +39,7 @@ export function AdviceCard({ advice, onCheck, onNew }: { advice: AdviceResult; o
                   </span>
                   <span className="text-base font-semibold text-ink-3">Lựa chọn {i + 1}</span>
                 </div>
-                <h2 className="line-clamp-2 font-serif text-[1.375rem] font-semibold leading-snug text-ink">{o.product.name}</h2>
+                <h2 className="line-clamp-2 text-[1.375rem] font-extrabold tracking-[-0.03em] leading-snug text-ink">{o.product.name}</h2>
                 <p className="flex flex-wrap items-baseline gap-x-3 text-lg text-ink-2">
                   {o.product.price && <span className="text-xl font-bold tabular-nums text-ink">{vnd(o.product.price.vnd)}</span>}
                   {o.product.seller_name && <span>{o.product.seller_name} trên Tiki</span>}
@@ -62,7 +62,7 @@ export function AdviceCard({ advice, onCheck, onNew }: { advice: AdviceResult; o
                               target="_blank"
                               rel="noopener noreferrer"
                               aria-label={`Nguồn ${order.get(id)}: ${s.title}`}
-                              className="ml-1.5 inline-flex min-h-7 min-w-7 items-center justify-center rounded border border-line-strong bg-surface-alt px-1.5 align-baseline font-mono text-sm font-semibold text-brand-ink hover:border-brand hover:bg-brand-soft"
+                              className={refChip}
                             >
                               {order.get(id)}
                             </a>
@@ -73,7 +73,7 @@ export function AdviceCard({ advice, onCheck, onNew }: { advice: AdviceResult; o
                   ))}
                 </ul>
                 {best && (
-                  <p className="rounded-md border border-go-line bg-go-soft px-4 py-3 text-lg leading-relaxed text-go">
+                  <p className="rounded-2xl bg-go-soft px-4 py-3 text-lg leading-relaxed text-go">
                     Rẻ hơn ở <span className="font-bold">{best.seller}</span>: <span className="font-bold tabular-nums">{vnd(best.price.vnd)}</span>
                   </p>
                 )}

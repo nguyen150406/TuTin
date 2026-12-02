@@ -8,50 +8,18 @@ import { TryOnEntry } from "./tryon/entry";
 import { canWatch, WatchForm } from "./watch-form";
 import { ReportDraft } from "./report-draft";
 import { shouldOfferReport } from "@/lib/ui/report";
-import { IconAlert, IconCheckCircle, IconChevron, IconCopy, IconExternal, IconHelp, IconShare, IconStop } from "./icons";
-import { btn, card, cardFlat } from "./ui";
+import { IconAlert, IconCheckCircle, IconChevron, IconCopy, IconExternal, IconHelp, IconMinus, IconPlus, IconShare, IconStar, IconStop, IconTag } from "./icons";
+import { btn, cardFlat, refChip } from "./ui";
 
-// Thẻ kết quả thẩm định món hàng theo hệ thiết kế "Báo Tiêu Dùng":
-// - Kết luận Đừng mua dùng nền đỏ đặc + chữ trắng để ngăn mua nhầm.
+// Thẻ kết quả thẩm định món hàng ("Xanh tin cậy"):
+// - Kết luận là thẻ màu đặc theo kết luận (chữ trắng), kèm ô giá tốt nhất và ô số liệu dạng bento.
 // - Số nguồn [1], [2] tự mở danh sách nguồn bên dưới khi bấm.
 
-const VERDICT_UI: Record<Verdict, { label: string; icon: (p: { className?: string }) => ReactNode; header: string; iconWrap: string; titleCls: string; subCls: string; numCls: string }> = {
-  nen_mua: {
-    label: "Nên mua",
-    icon: IconCheckCircle,
-    header: "bg-go-soft verdict-double-rule text-ink",
-    iconWrap: "bg-go text-white",
-    titleCls: "text-go",
-    subCls: "text-ink",
-    numCls: "bg-go-soft text-go border border-go-line",
-  },
-  can_nhac: {
-    label: "Cân nhắc",
-    icon: IconAlert,
-    header: "bg-wait-soft verdict-double-rule text-ink",
-    iconWrap: "bg-wait text-white",
-    titleCls: "text-wait",
-    subCls: "text-ink",
-    numCls: "bg-wait-soft text-wait border border-wait-line",
-  },
-  dung_mua: {
-    label: "Đừng mua",
-    icon: IconStop,
-    header: "bg-stop text-white",
-    iconWrap: "bg-white/15 text-white",
-    titleCls: "text-white",
-    subCls: "text-white/95",
-    numCls: "bg-stop-soft text-stop border border-stop-line",
-  },
-  chua_du_du_lieu: {
-    label: "Chưa đủ dữ liệu",
-    icon: IconHelp,
-    header: "bg-unknown-soft verdict-double-rule text-ink",
-    iconWrap: "bg-unknown text-white",
-    titleCls: "text-unknown",
-    subCls: "text-ink",
-    numCls: "bg-unknown-soft text-unknown border border-unknown-line",
-  },
+const VERDICT_UI: Record<Verdict, { label: string; icon: (p: { className?: string }) => ReactNode; bg: string; numCls: string }> = {
+  nen_mua: { label: "Nên mua", icon: IconCheckCircle, bg: "bg-verdict-go", numCls: "bg-go text-white" },
+  can_nhac: { label: "Cân nhắc", icon: IconAlert, bg: "bg-verdict-wait", numCls: "bg-wait text-white" },
+  dung_mua: { label: "Đừng mua", icon: IconStop, bg: "bg-verdict-stop", numCls: "bg-stop text-white" },
+  chua_du_du_lieu: { label: "Chưa đủ dữ liệu", icon: IconHelp, bg: "bg-verdict-unknown", numCls: "bg-unknown text-white" },
 };
 
 const TIER_LABEL: Record<number, string> = { 1: "Gian hàng chính hãng", 2: "Nhà bán lẻ lớn", 3: "Shop đánh giá cao" };
@@ -68,8 +36,8 @@ const KIND_LABEL: Record<Source["kind"], string> = {
 
 const SEVERITY_UI = {
   nang: { label: "Nặng", cls: "bg-stop text-white" },
-  vua: { label: "Vừa", cls: "border border-wait-line bg-wait-soft text-wait" },
-  nhe: { label: "Nhẹ", cls: "border border-unknown-line bg-unknown-soft text-unknown" },
+  vua: { label: "Vừa", cls: "bg-wait text-white" },
+  nhe: { label: "Nhẹ", cls: "bg-unknown-soft text-unknown" },
 } as const;
 
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" });
@@ -85,7 +53,7 @@ function Refs({ ids, order, onJump }: { ids: string[]; order: Map<string, number
           href={`#nguon-${n}`}
           onClick={onJump}
           aria-label={`Nguồn ${n}`}
-          className="ml-1.5 inline-flex min-h-7 min-w-7 items-center justify-center rounded border border-line-strong bg-surface-alt px-1.5 align-baseline font-mono text-sm font-semibold text-brand-ink transition-colors hover:border-brand hover:bg-brand-soft"
+          className={refChip}
         >
           {n}
         </a>
@@ -120,7 +88,7 @@ function Section({
         type="button"
         onClick={toggle}
         aria-expanded={isOpen}
-        className="flex min-h-14 w-full items-center justify-between gap-3 py-3 text-left text-lg font-bold text-ink"
+        className="flex min-h-14 w-full items-center justify-between gap-3 py-3 text-left text-lg font-extrabold text-ink"
       >
         {title}
         <IconChevron className={`size-5 shrink-0 text-ink-3 transition-transform duration-200 ease-out ${isOpen ? "rotate-90" : ""}`} />
@@ -214,52 +182,86 @@ export function ResultCard({
   return (
     <article className="flex flex-col gap-6">
       {/* Sản phẩm */}
-      <header className="flex flex-col gap-1.5 border-b border-line pb-4">
-        <p className="text-base font-medium text-ink-3">
-          {p.url || p.platform !== "khac" ? PLATFORM_LABEL[p.platform] : "Tìm theo tên"}
-          {p.seller_name ? ` · ${p.seller_name}` : ""}
-        </p>
-        <h1 className="line-clamp-3 font-serif text-[1.625rem] font-semibold leading-snug tracking-[-0.015em] text-ink">{p.name}</h1>
-        {(p.price || p.rating) && (
-          <p className="flex flex-wrap items-baseline gap-x-4 text-lg text-ink-2">
-            {p.price ? <span className="text-xl font-bold tabular-nums text-ink">{vnd(p.price.vnd)}</span> : null}
-            {p.rating ? (
-              <span>
-                {p.rating.toLocaleString("vi-VN")}★{p.rating_count ? ` · ${p.rating_count.toLocaleString("de-DE")} đánh giá` : ""}
-              </span>
-            ) : null}
+      <header className="flex items-center gap-3.5">
+        <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+          <IconTag className="size-6" />
+        </span>
+        <div className="min-w-0">
+          <h1 className="line-clamp-2 text-[1.25rem] font-extrabold leading-snug tracking-[-0.02em] text-ink">{p.name}</h1>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-base font-medium text-ink-3">
+            <span>
+              {p.url || p.platform !== "khac" ? PLATFORM_LABEL[p.platform] : "Tìm theo tên"}
+              {p.seller_name ? ` · ${p.seller_name}` : ""}
+            </span>
+            {p.price ? <span className="font-bold tabular-nums text-ink-2">· {vnd(p.price.vnd)}</span> : null}
           </p>
-        )}
+        </div>
       </header>
 
       {/* Phiếu kết luận */}
-      <section aria-label="Kết luận" className={`${card} stamp overflow-hidden`}>
-        <div className={`${ui.header} px-5 py-6`}>
-          <div className="flex items-start gap-3.5">
-            <span className={`mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-md ${ui.iconWrap}`}>
-              <ui.icon className="size-6" />
-            </span>
-            <div className="min-w-0">
-              <p className={`font-serif text-[1.875rem] font-bold leading-[1.15] tracking-[-0.015em] ${ui.titleCls}`}>{ui.label}</p>
-              <p className={`mt-2 text-lg font-semibold leading-relaxed ${ui.subCls}`}>{result.headline}</p>
-            </div>
-          </div>
+      <section aria-label="Kết luận" className="stamp flex flex-col gap-3">
+        <div className={`${ui.bg} relative overflow-hidden rounded-lg px-5 pb-6 pt-5 text-white shadow-card`}>
+          <span aria-hidden className="rings -right-24 -top-24 w-72" />
+          <span className="relative inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-sm font-extrabold">
+            <ui.icon className="size-4" /> Kết luận
+          </span>
+          <p className="relative mt-3 text-[2.5rem] font-extrabold leading-none tracking-[-0.045em] sm:text-[2.75rem]">{ui.label}</p>
+          <p className="relative mt-2.5 text-lg font-semibold leading-relaxed text-white/95">{result.headline}</p>
           {result.partial && (
-            <p className={`mt-3 flex flex-wrap items-center gap-x-3 text-base ${result.verdict === "dung_mua" ? "text-white/95" : "text-ink-2"}`}>
+            <p className="relative mt-3 flex flex-wrap items-center gap-x-3 text-base text-white/95">
               Kết quả chưa đầy đủ vì hết thời gian.
-              <button type="button" onClick={onRecheck} className={`${result.verdict === "dung_mua" ? "font-semibold underline underline-offset-4 min-h-12" : `${btn.quiet} text-base`}`}>
+              <button type="button" onClick={onRecheck} className="min-h-12 font-bold underline underline-offset-4">
                 Kiểm tra lại
               </button>
             </p>
           )}
         </div>
+
+        {(best || p.rating || result.sources.length > 0) && (
+          <div className="grid grid-cols-2 gap-3">
+            {best && (
+              <div className="relative col-span-2 overflow-hidden rounded-lg bg-hero p-5 text-white shadow-card">
+                <span aria-hidden className="rings -right-20 -top-28 w-72" />
+                <p className="relative text-base font-medium text-white/80">Giá tốt nhất · {best.seller}</p>
+                <div className="relative mt-1 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[2rem] font-extrabold tabular-nums tracking-[-0.035em]">{vnd(best.price.vnd)}</p>
+                  {p.price && p.price.vnd > best.price.vnd && (
+                    <span className="rounded-full bg-sky px-3 py-1 text-base font-extrabold tabular-nums text-navy">−{vnd(p.price.vnd - best.price.vnd)}</span>
+                  )}
+                </div>
+                <p className="relative mt-1 text-base text-white/80">{TIER_LABEL[best.tier]}</p>
+              </div>
+            )}
+            {p.rating ? (
+              <div className={`${cardFlat} p-4`}>
+                <p className="text-base font-medium text-ink-3">Đánh giá</p>
+                <p className="mt-1 flex items-baseline gap-1 text-[2rem] font-extrabold leading-none tracking-[-0.04em] text-ink">
+                  {p.rating.toLocaleString("vi-VN")}
+                  <IconStar className="size-5 text-[#f5a623]" />
+                </p>
+                {p.rating_count ? <p className="mt-1.5 text-base text-ink-3">{p.rating_count.toLocaleString("de-DE")} lượt</p> : null}
+              </div>
+            ) : null}
+            {result.sources.length > 0 && (
+              <div className={`${cardFlat} p-4 ${p.rating ? "" : "col-span-2"}`}>
+                <p className="text-base font-medium text-ink-3">Đã kiểm</p>
+                <p className="mt-1 text-[2rem] font-extrabold leading-none tracking-[-0.04em] text-ink">
+                  {result.sources.length}
+                  <span className="ml-1 text-base font-bold tracking-normal text-ink-3">nguồn</span>
+                </p>
+                <p className="mt-1.5 text-base text-ink-3">{result.scam_signals.length ? `${result.scam_signals.length} dấu hiệu đáng ngờ` : "Không thấy dấu hiệu lừa đảo"}</p>
+              </div>
+            )}
+          </div>
+        )}
+
         {result.reasons.length > 0 && (
-          <div className="px-5 py-5">
-            <h2 className="sr-only">Lý do</h2>
-            <ol className="flex flex-col gap-4">
+          <div className={`${cardFlat} p-5`}>
+            <h2 className="text-lg font-extrabold text-ink">Vì sao</h2>
+            <ol className="mt-3 flex flex-col gap-4">
               {result.reasons.map((r, i) => (
                 <li key={i} className="flex gap-3 text-lg leading-relaxed text-ink">
-                  <span className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded text-base font-bold ${ui.numCls}`}>{i + 1}</span>
+                  <span className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${ui.numCls}`}>{i + 1}</span>
                   <span className="min-w-0">
                     {r.text}
                     <Refs ids={r.source_ids} order={order} onJump={openSources} />
@@ -274,14 +276,14 @@ export function ResultCard({
       {/* Phân tích món: điểm mạnh, điểm cần lưu ý, hợp với ai – mỗi ý có nguồn */}
       {insight && (insight.pros.length > 0 || insight.cons.length > 0) && (
         <section aria-label="Món này thế nào" className={`${cardFlat} flex flex-col gap-5 p-5`}>
-          <h2 className="text-lg font-bold text-ink">Món này thế nào</h2>
+          <h2 className="text-lg font-extrabold text-ink">Món này thế nào</h2>
           {insight.pros.length > 0 && (
             <div className="flex flex-col gap-2.5">
               <h3 className="text-base font-semibold text-go">Điểm mạnh</h3>
               <ul className="flex flex-col gap-2.5">
                 {insight.pros.map((r, i) => (
                   <li key={i} className="flex gap-2.5 text-lg leading-relaxed text-ink">
-                    <IconCheckCircle className="mt-1 size-5 shrink-0 text-go" />
+                    <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-go text-white"><IconPlus className="size-3.5" /></span>
                     <span className="min-w-0">
                       {r.text}
                       <Refs ids={r.source_ids} order={order} onJump={openSources} />
@@ -297,7 +299,7 @@ export function ResultCard({
               <ul className="flex flex-col gap-2.5">
                 {insight.cons.map((r, i) => (
                   <li key={i} className="flex gap-2.5 text-lg leading-relaxed text-ink">
-                    <IconAlert className="mt-1 size-5 shrink-0 text-wait" />
+                    <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-wait text-white"><IconMinus className="size-3.5" /></span>
                     <span className="min-w-0">
                       {r.text}
                       <Refs ids={r.source_ids} order={order} onJump={openSources} />
@@ -308,7 +310,7 @@ export function ResultCard({
             </div>
           )}
           {insight.best_for && (
-            <p className="rounded-md border border-line bg-paper px-4 py-3 text-lg leading-relaxed text-ink">
+            <p className="rounded-2xl bg-brand-soft px-4 py-3 text-lg leading-relaxed text-ink">
               <span className="font-semibold">Hợp với: </span>
               {insight.best_for}
             </p>
@@ -321,14 +323,14 @@ export function ResultCard({
 
       {/* Dấu hiệu đáng ngờ */}
       {result.scam_signals.length > 0 && (
-        <section className="rounded-lg border border-wait-line bg-wait-soft p-5">
+        <section className="rounded-lg bg-wait-soft p-5">
           <h2 className="flex items-center gap-2 text-lg font-bold text-wait">
             <IconAlert className="size-5" /> Dấu hiệu đáng ngờ
           </h2>
           <ul className="mt-3 flex flex-col gap-3">
             {result.scam_signals.map((s, i) => (
               <li key={i} className="flex items-start gap-3 text-base leading-relaxed text-ink">
-                <span className={`mt-0.5 shrink-0 rounded px-2 py-0.5 text-sm font-bold ${SEVERITY_UI[s.severity].cls}`}>{SEVERITY_UI[s.severity].label}</span>
+                <span className={`mt-0.5 shrink-0 rounded-full px-2.5 py-0.5 text-sm font-bold ${SEVERITY_UI[s.severity].cls}`}>{SEVERITY_UI[s.severity].label}</span>
                 <span className="min-w-0">
                   {s.evidence}
                   <Refs ids={s.source_ids} order={order} onJump={openSources} />
@@ -358,26 +360,31 @@ export function ResultCard({
         <div className={`${cardFlat} px-5`}>
           {result.cheaper.length > 0 && (
             <Section title={p.price ? "Chỗ mua rẻ hơn mà uy tín" : "Nơi mua uy tín"} defaultOpen>
-              <ul className="-mx-1 flex flex-col divide-y divide-line">
+              <ul className="-mx-3 flex flex-col gap-1">
                 {result.cheaper.map((c) => {
                   const save = p.price && p.price.vnd > c.price.vnd ? p.price.vnd - c.price.vnd : 0;
                   const note = [c.trust_reason.toLowerCase() !== TIER_LABEL[c.tier].toLowerCase() && c.trust_reason, at(c.source_id) && `giá lúc ${at(c.source_id)}`, c.price.variant]
                     .filter(Boolean)
                     .join(" · ");
                   return (
-                    <li key={c.url} className="flex flex-col gap-1 px-1 py-4 first:pt-1">
-                      <div className="flex items-baseline justify-between gap-4">
-                        <p className="min-w-0 text-lg font-bold text-ink">{c.seller}</p>
-                        <p className="shrink-0 text-xl font-bold tabular-nums text-ink">{vnd(c.price.vnd)}</p>
+                    <li key={c.url} className={`flex gap-3 px-3 py-4 ${c === best ? "rounded-2xl bg-brand-soft" : ""}`}>
+                      <span className={`mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl text-base font-extrabold ${c === best ? "bg-navy text-white" : "bg-surface-alt text-ink"}`}>
+                        {result.cheaper.indexOf(c) + 1}
+                      </span>
+                      <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <div className="flex items-baseline justify-between gap-4">
+                          <p className="min-w-0 text-lg font-bold text-ink">{c.seller}</p>
+                          <p className="shrink-0 text-lg font-extrabold tabular-nums text-ink">{vnd(c.price.vnd)}</p>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-4 text-base">
+                          <p className="min-w-0 text-ink-2">{TIER_LABEL[c.tier]}</p>
+                          {save > 0 && <p className="shrink-0 font-bold tabular-nums text-go">rẻ hơn {vnd(save)}</p>}
+                        </div>
+                        {note && <p className="text-base text-ink-3">{note}</p>}
+                        <a href={c.url} target="_blank" rel="noopener noreferrer" className={`${btn.quiet} self-start text-base`}>
+                          Mở trang {c.seller} <IconExternal className="size-4" />
+                        </a>
                       </div>
-                      <div className="flex items-baseline justify-between gap-4 text-base">
-                        <p className="min-w-0 text-ink-2">{TIER_LABEL[c.tier]}</p>
-                        {save > 0 && <p className="shrink-0 font-semibold tabular-nums text-go">rẻ hơn {vnd(save)}</p>}
-                      </div>
-                      {note && <p className="text-base text-ink-3">{note}</p>}
-                      <a href={c.url} target="_blank" rel="noopener noreferrer" className={`${btn.quiet} self-start text-base`}>
-                        Mở trang {c.seller} <IconExternal className="size-4" />
-                      </a>
                     </li>
                   );
                 })}
@@ -429,7 +436,7 @@ export function ResultCard({
                       onClick={() => {
                         navigator.clipboard?.writeText(q).then(() => setCopied(i), () => undefined);
                       }}
-                      className="inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3.5 text-base font-semibold text-ink transition-colors hover:border-ink hover:bg-surface-alt"
+                      className="inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-full bg-surface-alt px-4 text-base font-bold text-ink transition-colors hover:bg-line"
                     >
                       <IconCopy className="size-4" />
                       {copied === i ? "Đã chép" : "Chép"}
@@ -445,7 +452,7 @@ export function ResultCard({
               <ol className="flex flex-col gap-3">
                 {result.sources.map((s, i) => (
                   <li key={s.id} id={`nguon-${i + 1}`} className="flex gap-3 text-base leading-relaxed">
-                    <span className="mt-0.5 inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded border border-line-strong bg-surface-alt px-1.5 font-mono text-sm font-semibold text-ink">{i + 1}</span>
+                    <span className="mt-0.5 inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded-lg bg-surface-alt px-1.5 font-mono text-sm font-bold text-brand-ink">{i + 1}</span>
                     <span className="min-w-0">
                       <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-ink underline decoration-brand/30 underline-offset-4 hover:decoration-brand">
                         {s.title}

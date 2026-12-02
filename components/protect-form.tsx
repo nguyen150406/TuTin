@@ -106,7 +106,7 @@ export function PaymentForm({ onSubmit }: { onSubmit: Submit }) {
           <input type="file" accept="image/*" className="sr-only" onChange={(e) => void onFile(e.currentTarget)} />
         </label>
         {qr && (
-          <span className="inline-flex min-h-12 items-center gap-2 rounded-md border border-brand/25 bg-brand-soft px-3.5 text-base font-semibold text-brand-ink">
+          <span className="inline-flex min-h-12 items-center gap-2 rounded-full bg-brand-soft px-3.5 text-base font-semibold text-brand-ink">
             <IconCheck className="size-4 shrink-0" />
             <span>{qr.label}</span>
             <button type="button" onClick={() => setQr(undefined)} className="ml-1 min-h-10 px-1 underline decoration-brand/50 underline-offset-4" aria-label="Bỏ mã QR">
@@ -117,7 +117,7 @@ export function PaymentForm({ onSubmit }: { onSubmit: Submit }) {
       </div>
 
       {qrError && (
-        <p role="status" className="rounded-md border border-wait-line bg-wait-soft px-4 py-3 text-base leading-relaxed text-wait">
+        <p role="status" className="rounded-2xl bg-wait-soft px-4 py-3 text-base leading-relaxed text-wait">
           {qrError}
         </p>
       )}
@@ -210,7 +210,7 @@ export function AfterSalesForm({ onSubmit }: { onSubmit: Submit }) {
               type="button"
               aria-pressed={platform === id}
               onClick={() => setPlatform(platform === id ? undefined : id)}
-              className="min-h-12 rounded-md border border-line-strong bg-paper px-4 text-base font-semibold text-ink-2 transition-colors hover:border-ink hover:text-ink aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-white"
+              className="min-h-12 rounded-full bg-surface-alt px-4 text-base font-bold text-ink-2 transition-colors hover:bg-line hover:text-ink aria-pressed:bg-brand aria-pressed:text-white"
             >
               {label}
             </button>

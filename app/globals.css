@@ -1,44 +1,57 @@
 @import "tailwindcss";
 
 /*
- * Hệ màu TuTin – "Báo Tiêu Dùng" (DESIGN.md).
- * Nền giấy ấm dịu nắng (#faf6ee), tờ nội dung trắng (#ffffff), mực than (#171513),
- * xanh Phổ mực báo (#162a45) cho hành động chính và gạch nung (#993a10) cho điểm nhấn biên tập.
- * Bốn màu kết luận tách riêng hoàn toàn; mọi cặp chữ/nền đạt ≥ 4,5:1 ngoài trời nắng.
+ * Hệ màu TuTin – "Xanh tin cậy" (DESIGN.md, Figma "TuTin – UI").
+ * Bốn màu thương hiệu: #0F2854 (mực xanh đậm), #1C4D8D (xanh chính), #4988C4 (xanh giữa), #BDE8F5 (xanh trời).
+ * Nền xanh rất nhạt, thẻ trắng bo tròn lớn, chữ #0F2854. Màu kết luận (xanh lá / cam / đỏ / xám xanh)
+ * chỉ dùng cho kết luận. Mọi cặp chữ/nền cho chữ thân bài đạt ≥ 4,5:1.
  */
 @theme {
-  --font-sans: var(--font-bvp), system-ui, sans-serif;
-  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-sans: var(--font-pjs), system-ui, sans-serif;
+  --font-serif: var(--font-pjs), system-ui, sans-serif;
   --font-mono: var(--font-jbmono), ui-monospace, monospace;
 
-  --color-paper: #faf6ee;
+  --color-paper: #f1f6fb;
   --color-surface: #ffffff;
-  --color-surface-alt: #f2ece0;
-  --color-ink: #171513;
-  --color-ink-2: #433e37;
-  --color-ink-3: #655e54;
-  --color-line: #ddd5c7;
-  --color-line-strong: #b3a896;
+  --color-surface-alt: #eaf1f8;
+  --color-ink: #0f2854;
+  --color-ink-2: #2b3f61;
+  --color-ink-3: #4f6687;
+  --color-line: #dce7f2;
+  --color-line-strong: #b9c8da;
 
-  --color-brand: #162a45;
-  --color-brand-hover: #0f1f34;
-  --color-brand-ink: #162a45;
-  --color-brand-soft: #e9eef4;
-  --color-accent: #993a10;
+  --color-navy: #0f2854;
+  --color-brand: #1c4d8d;
+  --color-brand-hover: #0f2854;
+  --color-brand-ink: #1c4d8d;
+  --color-brand-soft: #e7f5fb;
+  --color-mid: #4988c4;
+  --color-sky: #bde8f5;
+  --color-accent: #1c4d8d;
 
-  --color-go: #13663b;
-  --color-go-soft: #e8f3ec;
-  --color-go-line: #a8d4ba;
-  --color-wait: #8a4900;
-  --color-wait-soft: #fdf2de;
-  --color-wait-line: #ebc687;
-  --color-stop: #b42318;
-  --color-stop-hover: #911b12;
-  --color-stop-soft: #fceceb;
-  --color-stop-line: #eeb4af;
-  --color-unknown: #42526a;
-  --color-unknown-soft: #eef1f5;
-  --color-unknown-line: #c6cfd9;
+  --color-go: #0e7a55;
+  --color-go-soft: #e2f5ec;
+  --color-go-line: #a6dcc4;
+  --color-wait: #9a5a00;
+  --color-wait-soft: #fdf1dc;
+  --color-wait-line: #f0cd8e;
+  --color-stop: #cf2f33;
+  --color-stop-hover: #a8232a;
+  --color-stop-soft: #fde8e8;
+  --color-stop-line: #f5b7b5;
+  --color-unknown: #4f6283;
+  --color-unknown-soft: #ecf0f5;
+  --color-unknown-line: #c9d3e0;
+
+  --radius-sm: 0.5rem;
+  --radius: 0.75rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.375rem;
+  --radius-xl: 1.625rem;
+  --radius-2xl: 1.75rem;
+
+  --shadow-card: 0 1px 2px rgb(15 40 84 / 0.06), 0 12px 28px -14px rgb(15 40 84 / 0.28);
+  --shadow-cta: 0 10px 20px -10px rgb(28 77 141 / 0.8);
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -57,14 +70,14 @@ body {
 }
 
 ::selection {
-  background: #d5e1ee;
+  background: var(--color-sky);
   color: var(--color-ink);
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-brand);
+  outline: 3px solid var(--color-mid);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
 h1,
@@ -73,28 +86,56 @@ h3 {
   text-wrap: balance;
 }
 
-/* Đường kẻ biên tập dưới phần kết luận của phiếu kiểm chứng. */
-.perforation {
-  border-top: 1px solid var(--color-line-strong);
+/* Nền chuyển màu thương hiệu (utility để dùng được với hover:/disabled:). */
+@utility bg-hero {
+  background-image: linear-gradient(155deg, #0f2854 0%, #1c4d8d 62%, #4988c4 100%);
+}
+@utility bg-cta {
+  background-image: linear-gradient(135deg, #1c4d8d, #4988c4);
+}
+@utility bg-cta-hover {
+  background-image: linear-gradient(135deg, #0f2854, #1c4d8d);
+}
+@utility bg-card-blue {
+  background-image: linear-gradient(135deg, #1c4d8d, #0f2854);
 }
 
-.verdict-double-rule {
-  border-bottom: 3px double var(--color-line-strong);
+/* Nền thẻ kết luận theo màu kết luận. */
+@utility bg-verdict-go {
+  background-image: linear-gradient(150deg, #0b6e4c, #12996a 60%, #34b884);
+}
+@utility bg-verdict-wait {
+  background-image: linear-gradient(150deg, #8a4d00, #b86c06 60%, #d98f2a);
+}
+@utility bg-verdict-stop {
+  background-image: linear-gradient(150deg, #a3202a, #cf2f33 60%, #e0534f);
+}
+@utility bg-verdict-unknown {
+  background-image: linear-gradient(150deg, #3d4d68, #4f6283 60%, #6c7f9f);
+}
+
+/* Vòng tròn đồng tâm trang trí, chỉ mang tính thị giác. */
+.rings {
+  pointer-events: none;
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: radial-gradient(circle, transparent 14%, rgb(189 232 245 / 0.32) 14.6%, transparent 15.4%, transparent 26%, rgb(189 232 245 / 0.22) 26.6%, transparent 27.4%, transparent 38%, rgb(189 232 245 / 0.15) 38.6%, transparent 39.4%, transparent 49%, rgb(189 232 245 / 0.09) 49.6%, transparent 50.4%);
 }
 
 /* Khoảnh khắc chuyển động duy nhất: phiếu kết luận hiện ra gọn, rõ, tắt khi giảm chuyển động. */
 @keyframes stamp {
   from {
-    opacity: 0.92;
-    transform: translateY(4px);
+    opacity: 0.6;
+    transform: translateY(8px) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 .stamp {
-  animation: stamp 320ms var(--ease-out-expo) both;
+  animation: stamp 420ms var(--ease-out-expo) both;
 }
 @media (prefers-reduced-motion: reduce) {
   .stamp {
