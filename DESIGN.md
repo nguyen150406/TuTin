@@ -1,85 +1,153 @@
 ---
-name: TuTin — Báo Tiêu Dùng
-description: Hệ thiết kế "Báo Tiêu Dùng" — nền giấy ấm sáng rõ ngoài trời, chữ serif biên tập kết hợp Be Vietnam Pro ≥ 18px, nhấn mạnh kết luận có trích dẫn nguồn [1].
+name: TuTin — Xanh tin cậy
+description: Hệ thiết kế "Xanh tin cậy": kiểu ứng dụng tài chính hiện đại, dải đầu trang chuyển sắc xanh đậm, thẻ trắng bo lớn bóng mềm, ô bento, nút dạng viên thuốc, chữ Plus Jakarta Sans, kết luận nằm trên thẻ màu riêng và luôn có số nguồn bấm được.
 colors:
-  paper: "#faf6ee"
+  navy: "#0f2854"
+  brand: "#1c4d8d"
+  mid: "#4988c4"
+  sky: "#bde8f5"
+  paper: "#f1f6fb"
   surface: "#ffffff"
-  surface-alt: "#f2ece0"
-  ink: "#171513"
-  ink-2: "#433e37"
-  ink-3: "#655e54"
-  line: "#ddd5c7"
-  line-strong: "#b3a896"
-  brand: "#162a45"
-  brand-hover: "#0f1f34"
-  brand-ink: "#162a45"
-  brand-soft: "#e9eef4"
-  accent: "#993a10"
-  go: "#13663b"
-  go-soft: "#e8f3ec"
-  go-line: "#a8d4ba"
-  wait: "#8a4900"
-  wait-soft: "#fdf2de"
-  wait-line: "#ebc687"
-  stop: "#b42318"
-  stop-soft: "#fceceb"
-  stop-line: "#eeb4af"
-  unknown: "#42526a"
-  unknown-soft: "#eef1f5"
-  unknown-line: "#c6cfd9"
+  surface-alt: "#eaf1f8"
+  ink: "#0f2854"
+  ink-2: "#2b3f61"
+  ink-3: "#4f6687"
+  line: "#dce7f2"
+  line-strong: "#b9c8da"
+  brand-hover: "#0f2854"
+  brand-ink: "#1c4d8d"
+  brand-soft: "#e7f5fb"
+  accent: "#1c4d8d"
+  go: "#0e7a55"
+  go-soft: "#e2f5ec"
+  go-line: "#a6dcc4"
+  wait: "#9a5a00"
+  wait-soft: "#fdf1dc"
+  wait-line: "#f0cd8e"
+  stop: "#cf2f33"
+  stop-hover: "#a8232a"
+  stop-soft: "#fde8e8"
+  stop-line: "#f5b7b5"
+  unknown: "#4f6283"
+  unknown-soft: "#ecf0f5"
+  unknown-line: "#c9d3e0"
+  verdict-go-1: "#0b6e4c"
+  verdict-go-2: "#12996a"
+  verdict-go-3: "#34b884"
+  verdict-wait-1: "#8a4d00"
+  verdict-wait-2: "#b86c06"
+  verdict-wait-3: "#d98f2a"
+  verdict-stop-1: "#a3202a"
+  verdict-stop-3: "#e0534f"
+  verdict-unknown-1: "#3d4d68"
+  verdict-unknown-3: "#6c7f9f"
+  placeholder: "#8fa1ba"
+  stop-on-navy: "#ff9a9c"
 typography:
   display:
-    fontFamily: "Newsreader, Georgia, serif"
-    fontSize: "2.375rem"
-    fontWeight: 600
-    lineHeight: 1.18
-    letterSpacing: "-0.02em"
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
+    fontSize: "3.5rem"
+    fontWeight: 800
+    lineHeight: 1.08
+    letterSpacing: "-0.04em"
   display-mobile:
-    fontFamily: "Newsreader, Georgia, serif"
-    fontSize: "2rem"
-    fontWeight: 600
-    lineHeight: 1.18
-    letterSpacing: "-0.02em"
-  heading:
-    fontFamily: "Newsreader, Georgia, serif"
-    fontSize: "1.875rem"
-    fontWeight: 600
-    lineHeight: 1.2
-    letterSpacing: "-0.02em"
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
+    fontSize: "2.5rem"
+    fontWeight: 800
+    lineHeight: 1.1
+    letterSpacing: "-0.04em"
   verdict:
-    fontFamily: "Newsreader, Georgia, serif"
-    fontSize: "1.75rem"
-    fontWeight: 700
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
+    fontSize: "2.75rem"
+    fontWeight: 800
+    lineHeight: 1.05
+    letterSpacing: "-0.035em"
+  verdict-mobile:
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
+    fontSize: "2.5rem"
+    fontWeight: 800
+    lineHeight: 1.05
+    letterSpacing: "-0.035em"
+  case-verdict:
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
+    fontSize: "2.25rem"
+    fontWeight: 800
+    lineHeight: 1.1
+    letterSpacing: "-0.03em"
+  price:
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
+    fontSize: "2rem"
+    fontWeight: 800
+    lineHeight: 1.1
+    letterSpacing: "-0.03em"
+  page-title:
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
+    fontSize: "1.875rem"
+    fontWeight: 800
     lineHeight: 1.2
-    letterSpacing: "-0.015em"
-  title:
-    fontFamily: "Newsreader, Georgia, serif"
+    letterSpacing: "-0.03em"
+  heading:
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
+    fontSize: "1.75rem"
+    fontWeight: 800
+    lineHeight: 1.2
+    letterSpacing: "-0.03em"
+  heading-sm:
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
     fontSize: "1.625rem"
-    fontWeight: 600
+    fontWeight: 800
     lineHeight: 1.25
-    letterSpacing: "-0.015em"
+    letterSpacing: "-0.02em"
   subtitle:
-    fontFamily: "Newsreader, Georgia, serif"
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
     fontSize: "1.375rem"
-    fontWeight: 600
+    fontWeight: 800
     lineHeight: 1.3
-    letterSpacing: "-0.01em"
+    letterSpacing: "-0.02em"
+  stat:
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 800
+    lineHeight: 1.1
+    letterSpacing: "-0.03em"
+  title:
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
+    fontSize: "1.25rem"
+    fontWeight: 800
+    lineHeight: 1.3
+    letterSpacing: "-0.02em"
   body:
-    fontFamily: "Be Vietnam Pro, system-ui, sans-serif"
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
     fontSize: "1.125rem"
     fontWeight: 400
     lineHeight: 1.6
     letterSpacing: "normal"
+  small:
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
+    fontSize: "0.95rem"
+    fontWeight: 500
+    lineHeight: 1.5
+    letterSpacing: "normal"
   mono:
     fontFamily: "JetBrains Mono, monospace"
     fontSize: "0.875rem"
-    fontWeight: 500
+    fontWeight: 700
     lineHeight: 1.4
     letterSpacing: "normal"
+  og:
+    fontFamily: "Bvp"
+    fontSize: "3rem"
+    fontWeight: 700
+    lineHeight: 1.2
+    letterSpacing: "normal"
 rounded:
-  sm: "4px"
-  md: "6px"
-  lg: "8px"
+  xs: "6px"
+  sm: "8px"
+  md: "14px"
+  lg: "22px"
+  xl: "26px"
+  2xl: "28px"
+  hero: "36px"
   pill: "9999px"
 spacing:
   sm: "8px"
@@ -88,84 +156,117 @@ spacing:
   xl: "32px"
 components:
   button-primary:
-    backgroundColor: "{colors.brand}"
+    backgroundColor: "linear-gradient(135deg, {colors.brand}, {colors.mid})"
     textColor: "{colors.surface}"
-    rounded: "{rounded.md}"
-    padding: "12px 24px"
+    rounded: "{rounded.pill}"
+    padding: "0 24px"
     height: "56px"
   button-danger:
     backgroundColor: "{colors.stop}"
     textColor: "{colors.surface}"
-    rounded: "{rounded.md}"
-    padding: "12px 24px"
+    rounded: "{rounded.pill}"
+    padding: "0 24px"
     height: "56px"
   button-secondary:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.surface-alt}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-    padding: "12px 20px"
+    rounded: "{rounded.pill}"
+    padding: "0 24px"
     height: "52px"
+  button-outline:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.brand-ink}"
+    rounded: "{rounded.pill}"
+    padding: "0 24px"
+    height: "52px"
+  card:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.lg}"
 ---
 
-# TuTin — Hệ thiết kế "Báo Tiêu Dùng"
+# TuTin — Hệ thiết kế "Xanh tin cậy"
+
+Nguồn thiết kế: Figma "TuTin – UI", trang **v8 – bản chốt** (5 màn điện thoại, 1 màn desktop, bảng component). Bản này thay hoàn toàn hướng "Báo Tiêu Dùng" (serif, nền giấy kem). Người dùng thấy hướng cũ đơn điệu và cũ kỹ, nên đừng quay lại kiểu đó.
 
 ## Overview
 
-TuTin mang tinh thần **tòa soạn kiểm chứng tiêu dùng độc lập**: đặt kết luận kiểm chứng lên đầu bằng chữ serif có uy tín biên tập (`Newsreader`), trình bày lý do bằng chữ thân thiện dễ đọc (`Be Vietnam Pro` tối thiểu 18px) trên nền giấy ấm dịu nắng (`#FAF6EE`), và nối từng nhận định về nguồn thật qua thẻ trích dẫn `[1]`, `[2]`.
-
-Thiết kế được tổng hợp từ ba hướng thử nghiệm (Stage 2–3): giữ độ tin cậy báo chí của **Direction A (Báo Tiêu Dùng)**, kết hợp khung cảnh báo khẩn cấp nền đỏ đặc chữ trắng + 3 bước làm ngay của **Direction B** cho tình huống `Rủi ro cao`, và bảng thông số ngân hàng/tài khoản gãy gọn của **Direction C**.
+TuTin trông như một **ứng dụng tài chính hiện đại, đáng tin**: phần đầu trang là dải chuyển sắc xanh đậm (navy → xanh chính → xanh giữa) có vòng tròn đồng tâm mờ. Thẻ nhập liệu màu trắng nằm đè lên mép dải. Bên dưới là các ô bento và thẻ trắng bo lớn, có bóng mềm, trên nền xanh rất nhạt. Kết luận luôn là thẻ màu đặc (xanh lá, cam, đỏ, xám xanh) với chữ trắng rất đậm. Mỗi lý do đều có số nguồn bấm được.
 
 ## Colors
 
-- **Nền giấy ấm (`paper: #FAF6EE`) & Tờ trắng (`surface: #FFFFFF`):** giảm chói khi mở điện thoại ngoài trời nắng; phân tách cột giới thiệu (`paper`) và vùng nhập/kết quả (`surface`), cùng dải phụ (`surface-alt: #F2ECE0`).
-- **Mực chữ (`ink: #171513`, `ink-2: #433E37`, `ink-3: #655E54`):** mọi cấp chữ đều đạt tương phản WCAG AA (`≥ 4,5:1`, riêng `ink` ~16,5:1) trên cả `paper`, `surface` và `surface-alt`.
-- **Màu hành động chính (`brand: #162A45` — Xanh Phổ mực báo) & điểm nhấn biên tập (`accent: #993A10` — Gạch nung):** tách biệt hoàn toàn khỏi 4 màu kết luận và khỏi màu MoMo. Không dùng màu vàng/hổ phách cho nút bấm chính để tránh nhầm với trạng thái `Cân nhắc`.
-- **Màu ngữ nghĩa (`go`, `wait`, `stop`, `unknown`):**
-  - Kết luận khẩn cấp (`rui_ro_cao`, `dung_mua`) dùng **nền đỏ đặc `stop` (`#B42318`) + chữ trắng** ở phần đầu phiếu để chặn thao tác chuyển tiền/mua hàng ngay lập tức trong nắng gắt.
-  - Các kết luận khác (`nen_mua`, `co_co_so`, `can_nhac`, `can_bo_sung`, `chua_thay_dau_hieu`, `chua_du_du_lieu`) dùng nền `-soft` viền kẻ kép / đường chỉ rõ nét kết hợp biểu tượng và chữ rõ ràng, không chỉ dựa vào màu.
+- **Bốn màu thương hiệu:** `navy #0F2854` (chữ chính, nền đậm), `brand #1C4D8D` (hành động), `mid #4988C4` (điểm sáng, vòng focus), `sky #BDE8F5` (chữ nhấn trên nền đậm, chip).
+- **Nền:** `paper #F1F6FB`; thẻ `surface #FFF`; nền phụ `surface-alt #EAF1F8` (nút phụ, chip số nguồn); `brand-soft #E7F5FB` (hàng được chọn, gợi ý).
+- **Chữ:** `ink` = navy, `ink-2 #2B3F61`, `ink-3 #4F6687`. Mọi cấp chữ đều đạt ≥ 4,5:1 trên `paper`, `surface` và `surface-alt`.
+- **Chuyển sắc** (định nghĩa bằng `@utility` trong `globals.css` để dùng được với `hover:` và `disabled:`):
+  - `bg-hero`: 155°, navy → brand 62% → mid. Dùng cho dải đầu trang, thẻ "Giá tốt nhất", thẻ hạn đổi trả, kết luận rủi ro cao.
+  - `bg-cta`: 135°, brand → mid. Dùng cho nút chính.
+  - `bg-card-blue`: thẻ ngân hàng.
+  - `bg-verdict-{go,wait,stop,unknown}`: thẻ kết luận.
+- **Màu kết luận chỉ dùng cho kết luận và mức độ** (pill Nặng/Vừa/Nhẹ, đồng hồ rủi ro). Trên nền navy, màu đỏ dùng `#FF9A9C` để đủ tương phản.
+- Không dùng màu MoMo, không dùng gradient tím-xanh.
 
 ## Typography
 
-- **Hiển thị & Kết luận (`Newsreader`, 500–700, subset `vietnamese`):** dùng cho tiêu đề chính trang chủ (`clamp(1.875rem, 4vw, 2.5rem)`), wordmark, và tiêu đề kết luận. Luôn giữ `line-height: 1.18–1.25` để dấu thanh tiếng Việt (`ễ`, `ặ`, `ở`) không đụng dòng trên.
-- **Thân bài, Bảng giá & Nút bấm (`Be Vietnam Pro`, 400–700):** thân bài mặc định `18px` (`text-lg`), chú thích và nhãn phụ tối thiểu `16px` (`text-base`), số nguồn tối thiểu `14px` (`text-sm`). Giá tiền VND và số đếm dùng `Be Vietnam Pro` với `tabular-nums` (không dùng font monospace có số `0` gạch chéo cho giá tiền).
-- **Monospace (`JetBrains Mono`):** chỉ dùng cho dữ liệu kỹ thuật thật như số tài khoản đã che (`•••• 4321`), mã BIN, số thứ tự nguồn `[1]`, tên miền lạ.
-- **Chế độ chữ lớn:** nút `Chữ lớn` (`min-h-12`, `≥ 48px`) phóng toàn bộ cỡ `rem` lên `125%`.
+- **Plus Jakarta Sans** (400–800, subset `vietnamese`, nạp qua `next/font`) dùng cho toàn bộ giao diện. Tiêu đề dùng 800, giãn chữ âm (−0.02 đến −0.04em). Tiêu đề trang chủ là 2.5rem trên điện thoại, 3.5rem trên desktop. Nhãn kết luận là 2.5–2.75rem.
+- `--font-serif` trỏ về Plus Jakarta để các lớp `font-serif` cũ vẫn hiển thị đúng. Code mới không dùng `font-serif`.
+- Thân bài ≥ 18px (`text-lg`), nhãn phụ ≥ 16px. Riêng dòng cam kết ngắn dưới tiêu đề dùng 0.95rem. Giá VND dùng `tabular-nums`.
+- **JetBrains Mono** chỉ dùng cho dữ liệu kỹ thuật: số tài khoản đã che (`•••• 6789`), chip số nguồn `1`, tên miền lạ.
+- Ảnh xem trước (OG) dùng Be Vietnam Pro (`assets/fonts`, tên nội bộ `Bvp`), vì `next/og` cần file font cục bộ.
+- Nút **Chữ lớn** phóng toàn bộ cỡ `rem` lên 125%.
 
 ## Layout
 
-- **Trang chủ Desktop (`max-w-5xl`):** bố cục bất đối xứng 2 cột (`5fr / 7fr`) chia bằng đường kẻ mảnh `1px`: cột trái đặt tiêu đề biên tập, chỉ mục 3 chế độ (`01 Mua hàng`, `02 Chuyển tiền`, `03 Đổi trả`) và cam kết kiểm chứng; cột phải là vùng thao tác trắng sạch sẽ.
-- **Trang chủ Mobile (`< 768px`):** dải 3 tab ngang có đường gạch chân `accent` (`min-h-12` mỗi tab), tiêu đề ngắn gọn, ô nhập và nút chính rộng 100% đặt ngay trong tầm ngón cái.
-- **Trang tiến trình, kết quả & quản lý người thân (`max-w-2xl` / `max-w-3xl`):** tập trung một trục đọc dọc từ trên xuống: Kết luận → Việc làm ngay (nếu rủi ro cao) → Lý do / Dấu hiệu có trích dẫn → Hành động → Chi tiết đối chiếu → Danh sách nguồn `[1]`.
+- **Trang chủ:** dải `bg-hero` bo góc dưới 36px (desktop 48px). Header (logo sáng và nút Chữ lớn dạng kính) nằm trong dải.
+  - Desktop (`max-w-6xl`, lưới 12 cột): tiêu đề, mô tả và tab dạng viên thuốc kính bên trái; thẻ nhập liệu trắng bên phải.
+  - Điện thoại: thẻ nhập liệu đè lên mép dưới của dải.
+  - Bên dưới dải: các chip cam kết, ô bento "Thử ngay", thẻ "TuTin làm gì khi bạn bấm Kiểm tra" (3 cột trên desktop), và thẻ chuyển sắc dẫn tới "Người thân nhận cảnh báo" (chỉ trên điện thoại).
+- **Các màn khác** (đang kiểm tra, kết quả, quản lý người thân) dùng `Shell`, một trục đọc `max-w-2xl`. Thứ tự từ trên xuống: kết luận → làm ngay → lý do có nguồn → hành động → chi tiết → nguồn.
 
-## Elevation & Depth
+## Elevation & Shapes
 
-- Hạn chế tối đa bóng đổ lan rộng kiểu mẫu có sẵn. Độ phân lớp đến từ **đường kẻ mảnh `1px` (`line`)**, **đường kẻ đôi (`border-double`)** ở đầu phiếu kết luận, và sự chuyển sắc nhẹ giữa nền `paper` (`#FAF6EE`), `surface-alt` (`#F2ECE0`), và tờ `surface` (`#FFFFFF`).
-
-## Shapes
-
-- Bo góc kiến trúc gọn (`4px–8px`, mặc định `6px` cho nút/ô nhập, `8px` cho khung phiếu) — nhất quán với phong cách báo in/biên bản kiểm chứng. Nút `Chữ lớn` và thẻ đếm nguồn dùng `rounded-full` hoặc `rounded` (`4px`) nhẹ để phân biệt với nút hành động chính.
+- Thẻ: `rounded-lg` (22px), nền trắng, `shadow-card` (hai lớp bóng xanh navy mờ). Không có viền.
+- Ô nhập: `rounded-2xl`, viền 2px màu `line`. Khi focus, viền đổi `brand` và có vòng mờ 4px màu `mid`.
+- Nút, tab, chip, pill: `rounded-full`.
+- Vòng tròn đồng tâm (`.rings`) chỉ để trang trí và luôn đặt `aria-hidden`.
 
 ## Components
 
-- **Nút (`components/ui.tsx`):** `btn.primary` (`min-h-14` / `56px`, nền `#162A45`), `btn.danger` (`56px`, nền `#B42318`), `btn.secondary` (`min-h-13` / `52px`, viền `#171513`), `btn.outline` (`min-h-13`), `btn.quiet` (`min-h-12` / `48px` cho liên kết văn bản). Mọi control phụ (tab, chọn ảnh QR, micro, `Chữ lớn`, chép câu hỏi) đều tối thiểu `48px`.
-- **Phiếu kết luận (`result-card.tsx`, `case-card.tsx`, `advice-card.tsx`):** bỏ thẻ lồng thẻ; các phần phụ mở rộng phân cách bằng `border-t border-line`. Riêng phiếu thanh toán dùng bảng key-value (`Ngân hàng`, `Số tài khoản`, `Tra tên tài khoản`, `Cảnh báo`) sạch sẽ, tiếng Việt dễ hiểu.
-- **Trích dẫn nguồn (`Refs`):** ô vuông nhỏ `[1]` (`min-w-7 min-h-7`, `14px`) bấm cuộn tới mục nguồn tương ứng bên dưới.
+- **Nút** (`components/ui.tsx`):
+  - `btn.primary`: `bg-cta` với `shadow-cta`, cao 56px. Khi disabled, nền chuyển `line-strong`.
+  - `btn.danger`: nền đỏ.
+  - `btn.secondary`: nền `surface-alt`, cao 52px.
+  - `btn.outline`: viền 2px màu brand.
+  - `btn.quiet`: liên kết gạch chân.
+  - Mọi vùng chạm ≥ 48px.
+- **Tab chế độ:** nằm trên nền đậm, dạng kính `bg-white/10`. Tab đang chọn có nền trắng, chữ navy.
+- **Ô "Thử ngay" (bento):** dùng minh hoạ SVG nét đơn giản (`components/illos.tsx`), không dùng ảnh sản phẩm thật hay logo hãng. Ô đầu cao gấp đôi, nền brand-soft → sky, có nhãn "So giá nơi uy tín". Ô thứ tư rộng gấp đôi, nền `bg-hero`. Mỗi ô có chip mũi tên ở góc phải trên.
+- **Đang kiểm tra** (`progress.tsx`): thẻ `bg-hero` có vòng tiến độ SVG phần trăm; các bước là chấm tròn (xong = xanh lá).
+- **Kết quả mua** (`result-card.tsx`):
+  - Thẻ kết luận chuyển sắc, có badge "Kết luận".
+  - Bento gồm ô "Giá tốt nhất" (`bg-hero`, chip tiết kiệm màu sky), ô đánh giá (sao) và ô "Đã kiểm N nguồn".
+  - Thẻ "Vì sao" với các số tròn.
+  - Danh sách nơi bán xếp hạng; nơi rẻ nhất được tô nền brand-soft.
+- **Kết quả chuyển tiền và đổi trả** (`case-card.tsx`):
+  - Đồng hồ rủi ro (Thấp → Cao) trên thẻ đầu.
+  - Thẻ "Làm ngay" đánh số đỏ.
+  - Dấu hiệu kèm pill mức độ và trích dẫn dạng bong bóng chat.
+  - Thẻ ngân hàng `bg-card-blue` hiển thị số tài khoản đã che.
+  - Đổi trả: bảng "Đặt và nhận khác nhau", ô bento hạn còn lại và tiến độ bằng chứng, danh sách bằng chứng có tick.
+- **Số nguồn** (`refChip`): ô mono 28px, nền `surface-alt`, rê chuột thì đổi nền `sky`. Bấm vào cuộn tới mục nguồn.
 
 ## Interaction & Motion
 
-- Chỉ một khoảnh khắc chuyển động có chủ đích: phiếu kết luận hiện ra nhẹ nhàng (`.stamp`, `320ms`, `cubic-bezier(0.16, 1, 0.3, 1)`). Mọi chuyển đổi trạng thái ở mức `150ms` và tự tắt khi bật `prefers-reduced-motion`.
-- Không tự gửi dữ liệu hay tự thay đổi trạng thái hộ người dùng (chép khiếu nại, thêm lịch `.ics`, báo người thân đều do người dùng chủ động bấm).
+- Chỉ có một chuyển động chủ đích: thẻ kết luận hiện ra (`.stamp`, 420ms, ease-out-expo). Nút bấm co 0.98 khi nhấn. Chuyển trạng thái mất 150ms. Tất cả tắt khi người dùng bật `prefers-reduced-motion`.
+- Không tự gửi gì hộ người dùng: chép khiếu nại, thêm lịch, báo người thân đều do người dùng tự bấm.
 
-## Do's and Don'ts (Anti-Patterns)
+## Do's and Don'ts
 
-- **Nên:** giữ chữ thân bài `≥ 18px`, mọi vùng bấm `≥ 48px`, trích dẫn nguồn cụ thể mở được, tiếng Việt đời thường.
+- **Nên:** thẻ trắng bo lớn, có bóng mềm; chữ đậm 800 cho số và kết luận; mỗi lý do kèm số nguồn; tiếng Việt đời thường.
 - **Không làm:**
-  - Kicker/nhãn nhỏ chữ in hoa phía trên tiêu đề `h1` (tiêu đề tự đứng vững).
-  - Lồng thẻ trong thẻ, bóng đổ rộng kèm viền mảnh hàng loạt, lưới thẻ biểu tượng trang trí.
-  - Emoji thay cho biểu tượng SVG (`🎙️`, `📷`).
-  - Thuật ngữ kỹ thuật/nội bộ hướng về người dùng (`PII`, `LLM`, `trí nhớ mô hình`, `OFFLINE`, `[e1]`, `Chưa bật quyền tra cứu` — viết lại bằng ngôn ngữ đời thường như `"Chưa xác minh được tên chủ tài khoản"`).
-  - Màu MoMo, gradient tím-xanh, hay điểm tin cậy phần trăm giả.
-
-## Design References (Stage 1)
-
-- [stage1-research.md](file:///Users/nguyencute/.gemini/antigravity/brain/ca7a5d8f-7179-4e0a-a831-df0418254c9e/stage1-research.md) — 10 sản phẩm đối chiếu từ Mobbin, Refero, Land-book, Godly, Awwwards (Wise, Monzo, Ramp, Robinhood/Porto Rocha, Mercury, Stripe, 1Password, Cash App, NYT Wirecutter, Linear).
+  - chữ serif hay nền giấy kem kiểu báo
+  - kicker chữ in hoa trên `h1`
+  - emoji thay biểu tượng
+  - điểm tin cậy phần trăm giả
+  - màu MoMo
+  - thuật ngữ nội bộ hướng tới người dùng (`PII`, `LLM`, `[e1]`)
+  - dùng màu kết luận cho trang trí

@@ -22,7 +22,7 @@ Giúp người tiêu dùng Việt Nam ra quyết định mua sắm và chuyển 
 
 ## Positioning
 
-Trợ lý kiểm chứng độc lập đứng về phía người mua, hoạt động như một **tòa soạn kiểm chứng tiêu dùng ("Báo Tiêu Dùng")**: chỉ khẳng định khi có bằng chứng đối chiếu được (nguồn web chính thức, dữ liệu nhà bán lẻ, trích dẫn nguyên văn từ tin nhắn đã che thông tin nhạy cảm). Câu nào không có nguồn thì bỏ; thiếu dữ liệu thì nói rõ chưa đủ dữ liệu, không suy đoán.
+Trợ lý kiểm chứng độc lập đứng về phía người mua, hoạt động như một **tòa soạn kiểm chứng tiêu dùng**: chỉ khẳng định khi có bằng chứng đối chiếu được (nguồn web chính thức, dữ liệu nhà bán lẻ, trích dẫn nguyên văn từ tin nhắn đã che thông tin nhạy cảm). Câu nào không có nguồn thì bỏ; thiếu dữ liệu thì nói rõ chưa đủ dữ liệu, không suy đoán.
 
 ## Capabilities and Constraints
 

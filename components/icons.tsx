@@ -7,7 +7,7 @@ const base = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinec
 export const IconLogo = ({ className }: P) => (
   <svg viewBox="0 0 32 32" aria-hidden className={className}>
     <path d="M16 2.5 4.5 7v8.2c0 7 4.9 12.4 11.5 14.3 6.6-1.9 11.5-7.3 11.5-14.3V7z" fill="currentColor" />
-    <path d="m10.5 16.2 3.8 3.8 7.2-8" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="m10.5 16.2 3.8 3.8 7.2-8" fill="none" stroke="var(--logo-check, #fff)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 
@@ -171,5 +171,49 @@ export const IconBox = ({ className }: P) => (
   <svg {...base} className={className}>
     <path d="M21 8 12 3 3 8v8l9 5 9-5z" />
     <path d="m3 8 9 5 9-5M12 13v8" />
+  </svg>
+);
+
+export const IconSend = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M22 2 11 13M22 2l-7 20-4-9-9-4z" />
+  </svg>
+);
+
+export const IconClock = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </svg>
+);
+
+export const IconLock = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <rect x="4" y="11" width="16" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </svg>
+);
+
+export const IconArrowUpRight = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M7 17 17 7M8 7h9v9" />
+  </svg>
+);
+
+export const IconPlus = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+
+export const IconMinus = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M5 12h14" />
+  </svg>
+);
+
+export const IconStar = ({ className }: P) => (
+  <svg viewBox="0 0 24 24" aria-hidden className={className}>
+    <path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z" fill="currentColor" />
   </svg>
 );

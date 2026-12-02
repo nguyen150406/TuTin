@@ -15,7 +15,7 @@ export function SharedView({ id, result, checkedAt, tryOn = false, watch = false
   const go = (href: string) => window.location.assign(href);
   return (
     <Shell header={<Wordmark href="/" />}>
-      <p className="mb-5 flex flex-wrap items-center justify-between gap-x-3 rounded-md border border-line bg-surface px-4 py-2.5 text-base text-ink-2">
+      <p className="mb-5 flex flex-wrap items-center justify-between gap-x-3 rounded-2xl bg-surface px-4 py-2.5 shadow-card text-base text-ink-2">
         <span>Người thân gửi bạn kết quả TuTin kiểm lúc {at}</span>
         <Link href={again} className={`${btn.quiet} text-base`}>
           Kiểm tra lại

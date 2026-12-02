@@ -2,38 +2,44 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { IconLogo, IconTextSize } from "./icons";
 
-// Từ vựng giao diện dùng chung (Báo Tiêu Dùng, DESIGN.md):
-// Đường nét gọn (rounded-md / rounded-lg), ranh giới 1px rõ nét, vùng chạm ≥ 48px, chữ thân bài ≥ 18px.
+// Từ vựng giao diện dùng chung ("Xanh tin cậy", DESIGN.md):
+// Nút dạng viên thuốc, thẻ trắng bo 22px có bóng mềm, vùng chạm ≥ 48px, chữ thân bài ≥ 18px.
 
 const btnBase =
-  "inline-flex items-center justify-center gap-2 rounded-md px-5 text-lg font-semibold transition-[background-color,border-color,color,transform] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:active:translate-y-0";
+  "inline-flex items-center justify-center gap-2 rounded-full px-6 text-lg font-bold transition-[background-color,border-color,color,transform,box-shadow] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100";
 
 export const btn = {
-  primary: `${btnBase} min-h-14 bg-brand text-white hover:bg-brand-hover disabled:border disabled:border-line-strong disabled:bg-surface-alt disabled:text-ink-2`,
-  danger: `${btnBase} min-h-14 bg-stop text-white hover:bg-stop-hover`,
-  secondary: `${btnBase} min-h-13 border border-ink bg-surface text-ink hover:bg-surface-alt`,
-  outline: `${btnBase} min-h-13 border border-brand bg-surface text-brand-ink hover:bg-brand-soft`,
+  primary: `${btnBase} min-h-14 bg-cta text-white shadow-cta hover:bg-cta-hover disabled:bg-none disabled:bg-line-strong disabled:text-white disabled:shadow-none`,
+  danger: `${btnBase} min-h-14 bg-stop text-white shadow-[0_10px_20px_-10px_rgb(207_47_51_/_0.8)] hover:bg-stop-hover`,
+  secondary: `${btnBase} min-h-13 bg-surface-alt text-ink hover:bg-line`,
+  outline: `${btnBase} min-h-13 border-2 border-brand bg-surface text-brand-ink hover:bg-brand-soft`,
   quiet:
-    "inline-flex min-h-12 items-center gap-1.5 rounded-md px-1 font-semibold text-brand-ink underline decoration-brand/40 decoration-2 underline-offset-4 transition-colors hover:decoration-brand",
+    "inline-flex min-h-12 items-center gap-1.5 rounded-md px-1 font-bold text-brand-ink underline decoration-brand/30 decoration-2 underline-offset-4 transition-colors hover:decoration-brand",
 };
 
 export const field =
-  "w-full rounded-md border border-line-strong bg-paper px-4 text-lg text-ink placeholder:text-ink-3 transition-[border-color,box-shadow,background-color] duration-150 focus:border-brand focus:bg-surface focus:shadow-[0_0_0_3px_rgb(22_42_69_/_0.14)] focus:outline-none";
+  "w-full rounded-2xl border-2 border-line bg-surface px-4 text-lg text-ink placeholder:text-[#8fa1ba] transition-[border-color,box-shadow] duration-150 focus:border-brand focus:shadow-[0_0_0_4px_rgb(73_136_196_/_0.22)] focus:outline-none";
 
-/** Tờ phiếu kiểm chứng (bỏ bóng đổ nặng, dùng đường kẻ biên tập). */
-export const card = "rounded-lg border border-line-strong bg-surface";
-export const cardFlat = "rounded-lg border border-line bg-surface";
+/** Thẻ trắng chính (bóng mềm, không viền đậm). */
+export const card = "rounded-lg bg-surface shadow-card";
+export const cardFlat = "rounded-lg bg-surface shadow-card";
 
-/** Nhãn báo TuTin + dấu khiên kiểm chứng. Bấm về trang chủ. */
-export function Wordmark({ onClick, href, subtitle }: { onClick?: () => void; href?: string; subtitle?: string }) {
+/** Nhãn TuTin + khiên kiểm chứng. `light`: đặt trên nền xanh đậm. Bấm về trang chủ. */
+export function Wordmark({ onClick, href, subtitle, light = false }: { onClick?: () => void; href?: string; subtitle?: string; light?: boolean }) {
   const inner = (
     <>
-      <IconLogo className="size-8 shrink-0 text-brand" />
-      <span className="font-serif text-[1.625rem] font-bold tracking-[-0.02em] text-ink">TuTin</span>
-      {subtitle && <span className="hidden border-l border-line-strong pl-3 text-base text-ink-3 lg:inline">{subtitle}</span>}
+      <span
+        className={`flex size-10 shrink-0 items-center justify-center rounded-[12px] ${light ? "bg-sky text-navy [--logo-check:#bde8f5]" : "bg-navy text-sky [--logo-check:#0f2854]"}`}
+      >
+        <IconLogo className="size-6" />
+      </span>
+      <span className={`text-[1.5rem] font-extrabold tracking-[-0.03em] ${light ? "text-white" : "text-ink"}`}>TuTin</span>
+      {subtitle && (
+        <span className={`hidden border-l pl-3 text-base font-medium lg:inline ${light ? "border-sky/35 text-white/75" : "border-line-strong text-ink-3"}`}>{subtitle}</span>
+      )}
     </>
   );
-  const cls = "flex min-h-12 min-w-0 items-center gap-2.5 rounded-md pr-2";
+  const cls = "flex min-h-12 min-w-0 items-center gap-2.5 rounded-xl pr-2";
   return href ? (
     <Link href={href} className={cls} aria-label="TuTin – về trang chủ">
       {inner}
@@ -46,13 +52,17 @@ export function Wordmark({ onClick, href, subtitle }: { onClick?: () => void; hr
 }
 
 /** Nút phóng chữ 125% cho người lớn tuổi: vùng chạm ≥ 48px, chữ ≥ 16px. */
-export function TextSizeToggle({ large, onToggle }: { large: boolean; onToggle: () => void }) {
+export function TextSizeToggle({ large, onToggle, light = false }: { large: boolean; onToggle: () => void; light?: boolean }) {
   return (
     <button
       type="button"
       onClick={onToggle}
       aria-pressed={large}
-      className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-md border border-line-strong bg-surface px-4 text-base font-semibold text-ink transition-colors hover:border-ink hover:bg-surface-alt aria-pressed:border-brand aria-pressed:bg-brand-soft aria-pressed:text-brand-ink"
+      className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-full px-4 text-base font-bold transition-colors ${
+        light
+          ? "border border-sky/30 bg-white/10 text-white hover:bg-white/20 aria-pressed:bg-sky aria-pressed:text-navy"
+          : "bg-surface text-ink shadow-card hover:bg-surface-alt aria-pressed:bg-brand-soft aria-pressed:text-brand-ink"
+      }`}
     >
       <IconTextSize className="size-5" />
       {large ? "Chữ thường" : "Chữ lớn"}
@@ -60,12 +70,16 @@ export function TextSizeToggle({ large, onToggle }: { large: boolean; onToggle: 
   );
 }
 
-/** Khung trang: trang chủ mở rộng 2 cột báo chí (max-w-5xl); các màn chi tiết giữ trục đọc tập trung (max-w-2xl). */
+/** Khung trang: trang chủ rộng (max-w-6xl); các màn chi tiết giữ trục đọc tập trung (max-w-2xl). */
 export function Shell({ header, children, wide = false }: { header: ReactNode; children: ReactNode; wide?: boolean }) {
   return (
-    <div className={`mx-auto flex w-full flex-1 flex-col px-4 pb-16 pt-3 sm:px-6 sm:pt-5 ${wide ? "max-w-5xl" : "max-w-2xl"}`}>
-      <header className="mb-6 flex items-center justify-between gap-2 border-b border-ink pb-3 sm:mb-8">{header}</header>
+    <div className={`mx-auto flex w-full flex-1 flex-col px-4 pb-16 pt-3 sm:px-6 sm:pt-5 ${wide ? "max-w-6xl" : "max-w-2xl"}`}>
+      <header className="mb-5 flex items-center justify-between gap-2 sm:mb-7">{header}</header>
       {children}
     </div>
   );
 }
+
+/** Nhãn số nguồn / bằng chứng [1] bấm cuộn tới danh sách nguồn. */
+export const refChip =
+  "ml-1.5 inline-flex min-h-7 min-w-7 items-center justify-center rounded-lg bg-surface-alt px-1.5 align-baseline font-mono text-sm font-bold text-brand-ink transition-colors hover:bg-sky";

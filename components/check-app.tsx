@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { errorView } from "@/lib/ui/check-state";
 import { useCheck, type CaseExtra } from "@/lib/ui/use-check";
 import { AdviceCard } from "./advice-card";
 import { CaseCard } from "./case-card";
 import { Examples, Home, type HomeTab } from "./home";
-import { IconAlert } from "./icons";
+import { IconAlert, IconUsers } from "./icons";
 import { Progress } from "./progress";
 import { ResultCard } from "./result-card";
 import { btn, field, Shell, TextSizeToggle, Wordmark } from "./ui";
@@ -38,16 +39,16 @@ const looksLikeLink = (s: string) => /https?:\/\/|www\.|\.vn\b|\.com\b|shp\.ee|t
 function Ask({ question, quickReplies, onAnswer, onSkip }: { question: string; quickReplies: string[]; onAnswer: (t: string) => void; onSkip: () => void }) {
   const [text, setText] = useState("");
   return (
-    <section className="flex flex-col gap-5 rounded-lg border border-line-strong bg-surface p-5 sm:p-6">
+    <section className="flex flex-col gap-5 rounded-lg bg-surface p-5 shadow-card sm:p-6">
       <div className="flex flex-col gap-2">
-        <h1 className="font-serif text-[1.875rem] font-semibold leading-tight tracking-[-0.02em] text-ink">TuTin cần bạn giúp một chút</h1>
+        <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">TuTin cần bạn giúp một chút</h1>
         <p className="text-lg leading-relaxed text-ink-2">{question}</p>
       </div>
       {quickReplies.length > 0 && (
         <ul aria-label="Gợi ý trả lời nhanh" className="flex flex-col gap-2">
           {quickReplies.map((r) => (
             <li key={r}>
-              <button type="button" onClick={() => onAnswer(r)} className="flex min-h-13 w-full items-center rounded-md border border-line-strong bg-paper px-4 py-3 text-left text-lg font-semibold leading-snug text-ink transition-colors hover:border-brand hover:bg-brand-soft">
+              <button type="button" onClick={() => onAnswer(r)} className="flex min-h-13 w-full items-center rounded-2xl bg-surface-alt px-4 py-3 text-left text-lg font-semibold leading-snug text-ink transition-colors hover:bg-sky">
                 {r}
               </button>
             </li>
@@ -101,12 +102,12 @@ function ErrorView({
   // Với lượt bảo vệ chỉ gửi mã QR (input rỗng), truyền ký tự giữ chỗ để nút Thử lại vẫn hiện đúng.
   const t = errorView(code, input || (isCase ? "(qr)" : undefined));
   return (
-    <section className="flex flex-col gap-5 rounded-lg border border-line-strong bg-surface p-5 sm:p-6">
+    <section className="flex flex-col gap-5 rounded-lg bg-surface p-5 shadow-card sm:p-6">
       <div role="alert" className="flex flex-col gap-3">
-        <span className="flex size-12 items-center justify-center rounded-md border border-wait-line bg-wait-soft text-wait">
+        <span className="flex size-12 items-center justify-center rounded-full bg-wait-soft text-wait">
           <IconAlert className="size-6" />
         </span>
-        <p className="font-serif text-[1.625rem] font-semibold leading-tight tracking-[-0.015em] text-ink">{t.title}</p>
+        <p className="text-[1.625rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">{t.title}</p>
         <p className="text-lg leading-relaxed text-ink-2">{t.next}</p>
       </div>
       {t.retry && (
@@ -171,9 +172,31 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  if (state.phase === "idle")
+    return (
+      <main className="flex flex-1 flex-col">
+        <Home
+          onSubmit={begin}
+          onCase={beginCase}
+          initial={draft}
+          initialTab={tab}
+          header={
+            <>
+              <Wordmark light onClick={() => goHome()} subtitle="Kiểm chứng độc lập cho người mua Việt Nam" />
+              <div className="flex items-center gap-2">
+                <Link href="/nguoi-than" className="hidden min-h-12 items-center gap-2 rounded-full px-4 text-base font-semibold text-white/90 transition-colors hover:bg-white/10 lg:inline-flex">
+                  <IconUsers className="size-5" /> Người thân nhận cảnh báo
+                </Link>
+                <TextSizeToggle light large={large} onToggle={toggleLarge} />
+              </div>
+            </>
+          }
+        />
+      </main>
+    );
+
   return (
     <Shell
-      wide={state.phase === "idle"}
       header={
         <>
           <Wordmark onClick={() => goHome()} subtitle="Kiểm chứng độc lập cho người mua Việt Nam" />
@@ -182,7 +205,6 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
       }
     >
       <main className="flex flex-1 flex-col">
-        {state.phase === "idle" && <Home onSubmit={begin} onCase={beginCase} initial={draft} initialTab={tab} />}
         {state.phase === "running" && <Progress state={state} startedAt={startedAt} />}
         {state.phase === "ask" && state.question && (
           <Ask

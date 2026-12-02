@@ -1,24 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { Be_Vietnam_Pro, JetBrains_Mono, Newsreader } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-// Báo Tiêu Dùng: Newsreader cho tiêu đề biên tập, Be Vietnam Pro cho thân bài & số giá (≥ 18px), JetBrains Mono cho số liệu kỹ thuật (STK đã che, mã BIN).
-const newsreader = Newsreader({
-  variable: "--font-newsreader",
+// Xanh tin cậy: Plus Jakarta Sans cho tiêu đề, thân bài và số giá; JetBrains Mono cho số liệu kỹ thuật (STK đã che, mã nguồn).
+const pjs = Plus_Jakarta_Sans({
+  variable: "--font-pjs",
   subsets: ["latin", "vietnamese"],
-  weight: ["500", "600", "700"],
-});
-
-const bvp = Be_Vietnam_Pro({
-  variable: "--font-bvp",
-  subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
 const jbMono = JetBrains_Mono({
   variable: "--font-jbmono",
   subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -32,12 +26,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#faf6ee",
+  themeColor: "#0f2854",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="vi" className={`${newsreader.variable} ${bvp.variable} ${jbMono.variable} h-full antialiased`}>
+    <html lang="vi" className={`${pjs.variable} ${jbMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">{children}</body>
     </html>
   );

@@ -131,7 +131,7 @@ Next.js 16 khác nhiều so với các bản cũ: đọc [AGENTS.md](AGENTS.md) 
 | vitest, @electric-sql/pglite | MIT, Apache-2.0 | Kiểm thử (PGlite chạy Postgres trong bộ nhớ) |
 | eslint, typescript | MIT, Apache-2.0 | Kiểm tra mã |
 
-**Tài sản có sẵn:** font Be Vietnam Pro (SIL Open Font License, `assets/fonts/OFL.txt`), dùng cho giao diện và ảnh xem trước. Biểu tượng là SVG nội tuyến trong `components/icons.tsx`, không dùng thư viện biểu tượng. Không dùng logo hay giao diện của MoMo.
+**Tài sản có sẵn:** giao diện dùng font Plus Jakarta Sans và JetBrains Mono (SIL Open Font License, nạp qua `next/font`); ảnh xem trước dùng Be Vietnam Pro (SIL OFL, `assets/fonts/OFL.txt`). Hệ thiết kế ở [DESIGN.md](DESIGN.md). Biểu tượng là SVG nội tuyến trong `components/icons.tsx`, không dùng thư viện biểu tượng. Không dùng logo hay giao diện của MoMo.
 
 **Công cụ AI dùng khi làm dự án:** Claude Code (Anthropic) hỗ trợ viết mã, kiểm thử và tài liệu. Mọi thay đổi đi qua pull request, CI (lint, typecheck, test) và được xem lại trước khi merge. Model dùng khi app chạy ghi ở bảng dịch vụ phía trên.
 
