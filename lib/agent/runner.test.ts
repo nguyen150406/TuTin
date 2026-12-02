@@ -425,6 +425,24 @@ describe("runCheck (SAA-22)", () => {
     expect(out.submitted).toBe(true);
   });
 
+  it("buộc nộp ở vòng cuối bị nhà cung cấp từ chối → gọi lại, vẫn nộp được", async () => {
+    const search = [call("tiki_search", { keyword: "Redmi" })];
+    const llm = fakeLlm([search, search, search, new LlmError("Lời gọi công cụ sai mẫu: 400 Tool choice is required, but model did not call a tool", "sai_mau_cong_cu"), [SUBMIT]]);
+    const { out, events } = await run(llm);
+    expect(out.submitted).toBe(true);
+    expect(resultOf(events).partial).toBeFalsy();
+  });
+
+  it("gom dữ liệu đã quá mốc cứng → model vẫn có một lượt nộp", async () => {
+    let calls = 0;
+    const llm = fakeLlm([[SUBMIT]]);
+    const { out, events } = await run(llm, TIKI, { now: () => (calls++ === 0 ? 0 : 50_000) });
+    expect(llm.requests.length).toBe(1);
+    expect(llm.requests[0].toolChoice).toEqual({ name: "submit_result" });
+    expect(out.submitted).toBe(true);
+    expect(resultOf(events).partial).toBeFalsy();
+  });
+
   it("model chậm, quá mốc cứng → dừng, trả kết quả dở", async () => {
     let t = 0;
     const llm = fakeLlm([[call("tiki_search", { keyword: "Redmi" })]], () => (t += 20_000));

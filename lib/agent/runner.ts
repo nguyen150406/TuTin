@@ -41,6 +41,9 @@ export type RunLimits = {
   maxTokens: number;
 };
 
+/** Thời gian tối thiểu cho lượt model đầu tiên khi bước gom dữ liệu đã quá mốc cứng. */
+const LAST_CHANCE_MS = 10_000;
+
 export const DEFAULT_LIMITS: RunLimits = {
   maxRounds: 3,
   softMs: 28_000,
@@ -468,7 +471,8 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   /** Vòng hội thoại tới khi model nộp, hết vòng / giờ, hoặc lỗi (ném ra cho nơi gọi). */
   const converse = async () => {
     while (!submitted) {
-      if (elapsed() >= limits.hardMs) {
+      // Gom dữ liệu đã ăn hết giờ (trang bán lẻ chậm, món rẻ chỉ có 20 giây): vẫn cho model một lượt nộp thay vì trả kết quả dở.
+      if (elapsed() >= limits.hardMs && rounds > 0) {
         hitHard = true;
         return;
       }
@@ -476,8 +480,8 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
       if (mustSubmit && !forced) {
         forced = true;
         messages.push({ role: "user", content: TIME_UP_MESSAGE });
-      } else if (forced && rounds > roundCap) {
-        return; // đã buộc nộp mà vẫn không nộp
+      } else if (forced && rounds > roundCap + badCalls) {
+        return; // đã buộc nộp mà vẫn không nộp (lượt bị nhà cung cấp từ chối vì sai mẫu được gọi lại, tối đa 2)
       }
       const toolChoice: ToolChoice = forced ? { name: "submit_result" } : "auto";
 
@@ -486,7 +490,7 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
       try {
         res = await withTimeout(
           deps.llm.chat({ system: SYSTEM_PROMPT, messages, tools, toolChoice, maxTokens: deps.llm.provider === "groq" ? limits.maxTokens : undefined, signal: abort.signal }),
-          Math.max(limits.hardMs - elapsed(), 1000),
+          Math.max(limits.hardMs - elapsed(), rounds === 0 ? LAST_CHANCE_MS : 1000),
         );
       } catch (e) {
         abort.abort();
