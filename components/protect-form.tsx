@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ddmm, fetchOrders, type OrderView } from "@/lib/ui/cho-mau";
 import { getFamilyKey } from "@/lib/ui/family-key";
 import { decodeQrFile } from "@/lib/ui/qr-decode";
 import type { CaseExtra } from "@/lib/ui/use-check";
-import { IconArrowRight, IconCheck, IconQr, IconShield } from "./icons";
+import { IconArrowRight, IconBasket, IconCheck, IconQr, IconShield } from "./icons";
+import { ILLO_BY_KIND } from "./illos";
 import { btn, field } from "./ui";
 
 // Form chế độ bảo vệ: Chuyển tiền (tin nhắn + mã QR) và Đổi trả (đặt gì / nhận gì).
@@ -160,11 +162,97 @@ const PLATFORMS = [
   ["khac", "Nơi khác"],
 ] as const;
 
-export function AfterSalesForm({ onSubmit }: { onSubmit: Submit }) {
+/** Chọn đơn trên Chợ Mẫu (sàn mô phỏng có API): TuTin đọc phân loại, ngày giao, hạn trả từ đơn và gửi yêu cầu thay bạn. */
+function OrderPicker({ selected, onSelect, autoOpen }: { selected?: OrderView; onSelect: (o: OrderView | undefined) => void; autoOpen?: string }) {
+  const [orders, setOrders] = useState<OrderView[] | undefined>();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+
+  const load = async (pick?: string) => {
+    setLoading(true);
+    setError(undefined);
+    try {
+      const list = await fetchOrders();
+      setOrders(list);
+      const o = pick ? list.find((x) => x.id === pick) : undefined;
+      if (o) onSelect(o);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Không tải được đơn");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (autoOpen) void load(autoOpen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoOpen]);
+
+  if (selected) {
+    const Illo = ILLO_BY_KIND[selected.illo];
+    return (
+      <div className="flex items-center gap-3 rounded-2xl border-2 border-[#9fd6cc] bg-[#f1faf8] p-3">
+        <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-white p-1.5">
+          <Illo className="size-full" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-extrabold text-[#0b5f56]">Chợ Mẫu · đơn {selected.code}</p>
+          <p className="truncate text-base font-bold text-ink">{selected.product}</p>
+          <p className="text-base text-ink-3">{selected.variant.map(([k, v]) => `${k}: ${v}`).join(" · ")}</p>
+        </div>
+        <button type="button" onClick={() => onSelect(undefined)} className="min-h-12 shrink-0 rounded-full px-3 text-base font-bold text-brand-ink underline underline-offset-4">
+          Bỏ chọn
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl bg-[#f1faf8] p-4">
+      <p className="flex items-center gap-2 text-base font-bold text-[#0b5f56]">
+        <IconBasket className="size-5" /> Mua trên Chợ Mẫu (sàn mô phỏng)?
+      </p>
+      {!orders ? (
+        <>
+          <p className="text-base leading-relaxed text-ink-2">Chọn đơn để TuTin tự đọc đơn, tính hạn và gửi yêu cầu trả hàng giúp bạn.</p>
+          <button type="button" onClick={() => void load()} disabled={loading} className={`${btn.secondary} self-start bg-white px-5 text-base`}>
+            {loading ? "Đang tải đơn…" : "Chọn đơn từ Chợ Mẫu"}
+          </button>
+        </>
+      ) : (
+        <ul className="flex flex-col gap-2" aria-label="Đơn trên Chợ Mẫu">
+          {orders.map((o) => {
+            const Illo = ILLO_BY_KIND[o.illo];
+            return (
+              <li key={o.id}>
+                <button type="button" onClick={() => onSelect(o)} className="flex w-full items-center gap-3 rounded-xl bg-white p-2.5 text-left shadow-card transition-colors hover:bg-surface-alt">
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-paper p-1">
+                    <Illo className="size-full" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-base font-bold text-ink">{o.product}</span>
+                    <span className="block text-sm text-ink-3">
+                      {o.code} · giao {ddmm(o.delivered_at)} · {o.return && o.return.status !== "da_huy" ? `đã có yêu cầu ${o.return.code}` : o.returnable ? `trả hàng đến ${ddmm(o.return_until)}` : "hết hạn trả hàng"}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {error && <p className="text-base text-stop">{error}</p>}
+    </div>
+  );
+}
+
+export function AfterSalesForm({ onSubmit, initialOrder }: { onSubmit: Submit; initialOrder?: string }) {
   const [text, setText] = useState("");
   const [platform, setPlatform] = useState<(typeof PLATFORMS)[number][0] | undefined>();
   const [received, setReceived] = useState("");
   const [days, setDays] = useState("");
+  const [order, setOrder] = useState<OrderView | undefined>();
   const today = vnToday();
   const ready = text.trim().length >= 8;
   const nDays = Number(days);
@@ -176,19 +264,23 @@ export function AfterSalesForm({ onSubmit }: { onSubmit: Submit }) {
         e.preventDefault();
         if (!ready) return;
         onSubmit(text.trim(), {
-          hints: {
-            task: "sau_mua",
-            platform,
-            received_at: received || undefined,
-            return_days: Number.isInteger(nDays) && nDays >= 1 && nDays <= 365 ? nDays : undefined,
-            family_owner: getFamilyKey(),
-          },
+          hints: order
+            ? { task: "sau_mua", cho_mau_order: order.id, family_owner: getFamilyKey(true) }
+            : {
+                task: "sau_mua",
+                platform,
+                received_at: received || undefined,
+                return_days: Number.isInteger(nDays) && nDays >= 1 && nDays <= 365 ? nDays : undefined,
+                family_owner: getFamilyKey(),
+              },
         });
       }}
     >
+      <OrderPicker selected={order} onSelect={setOrder} autoOpen={initialOrder} />
+
       <div className="flex flex-col gap-2">
         <label htmlFor="as-text" className="text-base font-bold text-ink">
-          Bạn đã đặt gì và nhận được gì?
+          {order ? "Bạn nhận được gì, có vấn đề gì?" : "Bạn đã đặt gì và nhận được gì?"}
         </label>
         <textarea
           id="as-text"
@@ -196,38 +288,44 @@ export function AfterSalesForm({ onSubmit }: { onSubmit: Submit }) {
           onChange={(e) => setText(e.target.value)}
           rows={4}
           maxLength={4000}
-          placeholder="Ví dụ: Đặt áo màu đen size L nhưng nhận áo trắng size M, có quay video mở hộp."
+          placeholder={order ? "Ví dụ: Nhận áo màu trắng size M, có quay video mở hộp." : "Ví dụ: Đặt áo màu đen size L nhưng nhận áo trắng size M, có quay video mở hộp."}
           className={`${field} resize-none py-3 leading-relaxed`}
         />
       </div>
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-base font-bold text-ink-2">Mua ở đâu?</legend>
-        <div className="flex flex-wrap gap-2">
-          {PLATFORMS.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={platform === id}
-              onClick={() => setPlatform(platform === id ? undefined : id)}
-              className="min-h-12 rounded-full bg-surface-alt px-4 text-base font-bold text-ink-2 transition-colors hover:bg-line hover:text-ink aria-pressed:bg-brand aria-pressed:text-white"
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      {order ? (
+        <p className="text-base leading-relaxed text-ink-2">TuTin đọc phân loại đã đặt, ngày giao và hạn trả hàng từ đơn {order.code}, bạn không cần nhập.</p>
+      ) : (
+      <>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-base font-bold text-ink-2">Mua ở đâu?</legend>
+          <div className="flex flex-wrap gap-2">
+            {PLATFORMS.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={platform === id}
+                onClick={() => setPlatform(platform === id ? undefined : id)}
+                className="min-h-12 rounded-full bg-surface-alt px-4 text-base font-bold text-ink-2 transition-colors hover:bg-line hover:text-ink aria-pressed:bg-brand aria-pressed:text-white"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1.5">
-          <span className="text-base font-semibold text-ink-2">Ngày nhận hàng</span>
-          <input type="date" value={received} max={today} onChange={(e) => setReceived(e.target.value)} className={`${field} min-h-13`} />
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-base font-semibold text-ink-2">Ứng dụng ghi đổi trả trong (ngày)</span>
-          <input type="number" inputMode="numeric" min={1} max={365} value={days} onChange={(e) => setDays(e.target.value)} placeholder="Ví dụ: 15" className={`${field} min-h-13`} />
-        </label>
-      </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-base font-semibold text-ink-2">Ngày nhận hàng</span>
+            <input type="date" value={received} max={today} onChange={(e) => setReceived(e.target.value)} className={`${field} min-h-13`} />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-base font-semibold text-ink-2">Ứng dụng ghi đổi trả trong (ngày)</span>
+            <input type="number" inputMode="numeric" min={1} max={365} value={days} onChange={(e) => setDays(e.target.value)} placeholder="Ví dụ: 15" className={`${field} min-h-13`} />
+          </label>
+        </div>
+      </>
+      )}
 
       <PrivacyNote />
       <button type="submit" disabled={!ready} className={btn.primary}>

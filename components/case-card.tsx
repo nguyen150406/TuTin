@@ -6,6 +6,7 @@ import { VERDICT_LABEL, vnd } from "@/lib/ui/check-state";
 import { getFamilyKey } from "@/lib/ui/family-key";
 import { deadlineIcs } from "@/lib/ui/ics";
 import { IconAlert, IconCalendar, IconCheck, IconCheckCircle, IconChevron, IconCopy, IconExternal, IconHelp, IconShare, IconShield, IconStop, IconUsers } from "./icons";
+import { ReturnRequestCard } from "./return-request";
 import { btn, cardFlat, refChip } from "./ui";
 
 // Phiếu kiểm chế độ bảo vệ ("Xanh tin cậy"):
@@ -458,7 +459,7 @@ export function CaseCard({
           )}
           {as.deadline && (
             <div className="flex flex-col gap-2 border-t border-line pt-4">
-              <p className="text-base leading-relaxed text-ink-2">Hạn tính theo {as.deadline.basis}. Hạn chính xác xem trong trang đơn hàng.</p>
+              <p className="text-base leading-relaxed text-ink-2">Hạn tính theo {as.deadline.basis}.{as.order ? "" : " Hạn chính xác xem trong trang đơn hàng."}</p>
               {calendar && (
                 <button type="button" onClick={downloadIcs} className={`${btn.outline} self-start px-5 text-base`}>
                   <IconCalendar className="size-5" /> Thêm nhắc hạn vào lịch
@@ -466,7 +467,7 @@ export function CaseCard({
               )}
             </div>
           )}
-          {as.complaint_draft && (
+          {as.complaint_draft && !as.order && (
             <div className="flex flex-col gap-3 border-t border-line pt-4">
               <h2 className="text-lg font-extrabold text-ink">Bản nháp khiếu nại</h2>
               <p className="text-base leading-relaxed text-ink-2">TuTin soạn từ những gì bạn kể. Đọc lại, điền mã đơn, rồi dán vào mục trả hàng của ứng dụng – TuTin không tự gửi.</p>
@@ -476,6 +477,9 @@ export function CaseCard({
           )}
         </section>
       )}
+
+      {/* Đơn trên sàn có API (Chợ Mẫu): yêu cầu trả hàng soạn sẵn / trạng thái yêu cầu */}
+      {as?.order && (as.return_request || as.existing_return) && <ReturnRequestCard as={as} checkId={checkId} readOnly={readOnly} />}
 
       {/* Nên làm */}
       {advice.length > 0 && (

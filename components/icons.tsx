@@ -217,3 +217,16 @@ export const IconStar = ({ className }: P) => (
     <path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z" fill="currentColor" />
   </svg>
 );
+
+export const IconRefresh = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4" />
+  </svg>
+);
+
+/** Giỏ hàng – logo Chợ Mẫu (sàn mô phỏng). */
+export const IconBasket = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M5 10h14l-1.5 9.2a1 1 0 0 1-1 .8h-9a1 1 0 0 1-1-.8zM9 10l3-6 3 6M3 10h18" />
+  </svg>
+);
