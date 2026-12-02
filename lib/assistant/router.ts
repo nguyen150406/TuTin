@@ -40,7 +40,7 @@ const suggest = (...items: string[]): Block => ({ type: "suggest", items: items.
 const RE = {
   url: /https?:\/\/\S+|www\.\S+|\b[\w-]+\.(?:vn|com|net|shop|store)\/\S*|shp\.ee\/\S+|vt\.tiktok\.com\/\S+/i,
   hello: /^(xin )?chao( ban| tutin| shop)?\W*$|^(hi|hello|alo|hey|ê|e)\b.{0,12}$|ban (la ai|lam (duoc )?gi|giup (duoc )?gi|co the lam gi)|^(help|tro giup|huong dan)\W*$/,
-  thanks: /^(cam on|thank|thanks|ok|oke|okela|tuyet|hay qua|good)\b.{0,20}$/,
+  thanks: /^(cam on|thank|thanks|tuyet|hay qua|good)\b.{0,20}$|^(ok|oke|okela|duoc)\b.{0,8}\b(cam on|thank|thanks)\b/,
   budget: /ngan sach|chi tieu|tieu (bao nhieu|het|nhieu|qua)|da tieu|da mua (bao nhieu|het)|con (bao nhieu|lai bao nhieu)( tien)?|han muc|tiet kiem|qua tay|vuot (ngan sach|muc)|thang nay (mua|tieu|het)/,
   setBudget: /(dat|dat lai|set|dieu chinh|doi|gioi han|dat muc|tang|giam).{0,24}(ngan sach|han muc)|(ngan sach|han muc).{0,16}(la|moi thang|mot thang|thang nay|thanh|xuong|len)\s*\d/,
   ret: /tra hang|tra lai|doi hang|doi size|doi mau|doi sang|hoan tien|giao sai|sai (mau|size|co|mau ma|hang|phan loai)|bi loi|hang loi|hu hong|bi hu|bi vo|bi rach|bi moc|bi bung|thieu (hang|phu kien|mon|do)|khong giong (hinh|mo ta|anh)|khac mo ta|khieu nai|khong dung (hang|mau|size)/,
@@ -990,10 +990,88 @@ function slotIndexFor(plan: Plan, target: string): number {
   return bestS >= 0.5 ? best : -1;
 }
 
+const COLOR = /^(?:mau |loai mau |mau sac )?(trang|den|do|xanh|xanh duong|xanh la|xanh navy|navy|hong|vang|xam|ghi|nau|be|kem|tim|cam|bac|vang dong)$/;
+
+/**
+ * Lọc tiếp danh sách vừa tìm: "size 37", "màu trắng", "cái nào chống ồn", "loại không dây".
+ * Không phải lọc (gọi tên loại hàng mới) thì trả undefined để tìm như thường.
+ */
+function refine(req: AssistantRequest, t: string, mem: Memory): Out | undefined {
+  const q = mem.query!;
+  const rest = t
+    .replace(/^(the |con |vay |the con )?(co )?(cai|loai|mon|chiec|hang|mau) (nao|gi) (co |la |thi )?/, "")
+    .replace(/\b(thi sao|duoc khong|khong|ko|nhi|nhe|vay|the|a|di|giup minh|cho minh|xem)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!rest || rest.split(" ").length > 5) return undefined;
+  // Kể số đo ("cao 1m70 nặng 65kg") là xin chọn size, không phải lọc.
+  if (Object.keys(parseBody(req.message)).length) return undefined;
+  const who = selfWho(req.profile, t);
+  const pool = findProducts({ query: q, min: mem.min, max: mem.max, who: { ...who, gender: who.gender ?? mem.gender } }, 40).filter((x) => x.rel >= 8);
+  if (!pool.length) return undefined;
+  const show = (items: Scored[], lead: string, memQuery = q): Out => ({
+    route: "luat:tim_hang",
+    memory: { ...mem, query: memQuery, shown: items.slice(0, 6).map((x) => x.p.id) },
+    blocks: [text(lead), { type: "products", items: items.slice(0, 6).map((x) => pickOf(x.p, who, req.message)) }, suggest("Rẻ hơn", "So sánh món 1 và 2", "Mua món 1")],
+  });
+  // Cỡ: chỉ món có đúng cỡ đó trong bảng phân loại.
+  const size = rest.match(/^(?:size|sz|co|so)\s*(\d{2}|\d?x{0,3}[sml])$/)?.[1];
+  if (size) {
+    const has = pool.filter((x) => x.p.options.some((o) => /size|cỡ|kích|số/iu.test(o.name) && o.values.some((v) => fold(v.label).split(/[^a-z0-9]+/).includes(size))));
+    return has.length
+      ? show(has, `Các món “${q}” có cỡ ${size.toUpperCase()}:`)
+      : { route: "luat:tim_hang", memory: mem, blocks: [text(`Chưa có món “${q}” nào có cỡ ${size.toUpperCase()} trong bảng phân loại của shop.`), suggest("Loại khác", "Bỏ giới hạn giá")] };
+  }
+  // Màu: tên món hoặc bảng phân loại có màu đó.
+  const color = rest.match(COLOR)?.[1];
+  if (color) {
+    const shownColor = req.message.normalize("NFC").replace(/^.*?(?:màu\s+)?/iu, "").trim() || color;
+    const re = new RegExp(`(^|[^a-z0-9])${color}([^a-z0-9]|$)`);
+    const has = pool.filter((x) => re.test(fold(x.p.name)) || x.p.options.some((o) => /màu/iu.test(o.name) && o.values.some((v) => re.test(fold(v.label)))));
+    return has.length
+      ? show(has, `Các món “${q}” có màu ${shownColor.replace(/^màu\s+/iu, "")}:`)
+      : { route: "luat:tim_hang", memory: mem, blocks: [text(`Chưa có món “${q}” nào ghi rõ màu ${shownColor.replace(/^màu\s+/iu, "")}.`), suggest("Loại khác", "So sánh món 1 và 2")] };
+  }
+  // Đặc tính ("chống ồn", "không dây", "chống nước"): lọc trong các món cùng loại, không đi tìm loại hàng mới.
+  const restWords = cleanQuery(req.message).split(/\s+/).filter(Boolean);
+  const attr = restWords.join(" ");
+  // "không dây", "không ồn" là đặc tính dù chữ sau ("dây") cũng là tên hàng.
+  if (!restWords.length || (namesType(restWords) && !/^(không|khong)\s/iu.test(attr))) return undefined;
+  const fa = fold(attr);
+  // "không dây" mà tên ghi "có dây" thì loại; từ đồng nghĩa chỉ xét trên tên (thông số "Bluetooth: Không" không tính).
+  const neg = fa.match(/^khong (.+)$/)?.[1];
+  const hit = pool.filter((x) => {
+    if (neg && hasPhraseFold(x.p.name, `co ${neg}`)) return false;
+    const hay = `${x.p.name} ${x.p.specs.map(([a, b]) => `${a} ${b}`).join(" ")}`;
+    return hasPhraseFold(hay, fa) || (SYN_ATTR[fa] ?? []).some((s2) => hasPhraseFold(x.p.name, s2));
+  });
+  if (hit.length) return show(hit, `Các món “${q}” có ghi “${attr}”:`, `${q} ${attr}`);
+  // Không khớp gì: chỉ nói "chưa có" khi câu trông như một đặc tính; còn lại để các bước sau hiểu.
+  if (!/^(chong|khong|co|pin|bao hanh|chinh hang|chat lieu|nho gon|gon|nhe|ben|xin|cao cap|bluetooth|wifi|sac nhanh|mini|loai|kieu|dang|form|vai|inox|go|nhua|da that|cotton|tiet kiem dien|im lang|em|mem)\b/.test(fa)) return undefined;
+  return { route: "luat:tim_hang", memory: mem, blocks: [text(`Trong các món “${q}” trên Chợ Mẫu, chưa có món nào ghi rõ “${attr}”.`), suggest("Loại khác", "So sánh món 1 và 2")] };
+}
+
+/** Đặc tính hay được gọi bằng tên khác trong tên hàng. */
+const SYN_ATTR: Record<string, string[]> = { "chong on": ["anc", "khu tieng on", "khu on"], "khong day": ["bluetooth", "wireless"], "chong nuoc": ["ipx4", "ipx5", "ipx6", "ipx7", "ip67", "ip68", "khang nuoc"] };
+
 function followUp(req: AssistantRequest, deps: Deps, t: string, meter: Meter): Promise<Out> | Out | undefined {
   const mem = req.memory;
   if (!mem?.intent) return undefined;
   const short = req.message.length <= 60;
+  // "xem chi tiết món 2", "mở món 1" → mở trang món đó.
+  const open = t.match(/^(?:xem |mo )?(?:chi tiet|thong tin|trang|xem|mo)\s+(?:cua\s+)?(?:mon|cai|so|san pham)\s*(?:thu\s*)?(\d|mot|hai|ba|bon|nam|sau)\b/)?.[1];
+  if (open && mem.shown?.length) {
+    const k = /\d/.test(open) ? Number(open) : ({ mot: 1, hai: 2, ba: 3, bon: 4, nam: 5, sau: 6 } as Record<string, number>)[open];
+    const p = k ? productById(mem.shown[k - 1] ?? "") : undefined;
+    if (p) return { route: "hanh_dong:mo_trang", memory: mem, blocks: [{ type: "do", action: { kind: "go", href: `/sp/${p.id}` }, done: `Đã mở “${p.name.slice(0, 60)}${p.name.length > 60 ? "…" : ""}”.` }, suggest("Món này có đáng mua không?", "Mình nên lấy size nào?", "Thêm món này vào giỏ")] };
+  }
+  // "cái thứ 2 có tốt không", "món 1 có đáng mua không" → đánh giá nhanh đúng món trong danh sách vừa đưa.
+  const nth = t.match(/\b(?:cai|mon|so|loai|chiec)\s*(?:thu\s*)?(\d|mot|hai|ba|bon|tu|nam|sau|dau tien)\b/)?.[1];
+  if (nth && mem.shown?.length && (has(RE.worth, t) || /\b(tot|ben|on|xin) (khong|ko)\b/.test(t))) {
+    const k = /\d/.test(nth) ? Number(nth) : ({ mot: 1, "dau tien": 1, hai: 2, ba: 3, bon: 4, tu: 4, nam: 5, sau: 6 } as Record<string, number>)[nth];
+    const p = k ? productById(mem.shown[k - 1] ?? "") : undefined;
+    if (p) return { ...evaluate(p), memory: mem };
+  }
   if (mem.intent === "soan_gio" && mem.plan) {
     const plan = mem.plan as Plan;
     const b = budgetOf(req.message);
@@ -1002,6 +1080,7 @@ function followUp(req: AssistantRequest, deps: Deps, t: string, meter: Meter): P
     if (has(RE.better, t) && mem.budget) return doCompose(req, deps, t, meter, { plan, budget: Math.round((mem.budget * 1.5) / 10_000) * 10_000 });
     if (has(/khong gioi han|loai tot(?! hon)|thoai mai|bao nhieu cung duoc/, t)) return doCompose(req, deps, t, meter, { plan, budget: 50_000_000 });
     if (has(/^(tang|giam|nang|ha)\b/, t) && b) return doCompose(req, deps, t, meter, { plan, budget: b });
+
     // Sửa giỏ vừa soạn bằng lời: "bỏ ghế", "đổi lều khác", "thêm đèn pin".
     // Gõ có dấu thì xét đúng dấu: "bộ nồi" không phải "bỏ nồi", "đôi giày" không phải "đổi giày".
     const raw = req.message.trim().toLowerCase().normalize("NFC");
@@ -1039,6 +1118,11 @@ function followUp(req: AssistantRequest, deps: Deps, t: string, meter: Meter): P
       }
     }
   }
+  // Giỏ quà: nói thêm về người nhận ("mẹ mình 60 tuổi", "cho bạn trai") → soạn lại theo người nhận mới, giữ ngân sách.
+  if (mem.intent === "soan_gio" && mem.plan && mem.budget && mem.query && (mem.plan as Plan).recipient && short && /\b\d{1,2}\s*tuoi\b|^(cho|tang|qua cho|doi sang|doi thanh)\b/.test(t)) {
+    const rcp = parseRecipient(/^(cho|tang)\b/.test(t) ? req.message : `cho ${req.message}`);
+    if (rcp) return doCompose({ ...req, message: `${mem.query.replace(/(?<![\p{L}])(\d{1,2}\s*tuổi)(?![\p{L}])/giu, " ").replace(/(?<![\p{L}])(cho|tặng)\s+\p{L}+(\s+(trai|gái))?/giu, " ")} cho ${req.message.replace(/^\s*(cho|tặng)\s+/iu, "")}`, memory: undefined }, deps, t, meter, { budget: mem.budget });
+  }
   if (mem.intent === "danh_muc" && mem.cat && short) {
     const c = CATEGORIES.find((x) => x.key === mem.cat);
     const shown = new Set(mem.shown ?? []);
@@ -1062,6 +1146,22 @@ function followUp(req: AssistantRequest, deps: Deps, t: string, meter: Meter): P
     if (has(/bo gioi han( gia)?|khong gioi han|gia nao cung duoc|bao nhieu cung duoc/, t)) return doSearch({ ...req, message: mem.query }, t, { f: { ...base, min: undefined, max: undefined } });
     const g = has(/\b(nu|con gai)\b/, t) ? "nu" : has(/\b(nam|con trai)\b/, t) ? "nam" : undefined;
     if (g && req.message.length < 25) return doSearch({ ...req, message: `${mem.query} ${g === "nu" ? "nữ" : "nam"}` }, t, { f: base });
+    // "cái nào rẻ nhất", "loại nào tốt nhất", "cái nào bán chạy nhất": xếp lại danh sách đang xem.
+    const order: Find["sort"] | undefined = has(/re nhat|gia thap nhat/, t) ? "gia_thap" : has(/ban chay nhat|nhieu nguoi mua nhat/, t) ? "ban_chay" : has(/tot nhat|xin nhat|danh gia cao nhat|ngon nhat|ben nhat/, t) ? "danh_gia" : undefined;
+    if (order && !keywords(cleanQuery(req.message)).length) {
+      // Xếp lại đúng các món đang xem (đã lọc màu / cỡ / đặc tính), không tìm lại từ đầu.
+      const cur = (mem.shown ?? []).map((id) => productById(id)).filter((p): p is Product => Boolean(p));
+      if (cur.length >= 2) {
+        const sorted = [...cur].sort(order === "gia_thap" ? (a, b) => a.price - b.price : order === "ban_chay" ? (a, b) => b.sold - a.sold : (a, b) => qualityOf(b) - qualityOf(a));
+        const who = selfWho(req.profile, t);
+        const top = sorted[0];
+        const why = order === "gia_thap" ? `rẻ nhất là “${top.name.slice(0, 50)}…” (${v(top.price)})` : order === "ban_chay" ? `bán chạy nhất là “${top.name.slice(0, 50)}…” (đã bán ${top.sold.toLocaleString("vi-VN")})` : `được đánh giá tốt nhất là “${top.name.slice(0, 50)}…”${top.rating ? ` (${top.rating.toLocaleString("vi-VN")}★, ${top.reviews} đánh giá)` : ""}`;
+        return { route: "luat:tim_hang", memory: { ...mem, shown: sorted.map((p) => p.id) }, blocks: [text(`Trong ${cur.length} món vừa xem, ${why}. Cả danh sách xếp lại:`), { type: "products", items: sorted.map((p) => pickOf(p, who, req.message)) }, suggest("Mua món 1", "So sánh món 1 và 2", "Món 1 có đáng mua không?")] };
+      }
+      return doSearch({ ...req, message: mem.query }, t, { f: { ...base, sort: order } });
+    }
+    const r = refine(req, t, mem);
+    if (r) return r;
     const m = money(req.message);
     if ((m.max || m.min) && keywords(cleanQuery(req.message)).length === 0) return doSearch({ ...req, message: mem.query }, t, { f: { ...base, ...m } });
   }
@@ -1072,6 +1172,8 @@ function followUp(req: AssistantRequest, deps: Deps, t: string, meter: Meter): P
 function smallTalk(t: string): Out | undefined {
   if (has(/^thoi giu don/, t)) return { route: "luat:tro_chuyen", blocks: [text("Ok, đơn vẫn giữ nguyên nhé.")] };
   if (has(RE.thanks, t)) return { route: "luat:tro_chuyen", blocks: [text("Không có gì! Cần tìm hay kiểm gì nữa cứ nhắn mình nhé.")] };
+  if (has(/^(ok|oke|okela|okay|okie|duoc|duoc roi|uh|uhm|u|vang|da|ok roi|hieu roi|bat dau|thoi|thoi khong can|khong can nua|de sau|de minh nghi them|de toi nghi them|khong mua nua)\W*$/, t))
+    return { route: "luat:tro_chuyen", blocks: [text(/^(thoi|khong|de)/.test(t) ? "Vâng, khi nào cần cứ nhắn mình nhé. Giỏ và danh sách vừa xem vẫn còn đó." : "Ok! Bạn cần mình làm gì tiếp?"), suggest("Mở giỏ hàng", "Đơn của tôi tới đâu rồi", "Soạn giỏ theo nhu cầu")] };
   return undefined;
 }
 

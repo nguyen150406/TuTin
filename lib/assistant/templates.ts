@@ -271,9 +271,9 @@ function giftLike(text: string, t: string): boolean {
 export function templatePlan(text: string, recipient?: Recipient): Plan | undefined {
   const t = fold(text);
   const tpl = T.find((x) => x.match.test(t));
-  if (tpl) return { need: tpl.need, slots: tpl.slots, source: "mau", recipient: recipient?.relation };
+  if (tpl) return { need: tpl.need, slots: tpl.slots, source: "mau", recipient: recipient && (recipient.age !== undefined && recipient.age > 0 ? `${recipient.relation} ${recipient.age} tuổi` : recipient.relation) };
   if (giftLike(text, t))
-    return { need: recipient ? `Quà cho ${recipient.relation}` : "Quà tặng", slots: giftSlots(recipient), source: "mau", recipient: recipient?.relation };
+    return { need: recipient ? `Quà cho ${recipient.relation}` : "Quà tặng", slots: giftSlots(recipient), source: "mau", recipient: recipient && (recipient.age !== undefined && recipient.age > 0 ? `${recipient.relation} ${recipient.age} tuổi` : recipient.relation) };
   return undefined;
 }
 

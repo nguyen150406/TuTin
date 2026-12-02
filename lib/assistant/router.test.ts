@@ -285,6 +285,35 @@ describe("TuTin – hội thoại nhiều lượt", () => {
       }
     }
   });
+  it("lọc tiếp danh sách vừa tìm: “cái nào chống ồn”, “loại không dây”, “size 37”, “màu trắng”", async () => {
+    const [, anc] = await chat("tìm tai nghe", "cái nào chống ồn");
+    expect(textOf(anc)).toMatch(/“tai nghe” có ghi “chống ồn”/);
+    const [, wl] = await chat("tìm tai nghe", "loại không dây");
+    const wln = block(wl, "products")!.items.map((i) => i.product.name.toLowerCase());
+    expect(wln.length).toBeGreaterThan(0);
+    expect(wln.some((n) => n.includes("có dây"))).toBe(false);
+    const [, s37, white] = await chat("tìm giày nữ", "size 37", "màu trắng");
+    expect(textOf(s37)).toMatch(/có cỡ 37/);
+    expect(block(s37, "products")!.items.every((i) => PRODUCTS.find((p) => p.id === i.product.id)!.options.some((o) => o.values.some((x) => /\b37\b/.test(x.label))))).toBe(true);
+    expect(textOf(white)).toMatch(/màu trắng/);
+  });
+  it("“cái nào rẻ nhất / tốt nhất” xếp lại đúng các món đang xem; “cái thứ 2 có tốt không” đánh giá đúng món 2", async () => {
+    const [first, cheap] = await chat("áo thun nam", "cái nào rẻ nhất");
+    const ids = new Set(block(first, "products")!.items.map((i) => i.product.id));
+    const prices = block(cheap, "products")!.items.map((i) => i.product.price);
+    expect(block(cheap, "products")!.items.every((i) => ids.has(i.product.id))).toBe(true);
+    expect(prices).toEqual([...prices].sort((a, b) => a - b));
+    const [list, ev] = await chat("tìm nồi cơm điện", "cái thứ 2 có tốt không");
+    expect(ev.usage.route).toBe("luat:danh_gia_nhanh");
+    const second = block(list, "products")!.items[1].product.id;
+    expect(JSON.stringify(ev.blocks)).toContain(second);
+  });
+  it("giỏ quà: nói thêm tuổi người nhận → soạn lại cho đúng người, giữ ngân sách", async () => {
+    const [, , older] = await chat("quà cho mẹ", "500k", "mẹ mình 60 tuổi");
+    expect(older.usage.route).toBe("luat:soan_gio");
+    expect(block(older, "cart")!.cart.recipient).toBe("mẹ 60 tuổi");
+    expect(block(older, "cart")!.cart.budget).toBe(500_000);
+  });
   it("nói số đo ngay sau khi tìm áo → chọn size cho món vừa xem, không đem số đo đi tìm hàng", async () => {
     const [, size] = await chat("áo thun nam", "mình cao 1m70 nặng 65kg");
     expect(size.usage.route).toBe("luat:size");
