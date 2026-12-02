@@ -102,9 +102,10 @@ export function toLlmError(e: unknown): LlmError {
   }
   if (err.status === 401 || err.status === 403) return new LlmError("Key model không hợp lệ", "thieu_key");
   // Groq kiểm đầu vào công cụ theo schema ở server: model sinh sai → HTTP 400 tool_use_failed
-  // (thông báo có thể là "Failed to call a function… failed_generation", hay gặp ở gpt-oss-20b).
+  // (thông báo có thể là "Failed to call a function… failed_generation" hay "Failed to parse tool call arguments as JSON",
+  // hay gặp ở gpt-oss-20b).
   // Runner báo lại cho model sửa (như lỗi Zod) thay vì bỏ cả lượt.
-  if (err.status === 400 && /tool_use_failed|tool call validation failed|did not call a tool|failed to call a function|failed_generation/i.test(err.message ?? "")) {
+  if (err.status === 400 && /tool_use_failed|tool call validation failed|did not call a tool|failed to call a function|failed_generation|failed to parse tool call/i.test(err.message ?? "")) {
     return new LlmError(`Lời gọi công cụ sai mẫu: ${(err.message ?? "").replace(/^.*?tool call validation failed:\s*/i, "").slice(0, 400)}`, "sai_mau_cong_cu");
   }
   return new LlmError(`Lỗi gọi model: ${err.message ?? String(e)}`, "loi_api");

@@ -458,6 +458,7 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   let forced = false;
   let hitHard = false;
   let rateLimitRetried = false;
+  let apiRetried = false;
   let badCalls = 0;
   let swallowed: string | undefined;
   const thinking = step("Phân tích và kết luận", "p3");
@@ -510,6 +511,11 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
             continue;
           }
         }
+        // Lỗi nhất thời phía nhà cung cấp (5xx, mạng): thử lại một lần nếu còn ≥ 12 giây, thay vì trả kết quả dở ngay.
+        if (e instanceof LlmError && e.code === "loi_api" && !apiRetried && limits.hardMs - elapsed() >= 12_000) {
+          apiRetried = true;
+          continue;
+        }
         throw e;
       }
       rounds++;
@@ -560,6 +566,13 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
       return verify(fallbackInput(link, productName, ledger, offers), ledger, { ...vopts, partial: true });
     }
   };
+  // Model nộp "chưa đủ dữ liệu" mà không nêu lý do nào (hay gặp ở model nhỏ): vẫn cho người dùng thấy những gì code đã gom
+  // (giá trang gốc, nhà bán lẻ cùng món / mẫu gần giống), giữ kết luận chua_du_du_lieu.
+  if (submitted && submitted.verdict === "chua_du_du_lieu" && submitted.reasons.length === 0 && submitted.scam_signals.length === 0) {
+    const found = fallbackInput(link, productName, ledger, offers, "Chưa đủ dữ liệu để kết luận, đây là những gì TuTin tìm được");
+    const modelProduct = Object.fromEntries(Object.entries(submitted.product).filter(([, v]) => v !== undefined && v !== null));
+    if (found.reasons.length) submitted = { ...found, product: { ...found.product, ...modelProduct } };
+  }
   let verified = check(submitted);
   let repaired = false;
 
@@ -810,18 +823,24 @@ function firstMessage(
  * Kết quả dở khi agent không nộp kịp: dựng từ dữ liệu code đã gom (sản phẩm gốc + nhà bán lẻ đã so khớp).
  * Không tự kết luận nên/không nên mua: verdict luôn chua_du_du_lieu; verify vẫn kiểm như kết quả thường.
  */
-function fallbackInput(link: ParsedLink, name: string | undefined, ledger: Ledger, offers: OfferBrief[]): SubmitInput {
+function fallbackInput(link: ParsedLink, name: string | undefined, ledger: Ledger, offers: OfferBrief[], headline = "Chưa kịp phân tích xong, đây là dữ liệu đã tìm được"): SubmitInput {
   const offer = ledger.offer(link.canonical_url);
   const fmt = (n: number) => n.toLocaleString("de-DE");
   const sources: SubmitInput["sources"] = link.canonical_url && ledger.has(link.canonical_url) ? [{ id: "s1", title: name ?? "Trang sản phẩm", url: link.canonical_url, kind: "san" }] : [];
   const reasons: SubmitInput["reasons"] = offer?.price_vnd ? [{ text: `Giá ở đây ${fmt(offer.price_vnd)} đ`, source_ids: ["s1"] }] : [];
   const cheaper: SubmitInput["cheaper"] = [];
-  for (const o of offers) {
-    if (o.match !== "chac_chan" || !o.price_vnd || !o.tier || o.tier > 2 || reasons.length >= 3) continue;
+  // Cùng món chắc chắn trước; mẫu "khá chắc" chỉ nêu để tham khảo, không đưa vào danh sách rẻ hơn.
+  const ranked = [...offers.filter((o) => o.match === "chac_chan"), ...offers.filter((o) => o.match === "kha_chac")];
+  for (const o of ranked) {
+    if (!o.price_vnd || !o.tier || o.tier > 2 || reasons.length >= 3) continue;
     const id = `s${sources.length + 1}`;
+    const sure = o.match === "chac_chan";
     sources.push({ id, title: o.seller ?? o.name ?? "Nhà bán lẻ", url: o.url, kind: o.tier === 1 ? "hang" : "nha_ban_le" });
-    reasons.push({ text: `${o.seller ?? "Nhà bán lẻ lớn"} bán cùng món giá ${fmt(o.price_vnd)} đ`, source_ids: [id] });
-    if (!offer?.price_vnd || o.price_vnd < offer.price_vnd) {
+    reasons.push({
+      text: sure ? `${o.seller ?? "Nhà bán lẻ lớn"} bán cùng món giá ${fmt(o.price_vnd)} đ` : `${o.seller ?? "Nhà bán lẻ lớn"} bán mẫu gần giống giá ${fmt(o.price_vnd)} đ, nên xem có đúng mẫu không`,
+      source_ids: [id],
+    });
+    if (sure && (!offer?.price_vnd || o.price_vnd < offer.price_vnd)) {
       cheaper.push({ seller: o.seller ?? "Nhà bán lẻ lớn", tier: o.tier as 1 | 2, price: { vnd: o.price_vnd }, url: o.url, trust_reason: o.tier === 1 ? "Trang hãng" : "Nhà bán lẻ lớn", source_id: id });
     }
   }
@@ -837,7 +856,7 @@ function fallbackInput(link: ParsedLink, name: string | undefined, ledger: Ledge
       seller_name: offer?.seller,
     },
     verdict: "chua_du_du_lieu",
-    headline: "Chưa kịp phân tích xong, đây là dữ liệu đã tìm được",
+    headline,
     reasons,
     scam_signals: [],
     cheaper,

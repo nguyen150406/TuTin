@@ -47,6 +47,18 @@ function words(s: string): Set<string> {
   return new Set(normalize(s).split(" "));
 }
 
+/**
+ * Từ quảng cáo / kết nối chung chung, không phân biệt món ("True Wireless Earbuds … Bluetooth 5.0 Hàng chính hãng"
+ * so với "Tai nghe không dây …" – thấy 02/12). Chỉ bỏ khi so tỉ lệ từ chung (món không có mã mẫu).
+ */
+const FILLER = new Set(
+  "hang chinh true wireless earbud earbuds bluetooth khong day tws new moi nguyen seal fullbox full box bao hanh thang nam gia re freeship sale hot ban quoc te cao cap chat luong".split(" "),
+);
+const meaningful = (ws: Set<string>) => {
+  const kept = [...ws].filter((w) => w.length > 1 && !FILLER.has(w) && !/^\d+\.\d+$/.test(w));
+  return kept.length ? kept : [...ws].filter((w) => w.length > 1);
+};
+
 /** Hàng cũ, trưng bày, tân trang ("Máy lọc … 4 Lite - Cũ", CellphoneS 1,4 triệu so với 2,49 triệu hàng mới – thấy 01/12). */
 const USED = /(^|\s)(cu(?!\s+sac)|like ?new|da kich hoat|trung bay|qua su dung|refurbished|renewed|tan trang)(\s|$)/;
 /** Mã hàng của nhà sản xuất (BHR5274GL, MQD83VN): bên bán ghi thêm thì không làm đổi món. */
@@ -83,8 +95,9 @@ export function matchProduct(original: string, candidate: string): MatchResult {
 
   if (ma.size === 0) {
     // Không có mã mẫu (vd mỹ phẩm): so tỉ lệ từ chung.
-    const common = [...wa].filter((w) => w.length > 1 && wb.has(w)).length;
-    const ratio = common / Math.max(1, [...wa].filter((w) => w.length > 1).length);
+    const ka = meaningful(wa);
+    const kb = new Set(meaningful(wb));
+    const ratio = ka.filter((w) => kb.has(w)).length / Math.max(1, ka.length);
     if (ratio >= 0.8 && (sa.size === 0 || [...sa].every((x) => sb.has(x)))) return { verdict: "kha_chac", reason: "Tên gần giống, không có mã mẫu để chắc chắn" };
     return { verdict: "khac_mon", reason: "Tên khác nhiều" };
   }
