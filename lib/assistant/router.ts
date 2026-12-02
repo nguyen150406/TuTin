@@ -43,14 +43,14 @@ const RE = {
   thanks: /^(cam on|thank|thanks|tuyet|hay qua|good)\b.{0,20}$|^(ok|oke|okela|duoc)\b.{0,8}\b(cam on|thank|thanks)\b/,
   budget: /ngan sach|chi tieu|tieu (bao nhieu|het|nhieu|qua)|da tieu|da mua (bao nhieu|het)|con (bao nhieu|lai bao nhieu)( tien)?|han muc|tiet kiem|qua tay|vuot (ngan sach|muc)|thang nay (mua|tieu|het)/,
   setBudget: /(dat|dat lai|set|dieu chinh|doi|gioi han|dat muc|tang|giam).{0,24}(ngan sach|han muc)|(ngan sach|han muc).{0,16}(la|moi thang|mot thang|thang nay|thanh|xuong|len)\s*\d/,
-  ret: /tra hang|tra lai|doi hang|doi size|doi mau|doi sang|hoan tien|giao sai|sai (mau|size|co|mau ma|hang|phan loai)|bi loi|hang loi|hu hong|bi hu|bi vo|bi rach|bi moc|bi bung|thieu (hang|phu kien|mon|do)|khong giong (hinh|mo ta|anh)|khac mo ta|khieu nai|khong dung (hang|mau|size)/,
+  ret: /tra hang|tra lai|doi hang|doi size|doi mau|doi sang|hoan tien|giao sai|sai (mau|size|co|mau ma|hang|phan loai)|bi loi|hang loi|hu hong|bi hu|bi vo|bi rach|bi moc|bi bung|thieu (hang|phu kien|mon|do)|khong giong (hinh|mo ta|anh)|khac mo ta|khieu nai|(muon|can|cho|duoc) tra( lai)?( hang| ve| shop)?$|(muon|can|xin) tra\b(?! (tien|gop|truoc|sau|bao nhieu|phi))|khong dung (hang|mau|size)/,
   cancel: /huy don|huy dat|huy mon|khong muon mua nua|dat nham|bo don|khong mua nua/,
   received: /(da|vua|moi) nhan (duoc )?hang|xac nhan (da )?nhan|nhan duoc roi|hang (da )?(toi|den|ve) roi/,
-  orders: /don (hang|cua toi|cua minh|cua em|vua dat|moi dat|gan nhat|dang giao|nao)|toi dau( roi)?|giao chua|bao gio (toi|giao|nhan|den)|khi nao (toi|giao|nhan|den)|theo doi don|trang thai|kiem tra don|xem don|lich su mua/,
+  orders: /don (hang|cua toi|cua minh|cua em|vua dat|moi dat|gan nhat|dang giao|nao)|toi dau( roi)?|giao chua|hang (van |sao )?(chua|chang) (toi|den|ve|giao|thay)|chua (nhan duoc|thay) hang|sao (giao )?lau (the|vay|qua)|giao lau (qua|the|vay)|bao gio (toi|giao|nhan|den)|khi nao (toi|giao|nhan|den)|theo doi don|trang thai|kiem tra don|xem don|lich su mua/,
   pay: /chuyen khoan|chuyen tien|chuyen (coc|truoc)\b|\bck\b|\bstk\b|so tai khoan|dat coc|coc truoc|tien coc|\botp\b|ma xac (nhan|thuc)|nap tien|quet ma|ma qr|link thanh toan|trung thuong|nhan qua mien phi|phi (giu hang|kich hoat|mo khoa)|tai khoan ngan hang|thanh toan truoc|lua dao|scam/,
   size: /\bsize\b|\bsai?z\b|\bco nao\b|mac (vua|size|co|so|duoc)|so (may|bao nhieu)|vua khong|chon size|giay so|\bcỡ\b|\bco (s|m|l|xl)\b/,
   compare: /so sanh|khac (gi|nhau)|cai nao (tot|hon|ngon|ben|dang)|nen chon (cai|mon|loai) nao|\bvs\b|hay hon|so voi (cac )?(loai|mon|cai|hang|noi|may) (khac|tuong tu|cung loai)|(loai|mon|cai) (nao|khac) tot hon|\bcompare\b/,
-  deep: /kiem tra (gia|do tin cay|mon nay|san pham nay|sau|ky)|so gia|gia (o|tren) (cho|noi|san) khac|co bi (lua|dat)|gia (co )?that khong|hang that|hang gia|chinh hang khong/,
+  deep: /kiem tra (gia|do tin cay|mon nay|san pham nay|sau|ky)|so gia|gia (o|tren) (cho|noi|san) khac|(re|thap) hon (o|tren) (cho|noi|san|shop|trang|web) khac|(cho|noi|san|shop) khac (co )?(ban )?(re|thap) hon|(o|tren) (tiki|shopee|lazada|tiktok)( shop)? (co )?(re|bao nhieu|gia)|co bi (lua|dat)|gia (co )?that khong|hang that|hang gia|chinh hang khong/,
   worth: /dang (mua|tien)|co nen mua|nen mua khong|co tot khong|co on khong|co ben khong|chat luong (the nao|ra sao|sao)|review|danh gia (the nao|ra sao|sao)|co xin khong|mua duoc khong|nen lay khong/,
   // Nhờ gợi ý chung, không gọi tên món: "gợi ý cho mình vài món", "có gì hot", "món nào bán chạy nhất", "deal hôm nay".
   recommend: /^(goi y|de xuat|recommend)( cho (minh|toi|em|tui|to))?( (vai|mot so|it|may|vai ba))?( (mon|san pham|thu|do|mon do|mon hang))?( (hay|tot|dep|hot|di|nhe|voi|gi|nao|duoc|khong))*\W*$|co (gi|mon gi|san pham gi|hang gi) (hot|moi|hay|dang giam|giam gia|re)|(mon|san pham|hang|cai|thu) (nao|gi) (dang )?(hot|ban chay|duoc mua nhieu|pho bien|dang giam)|ban chay nhat|hot nhat|dang hot|\bdeal\b|flash ?sale|(giam gia|khuyen mai|sale) (sau|nhieu|manh|soc|lon)|nen mua gi\W*$|mua gi (bay gio|bgio|hom nay|di)\W*$/,
@@ -292,6 +292,8 @@ async function doOrders(req: AssistantRequest, deps: Deps, t: string, kind: "sta
       if (!returnable.length) return { route: "luat:tra_hang", blocks: [text("Hiện không có đơn nào còn trong hạn trả hàng. Đơn chưa giao thì bạn có thể hủy; đơn đã quá hạn thì nên liên hệ shop trực tiếp.")] };
       return {
         route: "luat:tra_hang",
+        // Giữ lại lời kể vấn đề ("đổi size áo", "giao sai màu") để lượt sau chỉ cần đưa mã đơn.
+        memory: { intent: "tra_hang", query: req.message.slice(0, 200) },
         blocks: [text("Bạn muốn trả hàng cho đơn nào? Chọn đơn, rồi mô tả vấn đề (giao sai màu, lỗi chỗ nào, có video mở hộp không) để mình kiểm và soạn yêu cầu."), { type: "orders", orders: returnable.slice(0, 5).map(orderLite), pick: "Trả hàng đơn" }],
       };
     }
@@ -309,14 +311,14 @@ async function doOrders(req: AssistantRequest, deps: Deps, t: string, kind: "sta
     if (!o.returnable) return { route: "luat:tra_hang", memory: { order_id: o.id }, blocks: [text(`Đơn ${o.code} đã quá hạn trả hàng (hết ngày ${ddmm(o.return_until)}). Bạn vẫn có thể nhắn shop; nếu là lỗi sản xuất, hỏi về bảo hành của hãng.`)] };
     // Đủ chi tiết thì giao cho agent sau mua kiểm và soạn yêu cầu; chưa đủ thì hỏi thêm.
     const detail = req.message.replace(/cm\s?\d{5,6}/gi, "").replace(/(trả hàng|đổi hàng|hoàn tiền|đơn|muốn|giúp|mình|tôi)/giu, "").trim();
-    const problem = /giao sai|sai (mau|size|co|so|hang|phan loai|mau ma)|\bloi\b|hong|\bhu\b|\bvo\b|rach|moc|bung|thieu|khac mo ta|khong giong|nham|khong (dung|vua|chay|len)|het han|bi (do|ban|tray|xuoc|meo)/.test(fold(detail));
+    const problem = /giao sai|sai (mau|size|co|so|hang|phan loai|mau ma)|\bloi\b|hong|\bhu\b|\bvo\b|rach|moc|bung|thieu|khac mo ta|khong giong|nham|khong (dung|vua|chay|len)|het han|bi (do|ban|tray|xuoc|meo)|doi (size|mau|co|so|sang)|(rong|chat|nho|to|dai|ngan) qua|khong vua/.test(fold(detail));
     if (detail.length < 14 && !problem) {
       const v0 = variantText(o);
       return {
         route: "luat:tra_hang",
         memory: { order_id: o.id, intent: "tra_hang" },
         blocks: [
-          text(`Đơn ${o.code}: ${o.product.slice(0, 70)}${v0 ? ` (${v0})` : ""}, giao ngày ${ddmm(o.delivered_at)}, còn hạn trả tới ${ddmm(o.return_until)}. Hàng bị sao vậy bạn?`),
+          text(`Đơn ${o.code}: ${o.product.length > 70 ? `${o.product.slice(0, 70).trimEnd()}…` : o.product}${v0 ? ` (${v0})` : ""}, giao ngày ${ddmm(o.delivered_at)}, còn hạn trả tới ${ddmm(o.return_until)}. Hàng bị sao vậy bạn?`),
           suggest(`Đơn ${o.code} giao sai màu`, `Đơn ${o.code} giao sai size`, `Đơn ${o.code} hàng bị lỗi, hỏng`, `Đơn ${o.code} giao thiếu phụ kiện`),
         ],
       };
@@ -503,7 +505,8 @@ function optionAnswer(p: Product, t: string, msg: string): Out | undefined {
   const asksAvail = /\bco\b.{1,30}\bkhong\W*$|con .{1,30}khong\W*$/.test(t);
   const asksList = /(nhung|cac|may|co) (mau|size|co|kich co|phan loai|loai) (nao|gi)|(mau|size|kich co|phan loai) (nao|gi)|bao nhieu (mau|size)|co (may|bao nhieu) (mau|size)/.test(t);
   if (!asksAvail && !asksList) return undefined;
-  const optWord = (name: string) => (/size|cỡ|kích/iu.test(name) ? /\b(size|sz|co|kich co|so)\b/ : /màu/iu.test(name) ? /\bmau\b/ : new RegExp(`\\b${fold(name)}\\b`));
+  // "có" bỏ dấu cũng là "co": chỉ coi là "cỡ" khi đi với giá trị size ("có size L", "cỡ 40", "số 38").
+  const optWord = (name: string) => (/size|cỡ|kích/iu.test(name) ? /\b(size|sz|kich co|kich thuoc)\b|\b(co|so) (nao|gi|\d{2}|[1-5]?x{0,3}l|x{1,3}s|s|m|l)\b/ : /màu/iu.test(name) ? /\bmau\b/ : new RegExp(`\\b${fold(name)}\\b`));
   const target = p.options.find((o) => optWord(o.name).test(t)) ?? (asksAvail ? p.options.find((o) => o.values.some((x) => new RegExp(`(^|[^a-z0-9])${fold(x.label).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(t))) : undefined);
   if (!target) return undefined;
   const labels = target.values.map((x) => x.label);
@@ -517,7 +520,8 @@ function optionAnswer(p: Product, t: string, msg: string): Out | undefined {
     // Hiện lại đúng chữ người dùng gõ (có dấu): "màu “đen”".
     const shown = val ? (msg.normalize("NFC").split(/\s+/).filter((w) => val.split(" ").includes(fold(w).replace(/[^a-z0-9]/g, ""))).join(" ") || val) : "";
     const askedVal = /size|cỡ|kích/iu.test(target.name) ? shown.toUpperCase() : shown;
-    if (val) return { route: "luat:phan_loai", blocks: [text(`Món này không có ${name} “${askedVal}”. Các ${name} shop đang bán: ${list}.`), suggest(/size|cỡ|kích/iu.test(target.name) ? "Mình nên lấy size nào?" : "So sánh với món tương tự", "Món tương tự rẻ hơn")] };
+    // "có màu khác không": hỏi các lựa chọn khác, không phải màu tên “khác”.
+    if (val && !/^(khac|nao|gi|nua)\b/.test(val)) return { route: "luat:phan_loai", blocks: [text(`Món này không có ${name} “${askedVal}”. Các ${name} shop đang bán: ${list}.`), suggest(/size|cỡ|kích/iu.test(target.name) ? "Mình nên lấy size nào?" : "So sánh với món tương tự", "Món tương tự rẻ hơn")] };
   }
   const subjective = /dep|hop|nen chon|nen lay/.test(t) && /mau/.test(t);
   return {
@@ -547,6 +551,29 @@ async function productQA(req: AssistantRequest, deps: Deps, p: Product, meter: M
   const specHits = p.specs.filter(([k, val]) => words.some((w) => fold(`${k} ${val}`).includes(w)));
   if (specHits.length && specHits.length <= 3 && words.length <= 3) {
     return { route: "luat:thong_so", blocks: [text(`Theo thông số shop ghi: ${specHits.map(([k, val]) => `${k}: ${val}`).join("; ")}.`), suggest("Món này có đáng mua không?", "So sánh với món tương tự")] };
+  }
+  const t = fold(req.message);
+  // "còn hàng không": sàn mô phỏng không hết hàng – trả lời thẳng, không cần model.
+  if (/\b(con hang|het hang|con ban|con (khong|ko))\b/.test(t) && !/\b(size|mau|co|so)\b/.test(t))
+    return { route: "luat:ton_kho", blocks: [text("Còn hàng. Chợ Mẫu là sàn mô phỏng: món nào đang hiện trên sàn đều đặt được, shop xác nhận trong vài giây."), suggest("Thêm vào giỏ", "Món này có đáng mua không?")] };
+  // "áo có co giãn không", "có chống nước không": mô tả của shop ghi đúng cụm đó thì trích lại, 0 token.
+  const yn = t.match(/^(?:(?:ao|vai|may|no|cai|mon|san pham|hang|giay|tui|noi|tai nghe|loa|den)(?: nay)?\s+)?(?:co\s+)?(.{3,30}?)\s+(?:khong|ko|hok|k)\W*$/)?.[1]?.replace(/^(co|bi|duoc)\s+/, "").trim();
+  if (yn && yn.split(" ").length <= 4 && !/\b(duoc|nen|dang|bao|may|nao|gi|sao|the)\b/.test(yn)) {
+    const raw = `${p.name}. ${p.about ?? ""}`.normalize("NFC");
+    const low = fold(raw);
+    // Cách ghi khác của cùng đặc tính ("chống ồn" ↔ "ANC").
+    const hit = [yn, ...(SYN_ATTR[yn] ?? [])]
+      .map((w) => ({ w, at: low.length === raw.length ? low.search(new RegExp(`(^|[^a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`)) : -1 }))
+      .find((x) => x.at >= 0);
+    if (hit) {
+      const at = hit.at + (low[hit.at] === hit.w[0] ? 0 : 1);
+      const neg = /\bkhong\s*$/.test(low.slice(Math.max(0, at - 8), at));
+      const from = Math.max(0, raw.lastIndexOf(" ", Math.max(0, at - 40)));
+      const snip = raw.slice(from, Math.min(raw.length, at + hit.w.length + 50)).replace(/\s+/g, " ").trim();
+      // Hỏi về lỗi ("có bị phai màu không"): mô tả nhắc tới mà không phủ định thì chỉ trích, không tự nói "Có".
+      const defect = /\b(bi|phai|xu|ra mau|bong|troc|ri|nong|hoi|mui)\b/.test(t);
+      return { route: "luat:mo_ta", blocks: [text(`${neg ? "Không – mô tả của shop ghi" : defect ? "Mô tả của shop có nhắc" : "Có – mô tả của shop ghi"}: “…${snip}…”.`), suggest("Món này có đáng mua không?", "So sánh với món tương tự")] };
+    }
   }
   if (deps.llmReady && (await deps.allowLlm())) {
     const a = await answerAboutProduct(p, req.message, meter);
@@ -1275,6 +1302,12 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
 
   // 2. Đơn hàng: trả hàng / hủy / đã nhận / trạng thái.
   const code = orderCodeOf(msg);
+  // Vừa hỏi "trả hàng cho đơn nào?" → người dùng đưa mã đơn: tiếp tục trả hàng, kèm vấn đề đã kể ở lượt trước.
+  const pend = req.memory?.intent === "tra_hang" && !req.memory.order_id ? req.memory : undefined;
+  if (pend && code && msg.replace(/cm\s?\d{5,6}/gi, "").replace(/(?<![\p{L}])(đơn|don|trả hàng|tra hang|này|nay|nhé|nha|ạ)(?![\p{L}])/giu, "").trim().length < 12) {
+    const m2 = `${msg} ${pend.query ?? ""}`.trim();
+    return doOrders({ ...req, message: m2 }, deps, fold(m2), "return");
+  }
   if (has(RE.retPolicy, t) && !code && req.context.page !== "order") return policy(req, t, ctxProduct);
   if (has(RE.ret, t) && !(has(RE.pay, t) && !code && req.context.page !== "order")) return doOrders(req, deps, t, "return");
   if (has(RE.cancel, t)) return doOrders(req, deps, t, "cancel");

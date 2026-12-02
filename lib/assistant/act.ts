@@ -54,6 +54,9 @@ const NUM_WORDS: Record<string, number> = { mot: 1, dau: 1, "dau tien": 1, hai: 
 /** Câu tìm món trong lệnh mua: bỏ người nhận, lời lệnh, số tiền (chữ đã bỏ dấu). */
 function buyQuery(t: string): string {
   return t
+    // "mua 2 cái size XL", "lấy màu đen": phân loại, không phải tên món.
+    .replace(/\b(size|sz|co|so)\s*(\d{2}(?:[.,]5)?|[1-5]?x{0,3}l|x{1,3}s|s|m|l)\b/g, " ")
+    .replace(/\bmau\s+(den|trang|do|xanh( duong| la| navy| reu| ngoc| da troi)?|vang|hong|tim|xam|ghi|nau|be|cam|bac|kem|gold|vang dong)\b/g, " ")
     .replace(/\b(cho|tang|bieu)\s+(me|ma|bo|ba|ong|vo|chong|con|be|ban gai|ban trai|ban|nguoi yeu|em gai|em trai|em|anh trai|anh|chi gai|chi|sep|dong nghiep)(\s+(trai|gai))?(\s+\d{1,2}\s*tuoi)?\b/g, " ")
     .replace(/\b(mua|dat|order|lay|chot|giup|ho|gium|cho|toi|minh|em|tui|luon|ngay|lien|don|hang|them|vao|vo|gio|bo|nhe|nha|voi|a|di|mot|cai|chiec|doi|bo|mon|nay|giao|hoa toc|nhanh|gap|cod|tien mat|khi nhan|thanh toan|size|sz|co|so|mau|tot nhat|re nhat|ban chay|loai)\b/g, " ")
     .replace(/\d+(?:[.,]\d+)*\s*(k|ngan|nghin|tr|trieu|cu|m|d|dong)?\b/g, " ")
@@ -203,7 +206,7 @@ export async function act(req: AssistantRequest, t: string, who: Who, deps: { or
       return {
         route: "hanh_dong:them_gio",
         memory: { shown: [p.id] },
-        blocks: [{ type: "text", text: `${found}Bạn lấy ${opt.name.toLowerCase()} nào?` }, { type: "suggest", items: opt.values.slice(0, 8).map((x) => `Thêm món này vào giỏ ${opt.name}: ${x.label}`) }],
+        blocks: [{ type: "text", text: `${found}Bạn lấy ${opt.name.toLowerCase().replace(/^(chọn|lựa chọn)\s+/u, "")} nào?` }, { type: "suggest", items: opt.values.slice(0, 8).map((x) => `Thêm món này vào giỏ ${opt.name}: ${x.label}`) }],
       };
     }
     return { route: "hanh_dong:them_gio", memory: { shown: [p.id], lines: [line] }, blocks: [{ type: "do", action: { kind: "add_to_cart", lines: [line] }, done: `${found}${notes}Đã thêm vào giỏ${quantity > 1 ? ` ${quantity} cái` : ""}.` }, { type: "suggest", items: ["Thanh toán giỏ hàng", "Mở giỏ hàng"] }] };

@@ -62,7 +62,7 @@ const RAW: Template[] = [
       { slot: "Tập kẻ ngang", heads: ["tap ke ngang", "tap"], avoid: ["tap gym", "tap the duc"], cats: ["van-phong-pham"], priority: 1, qty: 5 },
       { slot: "Bút chì", heads: ["but chi"], cats: ["van-phong-pham"], priority: 1 },
       { slot: "Hộp bút", heads: ["hop but", "tui but"], cats: ["van-phong-pham", "trang-tri"], priority: 2 },
-      { slot: "Bộ thước", heads: ["bo thuoc", "thuoc ke", "thuoc"], cats: ["van-phong-pham"], priority: 2 },
+      { slot: "Bộ thước", heads: ["bo thuoc", "thuoc ke", "thuoc eke"], cats: ["van-phong-pham"], priority: 2 },
       { slot: "Đèn bàn học", heads: ["den ban"], cats: ["trang-tri"], priority: 3, why: "học buổi tối đỡ mỏi mắt" },
     ],
   },
@@ -151,6 +151,20 @@ const RAW: Template[] = [
       { slot: "Bút", heads: ["hop but", "but chi", "but"], cats: ["van-phong-pham"], priority: 1 },
       { slot: "Đèn bàn học", heads: ["den ban"], cats: ["trang-tri"], priority: 2, why: "học buổi tối đỡ mỏi mắt" },
       { slot: "Kẹp / túi tài liệu", heads: ["file tai lieu", "tui dung tai lieu", "cap dung tai lieu", "kep giay"], cats: ["van-phong-pham"], priority: 3 },
+    ],
+  },
+  {
+    // Đi biển: đồ chống nắng, chống nước quan trọng hơn vali.
+    id: "di_bien",
+    match: /di bien|tam bien|ra bien|bai bien|nghi mat|phu quoc|nha trang|vung tau|quy nhon|mui ne|con dao|phan thiet|cua lo|sam son|cat ba/,
+    need: "Đồ đi biển",
+    slots: [
+      { slot: "Kem chống nắng", heads: ["kem chong nang"], cats: ["lam-dep", "cham-soc-ca-nhan"], priority: 1, why: "nắng biển gắt, nên chọn SPF 50+" },
+      { slot: "Mũ / nón chống nắng", heads: ["mu tai beo", "mu chong nang", "mu di bien", "non"], cats: ["phu-kien-thoi-trang"], priority: 1 },
+      { slot: "Túi chống nước", heads: ["tui chong nuoc"], cats: ["da-ngoai", "balo-tui"], priority: 2, why: "giữ điện thoại, giấy tờ khô khi xuống nước" },
+      { slot: "Kính râm", heads: ["kinh ram", "kinh mat"], cats: ["phu-kien-thoi-trang"], priority: 2 },
+      { slot: "Sạc dự phòng", heads: ["sac du phong", "pin sac du phong"], cats: ["phu-kien-so"], priority: 3 },
+      { slot: "Dép / sandal", heads: ["dep", "sandal"], cats: ["giay-dep"], priority: 3 },
     ],
   },
   {
@@ -278,7 +292,7 @@ export function templatePlan(text: string, recipient?: Recipient): Plan | undefi
 }
 
 // Mẫu mà phần khớp chỉ là hoàn cảnh dùng ("đi học", "cắm trại"), không phải đối tượng / đặc tính của món ("cho mèo", "da dầu").
-const CONTEXT_ONLY = new Set(["cam_trai", "gym", "tieu_hoc", "di_hoc", "lam_viec", "nha_moi", "du_lich", "xe"]);
+const CONTEXT_ONLY = new Set(["cam_trai", "gym", "tieu_hoc", "di_hoc", "lam_viec", "nha_moi", "di_bien", "du_lich", "xe"]);
 
 /**
  * Các chữ còn lại của câu sau khi bỏ phần khớp mẫu giỏ, giữ nguyên dấu ("đồ chơi cho mèo" → ["đồ", "chơi"]).

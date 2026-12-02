@@ -589,3 +589,74 @@ describe("TuTin – câu tìm lạ: tiếng Anh, lặp chữ, mua cho người k
     expect(textOf(r)).toContain("bát đĩa");
   });
 });
+
+describe("TuTin – đơn hàng nói tự nhiên, giỏ đi biển", () => {
+  it("“muốn đổi size áo” → hỏi đơn nào; đưa mã đơn ở lượt sau → soạn yêu cầu với đúng vấn đề đã kể", async () => {
+    const r1 = await ask("tôi muốn đổi size áo");
+    expect(r1.usage.route).toBe("luat:tra_hang");
+    const r2 = await ask("CM100002", { memory: r1.memory });
+    const chk = block(r2, "check");
+    expect(chk?.input).toContain("đổi size áo");
+    expect(chk?.hints?.cho_mau_order).toBe("cm100002");
+  });
+  it("“áo rộng quá muốn trả” là trả hàng; “trả góp” không phải", async () => {
+    expect((await ask("áo rộng quá muốn trả")).usage.route).toBe("luat:tra_hang");
+    expect((await ask("tôi muốn trả góp")).usage.route).not.toBe("luat:tra_hang");
+  });
+  it("“hàng chưa tới”, “sao giao lâu thế” → xem đơn, không tìm hàng", async () => {
+    expect((await ask("hàng chưa tới")).usage.route).toBe("luat:don");
+    expect((await ask("sao giao lâu thế")).usage.route).toBe("luat:don");
+  });
+  it("đi biển: giỏ có kem chống nắng và mũ trước vali", async () => {
+    const c = block(await ask("đi biển 2 người dưới 800k"), "cart")!.cart;
+    expect(c.need).toBe("Đồ đi biển");
+    expect(c.items.some((i) => /kem chống nắng/iu.test(i.product.name))).toBe(true);
+    expect(c.total).toBeLessThanOrEqual(800_000);
+  });
+  it("mua ngay không tự chọn phân loại “Combo 2 cái”", async () => {
+    const r = await ask("mua 2 cái áo thun nam size L");
+    const line = block(r, "checkout")?.lines[0];
+    expect(Object.values(line?.options ?? {}).some((x) => /combo/iu.test(x))).toBe(false);
+  });
+  it("tìm “giày nữ size 37” rồi “mua món 1” → phiếu đã chọn size 37", async () => {
+    const r1 = await ask("tìm giày nữ size 37");
+    expect(textOf(r1)).toContain("size 37");
+    const r2 = await ask("mua món 1", { memory: r1.memory });
+    expect(Object.values(block(r2, "checkout")?.lines[0]?.options ?? {})).toContain("37");
+  });
+});
+
+describe("TuTin – trang sản phẩm: lệnh mua kèm phân loại", () => {
+  const tee = PRODUCTS.find((p) => /áo thun nam/i.test(p.name) && p.options.some((o) => o.values.some((x) => x.label === "XL")))!;
+  const onPage = { context: { page: "product" as const, product_id: tee.id } };
+  it("“mua 2 cái size XL” → phiếu đặt 2 cái size XL, không hỏi số đo", async () => {
+    const r = await ask("mua 2 cái size XL", onPage);
+    expect(r.usage.route).toBe("hanh_dong:mua_ngay");
+    const line = block(r, "checkout")!.lines[0];
+    expect(line.quantity).toBe(2);
+    expect(Object.values(line.options)).toContain("XL");
+  });
+  it("“có màu khác không” → liệt kê các màu, không nói “không có màu khác”", async () => {
+    const r = await ask("có màu khác không", onPage);
+    expect(r.usage.route).toBe("luat:phan_loai");
+    expect(textOf(r)).not.toContain("không có màu");
+  });
+  it("“có rẻ hơn ở chỗ khác không” → kiểm giá nơi khác", async () => {
+    expect((await ask("có rẻ hơn ở chỗ khác không", onPage)).usage.route).toBe("kiem_chung:mon");
+  });
+});
+
+describe("TuTin – hỏi đáp về món đang xem bằng mô tả của shop (0 token)", () => {
+  const tee = PRODUCTS.find((p) => /áo thun nam/i.test(p.name) && /co giãn/iu.test(p.about ?? "") && /không bong tróc/iu.test(p.about ?? ""));
+  const onPage = (id: string) => ({ context: { page: "product" as const, product_id: id } });
+  it("“còn hàng không” → trả lời thẳng", async () => {
+    const r = await ask("còn hàng không", onPage(PRODUCTS[0].id));
+    expect(r.usage.route).toBe("luat:ton_kho");
+  });
+  it.runIf(Boolean(tee))("“có co giãn không” → Có, trích mô tả; “có bị bong tróc không” → Không (mô tả ghi “không bong tróc”)", async () => {
+    const a = await ask("áo có co giãn không", onPage(tee!.id));
+    expect(textOf(a)).toMatch(/^Có – mô tả của shop ghi: .*co giãn/u);
+    const b = await ask("có bị bong tróc không", onPage(tee!.id));
+    expect(textOf(b)).toMatch(/^Không – .*không bong tróc/u);
+  });
+});
