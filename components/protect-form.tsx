@@ -6,7 +6,7 @@ import { getFamilyKey } from "@/lib/ui/family-key";
 import { decodeQrFile } from "@/lib/ui/qr-decode";
 import type { CaseExtra } from "@/lib/ui/use-check";
 import { IconArrowRight, IconBasket, IconCheck, IconQr, IconShield } from "./icons";
-import { ILLO_BY_KIND } from "./illos";
+import { ProductImg } from "./cho-mau/product-img";
 import { btn, field } from "./ui";
 
 // Form chế độ bảo vệ: Chuyển tiền (tin nhắn + mã QR) và Đổi trả (đặt gì / nhận gì).
@@ -190,16 +190,13 @@ function OrderPicker({ selected, onSelect, autoOpen }: { selected?: OrderView; o
   }, [autoOpen]);
 
   if (selected) {
-    const Illo = ILLO_BY_KIND[selected.illo];
     return (
       <div className="flex items-center gap-3 rounded-2xl border-2 border-[#9fd6cc] bg-[#f1faf8] p-3">
-        <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-white p-1.5">
-          <Illo className="size-full" />
-        </span>
+        <ProductImg path={selected.image} alt="" size={200} className="size-14 shrink-0 rounded-xl" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-extrabold text-[#0b5f56]">Chợ Mẫu · đơn {selected.code}</p>
-          <p className="truncate text-base font-bold text-ink">{selected.product}</p>
-          <p className="text-base text-ink-3">{selected.variant.map(([k, v]) => `${k}: ${v}`).join(" · ")}</p>
+          <p className="line-clamp-2 text-base font-bold leading-snug text-ink">{selected.product}</p>
+          {selected.variant.length > 0 && <p className="text-base text-ink-3">{selected.variant.map(([k, v]) => `${k}: ${v}`).join(" · ")}</p>}
         </div>
         <button type="button" onClick={() => onSelect(undefined)} className="min-h-12 shrink-0 rounded-full px-3 text-base font-bold text-brand-ink underline underline-offset-4">
           Bỏ chọn
@@ -223,13 +220,10 @@ function OrderPicker({ selected, onSelect, autoOpen }: { selected?: OrderView; o
       ) : (
         <ul className="flex flex-col gap-2" aria-label="Đơn trên Chợ Mẫu">
           {orders.map((o) => {
-            const Illo = ILLO_BY_KIND[o.illo];
             return (
               <li key={o.id}>
                 <button type="button" onClick={() => onSelect(o)} className="flex w-full items-center gap-3 rounded-xl bg-white p-2.5 text-left shadow-card transition-colors hover:bg-surface-alt">
-                  <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-paper p-1">
-                    <Illo className="size-full" />
-                  </span>
+                  <ProductImg path={o.image} alt="" size={200} className="size-12 shrink-0 rounded-lg" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-base font-bold text-ink">{o.product}</span>
                     <span className="block text-sm text-ink-3">

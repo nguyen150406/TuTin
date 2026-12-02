@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { STORE_NAME, variantText, type Reason } from "@/lib/cho-mau/catalog";
+import { REASONS, STORE_NAME, variantText, type Reason } from "@/lib/cho-mau/catalog";
 import type { OrderView } from "@/lib/cho-mau/service";
 import type { AfterSalesSummary, CaseAction, CaseVerdict, Finding, Platform } from "@/lib/schema/check";
 import { retrievePolicies } from "@/lib/services/knowledge";
@@ -50,13 +50,36 @@ const cap = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1);
 const RECEIVED_COLOR_RE = new RegExp(`(?:nhận|giao|gửi|ship|được|về|màu)[^.\\n]{0,25}?(${COLORS})${W}`, "giu");
 const SIZE_ANY_RE = /(?:size|sz|cỡ)\s*([a-z0-9]{1,4})(?![\p{L}\d])/giu;
 
+/** Loại thuộc tính để so và chống trùng: tên phân loại trên sàn rất đa dạng ("Màu sắc", "Chọn màu", "Chọn Size", "Kích cỡ"…). */
+export function attrKind(attr: string): "mau" | "size" | string {
+  if (/màu/iu.test(attr)) return "mau";
+  if (/size|cỡ/iu.test(attr)) return "size";
+  return attr.trim().toLowerCase();
+}
+
+/** Dạng chuẩn để so: màu bỏ chữ "màu"; size lấy đúng ký hiệu ("Size L (60-70kg)" → "l"). */
+export function canonValue(kind: string, v: string): string {
+  const s = v.trim().toLowerCase();
+  if (kind === "mau") return s.replace(/^màu\s+/u, "").trim();
+  if (kind === "size") return s.match(/(?<![\p{L}\d])(\d?x{0,3}[sml]|\d{2,3})(?![\p{L}\d])/u)?.[1] ?? s;
+  return s;
+}
+
+/** Hai giá trị coi là cùng một (màu "Xanh navy" với "xanh" coi là trùng để không báo lệch nhầm). */
+export const sameValue = (kind: string, a: string, b: string) => {
+  const x = canonValue(kind, a);
+  const y = canonValue(kind, b);
+  return x === y || (kind === "mau" && (x.includes(y) || y.includes(x)));
+};
+
 /** Giá trị "nhận được" của một thuộc tính trong đơn, khác giá trị đã đặt (Màu, Size bằng luật; thuộc tính khác để LLM). */
 export function receivedValue(attr: string, ordered: string, text: string): { value: string; index: number; length: number } | undefined {
-  const re = /^màu$/i.test(attr) ? RECEIVED_COLOR_RE : /^(size|cỡ)$/i.test(attr) ? SIZE_ANY_RE : undefined;
+  const kind = attrKind(attr);
+  const re = kind === "mau" ? RECEIVED_COLOR_RE : kind === "size" ? SIZE_ANY_RE : undefined;
   if (!re) return undefined;
   for (const m of text.matchAll(re)) {
     const v = m[1];
-    if (v.toLowerCase() === ordered.toLowerCase()) continue;
+    if (sameValue(kind, ordered, v)) continue;
     return { value: re === SIZE_ANY_RE ? v.toUpperCase() : cap(v), index: m.index, length: m[0].length };
   }
   return undefined;
@@ -92,10 +115,10 @@ export async function runAfterSales(ctx: AgentContext): Promise<AgentReport> {
       orderEv = ctx.evidence.add({
         source_type: "api",
         label: `Đơn ${order.code} trên ${STORE_NAME} (sàn mô phỏng)`,
-        excerpt: `${order.product} – ${variantText(order)}${order.includes ? ` · Trong hộp: ${order.includes.join(", ")}` : ""} · ${order.shop} · giao ${fmtDate(order.delivered_at)} · trả hàng trong ${order.return_days} ngày`,
+        excerpt: `${order.product}${order.variant.length ? ` – ${variantText(order)}` : ""}${order.includes ? ` · Trong hộp: ${order.includes.join(", ")}` : ""} · ${order.shop} · giao ${fmtDate(order.delivered_at)} · trả hàng trong ${order.return_days} ngày`,
         verification_status: "verified_by_api",
       });
-      doneO("done", `${order.code}: ${order.product} (${variantText(order)})`);
+      doneO("done", `${order.code}: ${order.product}${order.variant.length ? ` (${variantText(order)})` : ""}`);
       trace.push(`after_sales: đọc đơn ${order.code} (${STORE_NAME})${order.return ? `, đã có yêu cầu ${order.return.code} – ${order.return.status}` : ""}`);
     } else {
       doneO("error", "Không đọc được đơn");
@@ -106,8 +129,9 @@ export async function runAfterSales(ctx: AgentContext): Promise<AgentReport> {
   const doneCmp = ctx.step("Đối chiếu hàng đặt và hàng nhận", PLAN);
   const differences: AfterSalesSummary["differences"] = [];
   const addDiff = (attribute: string, ordered: string, received: string, ev: string | undefined, fromOrder?: string) => {
-    if (!ev || ordered.toLowerCase() === received.toLowerCase()) return;
-    if (differences.some((d) => d.attribute.toLowerCase() === attribute.toLowerCase())) return;
+    const kind = attrKind(attribute);
+    if (!ev || sameValue(kind, ordered, received)) return;
+    if (differences.some((d) => attrKind(d.attribute) === kind)) return;
     const ids = fromOrder ? [fromOrder, ev] : [ev];
     differences.push({ attribute, ordered, received, evidence_ids: ids });
     findings.push({ id: `as${++seq}`, agent: "after_sales", code: `mismatch_${attribute.toLowerCase().replace(/\s+/g, "_")}`, text: `${attribute}: đặt "${ordered}", nhận "${received}"`, severity: "vua", evidence_ids: ids, assessment: "contradiction" });
@@ -250,9 +274,9 @@ export async function runAfterSales(ctx: AgentContext): Promise<AgentReport> {
     const have = checklist.filter((c) => c.have).map((c) => c.item);
     return_request = {
       reason,
-      reason_label: { giao_sai: "Nhận sai sản phẩm / phân loại", hang_loi: "Hàng lỗi, không hoạt động", thieu_hang: "Giao thiếu hàng / phụ kiện", khac_mo_ta: "Hàng khác mô tả", khac: "Lý do khác" }[reason],
+      reason_label: REASONS[reason],
       resolution: issue === "giao_sai" ? "doi_hang" : "hoan_tien",
-      description: [`Đơn ${order.code} – ${order.product} (${variantText(order)}).`, `Vấn đề: ${what}.`, `Mô tả của người mua: "${text.trim().slice(0, 300)}"`].join("\n").slice(0, 1500),
+      description: [`Đơn ${order.code} – ${order.product}${order.variant.length ? ` (${variantText(order)})` : ""}.`, `Vấn đề: ${what}.`, `Mô tả của người mua: "${text.trim().slice(0, 300)}"`].join("\n").slice(0, 1500),
       evidence: have,
     };
   }
@@ -277,7 +301,7 @@ export async function runAfterSales(ctx: AgentContext): Promise<AgentReport> {
       complaint_draft,
       deadline,
       policy_notes,
-      order: order ? { store: "cho_mau", id: order.id, code: order.code, product: order.product, shop: order.shop, variant: order.variant, delivered_at: order.delivered_at, return_until: order.return_until } : undefined,
+      order: order ? { store: "cho_mau", id: order.id, code: order.code, product: order.product, image: order.image, shop: order.shop, variant: order.variant, delivered_at: order.delivered_at, return_until: order.return_until } : undefined,
       return_request,
       existing_return,
     },

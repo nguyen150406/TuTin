@@ -158,3 +158,19 @@ export const cho_mau_returns = pgTable(
   },
   (t) => [index("cho_mau_returns_buyer_idx").on(t.buyer_hash, t.order_id)],
 );
+
+/** Đơn người dùng tự đặt trên Chợ Mẫu (sàn mô phỏng, không thanh toán thật). Hàng lấy từ data/cho-mau/products.json. */
+export const cho_mau_orders = pgTable(
+  "cho_mau_orders",
+  {
+    id: uuid("id").primaryKey(),
+    /** Mã hiển thị "CM482913"; mã đơn dùng trong URL / API là chữ thường "cm482913". */
+    code: text("code").notNull().unique(),
+    buyer_hash: text("buyer_hash").notNull(),
+    product_id: text("product_id").notNull(),
+    variant: jsonb("variant").$type<[string, string][]>().notNull().default([]),
+    price_vnd: integer("price_vnd").notNull(),
+    created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("cho_mau_orders_buyer_idx").on(t.buyer_hash, t.created_at)],
+);

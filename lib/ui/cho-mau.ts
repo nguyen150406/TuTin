@@ -1,6 +1,7 @@
 "use client";
 
 import type { Reason, Resolution } from "@/lib/cho-mau/catalog";
+import type { Order } from "@/lib/cho-mau/catalog";
 import type { OrderView, ReturnView } from "@/lib/cho-mau/service";
 import { getFamilyKey } from "./family-key";
 
@@ -16,6 +17,8 @@ async function post<T>(url: string, body: Record<string, unknown>): Promise<T> {
 }
 
 export const fetchOrders = () => post<{ orders: OrderView[] }>("/api/cho-mau/don", {}).then((d) => d.orders);
+
+export const placeOrder = (product_id: string, options: Record<string, string>) => post<{ order: Order }>("/api/cho-mau/dat-hang", { product_id, options }).then((d) => d.order);
 
 export const submitReturn = (r: { order_id: string; reason: Reason; resolution: Resolution; description: string; evidence: string[]; check_id?: string }) =>
   post<{ return: ReturnView }>("/api/cho-mau/tra-hang", r).then((d) => d.return);

@@ -6,6 +6,7 @@ import { RESOLUTIONS, type Resolution } from "@/lib/cho-mau/catalog";
 import type { AfterSalesSummary } from "@/lib/schema/check";
 import { fetchOrders, hhmm, submitReturn, type ReturnView } from "@/lib/ui/cho-mau";
 import { IconArrowUpRight, IconBasket, IconCheck, IconRefresh, IconSend } from "./icons";
+import { ProductImg } from "./cho-mau/product-img";
 import { btn, field } from "./ui";
 
 // Phiếu "Yêu cầu trả hàng" TuTin soạn sẵn cho đơn trên Chợ Mẫu (sàn mô phỏng có API).
@@ -121,11 +122,15 @@ export function ReturnRequestCard({ as, checkId, readOnly = false }: Props) {
   return (
     <section aria-label="Yêu cầu trả hàng soạn sẵn" className="flex flex-col gap-4 rounded-lg bg-surface p-5 shadow-card">
       {head}
-      <div>
-        <h2 className="text-[1.375rem] font-extrabold leading-tight tracking-[-0.02em] text-ink">Yêu cầu trả hàng TuTin đã soạn</h2>
-        <p className="mt-1 text-lg leading-relaxed text-ink-2">
-          {order.product} ({order.variant.map(([k, v]) => `${k}: ${v}`).join(", ")}). Đọc lại rồi bấm gửi, TuTin chỉ gửi khi bạn bấm.
-        </p>
+      <div className="flex items-start gap-3">
+        {order.image && <ProductImg path={order.image} alt="" size={200} className="size-16 shrink-0 rounded-xl border border-line" />}
+        <div className="min-w-0">
+          <h2 className="text-[1.375rem] font-extrabold leading-tight tracking-[-0.02em] text-ink">Yêu cầu trả hàng TuTin đã soạn</h2>
+          <p className="mt-1 text-lg leading-relaxed text-ink-2">
+            {order.product}
+            {order.variant.length > 0 && ` (${order.variant.map(([k, v]) => `${k}: ${v}`).join(", ")})`}. Đọc lại rồi bấm gửi, TuTin chỉ gửi khi bạn bấm.
+          </p>
+        </div>
       </div>
 
       <dl className="flex flex-col gap-3 text-lg">

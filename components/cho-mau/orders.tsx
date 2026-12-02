@@ -1,49 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { cancelReturn, ddmm, fetchOrders, hhmm, type OrderView, type ReturnView } from "@/lib/ui/cho-mau";
 import { vnd } from "@/lib/ui/check-state";
-import { IconArrowRight, IconBasket, IconCheck, IconChevron, IconLogo, IconRefresh } from "./icons";
-import { ILLO_BY_KIND } from "./illos";
+import { IconArrowRight, IconCheck, IconCheckCircle, IconLogo, IconRefresh } from "../icons";
+import { ChoMauFrame } from "./frame";
+import { ProductImg } from "./product-img";
 
 // Chợ Mẫu – giao diện sàn thương mại điện tử MÔ PHỎNG (bên thứ ba) để thử TuTin làm thay người mua.
 // Cố ý dùng nhận diện riêng (xanh ngọc, viền mảnh) để khác TuTin, và luôn ghi rõ "sàn mô phỏng".
 
 const TEAL = "#0b5f56";
-
-function Frame({ children, back }: { children: React.ReactNode; back?: boolean }) {
-  return (
-    <div className="min-h-dvh bg-[#f4f7f6] text-[#16302c]">
-      <header className="bg-[#0f766e] text-white">
-        <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
-          {back ? (
-            <Link href="/cho-mau" className="flex min-h-12 items-center gap-1 rounded-lg pr-2 text-base font-bold" aria-label="Về danh sách đơn">
-              <IconChevron className="size-5 rotate-90" /> Đơn mua
-            </Link>
-          ) : (
-            <span className="flex items-center gap-2 text-xl font-extrabold tracking-[-0.02em]">
-              <span className="flex size-9 items-center justify-center rounded-lg bg-white text-[#0f766e]">
-                <IconBasket className="size-5" />
-              </span>
-              Chợ Mẫu
-            </span>
-          )}
-          <span className="ml-auto rounded-full bg-white/15 px-3 py-1 text-sm font-bold">Sàn mô phỏng</span>
-        </div>
-      </header>
-      <p className="border-b border-[#e3d9a8] bg-[#fdf8e1] px-4 py-2 text-center text-sm font-semibold text-[#6b5a10]">
-        Sàn thương mại điện tử mô phỏng để thử TuTin: không có hàng thật, không thanh toán thật.
-      </p>
-      <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-5">{children}</main>
-      <footer className="mx-auto max-w-2xl px-4 pb-10 text-center">
-        <Link href="/" className="inline-flex min-h-12 items-center gap-2 text-base font-bold text-[#0f766e] underline underline-offset-4">
-          <IconLogo className="size-5" /> Mở TuTin
-        </Link>
-      </footer>
-    </div>
-  );
-}
 
 function useOrders() {
   const [orders, setOrders] = useState<OrderView[] | undefined>();
@@ -73,40 +42,70 @@ const statusChip = (o: OrderView) => {
   return { text: `Trả hàng đến ${ddmm(o.return_until)}`, cls: "bg-[#fff4e0] text-[#8a5300]" };
 };
 
+function OrderRow({ o }: { o: OrderView }) {
+  const chip = statusChip(o);
+  return (
+    <li>
+      <Link href={`/cho-mau/don/${o.id}`} className="flex gap-3 rounded-xl border border-[#e1e8e6] bg-white p-3 transition-colors hover:border-[#0f766e]">
+        <ProductImg path={o.image} alt="" size={200} className="size-20 shrink-0 rounded-lg border border-[#eef2f1]" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-sm font-semibold text-[#55625f]">
+            {o.shop} · {o.code}
+          </span>
+          <span className="line-clamp-2 text-base font-bold leading-snug">{o.product}</span>
+          {o.variant.length > 0 && <span className="text-sm text-[#55625f]">{o.variant.map(([k, v]) => `${k}: ${v}`).join(" · ")}</span>}
+          <span className="mt-1 flex flex-wrap items-center gap-2">
+            <span className="text-base font-extrabold">{vnd(o.price_vnd)}</span>
+            <span className={`rounded-full px-2.5 py-0.5 text-sm font-bold ${chip.cls}`}>{chip.text}</span>
+          </span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
 export function ChoMauOrders() {
   const { orders, error } = useOrders();
+  const own = orders?.filter((o) => !o.sample) ?? [];
+  const samples = orders?.filter((o) => o.sample) ?? [];
   return (
-    <Frame>
+    <ChoMauFrame wide={false}>
       <h1 className="text-2xl font-extrabold tracking-[-0.02em]">Đơn mua của bạn</h1>
       {error && <p className="rounded-xl bg-[#fde8e8] px-4 py-3 text-base text-[#a8232a]">{error}</p>}
       {!orders && !error && <p className="text-base text-[#55625f]">Đang tải đơn…</p>}
-      <ul className="flex flex-col gap-3">
-        {orders?.map((o) => {
-          const Illo = ILLO_BY_KIND[o.illo];
-          const chip = statusChip(o);
-          return (
-            <li key={o.id}>
-              <Link href={`/cho-mau/don/${o.id}`} className="flex gap-3 rounded-xl border border-[#d9e3e0] bg-white p-3 transition-colors hover:border-[#0f766e]">
-                <span className="flex size-20 shrink-0 items-center justify-center rounded-lg bg-[#f4f7f6] p-2">
-                  <Illo className="size-full" />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-sm font-semibold text-[#55625f]">
-                    {o.shop} · {o.code}
-                  </span>
-                  <span className="text-base font-bold leading-snug">{o.product}</span>
-                  <span className="text-sm text-[#55625f]">{o.variant.map(([k, v]) => `${k}: ${v}`).join(" · ")}</span>
-                  <span className="mt-1 flex flex-wrap items-center gap-2">
-                    <span className="text-base font-extrabold">{vnd(o.price_vnd)}</span>
-                    <span className={`rounded-full px-2.5 py-0.5 text-sm font-bold ${chip.cls}`}>{chip.text}</span>
-                  </span>
-                </span>
+      {orders && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-lg font-extrabold">Đơn bạn đã đặt</h2>
+          {own.length === 0 ? (
+            <div className="flex flex-col items-start gap-2 rounded-xl border border-dashed border-[#c9d6d2] bg-white p-4">
+              <p className="text-base">Bạn chưa đặt đơn nào. Chọn một món bất kỳ, đặt hàng (không trừ tiền) rồi thử nhờ TuTin đổi trả.</p>
+              <Link href="/cho-mau" className="inline-flex min-h-11 items-center gap-2 font-bold text-[#0f766e] underline underline-offset-4">
+                Dạo Chợ Mẫu <IconArrowRight className="size-4" />
               </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </Frame>
+            </div>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {own.map((o) => (
+                <OrderRow key={o.id} o={o} />
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      {samples.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <div>
+            <h2 className="text-lg font-extrabold">Đơn mẫu để thử nhanh</h2>
+            <p className="text-base text-[#55625f]">Có sẵn, đã giao vài ngày trước: chọn một đơn rồi nhờ TuTin xử lý trả hàng.</p>
+          </div>
+          <ul className="flex flex-col gap-3">
+            {samples.map((o) => (
+              <OrderRow key={o.id} o={o} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </ChoMauFrame>
   );
 }
 
@@ -125,7 +124,7 @@ function ReturnBox({ r, onCancelled }: { r: ReturnView; onCancelled: (r: ReturnV
     }
   };
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-[#d9e3e0] bg-white p-4">
+    <section className="flex flex-col gap-3 rounded-xl border border-[#e1e8e6] bg-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-extrabold">Yêu cầu trả hàng {r.code}</h2>
         {r.by_tutin && (
@@ -175,35 +174,49 @@ function ReturnBox({ r, onCancelled }: { r: ReturnView; onCancelled: (r: ReturnV
 
 export function ChoMauOrderDetail({ id }: { id: string }) {
   const { orders, error, busy, load, setOrders } = useOrders();
+  const isNew = useSearchParams().get("moi") === "1";
   const o = orders?.find((x) => x.id === id);
-  const Illo = o ? ILLO_BY_KIND[o.illo] : undefined;
   const openReturn = o?.return && o.return.status !== "da_huy" ? o.return : undefined;
 
   return (
-    <Frame back>
+    <ChoMauFrame wide={false} back={{ href: "/cho-mau/don", label: "Đơn mua" }}>
       {error && <p className="rounded-xl bg-[#fde8e8] px-4 py-3 text-base text-[#a8232a]">{error}</p>}
       {!orders && !error && <p className="text-base text-[#55625f]">Đang tải đơn…</p>}
       {orders && !o && <p className="text-base">Không tìm thấy đơn này.</p>}
-      {o && Illo && (
+      {o && (
         <>
-          <section className="flex gap-4 rounded-xl border border-[#d9e3e0] bg-white p-4">
-            <span className="flex size-24 shrink-0 items-center justify-center rounded-lg bg-[#f4f7f6] p-2">
-              <Illo className="size-full" />
-            </span>
+          {isNew && (
+            <p className="flex items-start gap-2 rounded-xl border border-[#9fd4c9] bg-[#e6f6f2] px-4 py-3 text-base text-[#0b5f56]">
+              <IconCheckCircle className="mt-0.5 size-5 shrink-0" />
+              <span>
+                <b>Đặt hàng thành công.</b> Sàn mô phỏng đã giao ngay để bạn thử: nếu hàng &quot;có vấn đề&quot;, bấm Nhờ TuTin xử lý trả hàng bên dưới.
+              </span>
+            </p>
+          )}
+          <section className="flex gap-4 rounded-xl border border-[#e1e8e6] bg-white p-4">
+            <ProductImg path={o.image} alt={o.product} size={400} className="size-24 shrink-0 rounded-lg border border-[#eef2f1]" />
             <div className="flex min-w-0 flex-col gap-1">
               <p className="text-sm font-semibold text-[#55625f]">
                 {o.shop} · Đơn {o.code}
               </p>
-              <h1 className="text-xl font-extrabold leading-snug tracking-[-0.01em]">{o.product}</h1>
-              <p className="text-base text-[#55625f]">Phân loại: {o.variant.map(([k, v]) => `${k} ${v}`).join(", ")}</p>
+              <h1 className="text-lg font-extrabold leading-snug tracking-[-0.01em]">{o.product}</h1>
+              {o.variant.length > 0 && <p className="text-base text-[#55625f]">Phân loại: {o.variant.map(([k, v]) => `${k} ${v}`).join(", ")}</p>}
               <p className="text-lg font-extrabold">{vnd(o.price_vnd)}</p>
+              <Link href={`/cho-mau/sp/${o.product_id}`} className="self-start text-sm font-bold text-[#0f766e] underline underline-offset-4">
+                Xem sản phẩm
+              </Link>
             </div>
           </section>
 
-          <section className="rounded-xl border border-[#d9e3e0] bg-white p-4">
+          <section className="rounded-xl border border-[#e1e8e6] bg-white p-4">
             <dl className="grid grid-cols-[150px_1fr] gap-y-2 text-base">
+              <dt className="font-semibold text-[#55625f]">Đặt hàng</dt>
+              <dd className="font-semibold">{ddmm(o.ordered_at)}</dd>
               <dt className="font-semibold text-[#55625f]">Đã giao</dt>
-              <dd className="font-semibold">{ddmm(o.delivered_at)}</dd>
+              <dd className="font-semibold">
+                {ddmm(o.delivered_at)}
+                {!o.sample && <span className="ml-1 font-normal text-[#55625f]">(sàn mô phỏng giao ngay)</span>}
+              </dd>
               <dt className="font-semibold text-[#55625f]">Trả hàng</dt>
               <dd className="font-semibold">
                 trong {o.return_days} ngày, đến {ddmm(o.return_until)}
@@ -241,6 +254,6 @@ export function ChoMauOrderDetail({ id }: { id: string }) {
           {!openReturn && !o.returnable && <p className="rounded-xl bg-[#eef1f0] px-4 py-3 text-base text-[#55625f]">Đơn đã quá hạn trả hàng. Bạn vẫn có thể nhắn shop để xin hỗ trợ.</p>}
         </>
       )}
-    </Frame>
+    </ChoMauFrame>
   );
 }

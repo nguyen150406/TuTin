@@ -2,8 +2,9 @@ import { createHmac, randomInt, randomUUID } from "node:crypto";
 import { and, count, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/lib/db";
-import { cho_mau_returns } from "@/lib/db/schema";
-import { findOrder, listOrders, REASONS, RESOLUTIONS, type Order, type Reason, type Resolution } from "./catalog";
+import { cho_mau_orders, cho_mau_returns } from "@/lib/db/schema";
+import { listSampleOrders, orderFromRow, REASONS, RESOLUTIONS, type Order, type OrderRow, type Reason, type Resolution } from "./catalog";
+import { productById } from "./products";
 
 // "API của sàn" Chợ Mẫu (mô phỏng): đọc đơn, tạo / hủy yêu cầu trả hàng, xem trạng thái.
 // Đây là hợp đồng mà một sàn thật cần mở để TuTin làm thay người mua; logic xác định, không giao cho LLM.
@@ -11,6 +12,7 @@ import { findOrder, listOrders, REASONS, RESOLUTIONS, type Order, type Reason, t
 
 export const BuyerKey = z.string().regex(/^[a-f0-9]{32,64}$/i);
 export const MAX_RETURNS_PER_BUYER = 30;
+export const MAX_ORDERS_PER_BUYER = 50;
 /** Sàn mô phỏng: shop "phản hồi" sau các mốc này kể từ lúc gửi. */
 export const REVIEW_AFTER_MS = 60_000;
 export const ACCEPT_AFTER_MS = 180_000;
@@ -32,6 +34,9 @@ export type ReturnRow = {
 };
 
 export interface ChoMauStore {
+  /** Đơn tự đặt; false = trùng mã (gọi lại với mã khác). */
+  createOrder(o: OrderRow): Promise<boolean>;
+  ordersByBuyer(buyerHash: string): Promise<OrderRow[]>;
   create(r: ReturnRow): Promise<void>;
   byBuyer(buyerHash: string): Promise<ReturnRow[]>;
   cancel(id: string, at: Date): Promise<void>;
@@ -108,11 +113,12 @@ const active = (r: ReturnRow) => !r.cancelled_at;
 
 export type ChoMauDeps = { store: ChoMauStore; secret: string; now?: () => Date };
 
-/** Đơn của người mua kèm yêu cầu trả hàng gần nhất (nếu có). */
+/** Đơn của người mua (tự đặt, mới nhất trước, rồi đơn mẫu) kèm yêu cầu trả hàng gần nhất (nếu có). */
 export async function listOrderViews(buyerKey: string, d: ChoMauDeps): Promise<OrderView[]> {
   const now = (d.now ?? (() => new Date()))();
-  const rows = await d.store.byBuyer(buyerHash(buyerKey, d.secret));
-  return listOrders(now).map((o) => {
+  const hash = buyerHash(buyerKey, d.secret);
+  const [own, rows] = await Promise.all([d.store.ordersByBuyer(hash), d.store.byBuyer(hash)]);
+  return [...own.map((o) => orderFromRow(o, now)), ...listSampleOrders(now)].map((o) => {
     const r = rows.find((x) => x.order_id === o.id && active(x)) ?? rows.find((x) => x.order_id === o.id);
     return { ...o, return: r ? viewReturn(r, now) : undefined };
   });
@@ -120,6 +126,35 @@ export async function listOrderViews(buyerKey: string, d: ChoMauDeps): Promise<O
 
 export async function getOrderView(buyerKey: string, orderId: string, d: ChoMauDeps): Promise<OrderView | undefined> {
   return (await listOrderViews(buyerKey, d)).find((o) => o.id === orderId);
+}
+
+export const CreateOrder = z.object({
+  buyer_key: BuyerKey,
+  product_id: z.string().regex(/^\d{1,12}$/),
+  /** Phân loại đã chọn: { "Màu sắc": "Đen", "Size": "L" }. */
+  options: z.record(z.string().max(60), z.string().max(80)).default({}),
+});
+export type CreateOrder = z.infer<typeof CreateOrder>;
+
+/** Đặt hàng (mô phỏng): không thanh toán, sàn "giao ngay" để người dùng thử đổi trả. */
+export async function createOrder(input: CreateOrder, d: ChoMauDeps): Promise<Order> {
+  const now = (d.now ?? (() => new Date()))();
+  const p = productById(input.product_id);
+  if (!p) throw new ChoMauError("Không tìm thấy sản phẩm", "khong_thay", 404);
+  const variant: [string, string][] = [];
+  for (const opt of p.options) {
+    const v = input.options[opt.name];
+    if (!v) throw new ChoMauError(`Bạn chưa chọn ${opt.name.toLowerCase()}`, "khong_hop_le", 400);
+    if (!opt.values.some((x) => x.label === v)) throw new ChoMauError(`${opt.name} "${v}" không có trong sản phẩm này`, "khong_hop_le", 400);
+    variant.push([opt.name, v]);
+  }
+  const hash = buyerHash(input.buyer_key, d.secret);
+  if ((await d.store.ordersByBuyer(hash)).length >= MAX_ORDERS_PER_BUYER) throw new ChoMauError("Máy này đã đặt quá nhiều đơn thử", "qua_nhieu", 429);
+  for (let i = 0; i < 5; i++) {
+    const row: OrderRow = { id: randomUUID(), code: `CM${randomInt(100_000, 1_000_000)}`, buyer_hash: hash, product_id: p.id, variant, price_vnd: p.price, created_at: now };
+    if (await d.store.createOrder(row)) return orderFromRow(row, now);
+  }
+  throw new Error("cho_mau: không tạo được mã đơn");
 }
 
 export const CreateReturn = z.object({
@@ -135,13 +170,11 @@ export type CreateReturn = z.infer<typeof CreateReturn>;
 
 export async function createReturn(input: CreateReturn, d: ChoMauDeps): Promise<ReturnView> {
   const now = (d.now ?? (() => new Date()))();
-  const order = findOrder(input.order_id, now);
+  const hash = buyerHash(input.buyer_key, d.secret);
+  const order = await getOrderView(input.buyer_key, input.order_id, d);
   if (!order) throw new ChoMauError("Không tìm thấy đơn hàng", "khong_thay", 404);
   if (!order.returnable) throw new ChoMauError("Đơn này đã quá hạn gửi yêu cầu trả hàng", "qua_han", 409);
-  const hash = buyerHash(input.buyer_key, d.secret);
-  const rows = await d.store.byBuyer(hash);
-  const open = rows.find((r) => r.order_id === order.id && active(r));
-  if (open) throw new ChoMauError(`Đơn này đã có yêu cầu ${open.code}`, "da_co_yeu_cau", 409);
+  if (order.return && order.return.status !== "da_huy") throw new ChoMauError(`Đơn này đã có yêu cầu ${order.return.code}`, "da_co_yeu_cau", 409);
   if ((await d.store.countByBuyer(hash)) >= MAX_RETURNS_PER_BUYER) throw new ChoMauError("Máy này đã gửi quá nhiều yêu cầu thử", "qua_nhieu", 429);
   const row: ReturnRow = {
     id: randomUUID(),
@@ -173,7 +206,16 @@ export async function cancelReturn(buyerKey: string, returnId: string, d: ChoMau
 
 export function memoryChoMauStore(): ChoMauStore {
   const rows: ReturnRow[] = [];
+  const orders: OrderRow[] = [];
   return {
+    async createOrder(o) {
+      if (orders.some((x) => x.code === o.code)) return false;
+      orders.push({ ...o });
+      return true;
+    },
+    async ordersByBuyer(h) {
+      return orders.filter((o) => o.buyer_hash === h).sort((a, b) => b.created_at.getTime() - a.created_at.getTime()).map((o) => ({ ...o }));
+    },
     async create(r) {
       rows.push({ ...r });
     },
@@ -192,6 +234,13 @@ export function memoryChoMauStore(): ChoMauStore {
 
 export function dbChoMauStore(db: Db): ChoMauStore {
   return {
+    async createOrder(o) {
+      const r = await db.insert(cho_mau_orders).values(o).onConflictDoNothing({ target: cho_mau_orders.code }).returning({ id: cho_mau_orders.id });
+      return r.length > 0;
+    },
+    async ordersByBuyer(h) {
+      return db.select().from(cho_mau_orders).where(eq(cho_mau_orders.buyer_hash, h)).orderBy(desc(cho_mau_orders.created_at)).limit(MAX_ORDERS_PER_BUYER);
+    },
     async create(r) {
       await db.insert(cho_mau_returns).values(r);
     },

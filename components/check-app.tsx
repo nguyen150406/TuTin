@@ -168,7 +168,7 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
     const order = sp.get("doi_tra")?.trim();
-    if (order && /^cm\d{5}$/.test(order)) {
+    if (order && /^cm\d{5,6}$/.test(order)) {
       window.history.replaceState(null, "", "/");
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setTab("doi_tra");

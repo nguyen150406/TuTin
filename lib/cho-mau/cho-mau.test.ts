@@ -4,8 +4,10 @@ import type { AgentServices, CaseHints } from "@/lib/agents/types";
 import { LlmError, type LlmClient } from "@/lib/llm";
 import type { CaseResult } from "@/lib/schema/check";
 import type { CheckEvent } from "@/lib/schema/events";
-import { findOrder, listOrders } from "./catalog";
-import { ACCEPT_AFTER_MS, cancelReturn, ChoMauError, createReturn, getOrderView, listOrderViews, memoryChoMauStore, REVIEW_AFTER_MS, type ChoMauDeps } from "./service";
+import { attrKind, canonValue, sameValue } from "@/lib/agents/after-sales";
+import { listSampleOrders, SAMPLE_ORDERS, sampleOrderAt } from "./catalog";
+import { CATEGORIES, PRODUCTS, productById } from "./products";
+import { ACCEPT_AFTER_MS, cancelReturn, ChoMauError, createOrder, createReturn, getOrderView, listOrderViews, memoryChoMauStore, REVIEW_AFTER_MS, type ChoMauDeps } from "./service";
 
 const KEY = "a".repeat(64);
 const OTHER = "b".repeat(64);
@@ -18,14 +20,72 @@ function deps(now = T0): ChoMauDeps & { at: (d: Date) => void } {
 
 const base = { buyer_key: KEY, order_id: "cm24051", reason: "giao_sai" as const, resolution: "doi_hang" as const, description: "Đặt áo đen size L nhưng nhận áo trắng size M", evidence: [] };
 
-describe("Chợ Mẫu – đơn mẫu", () => {
+const sample = (id: string) => sampleOrderAt(SAMPLE_ORDERS.find((s) => s.id === id)!, T0);
+
+describe("Chợ Mẫu – hàng và đơn mẫu", () => {
+  it("dữ liệu hàng hợp lệ: đủ danh mục, có ảnh, phân loại không rỗng; đơn mẫu trỏ đúng hàng và phân loại có thật", () => {
+    expect(PRODUCTS.length).toBeGreaterThan(200);
+    for (const c of CATEGORIES) expect(PRODUCTS.some((p) => p.cat === c.key)).toBe(true);
+    expect(new Set(PRODUCTS.map((p) => p.id)).size).toBe(PRODUCTS.length);
+    for (const p of PRODUCTS) {
+      expect(p.img).toMatch(/^ts\//);
+      expect(p.price).toBeGreaterThan(0);
+      for (const o of p.options) expect(o.values.length).toBeGreaterThan(0);
+    }
+    for (const s of SAMPLE_ORDERS) {
+      const p = productById(s.product_id)!;
+      expect(p, s.id).toBeDefined();
+      for (const [k, v] of s.variant) expect(p.options.find((o) => o.name === k)?.values.some((x) => x.label === v), `${s.id} ${k}=${v}`).toBe(true);
+    }
+  });
+
   it("ngày giao tính lùi từ hôm nay; đơn cũ quá hạn trả hàng", () => {
-    const o = findOrder("cm24051", T0)!;
+    const o = sample("cm24051");
     expect(o.delivered_at).toBe("2026-12-01");
     expect(o.return_until).toBe("2026-12-16");
     expect(o.returnable).toBe(true);
-    expect(findOrder("cm23912", T0)!.returnable).toBe(false);
-    expect(listOrders(T0)).toHaveLength(4);
+    expect(o.image).toMatch(/^ts\//);
+    expect(sample("cm23912").returnable).toBe(false);
+    expect(listSampleOrders(T0)).toHaveLength(4);
+  });
+});
+
+describe("Chợ Mẫu – đặt hàng (mô phỏng)", () => {
+  const withOpts = PRODUCTS.find((p) => p.options.length === 2)!;
+  const opts = Object.fromEntries(withOpts.options.map((o) => [o.name, o.values[0].label]));
+
+  it("bắt chọn đủ phân loại và đúng giá trị có thật", async () => {
+    const d = deps();
+    await expect(createOrder({ buyer_key: KEY, product_id: withOpts.id, options: {} }, d)).rejects.toMatchObject({ code: "khong_hop_le" });
+    await expect(createOrder({ buyer_key: KEY, product_id: withOpts.id, options: { ...opts, [withOpts.options[0].name]: "Không có" } }, d)).rejects.toMatchObject({ code: "khong_hop_le" });
+    await expect(createOrder({ buyer_key: KEY, product_id: "1", options: {} }, d)).rejects.toMatchObject({ code: "khong_thay" });
+  });
+
+  it("đặt xong: giao ngay, còn hạn trả, hiện đầu danh sách của đúng máy đó, trả hàng được", async () => {
+    const d = deps();
+    const o = await createOrder({ buyer_key: KEY, product_id: withOpts.id, options: opts }, d);
+    expect(o.id).toMatch(/^cm\d{6}$/);
+    expect(o.delivered_at).toBe("2026-12-03");
+    expect(o.returnable).toBe(true);
+    expect(o.variant).toEqual(withOpts.options.map((x) => [x.name, x.values[0].label]));
+    expect((await listOrderViews(KEY, d))[0].id).toBe(o.id);
+    expect((await listOrderViews(OTHER, d)).some((x) => x.id === o.id)).toBe(false);
+    const r = await createReturn({ ...base, order_id: o.id }, d);
+    expect((await getOrderView(KEY, o.id, d))?.return?.code).toBe(r.code);
+    await expect(createReturn({ ...base, buyer_key: OTHER, order_id: o.id }, d)).rejects.toMatchObject({ code: "khong_thay" });
+  });
+});
+
+describe("So phân loại có tên tùy sàn", () => {
+  it("nhận ra màu / size dù tên và giá trị viết khác nhau", () => {
+    expect(attrKind("Màu sắc")).toBe("mau");
+    expect(attrKind("Chọn Size")).toBe("size");
+    expect(attrKind("Kích cỡ")).toBe("size");
+    expect(canonValue("size", "Size L (60-70kg)")).toBe("l");
+    expect(canonValue("size", "2XL")).toBe("2xl");
+    expect(sameValue("mau", "MÀU ĐEN", "đen")).toBe(true);
+    expect(sameValue("size", "Size L (60-70kg)", "L")).toBe(true);
+    expect(sameValue("size", "Size L (60-70kg)", "M")).toBe(false);
   });
 });
 
@@ -102,9 +162,10 @@ describe("After-Sales + Chợ Mẫu", () => {
     const r = await runWithOrder("Nhận được áo màu trắng, size M, có quay video mở hộp", deps());
     const as = r.after_sales!;
     expect(as.order?.code).toBe("CM24051");
+    const [[colorAttr, color], [sizeAttr, size]] = sample("cm24051").variant;
     expect(as.differences.map((x) => [x.attribute, x.ordered, x.received])).toEqual([
-      ["Màu", "Đen", "Trắng"],
-      ["Size", "L", "M"],
+      [colorAttr, color, "Trắng"],
+      [sizeAttr, size, "M"],
     ]);
     // Bằng chứng "đã đặt" là đơn của sàn (API), "đã nhận" là lời người mua.
     const ev = r.evidence.find((e) => e.id === as.differences[0].evidence_ids[0]);

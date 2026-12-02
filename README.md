@@ -44,9 +44,12 @@ Canh giá chạy theo lịch bằng workflow GitHub Actions `dinh-ky.yml`. Workf
 
 Chi tiết: [docs/02-kien-truc.md](docs/02-kien-truc.md).
 
-### Chợ Mẫu: sàn mô phỏng để agent đổi trả làm thay người mua
+### Chợ Mẫu: sàn mô phỏng để agent làm thay người mua
 
-`/cho-mau` là một sàn thương mại điện tử **mô phỏng** (tên shop, tên hàng hư cấu, không có hàng thật, không thanh toán thật). Sàn có sẵn vài đơn mẫu, ngày giao tính lùi từ hôm nay nên luôn có đơn còn hạn và đơn quá hạn. Mục đích là cho thấy agent đổi trả có thể làm việc trên sàn khi sàn mở API:
+`/cho-mau` là một sàn thương mại điện tử **mô phỏng**: không thanh toán, không giao hàng thật. Hàng bày bán là dữ liệu sản phẩm thật lấy từ Tiki (tên, giá lúc lấy, ảnh, phân loại, thông số) bằng `node scripts/cho-mau/crawl-tiki.mjs`, lưu ở `data/cho-mau/products.json`. Ảnh không tải về mà dùng thẳng CDN của Tiki (cho phép nhúng, cache dài hạn). Tên người bán thật không hiển thị: mỗi món gán một shop hư cấu. Mục đích là cho thấy hai agent của TuTin làm việc với một sàn có API:
+
+- **Trước khi mua:** trang sản phẩm có nút "Nhờ TuTin kiểm tra món này". TuTin đọc món gốc trên Tiki, so giá nơi khác, soi dấu hiệu đáng ngờ.
+- **Sau khi mua:** người dùng đặt hàng (không trừ tiền, sàn "giao ngay") hoặc dùng đơn mẫu có sẵn, rồi nhờ TuTin xử lý trả hàng:
 
 1. Người dùng mở đơn trên Chợ Mẫu, bấm "Nhờ TuTin xử lý trả hàng" (hoặc chọn đơn ngay trong tab Đổi trả), rồi kể đã nhận được gì.
 2. Agent đổi trả đọc đơn qua API (phân loại đã đặt, ngày giao, hạn trả), đối chiếu với lời kể, tính hạn và soạn sẵn yêu cầu trả hàng (lý do, hướng xử lý, mô tả, bằng chứng).
@@ -57,7 +60,8 @@ API (POST, `Cache-Control: no-store`; người mua nhận diện bằng khóa th
 
 | Route | Vào | Ra |
 |---|---|---|
-| `/api/cho-mau/don` | `{buyer_key}` | đơn mẫu kèm yêu cầu trả hàng của máy này |
+| `/api/cho-mau/don` | `{buyer_key}` | đơn của máy này (tự đặt + đơn mẫu) kèm yêu cầu trả hàng |
+| `/api/cho-mau/dat-hang` | `{buyer_key, product_id, options}` | `201 {order}`; thiếu / sai phân loại `khong_hop_le` 400 |
 | `/api/cho-mau/tra-hang` | `{buyer_key, order_id, reason, resolution, description, evidence[], check_id?}` | `201 {return}`; lỗi `khong_thay` 404, `qua_han` / `da_co_yeu_cau` 409, `qua_nhieu` 429 |
 | `/api/cho-mau/tra-hang/huy` | `{buyer_key, return_id}` | hủy được khi shop chưa đồng ý |
 

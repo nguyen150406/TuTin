@@ -34,7 +34,7 @@ export const CaseHintsSchema = z.object({
   received_at: z.iso.date().optional(),
   return_days: z.number().int().min(1).max(365).optional(),
   family_owner: OwnerKey.optional(),
-  cho_mau_order: z.string().regex(/^cm\d{5}$/).optional(),
+  cho_mau_order: z.string().regex(/^cm\d{5,6}$/).optional(),
 });
 
 export const CheckRequest = z.union([

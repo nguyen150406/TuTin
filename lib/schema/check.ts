@@ -246,6 +246,8 @@ export const AfterSalesSummary = z.object({
       id: z.string(),
       code: z.string(),
       product: z.string(),
+      /** Ảnh sản phẩm (đường dẫn CDN, xem lib/cho-mau/img). */
+      image: z.string().optional(),
       shop: z.string(),
       variant: z.array(z.tuple([z.string(), z.string()])),
       delivered_at: z.iso.date(),
