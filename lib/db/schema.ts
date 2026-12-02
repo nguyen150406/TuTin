@@ -329,3 +329,23 @@ export const ban_hang_channel_fees = pgTable(
   },
   (t) => [primaryKey({ columns: [t.account_id, t.channel] })],
 );
+
+/** Niêm yết AI soạn từ ảnh (người bán đã duyệt): bản chung + phiên bản từng sàn. Ảnh lưu bản thu nhỏ (data URL ≤ ~200KB). */
+export const ban_hang_listings = pgTable(
+  "ban_hang_listings",
+  {
+    id: uuid("id").primaryKey(),
+    account_id: uuid("account_id")
+      .notNull()
+      .references(() => ban_hang_accounts.id, { onDelete: "cascade" }),
+    sku: text("sku").notNull(),
+    title: text("title").notNull(),
+    price_vnd: bigint("price_vnd", { mode: "number" }),
+    stock: integer("stock"),
+    draft: jsonb("draft").$type<Record<string, unknown>>().notNull(),
+    image: text("image"),
+    created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updated_at: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("ban_hang_listings_sku_idx").on(t.account_id, t.sku)],
+);

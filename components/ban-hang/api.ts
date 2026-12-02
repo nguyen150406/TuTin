@@ -14,7 +14,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   const res = await fetch(`/api/ban-hang${path}`, {
     method: opts.method ?? (opts.body ? "POST" : "GET"),
     headers: opts.body ? { "Content-Type": "application/json" } : undefined,
@@ -27,22 +27,22 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   return data as T;
 }
 
-/** Tải dữ liệu khi vào màn hình / khi deps đổi; `reload()` để tải lại. */
-export function useApi<T = any>(path: string | null, deps: unknown[] = []) {
-  const [state, setState] = useState<{ data?: T; error?: unknown; loading: boolean }>({ loading: Boolean(path) });
+/** Tải dữ liệu khi vào màn hình / khi path đổi; `reload()` để tải lại. `loading` = chưa có kết quả cho lần tải hiện tại. */
+export function useApi<T>(path: string | null) {
   const [tick, setTick] = useState(0);
+  const key = path ? `${path}#${tick}` : null;
+  const [state, setState] = useState<{ key: string | null; data?: T; error?: unknown }>({ key: null });
   useEffect(() => {
-    if (!path) return;
+    if (!path || !key) return;
     const ctrl = new AbortController();
-    setState((s) => ({ ...s, loading: true, error: undefined }));
     api<T>(path, { signal: ctrl.signal })
-      .then((data) => setState({ data, loading: false }))
+      .then((data) => setState({ key, data }))
       .catch((error) => {
-        if (!ctrl.signal.aborted) setState((s) => ({ ...s, error, loading: false }));
+        if (!ctrl.signal.aborted) setState((s) => ({ key, data: s.data, error }));
       });
     return () => ctrl.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, tick, ...deps]);
+  }, [path, key]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
-  return { ...state, reload };
+  const done = state.key === key;
+  return { data: state.data, error: done ? state.error : undefined, loading: Boolean(key) && !done, reload };
 }

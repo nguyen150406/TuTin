@@ -163,11 +163,13 @@ export function generateDemoPayouts(lines: ReturnType<typeof generateDemoOrders>
     const ch = group[0].channel as Ch;
     const placed = (group[0].placed_at as Date).getTime();
     if (placed < today - 45 * DAY || placed >= today - 8 * DAY) continue;
-    if (group.some((l) => l.status !== "hoan_thanh")) {
+    // Sàn trả cho các món đã hoàn thành của đơn; đơn chỉ có món trả hàng thì không trả (vài đơn bị thu phí sai bên dưới).
+    const done = group.filter((l) => l.status === "hoan_thanh");
+    if (!done.length) {
       if (group.length === 1 && group[0].status === "tra_hang") returned[ch].push(group[0]);
       continue;
     }
-    const gross = group.reduce((s, l) => s + Number(l.gross_vnd), 0);
+    const gross = done.reduce((s, l) => s + Number(l.gross_vnd), 0);
     const f = feesFor(DEMO_FEES[ch], gross);
     out[ch].push({
       channel: ch,

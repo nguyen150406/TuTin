@@ -1,11 +1,9 @@
-import { randomUUID } from "node:crypto";
 import { connection } from "next/server";
-import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { ban_hang_products } from "@/lib/db/schema";
 import { loadShopData, productPerformance } from "@/lib/ban-hang/analytics";
 import { isChannel } from "@/lib/ban-hang/channels";
 import { bhError, noStore, parseBody, requireAccount } from "@/lib/ban-hang/http";
+import { upsertProduct } from "@/lib/ban-hang/store";
 
 const SORTS = ["revenue", "units", "profit", "return_rate", "growth"] as const;
 
@@ -40,11 +38,7 @@ export async function POST(req: Request) {
   try {
     const { db, account } = await requireAccount();
     const b = await parseBody(req, ProductInput);
-    const set = { name: b.name, category: b.category ?? null, cost_vnd: b.cost_vnd, price_vnd: b.price_vnd, stock: b.stock, updated_at: sql`now()` };
-    await db
-      .insert(ban_hang_products)
-      .values({ id: randomUUID(), account_id: account.id, sku: b.sku, ...set, updated_at: new Date() })
-      .onConflictDoUpdate({ target: [ban_hang_products.account_id, ban_hang_products.sku], set });
+    await upsertProduct(db, account.id, { sku: b.sku, name: b.name, category: b.category ?? null, cost_vnd: b.cost_vnd, price_vnd: b.price_vnd, stock: b.stock });
     return Response.json({ ok: true }, { status: 201, headers: noStore });
   } catch (e) {
     return bhError(e, "product_save");

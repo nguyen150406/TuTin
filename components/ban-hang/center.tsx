@@ -1,20 +1,27 @@
 "use client";
 
-import { BadgeCheck, BarChart3, Bot, Boxes, Coins, FileUp, LayoutDashboard, Package, Pencil, Percent, Plus, Receipt, Send, Sparkles, Store, TrendingUp, Wallet } from "lucide-react";
+import { BadgeCheck, BarChart3, Bot, Boxes, Clapperboard, Coins, FileUp, LayoutDashboard, Package, Pencil, Percent, Plus, Receipt, Scale, Send, Sparkles, Store, TrendingUp, Wallet, Wand2 } from "lucide-react";
 import { useState } from "react";
+import type { InventoryItem, InventoryRes, OverviewRes, ProductsRes } from "@/lib/ban-hang/api-types";
 import { useApi } from "./api";
 import { SellerAssistant } from "./assistant";
 import { ImportData, ProductForm } from "./import";
+import { ListingStudio } from "./listing";
+import { Reconcile } from "./reconcile";
+import { VideoStudio } from "./video";
 import { ShareBar, StackedBars } from "./charts";
 import type { Account } from "./seller-app";
-import { ChannelChip, dateTimeVi, dec, Delta, Empty, ErrorBox, Kpi, Spinner, StockBadge, vnd, vndShort } from "./ui";
+import { ChannelChip, dateTimeVi, dec, Delta, ErrorBox, Kpi, Spinner, StockBadge, vnd, vndShort } from "./ui";
 
-// Khung Kênh người bán: thẻ đầu (tên shop + tab) theo kiểu TrustMart, các tab Tổng quan / Sản phẩm / Tồn kho.
+// Khung Kênh người bán: thẻ đầu (tên shop + tab) theo kiểu TrustMart; các tab phân tích, đăng sản phẩm, video, đối soát, trợ lý AI, nhập dữ liệu.
 
 const TABS = [
   { key: "overview", label: "Tổng quan", Icon: LayoutDashboard },
   { key: "products", label: "Sản phẩm theo sàn", Icon: Package },
   { key: "inventory", label: "Tồn kho & nhập hàng", Icon: Boxes },
+  { key: "listing", label: "Đăng sản phẩm", Icon: Wand2 },
+  { key: "video", label: "Video quảng cáo", Icon: Clapperboard },
+  { key: "reconcile", label: "Đối soát", Icon: Scale },
   { key: "ai", label: "Trợ lý AI", Icon: Bot },
   { key: "import", label: "Nhập dữ liệu", Icon: FileUp },
 ] as const;
@@ -31,6 +38,7 @@ export function SellerCenter({ account }: { account: Account }) {
   const [tab, setTab] = useState<Tab>("overview");
   const [prompt, setPrompt] = useState<string | null>(null);
   const [ver, setVer] = useState(0);
+  const [videoSku, setVideoSku] = useState<string | null>(null);
   const ask = (q: string) => {
     setPrompt(q);
     setTab("ai");
@@ -62,7 +70,7 @@ export function SellerCenter({ account }: { account: Account }) {
           {TABS.map(({ key, label, Icon }) => (
             <button key={key} type="button" onClick={() => setTab(key)} aria-current={tab === key ? "page" : undefined} className={`flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold whitespace-nowrap transition ${tab === key ? "border-brand text-brand" : "border-transparent text-ink-soft hover:text-ink"}`}>
               <Icon size={16} aria-hidden /> {label}
-              {key === "ai" && <span className="rounded-full bg-gradient-to-r from-[#0b74c4] to-[#7a4fa3] px-1.5 text-[10px] text-white">AI</span>}
+              {(key === "ai" || key === "listing" || key === "video") && <span className="rounded-full bg-gradient-to-r from-[#0b74c4] to-[#7a4fa3] px-1.5 text-[10px] text-white">AI</span>}
             </button>
           ))}
         </nav>
@@ -71,6 +79,16 @@ export function SellerCenter({ account }: { account: Account }) {
       {tab === "products" && <Products key={`p${ver}`} />}
       {tab === "inventory" && <Inventory key={`i${ver}`} />}
       {tab === "import" && <ImportData onSaved={() => setVer((v) => v + 1)} />}
+      {tab === "listing" && (
+        <ListingStudio
+          onMakeVideo={(sku) => {
+            setVideoSku(sku);
+            setTab("video");
+          }}
+        />
+      )}
+      {tab === "video" && <VideoStudio shopName={account.shop_name} initialSku={videoSku} />}
+      {tab === "reconcile" && <Reconcile ask={ask} goImport={() => setTab("import")} />}
       {tab === "ai" && <SellerAssistant accountId={account.id} initialPrompt={prompt} clearPrompt={() => setPrompt(null)} />}
     </div>
   );
@@ -80,9 +98,9 @@ export function SellerCenter({ account }: { account: Account }) {
 function Overview({ ask, goImport }: { ask: (q: string) => void; goImport: () => void }) {
   const [days, setDays] = useState(30);
   const [q2, setQ2] = useState("");
-  const q = useApi(`/tong-quan?days=${days}`);
-  if (q.loading && !q.data) return <Spinner />;
+  const q = useApi<OverviewRes>(`/tong-quan?days=${days}`);
   if (q.error) return <ErrorBox error={q.error} onRetry={q.reload} />;
+  if (!q.data) return <Spinner />;
   const d = q.data;
   if (!d.has_data)
     return (
@@ -156,7 +174,7 @@ function Overview({ ask, goImport }: { ask: (q: string) => void; goImport: () =>
           <h3 className="flex items-center gap-2 font-bold">
             <BarChart3 size={17} aria-hidden /> Doanh thu theo ngày, từng sàn
           </h3>
-          <ShareBar parts={o.channels.map((x: any) => ({ key: x.channel, value: x.revenue_vnd, label: x.name }))} />
+          <ShareBar parts={o.channels.map((x) => ({ key: x.channel, value: x.revenue_vnd, label: x.name }))} />
         </div>
         <StackedBars data={o.daily} channels={o.channels} label="Doanh thu theo ngày" format={vndShort} />
       </section>
@@ -176,7 +194,7 @@ function Overview({ ask, goImport }: { ask: (q: string) => void; goImport: () =>
             </tr>
           </thead>
           <tbody>
-            {o.channels.map((x: any) => (
+            {o.channels.map((x) => (
               <tr key={x.channel} className="border-t border-line">
                 <td className="p-3">
                   <ChannelChip channel={x.channel} name={x.name} />
@@ -207,7 +225,7 @@ function Overview({ ask, goImport }: { ask: (q: string) => void; goImport: () =>
           <h3 className="mb-3 font-bold">Cần nhập hàng / sắp hết</h3>
           {d.inventory.items.length ? (
             <ul className="divide-y divide-line text-sm">
-              {d.inventory.items.map((i: any) => (
+              {d.inventory.items.map((i) => (
                 <li key={i.sku} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                   <span>
                     <b>{i.name}</b>
@@ -229,11 +247,11 @@ function Overview({ ask, goImport }: { ask: (q: string) => void; goImport: () =>
         <section className="card p-5">
           <h3 className="mb-3 font-bold">Bán chạy nhất</h3>
           <ul className="divide-y divide-line text-sm">
-            {d.top_products.map((p: any) => (
+            {d.top_products.map((p) => (
               <li key={p.sku} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <span>
                   <b>{p.name}</b>
-                  <span className="block text-xs text-ink-mute">{p.by_channel.map((b: any) => `${b.name} ${b.units}`).join(" · ")}</span>
+                  <span className="block text-xs text-ink-mute">{p.by_channel.map((b) => `${b.name} ${b.units}`).join(" · ")}</span>
                 </span>
                 <span className="text-right">
                   <b className="tabular-nums">{vnd(p.revenue_vnd)}</b>
@@ -254,7 +272,7 @@ function Products() {
   const [channel, setChannel] = useState("");
   const [sort, setSort] = useState("revenue");
   const [days, setDays] = useState(30);
-  const q = useApi(`/san-pham?days=${days}&sort=${sort}${channel ? `&channel=${channel}` : ""}`);
+  const q = useApi<ProductsRes>(`/san-pham?days=${days}&sort=${sort}${channel ? `&channel=${channel}` : ""}`);
   return (
     <section className="card overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 p-5 pb-3">
@@ -281,12 +299,12 @@ function Products() {
           ))}
         </select>
       </div>
-      {q.loading && !q.data ? (
-        <Spinner />
-      ) : q.error ? (
+      {q.error ? (
         <div className="p-5">
           <ErrorBox error={q.error} onRetry={q.reload} />
         </div>
+      ) : !q.data ? (
+        <Spinner />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-sm">
@@ -301,7 +319,7 @@ function Products() {
               </tr>
             </thead>
             <tbody>
-              {q.data.items.map((p: any) => (
+              {q.data.items.map((p) => (
                 <tr key={p.sku} className="border-t border-line align-top">
                   <td className="p-3">
                     <b>{p.name}</b>
@@ -318,7 +336,7 @@ function Products() {
                   </td>
                   <td className={`p-3 text-right tabular-nums ${(p.return_rate_pct ?? 0) >= 8 ? "font-semibold text-danger" : ""}`}>{dec(p.return_rate_pct)}%</td>
                   <td className="p-3 text-xs text-ink-soft">
-                    {p.by_channel.map((b: any) => (
+                    {p.by_channel.map((b) => (
                       <span key={b.channel} className="mr-2 inline-block">
                         {b.name}: <b className="text-ink">{b.units}</b>
                         {(b.return_rate_pct ?? 0) >= 8 && <span className="text-danger"> (trả {dec(b.return_rate_pct)}%)</span>}
@@ -340,8 +358,8 @@ function Products() {
 function Inventory() {
   const [horizon, setHorizon] = useState(30);
   const [lead, setLead] = useState(7);
-  const q = useApi(`/ton-kho?horizon=${horizon}&lead=${lead}`);
-  const [edit, setEdit] = useState<any | null | undefined>(undefined);
+  const q = useApi<InventoryRes>(`/ton-kho?horizon=${horizon}&lead=${lead}`);
+  const [edit, setEdit] = useState<Pick<InventoryItem, "sku" | "name" | "stock" | "cost_vnd" | "price_vnd"> | null | undefined>(undefined);
   const done = () => {
     setEdit(undefined);
     q.reload();
@@ -381,12 +399,12 @@ function Inventory() {
           </select>
         </div>
       </div>
-      {q.loading && !q.data ? (
-        <Spinner />
-      ) : q.error ? (
+      {q.error ? (
         <div className="p-5">
           <ErrorBox error={q.error} onRetry={q.reload} />
         </div>
+      ) : !q.data ? (
+        <Spinner />
       ) : (
         <>
           {edit !== undefined && (
@@ -414,7 +432,7 @@ function Inventory() {
                 </tr>
               </thead>
               <tbody>
-                {q.data.items.map((i: any) => (
+                {q.data.items.map((i) => (
                   <tr key={i.sku} className="border-t border-line">
                     <td className="p-3">
                       <b>{i.name}</b>

@@ -203,19 +203,45 @@ const cell = (row: string[], headers: string[], map: Mapping, key: string) => {
   return i >= 0 ? row[i] : undefined;
 };
 
+/** Một dòng đã chuẩn hóa: chỉ có các trường của loại file tương ứng (còn lại undefined). */
+export type Rec = {
+  order_code?: string | null;
+  placed_at?: Date | null;
+  paid_at?: Date | null;
+  status?: string | null;
+  status_text?: string | null;
+  sku?: string | null;
+  product_name?: string | null;
+  name?: string | null;
+  category?: string | null;
+  quantity?: number | null;
+  gross?: number | null;
+  unit_price?: number | null;
+  commission?: number | null;
+  payment_fee?: number | null;
+  service_fee?: number | null;
+  shipping_fee?: number | null;
+  adjustment?: number | null;
+  net?: number | null;
+  cost?: number | null;
+  price?: number | null;
+  stock?: number | null;
+};
+
 /** Chuẩn hóa một dòng theo ánh xạ. */
-export function toRecord(kind: Kind, row: string[], headers: string[], map: Mapping): Record<string, any> {
-  const r: Record<string, any> = {};
+export function toRecord(kind: Kind, row: string[], headers: string[], map: Mapping): Rec {
+  const r: Record<string, string | number | Date | null> = {};
   for (const f of FIELDS[kind]) {
     const v = cell(row, headers, map, f.key);
-    r[f.key] = f.type === "money" ? parseMoney(v) : f.type === "int" ? (parseMoney(v) ?? null) : f.type === "date" ? parseDate(v) : v == null ? null : String(v).trim();
+    r[f.key] = f.type === "money" || f.type === "int" ? parseMoney(v) : f.type === "date" ? parseDate(v) : v == null ? null : String(v).trim();
   }
+  const rec = r as Rec;
   if (kind === "don_hang") {
-    r.quantity = r.quantity && r.quantity > 0 ? r.quantity : 1;
-    if ((r.gross == null || r.gross === 0) && r.unit_price) r.gross = r.unit_price * r.quantity;
-    r.status = normStatus(r.status);
+    rec.quantity = rec.quantity && rec.quantity > 0 ? rec.quantity : 1;
+    if ((rec.gross == null || rec.gross === 0) && rec.unit_price) rec.gross = rec.unit_price * rec.quantity;
+    rec.status = normStatus(rec.status);
   }
-  return r;
+  return rec;
 }
 
 /** Tỉ lệ dòng hợp lệ theo ánh xạ (0..1): dùng để chọn giữa ánh xạ AI và ánh xạ luật. */
@@ -279,7 +305,7 @@ export type Preview = {
   notes: string;
   quality: number;
   missing_required: string[];
-  sample: Record<string, any>[];
+  sample: Rec[];
   fields: { key: string; label: string; required: boolean }[];
 };
 
@@ -322,7 +348,7 @@ export async function analyzeFile(kind: Kind, f: RawFile, ai: AiProvider, userMa
   };
 }
 
-const skuOf = (r: Record<string, any>) => String(r.sku || r.product_name || "").trim().slice(0, 120) || "khong-ro";
+const skuOf = (r: Rec) => String(r.sku || r.product_name || "").trim().slice(0, 120) || "khong-ro";
 
 /** Lưu dữ liệu đã xem trước. Đơn hàng: ghi đè nếu trùng (sàn, mã đơn, SKU) → nhập lại file không bị nhân đôi. */
 export async function commitImport(db: Db, accountId: string, input: { channel: Channel; kind: Kind; fileName: string; preview: Preview & { table: Table } }) {
@@ -336,13 +362,13 @@ export async function commitImport(db: Db, accountId: string, input: { channel: 
     const good = recs.filter(({ r }) => r.order_code && r.placed_at && r.gross != null);
     skipped = recs.length - good.length;
     // Gộp dòng trùng (cùng đơn + SKU) trong cùng file
-    const byKey = new Map<string, Record<string, any>>();
+    const byKey = new Map<string, Rec>();
     for (const { r } of good) {
       const k = `${r.order_code}|${skuOf(r)}`;
       const prev = byKey.get(k);
       if (prev) {
-        prev.quantity += r.quantity;
-        prev.gross += r.gross;
+        prev.quantity = (prev.quantity ?? 1) + (r.quantity ?? 1);
+        prev.gross = (prev.gross ?? 0) + (r.gross ?? 0);
       } else byKey.set(k, { ...r });
     }
     const rows = [...byKey.values()].map((r) => ({
@@ -354,8 +380,8 @@ export async function commitImport(db: Db, accountId: string, input: { channel: 
       status: r.status as OrderStatus,
       sku: skuOf(r),
       product_name: String(r.product_name ?? r.sku ?? "").slice(0, 300),
-      quantity: r.quantity,
-      gross_vnd: r.gross,
+      quantity: r.quantity ?? 1,
+      gross_vnd: r.gross ?? 0,
       commission_vnd: r.commission != null ? Math.abs(r.commission) : null,
       payment_fee_vnd: r.payment_fee != null ? Math.abs(r.payment_fee) : null,
       service_fee_vnd: r.service_fee != null ? Math.abs(r.service_fee) : null,
@@ -412,7 +438,7 @@ export async function commitImport(db: Db, accountId: string, input: { channel: 
       service_fee_vnd: Math.abs(r.service_fee ?? 0),
       shipping_fee_vnd: Math.abs(r.shipping_fee ?? 0),
       adjustment_vnd: r.adjustment ?? 0,
-      net_vnd: r.net,
+      net_vnd: r.net ?? 0,
     }));
     for (let i = 0; i < rows.length; i += 400) await db.insert(ban_hang_payouts).values(rows.slice(i, i + 400));
     saved = rows.length;

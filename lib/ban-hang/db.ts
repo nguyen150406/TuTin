@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, renameSync } from "node:fs";
 import path from "node:path";
 import { getDb, type Db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
@@ -21,7 +21,18 @@ async function embeddedDb(): Promise<Db> {
   const { migrate } = await import("drizzle-orm/pglite/migrator");
   const dir = path.join(process.cwd(), ".data", "ban-hang");
   mkdirSync(dir, { recursive: true });
-  const db = drizzle(new PGlite(dir), { schema });
+  let pg = new PGlite(dir);
+  try {
+    await pg.waitReady;
+  } catch {
+    // Postgres nhúng hỏng khi tiến trình dev bị tắt ngang: cất bản hỏng sang bên (không xóa) rồi tạo bản mới.
+    const aside = `${dir}-hong-${Date.now()}`;
+    renameSync(dir, aside);
+    console.warn(JSON.stringify({ msg: "ban_hang_embedded_db_reset", moved_to: path.basename(aside) }));
+    mkdirSync(dir, { recursive: true });
+    pg = new PGlite(dir);
+  }
+  const db = drizzle(pg, { schema });
   await migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
   console.log(JSON.stringify({ msg: "ban_hang_embedded_db", dir: ".data/ban-hang" }));
   return db as unknown as Db;

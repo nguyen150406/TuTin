@@ -4,13 +4,14 @@ import { Bot, Database, Loader2, RotateCcw, Send, Sparkles, UserRound } from "lu
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import type { ChatCard } from "@/lib/ban-hang/api-types";
 import { api } from "./api";
 import { ChannelChip, dec, StockBadge, vnd } from "./ui";
 
 // Trợ lý AI người bán (giao diện theo TrustMart): hỏi bằng lời, agent tra số liệu shop bằng công cụ rồi trả lời.
 // Hội thoại giữ trong sessionStorage của trình duyệt (theo tài khoản), gửi kèm 10 lượt gần nhất.
 
-type Card = { type: "kenh" | "kho" | "san_pham" | "chan_doan"; title: string; data: any };
+type Card = ChatCard;
 type Msg = { role: "user" | "assistant"; content: string; mode?: "ai" | "tu_dong"; used?: string[]; cards?: Card[] };
 
 export const SUGGESTIONS = [
@@ -19,25 +20,24 @@ export const SUGGESTIONS = [
   "Vì sao doanh thu 30 ngày qua thay đổi? Nên tập trung vào đâu?",
   "Bán trên sàn nào thì lời nhất sau khi trừ phí?",
   "Sản phẩm nào bị trả hàng nhiều, trên sàn nào?",
-  "Quạt mini đang bán thế nào trên các sàn?",
+  "Sàn nào đang trả thiếu tiền cho shop?",
 ];
 
 export function SellerAssistant({ accountId, initialPrompt, clearPrompt }: { accountId: string; initialPrompt?: string | null; clearPrompt: () => void }) {
   const key = `tutin-ban-hang-chat:${accountId}`;
-  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [msgs, setMsgs] = useState<Msg[]>(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(key) || "[]");
+    } catch {
+      return [];
+    }
+  });
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const sentInitial = useRef(false);
 
-  useEffect(() => {
-    try {
-      setMsgs(JSON.parse(sessionStorage.getItem(key) || "[]"));
-    } catch {
-      /* bỏ qua */
-    }
-  }, [key]);
   useEffect(() => {
     try {
       sessionStorage.setItem(key, JSON.stringify(msgs.slice(-30)));
@@ -211,7 +211,7 @@ function DataCard({ c }: { c: Card }) {
               </tr>
             </thead>
             <tbody>
-              {c.data.map((i: any) => (
+              {c.data.map((i) => (
                 <tr key={i.sku} className="border-t border-line">
                   <td className="p-2 font-semibold">{i.name}</td>
                   <td className="p-2">
@@ -245,7 +245,7 @@ function DataCard({ c }: { c: Card }) {
               </tr>
             </thead>
             <tbody>
-              {c.data.map((x: any) => (
+              {c.data.map((x) => (
                 <tr key={x.channel} className="border-t border-line">
                   <td className="p-2">
                     <ChannelChip channel={x.channel} name={x.name} />

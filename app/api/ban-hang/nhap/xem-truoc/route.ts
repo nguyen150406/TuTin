@@ -9,8 +9,9 @@ export async function POST(req: Request) {
     await requireAccount();
     const input = await parseBody(req, FileInput);
     await limitPerIp(req, "xem-truoc", 150);
-    const { table: _t, ...preview } = await analyzeFile(input.kind, input.file, sellerAi(), input.mapping);
-    return Response.json(preview, { headers: noStore });
+    const preview = await analyzeFile(input.kind, input.file, sellerAi(), input.mapping);
+    // Không gửi lại toàn bộ bảng dữ liệu, chỉ bản xem trước.
+    return Response.json({ ...preview, table: undefined }, { headers: noStore });
   } catch (e) {
     return bhError(e, "import_preview");
   }

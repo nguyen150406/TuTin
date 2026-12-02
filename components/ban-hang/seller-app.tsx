@@ -29,7 +29,6 @@ export function SellerApp() {
   const [error, setError] = useState<unknown>(null);
   const [menu, setMenu] = useState(false);
   const load = () => {
-    setError(null);
     api<{ account: Account | null }>("/toi")
       .then((d) => setAccount(d.account))
       .catch((e) => {
@@ -84,7 +83,14 @@ export function SellerApp() {
         </div>
       </header>
       <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-5">
-        {account === undefined ? <Spinner /> : error && !account ? <ErrorBox error={error} onRetry={load} /> : account ? <SellerCenter account={account} /> : <Welcome onAuthed={setAccount} />}
+        {account === undefined ? <Spinner /> : error && !account ? <ErrorBox
+            error={error}
+            onRetry={() => {
+              setError(null);
+              setAccount(undefined);
+              load();
+            }}
+          /> : account ? <SellerCenter account={account} /> : <Welcome onAuthed={setAccount} />}
       </main>
       <footer className="border-t border-line bg-white">
         <p className="mx-auto max-w-7xl px-4 py-4 text-xs text-ink-mute">

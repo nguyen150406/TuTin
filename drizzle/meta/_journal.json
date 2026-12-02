@@ -50,6 +50,13 @@
       "when": 1796247131410,
       "tag": "0006_ban_hang",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796249286371,
+      "tag": "0007_ban_hang_niem_yet",
+      "breakpoints": true
     }
   ]
 }

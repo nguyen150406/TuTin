@@ -1,14 +1,17 @@
 // Các sàn người bán đang bán. Tên sàn chỉ để người bán gắn nhãn dữ liệu của chính họ; không dùng logo của sàn.
 
-export const CHANNEL_KEYS = ["shopee", "tiktok", "lazada", "tiki", "khac"] as const;
+// "momo" = tiền khách trả thẳng qua mã QR MoMo của shop (bán qua Facebook, Zalo, tại chỗ…): không qua sàn nên sàn
+// không khấu trừ thuế thay, người bán tự kê khai phần này.
+export const CHANNEL_KEYS = ["shopee", "tiktok", "lazada", "tiki", "momo", "khac"] as const;
 export type Channel = (typeof CHANNEL_KEYS)[number];
 
-export const CHANNELS: Record<Channel, { name: string; color: string }> = {
-  shopee: { name: "Shopee", color: "#e8562f" },
-  tiktok: { name: "TikTok Shop", color: "#1d2a33" },
-  lazada: { name: "Lazada", color: "#3b3fb6" },
-  tiki: { name: "Tiki", color: "#0b74c4" },
-  khac: { name: "Kênh khác", color: "#7b8791" },
+export const CHANNELS: Record<Channel, { name: string; color: string; marketplace: boolean }> = {
+  shopee: { name: "Shopee", color: "#e8562f", marketplace: true },
+  tiktok: { name: "TikTok Shop", color: "#1d2a33", marketplace: true },
+  lazada: { name: "Lazada", color: "#3b3fb6", marketplace: true },
+  tiki: { name: "Tiki", color: "#0b74c4", marketplace: true },
+  momo: { name: "QR MoMo (ngoài sàn)", color: "#a50064", marketplace: false },
+  khac: { name: "Kênh khác", color: "#7b8791", marketplace: false },
 };
 
 export const isChannel = (s: unknown): s is Channel => typeof s === "string" && (CHANNEL_KEYS as readonly string[]).includes(s);

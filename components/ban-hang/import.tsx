@@ -2,6 +2,7 @@
 
 import { Bot, CheckCircle2, FileSpreadsheet, FileUp, History, Info, Loader2, Percent, RefreshCw, Save, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
+import type { FeeRow, ImportsRes } from "@/lib/ban-hang/api-types";
 import { api, useApi } from "./api";
 import { channelColor, dateTimeVi, ErrorBox, Spinner, vnd } from "./ui";
 
@@ -49,7 +50,7 @@ type Preview = {
   notes: string;
   quality: number;
   missing_required: string[];
-  sample: Record<string, any>[];
+  sample: Record<string, string | number | null>[];
   fields: { key: string; label: string; required: boolean }[];
 };
 type Picked = { name: string; content: string; encoding: "text" | "base64" };
@@ -77,10 +78,10 @@ async function readPicked(f: File): Promise<Picked> {
   return { name: f.name, content: await f.text(), encoding: "text" };
 }
 
-const show = (v: any) => (v == null || v === "" ? <span className="text-ink-mute">—</span> : v instanceof Date || (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v)) ? dateTimeVi(v) : typeof v === "number" ? v.toLocaleString("vi-VN") : String(v));
+const show = (v: string | number | null | undefined) => (v == null || v === "" ? <span className="text-ink-mute">—</span> : (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v)) ? dateTimeVi(v) : typeof v === "number" ? v.toLocaleString("vi-VN") : String(v));
 
 export function ImportData({ onSaved }: { onSaved: () => void }) {
-  const hist = useApi("/nhap");
+  const hist = useApi<ImportsRes>("/nhap");
   const [channel, setChannel] = useState<string>("shopee");
   const [kind, setKind] = useState<KindKey>("don_hang");
   const [file, setFile] = useState<Picked | null>(null);
@@ -274,7 +275,7 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
                   <tr key={i} className="border-t border-line">
                     {preview.fields.filter((f) => preview.mapping[f.key]).map((f) => (
                       <td key={f.key} className="p-2 whitespace-nowrap">
-                        {f.key === "status" ? ({ hoan_thanh: "Hoàn thành", huy: "Đã hủy", tra_hang: "Trả hàng", dang_xu_ly: "Đang xử lý" } as Record<string, string>)[r.status] ?? show(r.status) : show(r[f.key])}
+                        {f.key === "status" ? ({ hoan_thanh: "Hoàn thành", huy: "Đã hủy", tra_hang: "Trả hàng", dang_xu_ly: "Đang xử lý" } as Record<string, string>)[String(r.status)] ?? show(r.status) : show(r[f.key])}
                       </td>
                     ))}
                   </tr>
@@ -304,11 +305,11 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
         </h3>
         {hist.loading && !hist.data ? (
           <Spinner />
-        ) : hist.error ? (
-          <ErrorBox error={hist.error} onRetry={hist.reload} />
+        ) : hist.error || !hist.data ? (
+          <ErrorBox error={hist.error ?? new Error("Chưa tải được lịch sử")} onRetry={hist.reload} />
         ) : hist.data.imports.length ? (
           <ul className="divide-y divide-line text-sm">
-            {hist.data.imports.map((h: any) => (
+            {hist.data.imports.map((h) => (
               <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: channelColor(h.channel) }} aria-hidden />
@@ -333,7 +334,7 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
   );
 }
 
-function FeeSettings({ fees, onSaved }: { fees: any[]; onSaved: () => void }) {
+function FeeSettings({ fees, onSaved }: { fees: FeeRow[]; onSaved: () => void }) {
   const [ch, setCh] = useState("shopee");
   const cur = fees.find((f) => f.channel === ch);
   const toPct = (x: number | null | undefined) => (x == null ? "" : String(Math.round(x * 1000) / 10));

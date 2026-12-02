@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { ShopData } from "../analytics";
+import { channelFees, inventoryForecast, overview, productPerformance, revenueDiagnosis, type ShopData } from "../analytics";
+import { defaultPeriod, reconcile, type Payout } from "../reconcile";
 import { AiError, type AiProvider, type GenContent, type GenPart } from "./gemini";
 import { runTool, TOOL_DECLS, TOOLS, type Card, type ToolCtx } from "./tools";
 
@@ -31,8 +32,8 @@ Nguyên tắc:
 
 const vnDate = (d: Date) => d.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
 
-export async function runSellerAgent(input: { message: string; history: { role: "user" | "assistant"; content: string }[]; shopName: string; data: ShopData }, ai: AiProvider): Promise<AgentReply> {
-  const ctx: ToolCtx = { data: input.data, cards: [], used: [] };
+export async function runSellerAgent(input: { message: string; history: { role: "user" | "assistant"; content: string }[]; shopName: string; data: ShopData; payouts?: Payout[] }, ai: AiProvider): Promise<AgentReply> {
+  const ctx: ToolCtx = { data: input.data, cards: [], used: [], payouts: input.payouts };
   if (!ai.configured) return fallback(input.message, ctx, "chua_cau_hinh");
   const contents: GenContent[] = [
     ...input.history.slice(-10).map((h) => ({ role: h.role === "user" ? ("user" as const) : ("model" as const), parts: [{ text: h.content }] })),
@@ -79,6 +80,7 @@ const pct = (n: number | null | undefined) => (n == null ? "—" : `${n > 0 ? "+
 
 export function pickIntent(message: string): keyof typeof TOOLS {
   const t = norm(message);
+  if (/(doi soat|tra thieu|tien ve|bi tru|quyet toan|con no)/.test(t)) return "doi_soat";
   if (/(ton kho|nhap hang|nhap them|het hang|sap het|can nhap|ton nhieu|ban cham|von nhap)/.test(t)) return "du_bao_nhap_hang";
   if (/(phi|hoa hong|chiet khau|thu phi|loi hon|thuc nhan)/.test(t)) return "phi_va_hoa_hong";
   if (/(vi sao|tai sao|nguyen nhan|giam|tut|sut|tang)/.test(t)) return "chan_doan_doanh_thu";
@@ -88,27 +90,40 @@ export function pickIntent(message: string): keyof typeof TOOLS {
 
 function fallback(message: string, ctx: ToolCtx, reason: string): AgentReply {
   const intent = pickIntent(message);
-  const r = runTool(intent, {}, ctx);
-  const d = (r.ok ? r.result : {}) as any;
+  runTool(intent, {}, ctx); // ghi "Đã tra cứu" + thẻ dữ liệu như khi AI gọi công cụ
+  const data = ctx.data;
   const lines: string[] = [];
   if (intent === "du_bao_nhap_hang") {
-    lines.push(`**${d.items.length} sản phẩm cần nhập** để đủ bán ${d.horizon_days} ngày (chờ hàng ${d.lead_time_days} ngày), tổng vốn khoảng **${vnd(d.totals.reorder_cost_vnd)}**.`);
-    for (const i of d.items.slice(0, 6)) lines.push(`- **${i.name}** (${i.status}): tồn ${i.stock}, bán ${i.velocity_per_day}/ngày${i.main_channel ? `, chủ yếu ${i.main_channel.name}` : ""} → nhập **${i.reorder_qty}** (${vnd(i.reorder_cost_vnd)}).`);
+    const f = inventoryForecast(data, { horizonDays: 30, leadTimeDays: 7 });
+    const items = f.items.filter((i) => ["het_hang", "sap_het", "can_nhap"].includes(i.status));
+    lines.push(`**${items.length} sản phẩm cần nhập** để đủ bán ${f.horizon_days} ngày (chờ hàng ${f.lead_time_days} ngày), tổng vốn khoảng **${vnd(f.totals.reorder_cost_vnd)}**.`);
+    for (const i of items.slice(0, 6)) lines.push(`- **${i.name}** (${i.status_label}): tồn ${i.stock}, bán ${i.velocity_per_day}/ngày${i.main_channel ? `, chủ yếu ${i.main_channel.name}` : ""} → nhập **${i.reorder_qty}** (${vnd(i.reorder_cost_vnd)}).`);
+  } else if (intent === "doi_soat") {
+    if (!ctx.payouts?.length) lines.push("Shop chưa nhập file quyết toán nào – vào tab Nhập dữ liệu, chọn loại “Quyết toán” để đối soát.");
+    else {
+      const r = reconcile(data, ctx.payouts, defaultPeriod(data.now));
+      lines.push(`**Các sàn còn nợ shop khoảng ${vnd(r.total.owed_vnd)}** qua ${r.total.issue_count} khoản lệch (đơn đặt ${r.period.label}).`);
+      for (const c of r.channels) lines.push(`- **${c.name}**: cần đòi ${vnd(c.owed_vnd)} (${c.issue_count} khoản).`);
+    }
   } else if (intent === "phi_va_hoa_hong") {
-    lines.push(`**Phí sàn ${d.days} ngày qua:**`);
-    for (const c of [...d.channels].sort((a: any, b: any) => (b.fee_rate_pct ?? 0) - (a.fee_rate_pct ?? 0))) lines.push(`- **${c.name}**: phí ${vnd(c.fees_vnd)} (${c.fee_rate_pct}% doanh thu), hoa hồng ${vnd(c.commission_vnd)}, thực nhận ${vnd(c.net_vnd)}, lãi gộp ${vnd(c.profit_vnd)}.`);
+    const f = channelFees(data, 30);
+    lines.push(`**Phí sàn ${f.days} ngày qua:**`);
+    for (const c of [...f.channels].sort((a, b) => (b.fee_rate_pct ?? 0) - (a.fee_rate_pct ?? 0))) lines.push(`- **${c.name}**: phí ${vnd(c.fees_vnd)} (${c.fee_rate_pct}% doanh thu), hoa hồng ${vnd(c.commission_vnd)}, thực nhận ${vnd(c.net_vnd)}, lãi gộp ${vnd(c.profit_vnd)}.`);
   } else if (intent === "chan_doan_doanh_thu") {
+    const d = revenueDiagnosis(data, 30);
     lines.push(`Doanh thu ${d.days} ngày qua **${vnd(d.revenue_vnd)}**, ${pct(d.change_pct)} so với kỳ trước (chênh ${vnd(d.delta_vnd)}).`);
     for (const c of d.channels) lines.push(`- ${c.name}: ${pct(c.change_pct)} (${vnd(c.delta_vnd)}).`);
-    if (d.biggest_drops[0]) lines.push(`- Giảm nhiều nhất: ${d.biggest_drops.slice(0, 3).map((p: any) => `${p.name} trên ${p.channel_name} (${vnd(p.delta_vnd)})`).join("; ")}.`);
-    if (d.biggest_gains[0]) lines.push(`- Tăng nhiều nhất: ${d.biggest_gains.slice(0, 3).map((p: any) => `${p.name} trên ${p.channel_name} (+${vnd(p.delta_vnd)})`).join("; ")}.`);
-    if (d.high_returns[0]) lines.push(`- Trả hàng cao: ${d.high_returns.map((p: any) => `${p.name} trên ${p.channel_name} (${p.return_rate_pct}%)`).join("; ")}.`);
+    if (d.biggest_drops[0]) lines.push(`- Giảm nhiều nhất: ${d.biggest_drops.slice(0, 3).map((p) => `${p.name} trên ${p.channel_name} (${vnd(p.delta_vnd)})`).join("; ")}.`);
+    if (d.biggest_gains[0]) lines.push(`- Tăng nhiều nhất: ${d.biggest_gains.slice(0, 3).map((p) => `${p.name} trên ${p.channel_name} (+${vnd(p.delta_vnd)})`).join("; ")}.`);
+    if (d.high_returns[0]) lines.push(`- Trả hàng cao: ${d.high_returns.map((p) => `${p.name} trên ${p.channel_name} (${p.return_rate_pct}%)`).join("; ")}.`);
   } else if (intent === "hieu_qua_san_pham") {
-    lines.push(`**Sản phẩm doanh thu cao nhất ${d.days} ngày qua:**`);
-    for (const i of d.items.slice(0, 6)) lines.push(`- **${i.name}**: ${i.units} món, ${vnd(i.revenue_vnd)}, lãi ${vnd(i.profit_vnd)}, trả hàng ${i.return_rate_pct ?? 0}%.`);
+    const p = productPerformance(data, { days: 30, limit: 8 });
+    lines.push(`**Sản phẩm doanh thu cao nhất ${p.days} ngày qua:**`);
+    for (const i of p.items.slice(0, 6)) lines.push(`- **${i.name}**: ${i.units} món, ${vnd(i.revenue_vnd)}, lãi ${vnd(i.profit_vnd)}, trả hàng ${i.return_rate_pct ?? 0}%.`);
   } else {
-    lines.push(`**${d.days} ngày qua:** doanh thu ${vnd(d.current.revenue_vnd)} (${pct(d.change.revenue_pct)}), ${d.current.orders} đơn, thực nhận sau phí ${vnd(d.current.net_vnd)}, lãi gộp ${vnd(d.current.profit_vnd)}.`);
-    for (const c of d.channels) lines.push(`- **${c.name}**: ${vnd(c.revenue_vnd)} (${c.revenue_share_pct}% doanh thu, ${pct(c.revenue_change_pct)}), phí ${c.fee_rate_pct}%.`);
+    const o = overview(data, 30);
+    lines.push(`**${o.days} ngày qua:** doanh thu ${vnd(o.current.revenue_vnd)} (${pct(o.change.revenue_pct)}), ${o.current.orders} đơn, thực nhận sau phí ${vnd(o.current.net_vnd)}, lãi gộp ${vnd(o.current.profit_vnd)}.`);
+    for (const c of o.channels) lines.push(`- **${c.name}**: ${vnd(c.revenue_vnd)} (${c.revenue_share_pct}% doanh thu, ${pct(c.revenue_change_pct)}), phí ${c.fee_rate_pct}%.`);
   }
   lines.push("", "_Trợ lý AI đang tạm không dùng được nên đây là trả lời tự động từ số liệu của shop._");
   return { text: lines.join("\n"), mode: "tu_dong", used: ctx.used, cards: ctx.cards, fallback_reason: reason, rounds: 0 };
