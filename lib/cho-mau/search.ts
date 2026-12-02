@@ -69,6 +69,8 @@ const SYNONYMS: Record<string, string[]> = {
   watch: ["dong ho"],
   phone: ["dien thoai"],
   "t-shirt": ["ao thun"],
+  "coc giu nhiet": ["ly giu nhiet", "binh giu nhiet"],
+  "ly giu nhiet": ["coc giu nhiet", "binh giu nhiet"],
   "ghe xep": ["ghe cam trai", "ghe da ngoai", "ghe ngoai troi", "ghe gap"],
   "ghe cam trai": ["ghe da ngoai", "ghe ngoai troi", "ghe xep"],
   "chan ga": ["bo ga", "ga thun", "drap", "ga nem"],
@@ -194,7 +196,11 @@ export function strictHas(name: string, phrase: string): boolean {
   return wordsOf(phrase).every((w) => fold(w) === w.toLowerCase() || keys.has(vkey(w)));
 }
 
+/** Chữ bỏ dấu trùng nhau nhưng khác hẳn loại hàng: tìm "balo" không ra "áo ba lỗ". */
+const FALSE_FRIENDS: [RegExp, RegExp][] = [[/\b(balo|ba lo)\b/, /(?<![\p{L}])ba lỗ(?![\p{L}])/iu]];
+
 export function matchScore(p: Searchable, q: string, catName = ""): number {
+  for (const [fq, fn] of FALSE_FRIENDS) if (fq.test(fold(q)) && !fn.test(q.normalize("NFC")) && fn.test(p.name.normalize("NFC"))) return 0;
   const name = fold(p.name);
   const hay = `${name} ${fold(p.brand ?? "")} ${fold(catName)}`;
   const full = fold(umbrella(q)).trim();

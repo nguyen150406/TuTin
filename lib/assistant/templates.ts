@@ -28,7 +28,7 @@ type Template = { id: string; match: RegExp; need: string; slots: Slot[] };
 const RAW: Template[] = [
   {
     id: "cam_trai",
-    match: /cam trai|da ngoai|picnic|camping|phuot|glamping|di trai/,
+    match: /cam trai|da ngoai|picnic|camping|glamping|di trai/,
     need: "Đồ đi cắm trại, dã ngoại",
     slots: [
       { slot: "Thảm / tấm trải", heads: ["tham picnic", "tham du lich", "tam trai", "tham"], cats: ["da-ngoai"], priority: 1, why: "ngồi nghỉ, ăn uống ngoài trời" },
@@ -67,18 +67,6 @@ const RAW: Template[] = [
     ],
   },
   {
-    id: "di_hoc",
-    match: /di hoc|nhap hoc|tuu truong|sinh vien|hoc sinh|on thi|van phong pham|back to school/,
-    need: "Đồ dùng đi học",
-    slots: [
-      { slot: "Balo", heads: ["balo hoc sinh", "ba lo hoc", "ba lo chong", "balo", "ba lo"], cats: ["van-phong-pham", "balo-tui"], priority: 1 },
-      { slot: "Sổ / tập vở", heads: ["so lo xo", "so bia", "tap ke", "so"], cats: ["van-phong-pham"], priority: 1, qty: 2 },
-      { slot: "Bút", heads: ["hop but", "but chi", "but"], cats: ["van-phong-pham"], priority: 1 },
-      { slot: "Đèn bàn học", heads: ["den ban"], cats: ["trang-tri"], priority: 2, why: "học buổi tối đỡ mỏi mắt" },
-      { slot: "Kẹp / túi tài liệu", heads: ["file tai lieu", "tui dung tai lieu", "cap dung tai lieu", "kep giay"], cats: ["van-phong-pham"], priority: 3 },
-    ],
-  },
-  {
     id: "lam_viec",
     match: /lam viec tai nha|work from home|wfh|goc lam viec|ban lam viec|setup ban|setup goc/,
     need: "Góc làm việc tại nhà",
@@ -101,7 +89,8 @@ const RAW: Template[] = [
       { slot: "Miếng lót chống thấm", heads: ["mieng lot chong tham", "mieng lot"], cats: ["me-be"], priority: 2 },
       { slot: "Nước giặt cho bé", heads: ["nuoc giat"], cats: ["me-be"], priority: 2 },
       { slot: "Gối trẻ em", heads: ["goi tre em", "goi chong bet", "goi chong trao", "goi cho be", "goi em be"], avoid: ["bang ve sinh", "goi/", "dau goi"], cats: ["me-be"], priority: 3 },
-      { slot: "Đồ chơi cho bé", heads: ["do choi", "gau bong", "xuc xac"], cats: ["do-choi"], priority: 3 },
+      // Bé nhỏ: không lấy đồ lắp ráp / chi tiết nhỏ / nam châm (dễ nuốt), không lấy robot, xe điều khiển.
+      { slot: "Đồ chơi cho bé", heads: ["kich thich thi giac", "xuc xac", "luc lac", "gau bong"], avoid: ["robot", "bien hinh", "xep hinh", "lap rap", "lap ghep", "chi tiet", "nam cham", "dieu khien", "co vua", "xe", "may bay", "sung"], cats: ["do-choi"], priority: 3 },
     ],
   },
   {
@@ -140,7 +129,7 @@ const RAW: Template[] = [
   },
   {
     id: "nha_moi",
-    match: /nha moi|phong tro|chuyen nha|don nha|ra o rieng|o ky tuc|ktx|thue tro|can ho moi/,
+    match: /nha moi|phong tro|chuyen nha|don nha|ra o rieng|(o )?ky tuc( xa)?|ktx|thue tro|can ho moi/,
     need: "Đồ cơ bản cho nhà mới / phòng trọ",
     slots: [
       { slot: "Nồi cơm điện", heads: ["noi com dien"], cats: ["nha-bep"], priority: 1 },
@@ -150,6 +139,18 @@ const RAW: Template[] = [
       { slot: "Cây lau nhà", heads: ["cay lau nha", "bo lau nha"], cats: ["nha-tam"], priority: 2 },
       { slot: "Đèn / dây đèn trang trí", heads: ["den ban", "day den"], cats: ["trang-tri"], priority: 3 },
       { slot: "Móc treo đồ", heads: ["moc treo quan ao", "moc dan tuong", "cay treo quan ao", "gia treo quan ao", "moc treo"], avoid: ["voi hoa sen", "voi xit"], cats: ["nha-tam", "noi-that"], priority: 3 },
+    ],
+  },
+  {
+    id: "di_hoc",
+    match: /di hoc|nhap hoc|tuu truong|sinh vien|hoc sinh|on thi|van phong pham|back to school/,
+    need: "Đồ dùng đi học",
+    slots: [
+      { slot: "Balo", heads: ["balo hoc sinh", "ba lo hoc", "ba lo chong", "balo", "ba lo"], cats: ["van-phong-pham", "balo-tui"], priority: 1 },
+      { slot: "Sổ / tập vở", heads: ["so lo xo", "so bia", "tap ke", "so"], cats: ["van-phong-pham"], priority: 1, qty: 2 },
+      { slot: "Bút", heads: ["hop but", "but chi", "but"], cats: ["van-phong-pham"], priority: 1 },
+      { slot: "Đèn bàn học", heads: ["den ban"], cats: ["trang-tri"], priority: 2, why: "học buổi tối đỡ mỏi mắt" },
+      { slot: "Kẹp / túi tài liệu", heads: ["file tai lieu", "tui dung tai lieu", "cap dung tai lieu", "kep giay"], cats: ["van-phong-pham"], priority: 3 },
     ],
   },
   {
@@ -191,13 +192,16 @@ const RAW: Template[] = [
   },
   {
     id: "xe",
-    match: /xe may|di xe|chay grab|di phuot xe/,
+    // "Đi phượt" ở Việt Nam thường là đi xe máy đường dài: đồ đi xe + giữ đồ khô, pin điện thoại.
+    match: /xe may|di xe|chay grab|phuot/,
     need: "Phụ kiện đi xe",
     slots: [
       { slot: "Mũ bảo hiểm", heads: ["mu bao hiem", "non bao hiem"], cats: ["phu-kien-xe"], priority: 1 },
       { slot: "Áo mưa", heads: ["ao mua"], priority: 1 },
       { slot: "Bơm lốp mini", heads: ["may bom lop", "bom"], cats: ["phu-kien-xe"], priority: 2 },
       { slot: "Khăn / găng tay chống nắng", heads: ["gang tay", "khan chong nang", "khan trum"], priority: 3 },
+      { slot: "Túi chống nước", heads: ["tui chong nuoc", "tui kho"], cats: ["da-ngoai"], priority: 3, why: "giữ điện thoại, giấy tờ khô ráo khi mưa" },
+      { slot: "Sạc dự phòng", heads: ["sac du phong", "pin sac du phong"], cats: ["phu-kien-so"], priority: 3, why: "dùng bản đồ cả ngày" },
     ],
   },
 ];

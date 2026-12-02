@@ -309,6 +309,8 @@ export function namesType(words: string[]): boolean {
   // "đồ dùng nhà bếp", "dụng cụ học tập": chữ sau "đồ dùng / dụng cụ / vật dụng" là nơi dùng, cả cụm là một nhu cầu.
   const skip = new Set<number>();
   for (let i = 0; i + 1 < ws.length; i++) if (/^(do dung|dung cu|vat dung)$/.test(`${fold(ws[i])} ${fold(ws[i + 1])}`)) [i + 2, i + 3].forEach((k) => skip.add(k));
+  // Chữ chỉ người ("sinh viên", "học sinh", "nhân viên", "năm nhất") không phải tên hàng ("viên uống", "nhất").
+  for (let i = 0; i + 1 < ws.length; i++) if (/^(sinh vien|hoc sinh|nhan vien|giao vien|nam nhat|nam hai|nam ba|nam cuoi|tan sinh)$/.test(`${fold(ws[i])} ${fold(ws[i + 1])}`)) [i, i + 1].forEach((k) => skip.add(k));
   for (let i = 0; i < ws.length; i++) {
     if (skip.has(i)) continue;
     const f = fold(ws[i]);

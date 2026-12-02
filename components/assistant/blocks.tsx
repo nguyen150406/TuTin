@@ -74,6 +74,14 @@ export function useRunAction(send: (t: string) => void) {
         pushMsg({ id: newId(), role: "assistant", blocks: [{ type: "text", text: `Đã đặt hạn mức ${vnd(a.limit)} mỗi tháng cho mục này (lưu trên máy này). Giỏ và trang thanh toán sẽ báo trước nếu đơn làm vượt.` }, { type: "suggest", items: ["Tháng này tôi tiêu bao nhiêu?"] }], at: Date.now() });
         return;
       }
+      case "clear_budget": {
+        const b = readBudget() ?? {};
+        const cats = { ...(b.cats ?? {}) };
+        if (a.cat) delete cats[a.cat];
+        saveBudget(a.cat ? { ...b, cats } : { ...b, monthly: undefined });
+        pushMsg({ id: newId(), role: "assistant", blocks: [{ type: "text", text: a.cat ? "Đã bỏ hạn mức của mục này." : "Đã tắt ngân sách tháng. Hạn mức theo danh mục (nếu có) vẫn giữ." }, { type: "suggest", items: ["Đặt ngân sách 3 triệu mỗi tháng", "Tháng này tôi tiêu bao nhiêu?"] }], at: Date.now() });
+        return;
+      }
       case "save_profile":
         saveProfile({ ...(readProfile() ?? {}), ...(a.patch as Partial<Profile>) });
         say("Đã lưu số đo vào hồ sơ trên máy này.");
@@ -577,7 +585,7 @@ function Actions({ items, run }: { items: Extract<Block, { type: "actions" }>["i
   return (
     <div className="flex flex-wrap gap-2">
       {items.map((it, i) => {
-        const once = it.action.kind === "cancel_order" || it.action.kind === "confirm_received" || it.action.kind === "set_budget" || it.action.kind === "set_cat_budget" || it.action.kind === "save_profile";
+        const once = it.action.kind === "cancel_order" || it.action.kind === "confirm_received" || it.action.kind === "set_budget" || it.action.kind === "set_cat_budget" || it.action.kind === "clear_budget" || it.action.kind === "save_profile";
         return (
           <button
             key={i}

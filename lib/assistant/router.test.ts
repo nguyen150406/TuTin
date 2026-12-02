@@ -293,6 +293,56 @@ describe("TuTin – hội thoại nhiều lượt", () => {
 
 describe("TuTin – các câu người dùng thật hay gõ", () => {
   const names = (r: AssistantResponse) => block(r, "products")?.items.map((i) => i.product.name.toLowerCase()) ?? [];
+  it("trên trang sản phẩm: hỏi phân loại trả lời từ bảng phân loại; hỏi số đo vẫn là chọn size", async () => {
+    const sized = PRODUCTS.find((p) => p.options.some((o) => /size/i.test(o.name) && o.values.some((x) => x.label === "XL")))!;
+    const on = { context: { page: "product" as const, product_id: sized.id } };
+    const yes = await ask("có size XL không", on);
+    expect(yes.usage.route).toBe("luat:phan_loai");
+    expect(textOf(yes)).toMatch(/^Có, món này có size XL/);
+    const no = await ask("có size 9XL không", on);
+    expect(textOf(no)).toMatch(/không có size “9XL”/);
+    expect((await ask("mình cao 1m75 nặng 70kg lấy size gì", on)).usage.route).toBe("luat:size");
+  });
+  it("trên trang sản phẩm: “có cái nào rẻ hơn không” → món cùng loại rẻ hơn, không đi tìm chữ “hơn”", async () => {
+    const ear = PRODUCTS.find((p) => /^tai nghe bluetooth/i.test(p.name) && p.price > 400_000)!;
+    const r = await ask("có cái nào rẻ hơn không", { context: { page: "product", product_id: ear.id } });
+    expect(r.usage.route).toBe("luat:re_hon");
+    const items = block(r, "products")!.items;
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((i) => i.product.price < ear.price && /tai nghe/i.test(i.product.name))).toBe(true);
+  });
+  it("soạn giỏ: ký túc xá → đồ phòng ở; đi phượt → đồ đi xe máy; bé sơ sinh không có đồ chơi lắp ráp / xe", async () => {
+    const ktx = block(await ask("sinh viên năm nhất ở ký túc xá 2 triệu"), "cart")!.cart;
+    expect(ktx.need).toMatch(/phòng trọ/);
+    const trip = block(await ask("đi phượt xe máy 800k"), "cart")!.cart;
+    expect(trip.need).toMatch(/đi xe/);
+    expect(trip.total).toBeLessThanOrEqual(800_000);
+    const baby = block(await ask("đồ cho em bé sơ sinh 2 triệu"), "cart")!.cart;
+    expect(baby.items.some((i) => /robot|xếp hình|đất nặn|xe buýt|điều khiển/iu.test(i.product.name))).toBe(false);
+  });
+  it("“balo” không ra “áo ba lỗ”; gõ đúng “áo ba lỗ” vẫn ra; “balo cho học sinh” đưa balo học sinh lên đầu", async () => {
+    expect(names(await ask("balo")).some((x) => x.includes("ba lỗ"))).toBe(false);
+    expect(names(await ask("áo ba lỗ nam")).some((x) => x.includes("ba lỗ"))).toBe(true);
+    expect(names(await ask("balo cho học sinh"))[0]).toMatch(/học sinh/);
+  });
+  it("tắt ngân sách / bỏ hạn mức mục bằng lời → nút làm luôn; chưa đặt thì nói rõ", async () => {
+    const budget = { monthly: 3_000_000, cats: { "an-vat": 500_000 } };
+    expect(block(await ask("xóa ngân sách", { budget }), "actions")!.items[0].action).toEqual({ kind: "clear_budget", cat: undefined });
+    expect(block(await ask("bỏ hạn mức ăn vặt", { budget }), "actions")!.items[0].action).toEqual({ kind: "clear_budget", cat: "an-vat" });
+    expect(textOf(await ask("xóa ngân sách"))).toMatch(/chưa đặt ngân sách/);
+    expect(textOf(await ask("tôi tiêu nhiều nhất vào đâu", { budget }))).toMatch(/Chi nhiều nhất cho mục/);
+  });
+  it("“chuyển cọc qua ví … giữ hàng” là tin đòi chuyển tiền, không phải tìm hàng", async () => {
+    expect((await ask("shop nhắn: anh chuyển cọc 500k qua momo 0987654321 em giữ hàng nhé")).usage.route).toMatch(/chuyen_tien/);
+    expect((await ask("bên bán bảo chuyển trước 50% mới gửi hàng")).usage.route).toMatch(/chuyen_tien/);
+  });
+  it("“giao tới Hà Nội mất mấy ngày”, “đổi địa chỉ giao hàng”, “vừa nhận hàng rồi” đi đúng việc", async () => {
+    expect((await ask("giao tới Hà Nội mất mấy ngày")).usage.route).toBe("luat:chinh_sach");
+    const addr = await ask("đổi địa chỉ giao hàng");
+    expect(addr.usage.route).toBe("luat:chinh_sach");
+    expect(textOf(addr)).toMatch(/Địa chỉ giao hàng/);
+    expect((await ask("tôi vừa nhận hàng rồi")).usage.route).toBe("luat:da_nhan");
+  });
   it("“gợi ý cho mình”, “có gì hot”, “deal hôm nay” → gợi ý bằng luật, mỗi danh mục một món, giá dễ mua", async () => {
     for (const q of ["gợi ý cho mình vài món", "có gì hot", "deal hôm nay"]) {
       const r = await ask(q);
