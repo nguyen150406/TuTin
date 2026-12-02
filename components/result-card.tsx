@@ -209,7 +209,7 @@ export function ResultCard({
           <p className="relative mt-2.5 text-lg font-semibold leading-relaxed text-white/95">{result.headline}</p>
           {result.partial && (
             <p className="relative mt-3 flex flex-wrap items-center gap-x-3 text-base text-white/95">
-              Kết quả chưa đầy đủ vì hết thời gian.
+              Phần phân tích bị gián đoạn, kiểm lại thường sẽ có kết luận.
               <button type="button" onClick={onRecheck} className="min-h-12 font-bold underline underline-offset-4">
                 Kiểm tra lại
               </button>

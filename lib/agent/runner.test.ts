@@ -441,6 +441,14 @@ describe("runCheck (SAA-22)", () => {
     expect(llm.requests[1].messages.at(-1)?.content).toContain("thiếu scam_signals");
   });
 
+  it("lỗi nhất thời của nhà cung cấp → thử lại một lần rồi nộp bình thường", async () => {
+    const llm = fakeLlm([new LlmError("Lỗi gọi model: 503 Service Unavailable", "loi_api"), [SUBMIT]]);
+    const { out, events } = await run(llm);
+    expect(out.submitted).toBe(true);
+    expect(resultOf(events).partial).toBeFalsy();
+    expect(llm.requests.length).toBe(2);
+  });
+
   it("submit_result thiếu mảng rỗng (scam_signals, cheaper, alternatives) vẫn nhận", async () => {
     const args = JSON.parse(SUBMIT.arguments);
     delete args.scam_signals;
@@ -532,6 +540,16 @@ describe("runCheck (SAA-22)", () => {
     // Kết quả dở vẫn có nơi bán uy tín đã gom bằng code (đã qua verify).
     expect(out.result?.cheaper.map((c) => c.seller)).toEqual(["FPT Shop"]);
     expect(out.result?.partial).toBe(true);
+  });
+
+  it("model nộp chưa đủ dữ liệu mà không nêu lý do → hiện dữ liệu code đã gom, không đánh dấu dở", async () => {
+    const args = JSON.parse(SUBMIT.arguments);
+    Object.assign(args, { verdict: "chua_du_du_lieu", headline: "Không đủ dữ liệu", reasons: [], cheaper: [], alternatives: [], scam_signals: [] });
+    const { out } = await run(fakeLlm([[call("submit_result", args)]]));
+    expect(out.result?.verdict).toBe("chua_du_du_lieu");
+    expect(out.result?.reasons.length).toBeGreaterThan(0);
+    expect(out.result?.cheaper.map((c) => c.seller)).toEqual(["FPT Shop"]);
+    expect(out.result?.partial).toBeFalsy();
   });
 
   it("lỗi model mà không có dữ liệu gì → sự kiện error qua_tai", async () => {

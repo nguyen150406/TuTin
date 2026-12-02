@@ -49,6 +49,7 @@ describe("toLlmError (Groq)", () => {
     expect(bad.message).toContain("submit_result");
     expect(toLlmError({ status: 400, message: "400 Tool choice is required, but model did not call a tool" }).code).toBe("sai_mau_cong_cu");
     expect(toLlmError({ status: 400, message: "400 Failed to call a function. Please adjust your prompt. See 'failed_generation' for more details." }).code).toBe("sai_mau_cong_cu");
+    expect(toLlmError({ status: 400, message: "400 Failed to parse tool call arguments as JSON" }).code).toBe("sai_mau_cong_cu");
     expect(toLlmError({ status: 500, message: "x" }).code).toBe("loi_api");
   });
 });

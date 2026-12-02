@@ -28,4 +28,11 @@ describe("match_product (code)", () => {
     expect(matchProduct("Kem chống nắng La Roche-Posay Anthelios XL 50ml", "La Roche-Posay Kem chống nắng Anthelios XL 50ml").verdict).toBe("kha_chac");
     expect(matchProduct("Sữa rửa mặt CeraVe Foaming Cleanser 236ml", "Combo 2 sữa rửa mặt CeraVe Foaming Cleanser 236ml").verdict).toBe("kha_chac");
   });
+
+  it("bỏ qua từ quảng cáo chung chung khi so tên (Shopee hay ghi dài)", () => {
+    expect(matchProduct("Tai nghe True Wireless Earbuds SoundPEATS Freedots Bluetooth 5.0 Hàng chính hãng", "Tai nghe không dây Soundpeats Freedots").verdict).toBe("kha_chac");
+    // Khác tên mẫu thì vẫn là món khác.
+    expect(matchProduct("Tai nghe True Wireless Earbuds SoundPEATS Freedots Bluetooth 5.0 Hàng chính hãng", "Tai nghe không dây Soundpeats Air3 Deluxe").verdict).toBe("khac_mon");
+    expect(matchProduct("Tai nghe không dây Soundpeats Freedots", "Tai nghe không dây JBL Tune Flex").verdict).toBe("khac_mon");
+  });
 });
