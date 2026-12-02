@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { Block, CartItem, ClientAction, ComposedCart, Pick, Usage } from "@/lib/assistant/types";
 import type { Profile } from "@/lib/personal/profile";
 import { readBudget, saveBudget } from "@/lib/ui/budget";
-import { addToCart, readFavorites, toggleFavorite } from "@/lib/ui/cart";
+import { addToCart, readCart, readFavorites, removeLines, toggleFavorite } from "@/lib/ui/cart";
 import { newId, pushMsg, setOpen } from "@/lib/ui/chat";
 import { cancelOrder, confirmReceived } from "@/lib/ui/cho-mau";
 import { vnd } from "@/lib/ui/check-state";
@@ -39,6 +39,12 @@ export function useRunAction(send: (t: string) => void) {
       case "favorite":
         if (!readFavorites().includes(a.product_id)) toggleFavorite(a.product_id);
         return;
+      case "edit_cart": {
+        removeLines(readCart().filter((l) => a.remove.includes(l.product_id)).map((l) => l.key));
+        if (a.add.length) addToCart(a.add.map((l) => ({ ...l, from: "tutin" as const })));
+        pushMsg({ id: newId(), role: "assistant", blocks: [{ type: "text", text: a.done }, { type: "actions", items: [{ label: "Xem giỏ hàng", action: { kind: "go", href: "/gio-hang" }, tone: "primary" }, { label: "Thanh toán", action: { kind: "go", href: "/thanh-toan" }, tone: "quiet" }] }], at: Date.now() });
+        return;
+      }
       case "go":
         if (isMobile()) setOpen(false);
         router.push(a.href);
@@ -585,7 +591,7 @@ function Actions({ items, run }: { items: Extract<Block, { type: "actions" }>["i
   return (
     <div className="flex flex-wrap gap-2">
       {items.map((it, i) => {
-        const once = it.action.kind === "cancel_order" || it.action.kind === "confirm_received" || it.action.kind === "set_budget" || it.action.kind === "set_cat_budget" || it.action.kind === "clear_budget" || it.action.kind === "save_profile";
+        const once = it.action.kind === "cancel_order" || it.action.kind === "confirm_received" || it.action.kind === "edit_cart" || it.action.kind === "set_budget" || it.action.kind === "set_cat_budget" || it.action.kind === "clear_budget" || it.action.kind === "save_profile";
         return (
           <button
             key={i}

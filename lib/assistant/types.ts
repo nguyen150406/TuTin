@@ -129,7 +129,9 @@ export type ClientAction =
   | { kind: "set_cat_budget"; cat: string; limit: number }
   | { kind: "clear_budget"; cat?: string }
   | { kind: "save_profile"; patch: Record<string, unknown> }
-  | { kind: "use_voucher"; code: string };
+  | { kind: "use_voucher"; code: string }
+  /** Sửa giỏ thật: bỏ các món (theo mã món) và thêm món thay thế. `done` là câu báo sau khi làm. */
+  | { kind: "edit_cart"; remove: string[]; add: { product_id: string; options: Record<string, string>; quantity: number }[]; done: string };
 
 export type CheckoutLine = { product: Mini; options: Record<string, string>; quantity: number; option_values: Record<string, string[]> };
 

@@ -598,6 +598,9 @@ describe("TuTin – đơn hàng nói tự nhiên, giỏ đi biển", () => {
     const chk = block(r2, "check");
     expect(chk?.input).toContain("đổi size áo");
     expect(chk?.hints?.cho_mau_order).toBe("cm100002");
+    // Bấm nút "Trả hàng đơn CM100002" trong danh sách đơn cũng giữ vấn đề đã kể.
+    const r3 = await ask("Trả hàng đơn CM100002", { memory: r1.memory });
+    expect(block(r3, "check")?.input).toContain("đổi size áo");
   });
   it("“áo rộng quá muốn trả” là trả hàng; “trả góp” không phải", async () => {
     expect((await ask("áo rộng quá muốn trả")).usage.route).toBe("luat:tra_hang");
@@ -701,5 +704,25 @@ describe("TuTin – trò chuyện ngắn và gõ sai, không cần model", () =>
     expect(r.usage.route).toBe("luat:tim_hang");
     expect(textOf(r)).toContain("Mình hiểu là");
     expect(asked).toBe(0);
+  });
+});
+
+describe("TuTin – sửa giỏ thật trên trang giỏ", () => {
+  const ear = PRODUCTS.find((p) => p.id === "279323613");
+  const rice = PRODUCTS.find((p) => p.id === "278720408");
+  const onCart = () => ({ context: { page: "cart" as const }, cart: [{ product_id: ear!.id, options: {}, quantity: 1 }, { product_id: rice!.id, options: {}, quantity: 1 }] });
+  it.runIf(Boolean(ear && rice))("“có món nào rẻ hơn mà vẫn tốt” → nút đổi món trong giỏ (edit_cart)", async () => {
+    const r = await ask("có món nào rẻ hơn mà vẫn tốt", onCart());
+    expect(r.usage.route).toBe("luat:gio");
+    const acts = r.blocks.flatMap((b) => (b.type === "actions" ? b.items : []));
+    const swap = acts.find((a) => a.action.kind === "edit_cart" && a.action.add.length);
+    expect(swap).toBeTruthy();
+  });
+  it.runIf(Boolean(ear && rice))("“bỏ bớt món nào để vừa 1 triệu” → bỏ ít món nhất, còn lại không quá 1 triệu", async () => {
+    const r = await ask("bỏ bớt món nào để vừa 1 triệu", onCart());
+    const act = r.blocks.flatMap((b) => (b.type === "actions" ? b.items : [])).find((a) => a.action.kind === "edit_cart" && !a.action.add.length);
+    expect(act?.action.kind === "edit_cart" && act.action.remove.length).toBe(1);
+    const left = [ear!, rice!].filter((p) => act?.action.kind === "edit_cart" && !act.action.remove.includes(p.id));
+    expect(left.reduce((s, p) => s + p.price, 0)).toBeLessThanOrEqual(1_000_000);
   });
 });
