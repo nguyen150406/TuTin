@@ -154,8 +154,14 @@ export async function act(req: AssistantRequest, t: string, who: Who, deps: { or
   if (nav) return nav;
 
   // Thanh toán cả giỏ
+  // "đặt hàng giúp mình" (không nói món nào): vừa soạn giỏ thì đặt giỏ đó, không thì thanh toán giỏ hàng.
+  const bareOrder = /^(dat hang|dat don|chot don|dat luon|len don|dat)( giup| ho| gium| cho)?( minh| toi| em| tui)?( luon)?( nhe| nha| di| voi)?\W*$/.test(t);
+  if (bareOrder && req.memory?.lines?.length) {
+    const b = await checkoutBlock(req, t, req.memory.lines, `Đặt ${req.memory.lines.length} món TuTin vừa soạn`, deps);
+    if (b) return { route: "hanh_dong:dat_gio_soan", blocks: [{ type: "text", text: "Phiếu đặt hàng cho các món vừa soạn đây. Món nào chưa chọn size thì chọn ngay trong phiếu." }, b] };
+  }
   // "mua tai nghe rẻ nhất rồi thanh toán luôn": có tên món → mua ngay món đó, không phải thanh toán giỏ.
-  if (ACT.checkoutCart.test(t) && !(/^(mua|dat|lay|chot)\b/.test(t) && keywords(buyQuery(t)).length)) {
+  if (bareOrder || (ACT.checkoutCart.test(t) && !(/^(mua|dat|lay|chot)\b/.test(t) && keywords(buyQuery(t)).length))) {
     const lines = linesOfCart(req);
     if (!lines.length) return { route: "hanh_dong:thanh_toan_gio", blocks: [{ type: "text", text: "Giỏ đang trống hoặc chưa chọn món nào. Bạn muốn mua gì, mình tìm và soạn phiếu đặt hàng luôn?" }] };
     const b = await checkoutBlock(req, t, lines, `Thanh toán ${lines.length} món trong giỏ`, { fromCart: true, ...deps });

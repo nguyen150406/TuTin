@@ -726,3 +726,34 @@ describe("TuTin – sửa giỏ thật trên trang giỏ", () => {
     expect(left.reduce((s, p) => s + p.price, 0)).toBeLessThanOrEqual(1_000_000);
   });
 });
+
+describe("TuTin – hỏi về quy trình sàn ở trang đơn", () => {
+  const ord = { context: { page: "order" as const, order_id: "cm24051" } };
+  it("“hoàn tiền bao lâu” → nói quy trình trả hàng của sàn, không mở luồng trả hàng", async () => {
+    const r = await ask("hoàn tiền bao lâu", ord);
+    expect(r.usage.route).toBe("luat:hoi_san");
+    expect(textOf(r)).toContain("hoàn tiền");
+  });
+  it("“shop có gọi trước khi giao không” → trả lời bằng luật", async () => {
+    expect((await ask("shop có gọi trước khi giao không", ord)).usage.route).toBe("luat:hoi_san");
+  });
+});
+
+describe("TuTin – trang thanh toán và hồ sơ", () => {
+  const ear = PRODUCTS.find((p) => p.id === "279323613") ?? PRODUCTS[0];
+  const co = { context: { page: "checkout" as const }, cart: [{ product_id: ear.id, options: {}, quantity: 1 }] };
+  it("“dùng mã nào lợi nhất”, “tổng cộng bao nhiêu tiền”, “giao hỏa tốc thì bao nhiêu” → tính trên giỏ thật", async () => {
+    expect((await ask("dùng mã nào lợi nhất", co)).usage.route).toBe("luat:gio");
+    expect((await ask("tổng cộng bao nhiêu tiền", co)).usage.route).toBe("luat:gio");
+    expect(textOf(await ask("giao hỏa tốc thì bao nhiêu", co))).toContain("Giao hỏa tốc: phí");
+  });
+  it("“đặt hàng giúp mình” → phiếu thanh toán giỏ", async () => {
+    expect((await ask("đặt hàng giúp mình", co)).usage.route).toBe("hanh_dong:thanh_toan_gio");
+  });
+  it("chỉ nói số đo (“mình cao 1m58 nặng 48kg, nữ”) → gợi ý size chung + nút lưu hồ sơ kèm giới tính", async () => {
+    const r = await ask("mình cao 1m58 nặng 48kg, nữ");
+    expect(r.usage.route).toBe("luat:size");
+    const save = r.blocks.flatMap((b) => (b.type === "actions" ? b.items : [])).find((a) => a.action.kind === "save_profile");
+    expect(save?.action.kind === "save_profile" && save.action.patch).toMatchObject({ height_cm: 158, weight_kg: 48, gender: "nu" });
+  });
+});

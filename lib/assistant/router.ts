@@ -2,7 +2,7 @@ import { variantText, type OrderStatus } from "@/lib/cho-mau/catalog";
 import { quote, SHIPPING, VOUCHERS } from "@/lib/cho-mau/pricing";
 import { CATEGORIES, PRODUCTS, discountOf, productById, returnDaysFor, shopFor, similarTo, type Product } from "@/lib/cho-mau/products";
 import { accessoryOf, fold, keywords, phraseWordIndex, qualityOf, variantsOf } from "@/lib/cho-mau/search";
-import type { OrderView } from "@/lib/cho-mau/service";
+import { ACCEPT_AFTER_MS, SHIP_BACK_DAYS, type OrderView } from "@/lib/cho-mau/service";
 import { budgetState, budgetTips, spendingOf, vnMonth } from "@/lib/personal/budget";
 import { hasBody, profileSummary, type Profile } from "@/lib/personal/profile";
 import { suggestSize } from "@/lib/personal/size";
@@ -55,7 +55,7 @@ const RE = {
   // Nhờ gợi ý chung, không gọi tên món: "gợi ý cho mình vài món", "có gì hot", "món nào bán chạy nhất", "deal hôm nay".
   recommend: /^(goi y|de xuat|recommend)( cho (minh|toi|em|tui|to))?( (vai|mot so|it|may|vai ba))?( (mon|san pham|thu|do|mon do|mon hang))?( (hay|tot|dep|hot|di|nhe|voi|gi|nao|duoc|khong))*\W*$|co (gi|mon gi|san pham gi|hang gi) (hot|moi|hay|dang giam|giam gia|re)|(mon|san pham|hang|cai|thu) (nao|gi) (dang )?(hot|ban chay|duoc mua nhieu|pho bien|dang giam)|ban chay nhat|hot nhat|dang hot|\bdeal\b|flash ?sale|(giam gia|khuyen mai|sale) (sau|nhieu|manh|soc|lon)|nen mua gi\W*$|mua gi (bay gio|bgio|hom nay|di)\W*$/,
   // Hỏi chính sách sàn: mã giảm, phí giao, thời gian giao, trả hàng, cách thanh toán (0 token).
-  policy: /ma giam|voucher|coupon|ma (khuyen mai|uu dai)|(chuong trinh|dang co|co gi) khuyen mai|khuyen mai (gi|nao)|phi (giao|ship|van chuyen)|tien (ship|giao hang)|mien phi (giao|ship|van chuyen)|free ?ship|giao (hang )?(mat |trong )?(bao lau|may ngay|nhanh khong)|bao lau (thi |moi )?(giao|nhan|toi|den|co hang)|giao (hang )?(toi|den|ve|ra) .{1,30}(mat |trong )?(bao lau|may ngay|may hom)|(doi|sua|thay) dia chi( giao| nhan)?|giao hoa toc|(cach|hinh thuc|phuong thuc) thanh toan|thanh toan (bang (gi|cach nao)|the nao|kieu gi|cach nao|qua (gi|dau))|tra gop|\bcod\b|chinh sach (san|doi|tra|hoan|giao|cua san|cho mau|khac)|chinh sach\W*$/,
+  policy: /ma giam|voucher|coupon|(dung|ap|chon|nhap) ma (nao|gi)|\bma nao (loi|tot|re)|ma (khuyen mai|uu dai)|(chuong trinh|dang co|co gi) khuyen mai|khuyen mai (gi|nao)|phi (giao|ship|van chuyen)|tien (ship|giao hang)|mien phi (giao|ship|van chuyen)|free ?ship|giao (hang )?(mat |trong )?(bao lau|may ngay|nhanh khong)|bao lau (thi |moi )?(giao|nhan|toi|den|co hang)|giao (hang )?(toi|den|ve|ra) .{1,30}(mat |trong )?(bao lau|may ngay|may hom)|(doi|sua|thay) dia chi( giao| nhan)?|giao hoa toc|(cach|hinh thuc|phuong thuc) thanh toan|thanh toan (bang (gi|cach nao)|the nao|kieu gi|cach nao|qua (gi|dau))|tra gop|\bcod\b|chinh sach (san|doi|tra|hoan|giao|cua san|cho mau|khac)|chinh sach\W*$/,
   retPolicy: /(doi|tra)( hang)?( duoc)? (trong )?(bao lau|may ngay|bao nhieu ngay)|chinh sach (doi|tra|hoan)|(duoc|co duoc|cho) (doi|tra)( hang)? khong|tra hang (the nao|nhu the nao|ra sao)|muon tra hang thi (lam sao|sao)/,
   cart: /ma giam|voucher|ma khuyen mai|thieu gi|toi uu|giam (gia|tien|bot)|mien phi (giao|ship)|freeship|phi (giao|ship)/,
   compose: /(can|nen) (mang|chuan bi|mua|sam|co) (theo )?(nhung )?gi\b|mang (theo )?nhung gi|soan (ca |lai |mot |1 )?gio|soan (giup|giup minh|cho minh)|len (gio|danh sach|list)|combo|tron bo|tron goi|bo do (de|cho)|chuan bi (do|cho|di)|sam (do|sua|tet|cho)|can (nhung )?gi (de|khi|cho)|mua (gi|nhung gi) (de|khi|cho)|qua (tang|sinh nhat|cho|tet|noel|8\/3|20\/10)|\btang (me|bo|ba|ban|vo|chong|con|ong|sep|dong nghiep|nguoi yeu|em|chi|anh)|nen mua gi|goi y (vai|mot so|nhieu) mon|setup/,
@@ -358,9 +358,13 @@ async function doOrders(req: AssistantRequest, deps: Deps, t: string, kind: "sta
 }
 
 function doSize(req: AssistantRequest, t: string, p: Product | undefined): Out {
-  const body = parseBody(req.message);
+  const body0 = parseBody(req.message);
+  // "mình cao 1m58 nặng 48kg, nữ": lưu cả giới tính nếu nói rõ.
+  const g = /(?<![\p{L}])(nữ|con gái|phụ nữ)(?![\p{L}])/iu.test(req.message) ? "nu" : /(?<![\p{L}])(nam|con trai|đàn ông)(?![\p{L}])/iu.test(req.message) ? "nam" : undefined;
+  const body = { ...body0, ...(g && Object.keys(body0).length ? { gender: g as "nam" | "nu" } : {}) };
   const merged: Profile = { ...(req.profile ?? {}), ...body };
-  const saveAction = Object.keys(body).length ? [{ label: "Lưu số đo vào hồ sơ", action: { kind: "save_profile" as const, patch: body }, tone: "quiet" as const }] : [];
+  const wantsSave = /cap nhat|\bluu\b|ho so|ghi nho|nho giup/.test(t);
+  const saveAction = Object.keys(body).length ? [{ label: "Lưu số đo vào hồ sơ", action: { kind: "save_profile" as const, patch: body }, tone: wantsSave ? ("primary" as const) : ("quiet" as const) }] : [];
   if (!p) {
     if (!hasBody(merged)) return { route: "luat:size", blocks: [text("Cho mình xin số đo để chọn size nhé (chỉ lưu trên máy bạn):"), { type: "profile_form", resend: req.message }] };
     const shirt = suggestSize("Size", ["S", "M", "L", "XL", "2XL", "3XL"], merged, { name: "Áo thun", cat: "thoi-trang" });
@@ -369,7 +373,7 @@ function doSize(req: AssistantRequest, t: string, p: Product | undefined): Out {
       route: "luat:size",
       blocks: [
         text(
-          [shirt ? `Áo / quần theo bảng size phổ biến: ${shirt.value} (${shirt.reason}).` : undefined, shoe ? `Giày: ${shoe.value} (${shoe.reason}).` : undefined, "Mở một món cụ thể, mình sẽ đọc bảng size riêng của shop đó để chọn chính xác hơn."]
+          [shirt ? `Áo / quần theo bảng size phổ biến: ${shirt.value} (${shirt.reason.replace(/\s*Shop không ghi bảng size[^.]*\.?/u, "").replace(/^Bảng size phổ biến \(([^)]*)\):\s*/u, (_, w: string) => (w === "chung" ? "" : `bảng ${w}: `)).replace(/\.\s*$/u, "")}).` : undefined, shoe ? `Giày: ${shoe.value} (${shoe.reason}).` : undefined, "Mở một món cụ thể, mình sẽ đọc bảng size riêng của shop đó để chọn chính xác hơn."]
             .filter(Boolean)
             .join("\n"),
         ),
@@ -629,6 +633,10 @@ async function cartReview(req: AssistantRequest, deps: Deps, t = ""): Promise<Ou
     .sort((a, b) => b.save - a.save)[0];
   const out: string[] = [`Giỏ có ${lines.length} món, tiền hàng ${v(base.subtotal)}, ${base.shipping ? `phí giao ${v(base.shipping)} (mỗi món là một đơn; đơn từ ${v(SHIPPING.tieu_chuan.freeFrom)} được miễn phí giao)` : "được miễn phí giao"}.`];
   const blocks: Block[] = [];
+  if (/hoa toc|giao nhanh/.test(t)) {
+    const fast = quote(ql, "hoa_toc");
+    out.push(`Giao hỏa tốc: phí ${v(fast.shipping)} (${v(SHIPPING.hoa_toc.fee)} mỗi đơn, mỗi món một đơn) → tổng ${v(fast.total)}, nhanh hơn giao thường khoảng vài chục giây trên sàn mô phỏng.`);
+  }
   if (best && best.save > 0) out.push(`Dùng mã ${best.vc.code} tiết kiệm ${v(best.save)} → còn ${v(best.q.total)}.`);
   else {
     const near = VOUCHERS.filter((vc) => vc.minSubtotal > base.subtotal).sort((a, b) => a.minSubtotal - b.minSubtotal)[0];
@@ -1294,6 +1302,14 @@ function faq(t: string): Out | undefined {
     };
   if (/(lien he|goi|nhan tin|chat voi|so dien thoai( cua)?) (shop|nguoi ban|cua hang|tong dai|cskh|cham soc khach hang|hotline)|^(tong dai|hotline|cskh)\W*$/.test(t))
     return { route: "luat:hoi_san", blocks: [text("Chợ Mẫu là sàn mô phỏng nên shop là hư cấu, không có số liên hệ. Đơn có vấn đề thì nói mã đơn và lỗi (vd “CM24051 giao sai màu”) – mình kiểm hạn trả và soạn sẵn yêu cầu trả hàng cho bạn."), suggest("Đơn của tôi tới đâu rồi", "CM24051 giao sai màu")] };
+  // "hoàn tiền bao lâu": quy trình trả hàng của sàn mô phỏng (số liệu từ lib/cho-mau/service).
+  if (/hoan tien (bao lau|khi nao|may ngay|mat bao lau|the nao|ve dau|ra sao)|bao lau (thi |moi )?(duoc )?hoan( tien)?|tien (hoan )?(ve|tra lai) (khi nao|bao lau)|khi nao (thi )?(duoc )?hoan tien/.test(t))
+    return {
+      route: "luat:hoi_san",
+      blocks: [text(`Trả hàng trên Chợ Mẫu (mô phỏng, rút ngắn thời gian): gửi yêu cầu → shop xem xét → khoảng ${Math.round(ACCEPT_AFTER_MS / 60_000)} phút sau shop đồng ý; bạn gửi hàng trả trong ${SHIP_BACK_DAYS} ngày, shop nhận lại hàng thì hoàn tiền (hoặc gửi món mới nếu bạn chọn đổi hàng). Đây là sàn mô phỏng nên không có tiền thật được hoàn.`), suggest("Đơn của tôi tới đâu rồi", "CM24051 giao sai màu")],
+    };
+  if (/(shipper|shop|ben giao|nguoi giao)( co)? goi (truoc|dien)|goi (dien )?truoc khi giao/.test(t))
+    return { route: "luat:hoi_san", blocks: [text("Chợ Mẫu là sàn mô phỏng nên không có shipper thật gọi điện. Đơn tự chạy qua Chờ xác nhận → Đang giao → Giao hàng thành công trong vài chục giây; bạn theo dõi ở mục Đơn mua."), suggest("Đơn của tôi tới đâu rồi")] };
   return undefined;
 }
 
@@ -1395,14 +1411,14 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
   if (has(RE.budget, t) || has(RE.setBudget, t)) return doBudget(req, deps, t);
 
   // Ở giỏ: "có món nào rẻ hơn mà vẫn tốt", "bỏ bớt món nào để vừa 1 triệu" → xem lại giỏ thật, sửa giỏ được bằng một nút.
-  if ((req.context.page === "cart" || req.context.page === "checkout" || saysGio(msg)) && cartLines(req).length && (has(RE.cheaper, t) || /\b(bo bot|bot (mon|di|lai)|cho vua|de vua|vua (ngan sach|tui tien)|xuong duoi|giam (tong|bot))\b/.test(t)))
+  if ((req.context.page === "cart" || req.context.page === "checkout" || saysGio(msg)) && cartLines(req).length && (has(RE.cheaper, t) || /\b(bo bot|bot (mon|di|lai)|cho vua|de vua|vua (ngan sach|tui tien)|xuong duoi|giam (tong|bot)|tong (cong|tien|gio|don)|het bao nhieu|bao nhieu tien|hoa toc|ma nao)\b/.test(t)))
     return cartReview(req, deps, t);
 
   // Chính sách sàn. Đang ở giỏ / thanh toán (hoặc nói "giỏ") thì tính luôn trên giỏ thật.
   // "tai nghe freeship" là tìm hàng, không phải hỏi chính sách.
   const pq = has(RE.policy, t) ? cleanQuery(msg) : "";
   if (has(RE.policy, t) && !has(RE.compose, t) && !(ctxProduct && /bao hanh/.test(t)) && !(pq && isTypeWord(pq) && findProducts({ query: keywords(pq).slice(0, 2).join(" ") }, 3).some((h) => h.rel >= 10))) {
-    if ((req.context.page === "cart" || req.context.page === "checkout" || saysGio(msg)) && cartLines(req).length) return cartReview(req, deps, t);
+    if (((req.context.page === "cart" || req.context.page === "checkout") && cartLines(req).length) || saysGio(msg)) return cartReview(req, deps, t);
     return policy(req, t, ctxProduct);
   }
 
@@ -1419,7 +1435,9 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
     if (has(RE.cheaper, t) && !keywords(cleanQuery(msg).replace(/(?<![\p{L}])(rẻ|hơn|re|hon|cái|món|nào|giá|thấp|tương tự|giống|cùng loại)(?![\p{L}])/giu, " ")).length) return cheaperSimilar(req, t, ctxProduct);
   }
   const statedSize = /\b(size|sz|co|so)\s*(\d{2}|[1-5]?x{0,3}l|x{1,3}s|s|m|l)\b/.test(t) && !ctxProduct && isTypeWord(cleanQuery(msg));
-  if (!statedSize && (has(RE.size, t) || (Object.keys(parseBody(msg)).length >= 2 && (ctxProduct || req.memory?.intent === "size" || req.memory?.shown?.length)))) {
+  // "mình cao 1m58 nặng 48kg, nữ", "cập nhật chiều cao…": chỉ nói số đo (không gọi tên món) → gợi ý size chung + lưu hồ sơ.
+  const bodyOnly = Object.keys(parseBody(msg)).length >= 2 && !keywords(cleanQuery(msg).replace(/(?<![\p{L}])(cao|nặng|nang|cân|can|nặng|vòng|vong|eo|ngực|nguc|mông|mong|chân|chan|cm|kg|m\d*|nam|nữ|nu|cập nhật|cap nhat|lưu|luu|hồ sơ|ho so|số đo|so do|chiều|chieu|cân nặng|tuổi|tuoi)(?![\p{L}])/giu, " ").replace(/\d+/g, " ")).length;
+  if (!statedSize && (has(RE.size, t) || bodyOnly || (Object.keys(parseBody(msg)).length >= 2 && (ctxProduct || req.memory?.intent === "size" || req.memory?.shown?.length)))) {
     const p = ctxProduct ?? (req.memory?.shown?.[0] ? productById(req.memory.shown[0]) : undefined);
     const out = doSize(req, t, p);
     return { ...out, memory: { ...out.memory, intent: "size" } };
