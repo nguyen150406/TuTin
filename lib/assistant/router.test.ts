@@ -660,3 +660,46 @@ describe("TuTin – hỏi đáp về món đang xem bằng mô tả của shop (
     expect(textOf(b)).toMatch(/^Không – .*không bong tróc/u);
   });
 });
+
+describe("TuTin – lệnh mua đủ chi tiết trong một câu", () => {
+  it("“mua áo cho mẹ tầm 300k giao hỏa tốc trả tiền khi nhận” → áo thời trang không ghi nam, hỏa tốc + COD", async () => {
+    const r = await ask("mua áo cho mẹ tầm 300k giao hỏa tốc trả tiền khi nhận");
+    expect(r.usage.route).toBe("hanh_dong:mua_ngay");
+    const c = block(r, "checkout")!;
+    expect(c.shipping_method).toBe("hoa_toc");
+    expect(c.payment_method).toBe("cod");
+    const p = c.lines[0].product;
+    expect(p.cat).toBe("thoi-trang");
+    expect(/(?<![\p{L}])nam(?![\p{L}])/iu.test(p.name) && !/nữ/iu.test(p.name)).toBe(false);
+    expect(p.price).toBeLessThanOrEqual(330_000);
+    expect(textOf(r)).toContain("giao hỏa tốc, trả tiền khi nhận hàng");
+  });
+  it("“mua tai nghe bluetooth rẻ nhất rồi thanh toán luôn” → mua ngay món đó, không thanh toán giỏ", async () => {
+    const r = await ask("mua tai nghe bluetooth rẻ nhất rồi thanh toán luôn");
+    expect(r.usage.route).toBe("hanh_dong:mua_ngay");
+    expect(block(r, "checkout")!.lines[0].product.name).toMatch(/tai nghe/iu);
+  });
+  it("“mua khăn tắm” vẫn là khăn tắm (“tầm” chỉ bỏ khi đứng trước số tiền)", async () => {
+    const r = await ask("mua khăn tắm");
+    expect(block(r, "checkout")?.lines[0].product.name).toMatch(/khăn tắm/iu);
+  });
+});
+
+describe("TuTin – trò chuyện ngắn và gõ sai, không cần model", () => {
+  let asked = 0;
+  const spy = { ...deps, llmReady: true, allowLlm: async () => (asked++, false) };
+  const ask2 = (message: string) => respond(AssistantRequest.parse({ message, buyer_key: "a".repeat(64) }), spy);
+  it("“tôi buồn quá” → đáp lời tử tế bằng luật", async () => {
+    asked = 0;
+    const r = await ask2("tôi buồn quá");
+    expect(r.usage.route).toBe("luat:tro_chuyen");
+    expect(asked).toBe(0);
+  });
+  it("“taii nghe bluetoth” → tự sửa thành “tai nghe bluetooth” và tìm, không hỏi model", async () => {
+    asked = 0;
+    const r = await ask2("taii nghe bluetoth");
+    expect(r.usage.route).toBe("luat:tim_hang");
+    expect(textOf(r)).toContain("Mình hiểu là");
+    expect(asked).toBe(0);
+  });
+});

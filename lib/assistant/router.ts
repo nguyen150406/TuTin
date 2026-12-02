@@ -6,7 +6,7 @@ import type { OrderView } from "@/lib/cho-mau/service";
 import { budgetState, budgetTips, spendingOf, vnMonth } from "@/lib/personal/budget";
 import { hasBody, profileSummary, type Profile } from "@/lib/personal/profile";
 import { suggestSize } from "@/lib/personal/size";
-import { autocorrect, catName, findProducts, isTypeWord, mini, namesType, pickOf, relatedProducts, type Find, type Scored, type Who } from "./catalog";
+import { autocorrect, catName, fashionCatsFor, findProducts, isTypeWord, mini, namesType, pickOf, relatedProducts, type Find, type Scored, type Who } from "./catalog";
 import { act, navCommand } from "./act";
 import { composeCart, slotAvailable } from "./compose";
 import { answerAboutProduct, classify, Meter, planWithModel, type Classified } from "./llm";
@@ -815,6 +815,9 @@ function doSearch(req: AssistantRequest, t: string, opts: { reason?: string; f?:
   const f: Find = { query: q, min: m.min, max: m.max, who, sort, ...(aud && !opts.f?.prefer ? { prefer: [fold(aud)] } : {}), ...opts.f };
   let found = q ? findProducts(f, 24) : [];
   if (aud && f.sort === "phu_hop") found = [...found.filter((x) => hasPhraseFold(x.p.name, aud)), ...found.filter((x) => !hasPhraseFold(x.p.name, aud))];
+  // "áo", "giày nữ": món thời trang lên trước áo mưa balo, áo bọc nệm.
+  const fc = fashionCatsFor(q);
+  if (fc && f.sort === "phu_hop") found = [...found.filter((x) => fc.includes(x.p.cat)), ...found.filter((x) => !fc.includes(x.p.cat))];
   // "giày nữ size 37": chỉ giữ món shop có bán đúng size đó (nếu có món như vậy).
   const sizeAsked = fold(req.message).match(/\b(?:size|sz|co|so)\s*(\d{2}(?:[.,]5)?|[1-5]?x{0,3}l|x{1,3}s|s|m|l)\b/)?.[1];
   const hasSize = (p: Product) => p.options.some((o) => /size|cỡ|kích|số/iu.test(o.name) && o.values.some((x) => fold(x.label).trim() === sizeAsked || fold(x.label).split(/[^a-z0-9]+/).includes(sizeAsked!)));
@@ -1255,6 +1258,9 @@ function smallTalk(t: string): Out | undefined {
   if (has(RE.thanks, t)) return { route: "luat:tro_chuyen", blocks: [text("Không có gì! Cần tìm hay kiểm gì nữa cứ nhắn mình nhé.")] };
   if (has(/^(ok|oke|okela|okay|okie|duoc|duoc roi|uh|uhm|u|vang|da|ok roi|hieu roi|bat dau|thoi|thoi khong can|khong can nua|de sau|de minh nghi them|de toi nghi them|khong mua nua)\W*$/, t))
     return { route: "luat:tro_chuyen", blocks: [text(/^(thoi|khong|de)/.test(t) ? "Vâng, khi nào cần cứ nhắn mình nhé. Giỏ và danh sách vừa xem vẫn còn đó." : "Ok! Bạn cần mình làm gì tiếp?"), suggest("Mở giỏ hàng", "Đơn của tôi tới đâu rồi", "Soạn giỏ theo nhu cầu")] };
+  // Tâm sự ngắn ("buồn quá", "mệt ghê"): đáp lời tử tế, không cố bán hàng, không cần model.
+  if (has(/^(toi |minh |em |tui )?(dang |thay )?(buon|chan|met|stress|co don|cang thang|ap luc|that tinh|nan|bun)( qua| that| ghe| vai| lam| the| nhi)*\W*$/, t))
+    return { route: "luat:tro_chuyen", blocks: [text("Nghe bạn có vẻ mệt. Nghỉ một chút, uống cốc nước rồi tính tiếp nhé. Nếu muốn tự thưởng một món nhỏ thì mình tìm giúp – còn không thì cứ nhắn khi cần, mình ở đây."), suggest("Gợi ý quà nhỏ tự thưởng dưới 200k", "Đồ ăn vặt dưới 100k")] };
   return undefined;
 }
 
@@ -1332,7 +1338,10 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
   if (nav) return nav;
   if (!has(RE.setBudget, t) && !has(RE.budget, t)) {
     const composeLike = has(RE.compose, t) || (Boolean(templatePlan(msg, parseRecipient(msg))) && !namesType(templateRest(msg)));
-    const a = await act(req, t, selfWho(req.profile, t), { orders: deps.orders, now: deps.now, skipBuy: composeLike });
+    // "mua áo cho mẹ": chọn theo người nhận, không theo hồ sơ của người hỏi.
+    const r0 = parseRecipient(msg);
+    const actWho = r0 && (r0.gender || r0.group) ? { ...recipientWho(r0), ...(selfWho(undefined, t).gender ? { gender: selfWho(undefined, t).gender } : {}) } : selfWho(req.profile, t);
+    const a = await act(req, t, actWho, { orders: deps.orders, now: deps.now, skipBuy: composeLike });
     if (a) return a;
   }
 
@@ -1437,6 +1446,12 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
   // Câu ngắn bắt đầu bằng tên một loại hàng ("nồi chiên không dầu") mà sàn không có → báo chưa có, không cần model.
   const kw0 = keywords(q);
   if (!hits.length && kw0.length && kw0.length <= 6 && !has(RE.qa, t) && (isTypeWord(q) || variantsOf(kw0.join(" ")).length > 1)) return doSearch(req, t);
+
+  // Gõ sai chính tả tên hàng ("taii nghe bluetoth"): sửa được thì tìm luôn, khỏi gọi model.
+  if (!hits.length && kw0.length && kw0.length <= 5 && !has(RE.qa, t)) {
+    const fixed = autocorrect(q);
+    if (fixed !== q && findProducts({ query: fixed }, 3).some((h) => h.rel >= 8)) return doSearch(req, t);
+  }
 
   // 10. Luật không hiểu → model phân loại (1 lượt nhỏ), rồi xử lý bằng luật.
   if (deps.llmReady && (await deps.allowLlm())) {

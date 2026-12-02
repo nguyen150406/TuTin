@@ -36,6 +36,14 @@ const COLOR_WORDS = ["đen", "trắng", "xanh dương", "xanh lá", "xanh navy",
  * Chọn sẵn phân loại: size theo số đo (của người nhận nếu mua tặng thì không đoán), màu theo câu người dùng
  * ("màu đen"), phân loại khác lấy giá trị đầu. Trả về các phân loại chưa chọn được.
  */
+/** Tên loại quá chung ("áo", "giày"): ưu tiên danh mục thời trang thay vì "áo mưa balo", "áo bọc nệm". */
+export function fashionCatsFor(query: string): string[] | undefined {
+  const q = fold(query).trim();
+  if (/^(ao|quan|vay|dam|ao quan|quan ao)( (nam|nu))?$/.test(q)) return ["thoi-trang"];
+  if (/^(giay|dep|giay dep)( (nam|nu))?$/.test(q)) return ["giay-dep"];
+  return undefined;
+}
+
 export function autoOptions(p: Product, who: Who, text = ""): { options: Record<string, string>; missing: string[]; notes: string[] } {
   const options: Record<string, string> = {};
   const missing: string[] = [];

@@ -3,7 +3,7 @@ import { productById, type Product } from "@/lib/cho-mau/products";
 import { accessoryOf, fold, hasPhrase, keywords } from "@/lib/cho-mau/search";
 import type { OrderView } from "@/lib/cho-mau/service";
 import { budgetState, spendingOf, vnMonth } from "@/lib/personal/budget";
-import { autoOptions, findProducts, mini, qtyOf, type Who } from "./catalog";
+import { autoOptions, fashionCatsFor, findProducts, mini, qtyOf, type Who } from "./catalog";
 import { templateRest } from "./templates";
 import { parseMoney, vndShort } from "./parse";
 import type { AssistantRequest, Block, CheckoutLine, Memory } from "./types";
@@ -56,6 +56,9 @@ function buyQuery(t: string): string {
   return t
     // "mua 2 cái size XL", "lấy màu đen": phân loại, không phải tên món.
     .replace(/\b(size|sz|co|so)\s*(\d{2}(?:[.,]5)?|[1-5]?x{0,3}l|x{1,3}s|s|m|l)\b/g, " ")
+    // "tầm 300k", "trả tiền khi nhận", "rồi thanh toán luôn": giá, cách trả tiền – không phải tên món ("tầm" ≠ "tắm" khi đứng trước số).
+    .replace(/\b(tam|khoang|duoi|tren|toi da|gia|khong qua)\s*(?=\d)/g, " ")
+    .replace(/\b(tra tien|tra truoc|tra sau|ship cod|roi|xong|giup minh|cho minh)\b/g, " ")
     .replace(/\bmau\s+(den|trang|do|xanh( duong| la| navy| reu| ngoc| da troi)?|vang|hong|tim|xam|ghi|nau|be|cam|bac|kem|gold|vang dong)\b/g, " ")
     .replace(/\b(cho|tang|bieu)\s+(me|ma|bo|ba|ong|vo|chong|con|be|ban gai|ban trai|ban|nguoi yeu|em gai|em trai|em|anh trai|anh|chi gai|chi|sep|dong nghiep)(\s+(trai|gai))?(\s+\d{1,2}\s*tuoi)?\b/g, " ")
     .replace(/\b(mua|dat|order|lay|chot|giup|ho|gium|cho|toi|minh|em|tui|luon|ngay|lien|don|hang|them|vao|vo|gio|bo|nhe|nha|voi|a|di|mot|cai|chiec|doi|bo|mon|nay|giao|hoa toc|nhanh|gap|cod|tien mat|khi nhan|thanh toan|size|sz|co|so|mau|tot nhat|re nhat|ban chay|loai)\b/g, " ")
@@ -89,7 +92,8 @@ export function resolveProduct(req: AssistantRequest, t: string, who: Who): { p?
     const sort = /re nhat/.test(t) ? "gia_thap" : /ban chay/.test(t) ? "ban_chay" : "phu_hop";
     // Bỏ món chỉ là phụ kiện của thứ cần tìm ("túi đựng bình giữ nhiệt" khi cần bình giữ nhiệt).
     const real = (xs: { p: Product }[]) => xs.find((x) => !accessoryOf(fold(x.p.name), fold(query)));
-    const hit = real(findProducts({ query, max, min: m?.min, who, sort }, 6)) ?? real(findProducts({ query, max, min: m?.min, sort }, 6));
+    const cats = fashionCatsFor(query);
+    const hit = (cats && real(findProducts({ query, max, min: m?.min, who, sort, cats }, 6))) || real(findProducts({ query, max, min: m?.min, who, sort }, 6)) || real(findProducts({ query, max, min: m?.min, sort }, 6));
     if (hit) return { p: hit.p, how: "search" };
     return { how: "none", query };
   }
@@ -150,7 +154,8 @@ export async function act(req: AssistantRequest, t: string, who: Who, deps: { or
   if (nav) return nav;
 
   // Thanh toán cả giỏ
-  if (ACT.checkoutCart.test(t)) {
+  // "mua tai nghe rẻ nhất rồi thanh toán luôn": có tên món → mua ngay món đó, không phải thanh toán giỏ.
+  if (ACT.checkoutCart.test(t) && !(/^(mua|dat|lay|chot)\b/.test(t) && keywords(buyQuery(t)).length)) {
     const lines = linesOfCart(req);
     if (!lines.length) return { route: "hanh_dong:thanh_toan_gio", blocks: [{ type: "text", text: "Giỏ đang trống hoặc chưa chọn món nào. Bạn muốn mua gì, mình tìm và soạn phiếu đặt hàng luôn?" }] };
     const b = await checkoutBlock(req, t, lines, `Thanh toán ${lines.length} món trong giỏ`, { fromCart: true, ...deps });
@@ -209,16 +214,17 @@ export async function act(req: AssistantRequest, t: string, who: Who, deps: { or
         blocks: [{ type: "text", text: `${found}Bạn lấy ${opt.name.toLowerCase().replace(/^(chọn|lựa chọn)\s+/u, "")} nào?` }, { type: "suggest", items: opt.values.slice(0, 8).map((x) => `Thêm món này vào giỏ ${opt.name}: ${x.label}`) }],
       };
     }
-    return { route: "hanh_dong:them_gio", memory: { shown: [p.id], lines: [line] }, blocks: [{ type: "do", action: { kind: "add_to_cart", lines: [line] }, done: `${found}${notes}Đã thêm vào giỏ${quantity > 1 ? ` ${quantity} cái` : ""}.` }, { type: "suggest", items: ["Thanh toán giỏ hàng", "Mở giỏ hàng"] }] };
+    return { route: "hanh_dong:them_gio", memory: { shown: [p.id], lines: [line] }, blocks: [{ type: "do", action: { kind: "add_to_cart", lines: [line] }, done: `${found}${notes}Đã thêm vào giỏ${quantity > 1 ? ` ${quantity} ${req.message.normalize("NFC").match(/\d+\s*(hộp|gói|đôi|bộ|chai|lọ|cuộn|túi|thùng|chiếc|cặp)(?![\p{L}])/iu)?.[1].toLowerCase() ?? "cái"}` : ""}.` }, { type: "suggest", items: ["Thanh toán giỏ hàng", "Mở giỏ hàng"] }] };
   }
 
   // Mua ngay → phiếu đặt hàng soạn sẵn
   const b = await checkoutBlock(req, t, [line], "Phiếu đặt hàng TuTin soạn sẵn", deps);
   if (!b) return undefined;
+  const pr = prefsOf(t);
   return {
     route: "hanh_dong:mua_ngay",
     memory: { shown: [p.id], lines: [line] },
-    blocks: [{ type: "text", text: `${found}${notes}Mình đã soạn sẵn phiếu đặt hàng${a.missing.length ? ` – bạn chọn thêm ${a.missing.join(", ").toLowerCase()} trong phiếu` : ""}. Kiểm tra địa chỉ rồi bấm đặt là xong.` }, b],
+    blocks: [{ type: "text", text: `${found}${notes}Mình đã soạn sẵn phiếu đặt hàng${a.missing.length ? ` – bạn chọn thêm ${a.missing.map((x) => x.toLowerCase().replace(/^(chọn|lựa chọn)\s+/u, "")).join(", ")} trong phiếu` : ""}${pr.shipping === "hoa_toc" || pr.payment === "cod" ? ` (${[pr.shipping === "hoa_toc" ? "giao hỏa tốc" : "", pr.payment === "cod" ? "trả tiền khi nhận hàng" : ""].filter(Boolean).join(", ")} như bạn dặn)` : ""}. Kiểm tra địa chỉ rồi bấm đặt là xong.` }, b],
   };
 }
 
