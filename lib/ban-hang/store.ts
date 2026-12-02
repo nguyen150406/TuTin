@@ -23,7 +23,8 @@ export const SaveListingInput = z.object({
       brand: z.string().max(100).default(""),
       category: z.string().max(120).default(""),
       description: z.string().max(6000).default(""),
-      channels: z.record(z.enum(LISTING_CHANNELS), Version),
+      // partialRecord: chỉ cần các sàn người bán chọn (z.record với khóa enum ở Zod 4 bắt buộc đủ mọi sàn).
+      channels: z.partialRecord(z.enum(LISTING_CHANNELS), Version),
     })
     .passthrough(),
 });

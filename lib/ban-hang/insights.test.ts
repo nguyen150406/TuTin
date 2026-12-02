@@ -53,6 +53,19 @@ describe("biểu phí có ngày hiệu lực", () => {
     expect(before).toMatchObject({ total: 11_000, estimated: true });
     expect(after).toMatchObject({ total: 15_000, estimated: true });
   });
+  it("tổng quan: đơn trước mốc tính phí cũ, đơn sau mốc tính phí mới", () => {
+    const cut = new Date(now.getTime() - 10 * DAY);
+    const hist = toHistory([
+      { channel: "tiktok", effective_from: new Date(0), ...DEMO_FEES.tiktok },
+      { channel: "tiktok", effective_from: cut, ...DEMO_FEES.tiktok, commission_pct: 0.2 },
+    ]);
+    const base = overview(noFileFees, 30).channels.find((c) => c.channel === "tiktok")!;
+    const withHist = overview({ ...noFileFees, feeHistory: hist }, 30).channels.find((c) => c.channel === "tiktok")!;
+    const after = noFileFees.lines.filter((l) => l.channel === "tiktok" && ["hoan_thanh", "dang_xu_ly"].includes(l.status) && l.placed_at >= cut && l.placed_at < new Date(Date.parse("2026-12-04T00:00:00+07:00")));
+    const extra = after.reduce((s, l) => s + Math.round(l.gross_vnd * 0.2) - Math.round(l.gross_vnd * 0.06), 0);
+    expect(withHist.fees_vnd - base.fees_vnd).toBe(extra);
+    expect(extra).toBeGreaterThan(0);
+  });
   it("báo mốc đổi phí trong ±14 ngày, bỏ mốc gốc", () => {
     const c = feeChanges(h, now, 14);
     expect(c).toHaveLength(1);
@@ -169,7 +182,7 @@ describe("cảnh báo chủ động", () => {
     expect(fee.channel).toBe("tiktok");
     expect(fee.impact_vnd!).toBeGreaterThan(0);
     expect(fee.title).toMatch(/07\/12\/2026/);
-    const { tiki: _drop, ...rest } = DEMO_FEES;
+    const rest = Object.fromEntries(Object.entries(DEMO_FEES).filter(([ch]) => ch !== "tiki"));
     const b = buildAlerts({ ...noFileFees, fees: rest }, { limit: 50 });
     expect(b.alerts.some((x) => x.id === "chua_phi:tiki")).toBe(true);
   });

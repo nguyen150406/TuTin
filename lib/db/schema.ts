@@ -349,3 +349,6 @@ export const ban_hang_listings = pgTable(
   },
   (t) => [uniqueIndex("ban_hang_listings_sku_idx").on(t.account_id, t.sku)],
 );
+
+// Bảng phần "lãi thật" của Kênh người bán (mốc phí theo ngày, chi phí quảng cáo / vận hành).
+export * from "./schema-ban-hang-lai";

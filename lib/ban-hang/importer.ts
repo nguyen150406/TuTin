@@ -21,13 +21,13 @@ type Field = { key: string; label: string; type: FieldType; required?: boolean; 
 
 export const FIELDS: Record<Kind, Field[]> = {
   don_hang: [
-    { key: "order_code", label: "Mã đơn hàng", type: "text", required: true, syn: ["ma don hang", "ma don", "order id", "order no", "order number", "so don hang", "so don", "ma dh", "id don hang"] },
-    { key: "placed_at", label: "Ngày đặt hàng", type: "date", required: true, syn: ["ngay dat hang", "thoi gian dat hang", "ngay tao don", "thoi gian tao don", "order creation", "created time", "create time", "order date", "ngay dat", "thoi gian tao", "ngay"] },
+    { key: "order_code", label: "Mã đơn hàng", type: "text", required: true, syn: ["ma don hang", "ma don", "order id", "order no", "order number", "so don hang", "so don", "ma dh", "id don hang", "ma giao dich", "transaction id"] },
+    { key: "placed_at", label: "Ngày đặt hàng", type: "date", required: true, syn: ["ngay dat hang", "thoi gian dat hang", "ngay tao don", "thoi gian tao don", "order creation", "created time", "create time", "order date", "ngay dat", "thoi gian tao", "thoi gian giao dich", "transaction time", "ngay"] },
     { key: "status", label: "Trạng thái đơn", type: "text", syn: ["trang thai don hang", "trang thai", "order status", "status", "tinh trang"] },
     { key: "sku", label: "SKU / mã sản phẩm", type: "text", syn: ["sku phan loai hang", "sku phan loai", "seller sku", "ma sku", "sku", "ma phan loai", "ma san pham", "ma hang"] },
     { key: "product_name", label: "Tên sản phẩm", type: "text", syn: ["ten san pham", "product name", "ten hang", "item name", "san pham", "product"] },
     { key: "quantity", label: "Số lượng", type: "int", syn: ["so luong", "quantity", "qty", "sl"] },
-    { key: "gross", label: "Tiền hàng (thành tiền)", type: "money", syn: ["tong gia ban san pham", "tong gia ban", "thanh tien", "tong tien hang", "tien hang", "doanh thu", "subtotal", "gia tri don hang", "order amount", "tong cong"] },
+    { key: "gross", label: "Tiền hàng (thành tiền)", type: "money", syn: ["tong gia ban san pham", "tong gia ban", "thanh tien", "tong tien hang", "tien hang", "doanh thu", "subtotal", "gia tri don hang", "order amount", "tong cong", "so tien nhan", "so tien", "amount"] },
     { key: "unit_price", label: "Đơn giá", type: "money", syn: ["gia uu dai", "don gia", "gia ban", "unit price", "deal price", "price", "gia"] },
     { key: "commission", label: "Hoa hồng / phí cố định", type: "money", syn: ["phi co dinh", "hoa hong", "commission", "chiet khau san"] },
     { key: "payment_fee", label: "Phí thanh toán", type: "money", syn: ["phi thanh toan", "phi giao dich", "transaction fee", "payment fee"] },

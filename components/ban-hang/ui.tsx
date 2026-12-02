@@ -78,7 +78,7 @@ export function Kpi({ label, value, sub, icon }: { label: string; value: ReactNo
   );
 }
 
-const CH_COLOR: Record<string, string> = { shopee: "#e8562f", tiktok: "#1d2a33", lazada: "#3b3fb6", tiki: "#0b74c4", khac: "#7b8791" };
+const CH_COLOR: Record<string, string> = { shopee: "#e8562f", tiktok: "#1d2a33", lazada: "#3b3fb6", tiki: "#0b74c4", momo: "#a50064", khac: "#7b8791" };
 export const channelColor = (ch: string) => CH_COLOR[ch] ?? "#7b8791";
 
 export function ChannelChip({ channel, name }: { channel: string; name: string }) {

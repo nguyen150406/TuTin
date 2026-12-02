@@ -39,7 +39,8 @@ export function buildAlerts(d: ShopData, opts: AlertOptions = {}) {
   const out: Alert[] = [];
   const cost = new Map(d.products.map((p) => [p.sku, p.cost_vnd]));
   const name = new Map(d.products.map((p) => [p.sku, p.name]));
-  const fee = (l: ShopData["lines"][number]) => lineFeesAt(l, opts.history, d.fees[l.channel]);
+  const history = opts.history ?? d.feeHistory;
+  const fee = (l: ShopData["lines"][number]) => lineFeesAt(l, history, d.fees[l.channel]);
 
   // 1) Sản phẩm lỗ trên từng sàn (sau phí sàn và giá vốn).
   const pair = new Map<string, { sku: string; ch: Channel; rev: number; fees: number; cogs: number; units: number }>();
@@ -88,8 +89,8 @@ export function buildAlerts(d: ShopData, opts: AlertOptions = {}) {
   }
 
   // 3) Sàn đổi phí: sắp tới hoặc vừa áp dụng — tính chênh phí trên doanh thu 30 ngày gần nhất của sàn đó.
-  if (opts.history) {
-    for (const ch of feeChanges(opts.history, d.now, 14)) {
+  if (history) {
+    for (const ch of feeChanges(history, d.now, 14)) {
       let delta = 0;
       let rev = 0;
       let n = 0;

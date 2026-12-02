@@ -14,6 +14,7 @@ const CHANNELS = [
   ["tiktok", "TikTok Shop"],
   ["lazada", "Lazada"],
   ["tiki", "Tiki"],
+  ["momo", "QR MoMo (ngoài sàn)"],
   ["khac", "Kênh khác"],
 ] as const;
 const KINDS = [
@@ -169,6 +170,11 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
               </button>
             ))}
           </div>
+          {channel === "momo" && (
+            <p className="mt-2 flex items-start gap-1.5 text-xs text-ink-soft">
+              <Info size={13} className="mt-0.5 shrink-0" aria-hidden /> Tiền khách trả thẳng qua mã QR MoMo của shop (bán qua Facebook, Zalo, tại chỗ). Chọn loại “Đơn hàng” và dùng file lịch sử nhận tiền / sổ bán hàng của bạn: cần mã giao dịch, thời gian, số tiền; có thêm SKU hoặc tên sản phẩm thì tính được lãi. Phần này được cộng vào doanh thu tính thuế và không có phí sàn.
+            </p>
+          )}
         </div>
         <div>
           <p className="label">2. Loại file</p>

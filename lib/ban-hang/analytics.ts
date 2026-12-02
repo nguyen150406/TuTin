@@ -1,7 +1,8 @@
 import { and, eq, gte, lt } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import { ban_hang_channel_fees, ban_hang_orders, ban_hang_products } from "@/lib/db/schema";
-import { CHANNELS, feesFor, isChannel, type Channel, type FeeSchedule, type OrderStatus } from "./channels";
+import { CHANNELS, isChannel, type Channel, type FeeSchedule, type OrderStatus } from "./channels";
+import { lineFeesAt, type FeeHistory } from "./fee-versions";
 
 // Phân tích bán hàng nhiều sàn. MỌI con số do code tính từ dữ liệu của shop; agent AI chỉ gọi các hàm này rồi giải thích.
 // Doanh thu = tiền hàng của dòng "hoàn thành" + "đang xử lý" (bỏ hủy / trả hàng). Phí lấy từ file nếu có,
@@ -24,7 +25,8 @@ export type Line = {
   shipping_fee_vnd: number | null;
 };
 export type Product = { sku: string; name: string; category: string | null; cost_vnd: number | null; price_vnd: number | null; stock: number | null };
-export type ShopData = { lines: Line[]; products: Product[]; fees: Partial<Record<Channel, FeeSchedule>>; now: Date };
+/** `fees` = mức phí đang áp dụng của mỗi sàn; `feeHistory` (nếu có) = các mốc đổi phí theo ngày, ưu tiên hơn `fees`. */
+export type ShopData = { lines: Line[]; products: Product[]; fees: Partial<Record<Channel, FeeSchedule>>; feeHistory?: FeeHistory; now: Date };
 
 export const vnDayKey = (d: Date) => new Date(d.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
 const counts = (s: OrderStatus) => s === "hoan_thanh" || s === "dang_xu_ly";
@@ -54,21 +56,10 @@ export async function loadShopData(db: Db, accountId: string, opts: { days?: num
   };
 }
 
-/** Phí của một dòng: lấy từ file; thiếu thì ước tính theo biểu phí. */
-export function lineFees(l: Line, fees: ShopData["fees"]) {
+/** Phí của một dòng: lấy từ file; thiếu thì ước tính theo biểu phí đúng ngày đặt hàng (mốc phí), không có mốc thì theo mức phí hiện tại. */
+export function lineFees(l: Line, fees: ShopData["fees"], history?: FeeHistory) {
   if (!counts(l.status)) return { total: 0, commission: 0, payment: 0, service: 0, shipping: 0, estimated: false };
-  const has = l.commission_vnd != null || l.payment_fee_vnd != null || l.service_fee_vnd != null;
-  if (has) {
-    const c = l.commission_vnd ?? 0;
-    const p = l.payment_fee_vnd ?? 0;
-    const s = l.service_fee_vnd ?? 0;
-    const sh = l.shipping_fee_vnd ?? 0;
-    return { total: c + p + s + sh, commission: c, payment: p, service: s, shipping: sh, estimated: false };
-  }
-  const sched = fees[l.channel];
-  if (!sched) return { total: 0, commission: 0, payment: 0, service: 0, shipping: 0, estimated: true };
-  const f = feesFor(sched, l.gross_vnd);
-  return { total: f.total, commission: f.commission, payment: f.payment, service: f.service, shipping: 0, estimated: true };
+  return lineFeesAt(l, history, fees[l.channel]);
 }
 
 type Agg = { revenue: number; orders: Set<string>; units: number; fees: number; commission: number; payment: number; service: number; shipping: number; cogs: number; cogsKnown: boolean; cancelled: number; returned: number; lines: number; estimatedFees: boolean };
@@ -79,7 +70,7 @@ function add(a: Agg, l: Line, d: ShopData, cost: Map<string, number | null>) {
   if (l.status === "huy") a.cancelled++;
   if (l.status === "tra_hang") a.returned++;
   if (!counts(l.status)) return;
-  const f = lineFees(l, d.fees);
+  const f = lineFees(l, d.fees, d.feeHistory);
   a.revenue += l.gross_vnd;
   a.orders.add(`${l.channel}|${l.order_code}`);
   a.units += l.quantity;

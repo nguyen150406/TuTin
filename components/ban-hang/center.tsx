@@ -1,10 +1,13 @@
 "use client";
 
-import { BadgeCheck, BarChart3, Bot, Boxes, Clapperboard, Coins, FileUp, LayoutDashboard, Package, Pencil, Percent, Plus, Receipt, Scale, Send, Sparkles, Store, TrendingUp, Wallet, Wand2 } from "lucide-react";
+import { BadgeCheck, BarChart3, Bot, Boxes, Calculator, Clapperboard, Coins, FileUp, LayoutDashboard, Package, Pencil, Percent, Plus, Receipt, Scale, Send, Sparkles, Store, TrendingUp, Wallet, Wand2 } from "lucide-react";
 import { useState } from "react";
 import type { InventoryItem, InventoryRes, OverviewRes, ProductsRes } from "@/lib/ban-hang/api-types";
+import { AlertsPanel } from "./alerts-panel";
 import { useApi } from "./api";
 import { SellerAssistant } from "./assistant";
+import { FundingPanel } from "./funding-panel";
+import { ProfitTax } from "./profit";
 import { ImportData, ProductForm } from "./import";
 import { ListingStudio } from "./listing";
 import { Reconcile } from "./reconcile";
@@ -13,16 +16,18 @@ import { ShareBar, StackedBars } from "./charts";
 import type { Account } from "./seller-app";
 import { ChannelChip, dateTimeVi, dec, Delta, ErrorBox, Kpi, Spinner, StockBadge, vnd, vndShort } from "./ui";
 
-// Khung Kênh người bán: thẻ đầu (tên shop + tab) theo kiểu TrustMart; các tab phân tích, đăng sản phẩm, video, đối soát, trợ lý AI, nhập dữ liệu.
+// Khung Kênh người bán: thẻ đầu (tên shop + tab) theo kiểu TrustMart. Tab đầu là Trợ lý AI (agent nhận lệnh, tự làm việc);
+// các tab còn lại để xem số liệu và làm tay: phân tích, đăng sản phẩm, video, đối soát, nhập dữ liệu.
 
 const TABS = [
+  { key: "ai", label: "Trợ lý AI", Icon: Bot },
   { key: "overview", label: "Tổng quan", Icon: LayoutDashboard },
+  { key: "profit", label: "Lãi thật & thuế", Icon: Calculator },
   { key: "products", label: "Sản phẩm theo sàn", Icon: Package },
   { key: "inventory", label: "Tồn kho & nhập hàng", Icon: Boxes },
   { key: "listing", label: "Đăng sản phẩm", Icon: Wand2 },
   { key: "video", label: "Video quảng cáo", Icon: Clapperboard },
   { key: "reconcile", label: "Đối soát", Icon: Scale },
-  { key: "ai", label: "Trợ lý AI", Icon: Bot },
   { key: "import", label: "Nhập dữ liệu", Icon: FileUp },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
@@ -32,10 +37,11 @@ const CH_FILTER = [
   ["tiktok", "TikTok Shop"],
   ["lazada", "Lazada"],
   ["tiki", "Tiki"],
+  ["momo", "QR MoMo"],
 ] as const;
 
 export function SellerCenter({ account }: { account: Account }) {
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>("ai");
   const [prompt, setPrompt] = useState<string | null>(null);
   const [ver, setVer] = useState(0);
   const [videoSku, setVideoSku] = useState<string | null>(null);
@@ -76,6 +82,7 @@ export function SellerCenter({ account }: { account: Account }) {
         </nav>
       </header>
       {tab === "overview" && <Overview key={`o${ver}`} ask={ask} goImport={() => setTab("import")} />}
+      {tab === "profit" && <ProfitTax key={`l${ver}`} ask={ask} />}
       {tab === "products" && <Products key={`p${ver}`} />}
       {tab === "inventory" && <Inventory key={`i${ver}`} />}
       {tab === "import" && <ImportData onSaved={() => setVer((v) => v + 1)} />}
@@ -89,7 +96,7 @@ export function SellerCenter({ account }: { account: Account }) {
       )}
       {tab === "video" && <VideoStudio shopName={account.shop_name} initialSku={videoSku} />}
       {tab === "reconcile" && <Reconcile ask={ask} goImport={() => setTab("import")} />}
-      {tab === "ai" && <SellerAssistant accountId={account.id} initialPrompt={prompt} clearPrompt={() => setPrompt(null)} />}
+      {tab === "ai" && <SellerAssistant accountId={account.id} shopName={account.shop_name} initialPrompt={prompt} clearPrompt={() => setPrompt(null)} onChanged={() => setVer((v) => v + 1)} goTab={setTab} />}
     </div>
   );
 }
@@ -153,6 +160,7 @@ function Overview({ ask, goImport }: { ask: (q: string) => void; goImport: () =>
           <Send size={16} aria-hidden /> Hỏi
         </button>
       </form>
+      <AlertsPanel ask={ask} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold">Kết quả {days} ngày gần nhất · gộp {o.channels.length} sàn</h2>
         <div className="flex gap-1 rounded-full bg-white p-1 text-xs font-semibold shadow-sm" role="group" aria-label="Chọn kỳ">
@@ -358,6 +366,15 @@ function Products() {
 function Inventory() {
   const [horizon, setHorizon] = useState(30);
   const [lead, setLead] = useState(7);
+  return (
+    <div className="space-y-5">
+      <InventoryTable horizon={horizon} lead={lead} setHorizon={setHorizon} setLead={setLead} />
+      <FundingPanel horizon={horizon} lead={lead} />
+    </div>
+  );
+}
+
+function InventoryTable({ horizon, lead, setHorizon, setLead }: { horizon: number; lead: number; setHorizon: (n: number) => void; setLead: (n: number) => void }) {
   const q = useApi<InventoryRes>(`/ton-kho?horizon=${horizon}&lead=${lead}`);
   const [edit, setEdit] = useState<Pick<InventoryItem, "sku" | "name" | "stock" | "cost_vnd" | "price_vnd"> | null | undefined>(undefined);
   const done = () => {

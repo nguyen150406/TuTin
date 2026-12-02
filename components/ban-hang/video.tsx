@@ -11,7 +11,7 @@ import { TONE } from "./ui";
 // Không cần máy chủ dựng video; file tải về là MP4 (nếu trình duyệt hỗ trợ) hoặc WebM.
 
 type Scene = { kind: "mo_dau" | "diem_noi_bat" | "gia" | "keu_goi"; headline: string; sub: string; seconds: number; motion: "zoom_in" | "zoom_out" | "pan_left" | "pan_right" };
-type Script = { title: string; palette: string; scenes: Scene[]; caption: string; hashtags: string[] };
+export type Script = { title: string; palette: string; scenes: Scene[]; caption: string; hashtags: string[] };
 const PAL: Record<string, { name: string; bg1: string; bg2: string; accent: string; ink: string }> = {
   xanh_tin_cay: { name: "Xanh tin cậy", bg1: "#123a6b", bg2: "#0b74c4", accent: "#60c1e5", ink: "#0b2545" },
   cam_nang_dong: { name: "Cam năng động", bg1: "#9a3412", bg2: "#f97316", accent: "#fde047", ink: "#431407" },
@@ -47,7 +47,7 @@ function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
 const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 
 /** Vẽ một khung hình tại thời điểm t (giây). */
-function drawFrame(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, s: Script, imgs: HTMLImageElement[], font: string, shop: string) {
+export function drawFrame(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, s: Script, imgs: HTMLImageElement[], font: string, shop: string) {
   const pal = PAL[s.palette] ?? PAL.xanh_tin_cay;
   let start = 0;
   let idx = s.scenes.length - 1;
@@ -154,14 +154,14 @@ function drawFrame(ctx: CanvasRenderingContext2D, W: number, H: number, t: numbe
   });
 }
 
-const loadImg = (src: string) =>
+export const loadImg = (src: string) =>
   new Promise<HTMLImageElement>((res, rej) => {
     const i = new Image();
     i.onload = () => res(i);
     i.onerror = () => rej(new Error("Không đọc được ảnh"));
     i.src = src;
   });
-const pickMime = () => ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm"].find((m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)) ?? "";
+export const pickMime = () => ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm"].find((m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)) ?? "";
 
 export function VideoStudio({ shopName, initialSku }: { shopName: string; initialSku?: string | null }) {
   const listings = useApi<ListingsRes>("/niem-yet");

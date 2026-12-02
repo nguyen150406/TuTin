@@ -39,7 +39,7 @@ export function unitNet(d: ShopData, history?: FeeHistory) {
 
 export function restockFunding(d: ShopData, forecast: Forecast, opts: { cash_vnd?: number | null; rate_monthly_pct?: number; history?: FeeHistory } = {}) {
   const rate = opts.rate_monthly_pct ?? DEFAULT_RATE_MONTHLY_PCT;
-  const net = unitNet(d, opts.history);
+  const net = unitNet(d, opts.history ?? d.feeHistory);
   const items = forecast.items
     .filter((i) => URGENT.has(i.status) && i.reorder_qty > 0 && i.cost_vnd != null)
     .map((i) => {
