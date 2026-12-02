@@ -29,6 +29,8 @@ const NUM_WORDS: Record<string, number> = { mot: 1, hai: 2, ba: 3, bon: 4, nam: 
 /** Cách nói tiền bằng chữ → số: "hai triệu" → "2 trieu", "1 triệu rưỡi" → "1,5 trieu", "5 trăm" → "500k". */
 function spellMoney(t: string): string {
   return t
+    .replace(/(\d+(?:[.,]\d+)?)\s*(million|mil)\b/g, "$1 trieu")
+    .replace(/(\d+)\s*thousand\b/g, "$1k")
     .replace(/\b(mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)\s+(trieu|tram|chuc|cu)\b/g, (_, w: string, u: string) => `${NUM_WORDS[w]} ${u}`)
     .replace(/(\d+)\s*(trieu|tr|cu)\s*ruoi\b/g, (_, n: string, u: string) => `${n},5 ${u}`)
     .replace(/(\d+)\s*tram\s*ruoi\b/g, (_, n: string) => `${Number(n) * 100 + 50}k`)
@@ -56,8 +58,8 @@ export function parseMoney(text: string): MoneyRange | undefined {
   }
   const v = found[0].v;
   const before = t.slice(0, found[0].i).slice(-24).trim();
-  if (/(duoi|toi da|khong qua|it hon|re hon|ngan sach|budget|chi co|\bco|trong vong|gioi han|<)\s*$/.test(before) || /(ngan sach|toi da|duoi|khong qua)/.test(before)) return { max: v };
-  if (/(tren|it nhat|toi thieu|>)\s*$/.test(before)) return { min: v };
+  if (/(duoi|toi da|khong qua|it hon|re hon|ngan sach|budget|chi co|\bco|trong vong|gioi han|under|below|less than|up to|max|<)\s*$/.test(before) || /(ngan sach|toi da|duoi|khong qua)/.test(before)) return { max: v };
+  if (/(tren|it nhat|toi thieu|over|above|at least|>)\s*$/.test(before)) return { min: v };
   return { approx: v, max: Math.round(v * 1.1) };
 }
 

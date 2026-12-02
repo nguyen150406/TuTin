@@ -69,6 +69,20 @@ const SYNONYMS: Record<string, string[]> = {
   watch: ["dong ho"],
   phone: ["dien thoai"],
   "t-shirt": ["ao thun"],
+  tshirt: ["ao thun"],
+  "running shoes": ["giay chay bo", "giay chay"],
+  running: ["chay bo"],
+  mouse: ["chuot"],
+  keyboard: ["ban phim"],
+  jacket: ["ao khoac"],
+  dress: ["vay", "dam"],
+  lipstick: ["son"],
+  perfume: ["nuoc hoa"],
+  tent: ["leu"],
+  "rice cooker": ["noi com dien"],
+  "air fryer": ["noi chien khong dau"],
+  toy: ["do choi"],
+  toys: ["do choi"],
   "coc giu nhiet": ["ly giu nhiet", "binh giu nhiet"],
   "ly giu nhiet": ["coc giu nhiet", "binh giu nhiet"],
   "ghe xep": ["ghe cam trai", "ghe da ngoai", "ghe ngoai troi", "ghe gap"],
@@ -101,7 +115,7 @@ export function keywords(q: string): string[] {
 }
 
 /** Chữ đầu tên hàng là phụ kiện / đồ đi kèm ("Dây sạc đồng hồ…", "Ốp lưng iPhone…"). */
-const ACCESSORY_LEAD = /^(tui chong soc|tui|balo|ba lo|ban phim|chuot|lot|day|cap|op|op lung|bao da|bao|tui dung|hop dung|mieng dan|kinh cuong luc|cuong luc|gia do|gia treo|de|chan de|chan ke|bo chuyen doi|cu sac|cuc sac|sac|phu kien|nap|vo boc|mieng|khay|bo dung cu|dung cu|bo ve sinh|nuoc ve sinh|nut|dem|dan|tem|mut|loi|cuon|thay the|linh kien|ke|moc|kep|bom|khoa|chuong)\b/;
+const ACCESSORY_LEAD = /^(tui chong soc|tui|balo|ba lo|ban phim|chuot|lot|day|cap|op|op lung|bao da|bao|tui dung|hop dung|mieng dan|kinh cuong luc|cuong luc|gia do|gia treo|de|chan de|chan ke|bo chuyen doi|cu sac|cuc sac|sac|phu kien|nap|vo boc|mieng|khay|bo dung cu|dung cu|bo ve sinh|nuoc ve sinh|nut|dem|dan|tem|mut|loi|cuon|thay the|linh kien|ke|moc|kep|bom|khoa|chuong|ao boc|ao goi|ao nem|ao trum)\b/;
 
 /** Bỏ phần đầu tên kiểu "[Hàng chính hãng]", "Combo 2", "Set" để biết món chính là gì. */
 const leadOf = (foldedName: string) =>
@@ -148,7 +162,9 @@ export function looseIndex(foldedName: string, phrase: string, gap = 2): number 
 export function accessoryOf(foldedName: string, foldedQuery: string): boolean {
   const m = leadOf(foldedName).match(ACCESSORY_LEAD);
   // Câu tìm có chính món đó (kể cả cách viết khác: "balo" ↔ "ba lô") thì không phải phụ kiện.
-  return Boolean(m && ![m[1], ...(SYNONYMS[m[1]] ?? [])].some((v) => hasPhrase(foldedQuery, v)));
+  // "củ sạc" khi tìm "sạc nhanh": chữ chính ("sạc") của phần đầu tên có trong câu tìm → đúng món.
+  const lastWord = m?.[1].split(" ").pop() ?? "";
+  return Boolean(m && ![m[1], ...(SYNONYMS[m[1]] ?? [])].some((v) => hasPhrase(foldedQuery, v)) && !(m[1].includes(" ") && /^(sac|cap|op)$/.test(lastWord) && hasPhrase(foldedQuery, lastWord)));
 }
 
 const wordRe = (w: string) => new RegExp(`(^|[^a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`);
@@ -197,7 +213,11 @@ export function strictHas(name: string, phrase: string): boolean {
 }
 
 /** Chữ bỏ dấu trùng nhau nhưng khác hẳn loại hàng: tìm "balo" không ra "áo ba lỗ". */
-const FALSE_FRIENDS: [RegExp, RegExp][] = [[/\b(balo|ba lo)\b/, /(?<![\p{L}])ba lỗ(?![\p{L}])/iu]];
+const FALSE_FRIENDS: [RegExp, RegExp][] = [
+  [/\b(balo|ba lo)\b/, /(?<![\p{L}])ba lỗ(?![\p{L}])/iu],
+  // "sữa cho bé" là sữa uống, không phải sữa tắm / sữa rửa mặt / balo bỉm sữa.
+  [/\bsua\b(?! (tam|rua|duong|chong nang))/, /(?<![\p{L}])(sữa (tắm|rửa|dưỡng|chống nắng)|bỉm sữa|keo sữa)(?![\p{L}])/iu],
+];
 
 export function matchScore(p: Searchable, q: string, catName = ""): number {
   for (const [fq, fn] of FALSE_FRIENDS) if (fq.test(fold(q)) && !fn.test(q.normalize("NFC")) && fn.test(p.name.normalize("NFC"))) return 0;

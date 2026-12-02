@@ -69,7 +69,8 @@ export function autoOptions(p: Product, who: Who, text = ""): { options: Record<
         continue;
       }
     }
-    options[o.name] = labels[0];
+    // Không tự chọn phân loại "Combo 2 cái", "Set 3" (người mua chưa nói muốn mua theo bộ).
+    options[o.name] = labels.find((l) => !/\b(combo|set|\d+\s*(cai|chiec|doi|bo|hop|goi|cuon))\b/.test(fold(l))) ?? labels[0];
   }
   return { options, missing, notes };
 }
@@ -266,7 +267,7 @@ export function isTypeWord(query: string): boolean {
 const GENERIC_TYPE = new Set(["do", "bo", "set", "combo", "qua", "hop", "goi", "mon", "dung", "phu", "kien", "tap"]);
 // Loại hàng thường gặp dù sàn chưa bán (để báo "chưa có" thay vì soạn cả giỏ hay gọi model). So đúng dấu.
 const COMMON_TYPES = new Set(
-  "lều|quần|áo|váy|đầm|giày|dép|mũ|nón|kính|túi|ví|balo|ba lô|đèn|quạt|nồi|chảo|bình|ly|cốc|gối|chăn|nệm|thảm|võng|ghế|bàn|kệ|tủ|máy|sạc|pin|loa|chuột|bút|vở|sách|son|son môi|nước hoa|đồng hồ|tai nghe|ô|dù|ô dù|áo mưa|điện thoại|laptop|tivi|tủ lạnh|xe đạp|bàn phím|tã|bỉm|bình sữa|sữa bột|xe đẩy|nôi|núm ti|máy hút sữa"
+  "lều|quần|áo|váy|đầm|giày|dép|mũ|nón|kính|túi|ví|balo|ba lô|đèn|quạt|nồi|chảo|bình|ly|cốc|gối|chăn|nệm|thảm|võng|ghế|bàn|kệ|tủ|máy|sạc|pin|loa|chuột|bút|vở|sách|son|son môi|nước hoa|đồng hồ|tai nghe|ô|dù|ô dù|áo mưa|điện thoại|laptop|tivi|tủ lạnh|xe đạp|bàn phím|tã|bỉm|bình sữa|sữa bột|xe đẩy|nôi|núm ti|máy hút sữa|bát|chén|đĩa|bát đĩa|đũa|thìa|muỗng|thớt|dao|kéo|khăn|tất|vớ|găng tay|khẩu trang|ốp lưng|cáp|tạ|dầu gội|sữa tắm|kem chống|bàn chải|kem đánh|lược|gương|rèm|chổi|cây lau|bếp|lò|ấm|vali|ví da|thắt lưng|dây nịt|cặp|nhẫn|vòng tay|dây chuyền|bông tai"
     .split("|")
     .map((p) => p.split(" ").map(vkey).join(" ")),
 );

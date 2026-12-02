@@ -349,6 +349,14 @@ describe("TuTin – các câu người dùng thật hay gõ", () => {
     const baby = block(await ask("đồ cho em bé sơ sinh 2 triệu"), "cart")!.cart;
     expect(baby.items.some((i) => /robot|xếp hình|đất nặn|xe buýt|điều khiển/iu.test(i.product.name))).toBe(false);
   });
+  it("chữ ghép không lẫn: “sữa cho bé” không ra sữa tắm / keo sữa; “sạc nhanh iphone” ra củ sạc (không gọi là đồ dùng kèm)", async () => {
+    expect(names(await ask("sữa cho bé")).some((x) => /sữa tắm|keo sữa|bỉm sữa/.test(x))).toBe(false);
+    const ch = await ask("sạc nhanh iphone");
+    expect(names(ch)[0]).toMatch(/sạc/);
+    expect(textOf(ch)).not.toMatch(/dùng kèm/);
+    // Thêm món "cùng loại" chỉ trong cùng danh mục: đồng hồ thông minh không kèm đồng hồ để bàn.
+    expect(names(await ask("đồng hồ thông minh")).some((x) => /để bàn|bấm giờ/.test(x))).toBe(false);
+  });
   it("“balo” không ra “áo ba lỗ”; gõ đúng “áo ba lỗ” vẫn ra; “balo cho học sinh” đưa balo học sinh lên đầu", async () => {
     expect(names(await ask("balo")).some((x) => x.includes("ba lỗ"))).toBe(false);
     expect(names(await ask("áo ba lỗ nam")).some((x) => x.includes("ba lỗ"))).toBe(true);
@@ -364,6 +372,14 @@ describe("TuTin – các câu người dùng thật hay gõ", () => {
   it("“chuyển cọc qua ví … giữ hàng” là tin đòi chuyển tiền, không phải tìm hàng", async () => {
     expect((await ask("shop nhắn: anh chuyển cọc 500k qua momo 0987654321 em giữ hàng nhé")).usage.route).toMatch(/chuyen_tien/);
     expect((await ask("bên bán bảo chuyển trước 50% mới gửi hàng")).usage.route).toMatch(/chuyen_tien/);
+  });
+  it("hỏi về sàn / dữ liệu / cách đặt hàng / liên hệ shop → trả lời bằng luật, 0 model", async () => {
+    for (const q of ["sàn này có thật không", "tiền có bị trừ thật không", "dữ liệu của tôi có an toàn không", "làm sao để đặt hàng", "liên hệ shop", "xóa lịch sử chat"]) {
+      const r = await ask(q);
+      expect(r.usage.route).toBe("luat:hoi_san");
+      expect(r.usage.llm_calls).toBe(0);
+    }
+    expect(textOf(await ask("sàn này có thật không"))).toMatch(/không trừ tiền/);
   });
   it("“giao tới Hà Nội mất mấy ngày”, “đổi địa chỉ giao hàng”, “vừa nhận hàng rồi” đi đúng việc", async () => {
     expect((await ask("giao tới Hà Nội mất mấy ngày")).usage.route).toBe("luat:chinh_sach");
@@ -537,5 +553,39 @@ describe("TuTin – tiết kiệm lượt model", () => {
   it("“mở trang ngân sách” là lệnh mở trang", async () => {
     const r = await ask("mở trang ngân sách");
     expect(r.usage.route).toBe("hanh_dong:mo_trang");
+  });
+});
+
+describe("TuTin – câu tìm lạ: tiếng Anh, lặp chữ, mua cho người khác", () => {
+  it("câu tiếng Anh ngắn vẫn tìm đúng, “under 500k” là giá trần", async () => {
+    const r = await ask("I want to buy headphones under 500k");
+    expect(r.usage.route).toBe("luat:tim_hang");
+    const items = block(r, "products")!.items;
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((i) => /tai nghe/iu.test(i.product.name) && i.product.price <= 500_000)).toBe(true);
+    const shirt = block(await ask("I want to buy a t-shirt for men under 200k"), "products")!.items;
+    expect(shirt.length).toBeGreaterThan(0);
+    expect(shirt.every((i) => /áo thun/iu.test(i.product.name) && i.product.price <= 200_000)).toBe(true);
+  });
+  it("lặp cùng một cụm nhiều lần → chỉ nhắc cụm đó một lần", async () => {
+    const r = await ask("tai nghe tai nghe tai nghe tai nghe");
+    expect(textOf(r)).toContain("“tai nghe”");
+  });
+  it("“áo cho mẹ” không gợi ý áo nam; lời dẫn nói rõ mua cho ai", async () => {
+    const r = await ask("áo cho mẹ");
+    expect(block(r, "products")!.items.some((i) => /(?<![\p{L}])nam(?![\p{L}])/iu.test(i.product.name) && !/nữ/iu.test(i.product.name))).toBe(false);
+    expect(textOf(r)).toContain("cho mẹ");
+  });
+  it("đồ chơi cho bé 3 tuổi: bỏ món chi tiết nhỏ, nam châm, robot", async () => {
+    const r = await ask("đồ chơi cho bé 3 tuổi");
+    const items = block(r, "products")!.items;
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.some((i) => /robot|xếp hình|nam châm|điều khiển|cờ vua/iu.test(i.product.name))).toBe(false);
+    expect(textOf(r)).toContain("chi tiết nhỏ");
+  });
+  it("tên loại hàng thường gặp sàn chưa bán (“bộ bát đĩa”) → báo chưa có, không nói “chưa hiểu”", async () => {
+    const r = await ask("bộ bát đĩa");
+    expect(r.usage.route).toBe("luat:tim_hang");
+    expect(textOf(r)).toContain("bát đĩa");
   });
 });

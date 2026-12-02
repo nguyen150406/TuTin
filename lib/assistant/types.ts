@@ -23,6 +23,8 @@ export const Memory = z.object({
   max: z.number().int().optional(),
   cat: z.string().max(40).optional(),
   gender: z.enum(["nam", "nu"]).optional(),
+  /** Phần câu tìm không nằm trong `query` nhưng phải giữ cho lượt sau: người nhận, size ("cho mẹ", "cho bé 2 tuổi size 37"). */
+  ctx: z.string().max(60).optional(),
   /** Món vừa đưa ra (để "món thứ 2", "so sánh 2 món đầu"). */
   shown: z.array(z.string().max(14)).max(12).optional(),
   /** Giỏ soạn: tên vị trí của từng món trong `shown` (để "đổi món 2", "bỏ món 3"). */

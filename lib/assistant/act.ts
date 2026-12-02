@@ -190,7 +190,8 @@ export async function act(req: AssistantRequest, t: string, who: Who, deps: { or
   }
   if (wantsFav) return { route: "hanh_dong:yeu_thich", memory: { shown: [p.id] }, blocks: [{ type: "do", action: { kind: "favorite", product_id: p.id }, done: `Đã lưu “${p.name.slice(0, 50)}${p.name.length > 50 ? "…" : ""}” vào Yêu thích.` }] };
 
-  const a = autoOptions(p, who, t);
+  // "mua món 2" sau khi tìm "giày nữ size 37": size đã nói ở lượt trước vẫn được dùng.
+  const a = autoOptions(p, who, how === "shown" && req.memory?.ctx ? `${t} ${fold(req.memory.ctx)}` : t);
   const quantity = qtyOf(t) ?? 1;
   const line: Line = { product_id: p.id, options: a.options, quantity };
   const found = how === "search" ? `Mình chọn “${p.name.slice(0, 70)}${p.name.length > 70 ? "…" : ""}” (${v(p.price)}${p.rating ? `, ${p.rating.toLocaleString("vi-VN")}★` : ""}${p.sold ? `, đã bán ${p.sold.toLocaleString("vi-VN")}` : ""}) – khớp nhất với yêu cầu. ` : "";
