@@ -239,7 +239,7 @@ function save() {
       fetched_at: new Date().toISOString(),
       categories: CATEGORIES.map(({ key, name }) => ({ key, name })),
       products: CATEGORIES.flatMap((c) => products.filter((p) => p.cat === c.key)),
-    })}\n`,
+    }, (_k, v) => (typeof v === "string" ? v.normalize("NFC") : v))}\n`, // Một số tên trên Tiki ở dạng NFD (dấu tách rời): chuẩn về NFC để luật giới tính / độ tuổi đọc đúng "nữ", "bé".
   );
 }
 save();

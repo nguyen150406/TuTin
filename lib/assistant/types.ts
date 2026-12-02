@@ -25,6 +25,8 @@ export const Memory = z.object({
   gender: z.enum(["nam", "nu"]).optional(),
   /** Món vừa đưa ra (để "món thứ 2", "so sánh 2 món đầu"). */
   shown: z.array(z.string().max(14)).max(12).optional(),
+  /** Giỏ soạn: tên vị trí của từng món trong `shown` (để "đổi món 2", "bỏ món 3"). */
+  slots: z.array(z.string().max(60)).max(12).optional(),
   /** Kế hoạch giỏ gần nhất (đổi ngân sách không cần gọi model lại). */
   plan: z.unknown().optional(),
   budget: z.number().int().optional(),
@@ -122,6 +124,7 @@ export type ClientAction =
   | { kind: "cancel_order"; order_id: string; reason: string }
   | { kind: "confirm_received"; order_id: string }
   | { kind: "set_budget"; monthly: number }
+  | { kind: "set_cat_budget"; cat: string; limit: number }
   | { kind: "save_profile"; patch: Record<string, unknown> }
   | { kind: "use_voucher"; code: string };
 

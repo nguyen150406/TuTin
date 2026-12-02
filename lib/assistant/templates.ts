@@ -178,8 +178,20 @@ const RAW: Template[] = [
     ],
   },
   {
+    id: "o_to",
+    match: /o to|xe hoi|oto|xe 4 banh|xe 7 cho|xe 5 cho/,
+    need: "Phụ kiện ô tô",
+    slots: [
+      { slot: "Nước hoa ô tô", heads: ["nuoc hoa o to", "tinh dau nuoc hoa o to"], cats: ["phu-kien-xe"], priority: 2 },
+      { slot: "Rèm / bạt che nắng", heads: ["rem che nang", "bat che nang", "bat phu"], cats: ["phu-kien-xe"], priority: 1 },
+      { slot: "Khăn lau xe", heads: ["khan lau o to", "khan lau"], cats: ["phu-kien-xe"], priority: 2 },
+      { slot: "Gối tựa đầu", heads: ["goi tua dau", "goi tua lung"], priority: 3 },
+      { slot: "Bơm lốp mini", heads: ["bom lop"], cats: ["phu-kien-xe"], priority: 1 },
+    ],
+  },
+  {
     id: "xe",
-    match: /xe may|di xe|o to|xe hoi|chay grab|di phuot xe/,
+    match: /xe may|di xe|chay grab|di phuot xe/,
     need: "Phụ kiện đi xe",
     slots: [
       { slot: "Mũ bảo hiểm", heads: ["mu bao hiem", "non bao hiem"], cats: ["phu-kien-xe"], priority: 1 },

@@ -266,7 +266,7 @@ export function isTypeWord(query: string): boolean {
 const GENERIC_TYPE = new Set(["do", "bo", "set", "combo", "qua", "hop", "goi", "mon", "dung", "phu", "kien", "tap"]);
 // Loại hàng thường gặp dù sàn chưa bán (để báo "chưa có" thay vì soạn cả giỏ hay gọi model). So đúng dấu.
 const COMMON_TYPES = new Set(
-  "lều|quần|áo|váy|đầm|giày|dép|mũ|nón|kính|túi|ví|balo|ba lô|đèn|quạt|nồi|chảo|bình|ly|cốc|gối|chăn|nệm|thảm|võng|ghế|bàn|kệ|tủ|máy|sạc|pin|loa|chuột|bút|vở|sách|son|son môi|nước hoa|đồng hồ|tai nghe|ô dù|áo mưa|điện thoại|laptop|tivi|tủ lạnh|xe đạp|bàn phím|tã|bỉm|bình sữa|sữa bột|xe đẩy|nôi|núm ti|máy hút sữa"
+  "lều|quần|áo|váy|đầm|giày|dép|mũ|nón|kính|túi|ví|balo|ba lô|đèn|quạt|nồi|chảo|bình|ly|cốc|gối|chăn|nệm|thảm|võng|ghế|bàn|kệ|tủ|máy|sạc|pin|loa|chuột|bút|vở|sách|son|son môi|nước hoa|đồng hồ|tai nghe|ô|dù|ô dù|áo mưa|điện thoại|laptop|tivi|tủ lạnh|xe đạp|bàn phím|tã|bỉm|bình sữa|sữa bột|xe đẩy|nôi|núm ti|máy hút sữa"
     .split("|")
     .map((p) => p.split(" ").map(vkey).join(" ")),
 );
@@ -326,3 +326,41 @@ export function namesType(words: string[]): boolean {
   }
   return false;
 }
+
+// ---------- Sửa lỗi gõ ----------
+let vocab: Map<string, number> | undefined;
+
+/** Khoảng cách sửa ≤ 1 (thay / thêm / bớt một chữ cái, hoặc đổi chỗ hai chữ cạnh nhau). */
+function near1(a: string, b: string): boolean {
+  if (a === b) return false;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  if (a.length === b.length) {
+    const d = [...a].map((c, i) => (c !== b[i] ? i : -1)).filter((i) => i >= 0);
+    return d.length === 1 || (d.length === 2 && d[1] === d[0] + 1 && a[d[0]] === b[d[1]] && a[d[1]] === b[d[0]]);
+  }
+  const [s, l] = a.length < b.length ? [a, b] : [b, a];
+  for (let i = 0; i < l.length; i++) if (l.slice(0, i) + l.slice(i + 1) === s) return true;
+  return false;
+}
+
+/**
+ * Sửa chữ gõ sai không có trong tên hàng nào ("tai ngje" → "tai nghe", "noi com dien" giữ nguyên).
+ * Chỉ sửa khi có đúng một chữ gần nhất xuất hiện nhiều trong tên sản phẩm. Trả lại câu không dấu.
+ */
+export function autocorrect(q: string): string {
+  if (!vocab) {
+    vocab = new Map();
+    for (const p of PRODUCTS) for (const w of new Set(fold(p.name).split(/[^a-z0-9]+/))) if (w.length >= 2) vocab.set(w, (vocab.get(w) ?? 0) + 1);
+  }
+  const words = fold(q).split(/\s+/).filter(Boolean);
+  let changed = false;
+  const out = words.map((w) => {
+    if (w.length < 3 || /\d/.test(w) || vocab!.has(w) || NEED_STOP.has(w)) return w;
+    const cands = [...vocab!.entries()].filter(([v, n]) => n >= 3 && near1(w, v)).sort((a, b) => b[1] - a[1]);
+    if (!cands.length || (cands.length > 1 && cands[1][1] * 2 > cands[0][1])) return w;
+    changed = true;
+    return cands[0][0];
+  });
+  return changed ? out.join(" ") : q;
+}
+

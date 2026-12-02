@@ -72,7 +72,9 @@ export function resolveProduct(req: AssistantRequest, t: string, who: Who): { p?
   if (shown.length && /(cai|mon) (re nhat)/.test(t)) return { p: shown.reduce((a, b) => (a.price < b.price ? a : b)), how: "shown" };
   if (shown.length && /(cai|mon) (tot nhat|dau|xin nhat|ban chay nhat)|\bcai do\b|\bmon do\b/.test(t)) return { p: shown[0], how: "shown" };
   const ctx = req.context.product_id ? productById(req.context.product_id) : undefined;
-  let query = buyQuery(t);
+  // "mua áo mưa": "mưa" bỏ dấu trùng lời lệnh "mua" – giữ lại trước khi lọc lời lệnh.
+  const rain = /(?<![\p{L}])mưa(?![\p{L}])/iu;
+  let query = rain.test(req.message.normalize("NFC")) ? buyQuery(fold(req.message.normalize("NFC").replace(new RegExp(rain, "giu"), " zrainz "))).replace(/zrainz/g, "mưa") : buyQuery(t);
   // "mua balo đi học chống gù": cả câu chỉ khớp lơ mơ ("balo học sinh") thì bỏ phần hoàn cảnh ("đi học") rồi tìm lại.
   const alt = buyQuery(fold(templateRest(req.message, true).join(" ")));
   const top = (q: string) => Math.max(0, ...findProducts({ query: q }, 5).map((h) => h.rel));
