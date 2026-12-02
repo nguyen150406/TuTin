@@ -10,6 +10,8 @@ import { untrusted, detectInjection, norm } from '../utils/text.js';
 import { S, str, int, ToolError, needLogin, addCard } from './tool-utils.js';
 import { EXTRA_TOOLS } from './tools-extra.js';
 import { SELLER_TOOLS } from './tools-seller.js';
+import { SUPPORT_TOOLS } from './tools-support.js';
+import { TRUST_TOOLS } from './tools-trust.js';
 
 const vnd = z.number().int().min(0).max(1e10);
 const ref = z.string().min(1).max(64);
@@ -327,7 +329,7 @@ export const TOOLS = {
   },
 };
 
-Object.assign(TOOLS, EXTRA_TOOLS, SELLER_TOOLS);
+Object.assign(TOOLS, EXTRA_TOOLS, SELLER_TOOLS, SUPPORT_TOOLS, TRUST_TOOLS);
 
 async function prepareCheckout(ctx) {
   needLogin(ctx);

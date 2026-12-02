@@ -15,6 +15,37 @@ npm run dev        # API :4000 + web :5173 (http://localhost:5173)
 ```
 Tài khoản demo (mật khẩu `Demo@12345`): `buyer@` / `seller@` / `admin@trustmart.demo`.
 
+Gian hàng demo cho **Kênh người bán**: `shop@trustmart.demo` (Minh Châu Tech & Home, SLR-900) — 24 sản phẩm có giá bán/giá vốn, tồn kho, lượt bán, mô tả, 20–40 đánh giá mỗi sản phẩm (đủ 1–5★), ~5.000 đơn trong 120 ngày với nhiều tình huống (bán chạy sắp hết, đã hết hàng, đang tăng, giảm/tồn nhiều, bán chậm, sản phẩm bị chê). Lịch sử tự "trượt" theo ngày hiện tại. Tạo lại: `npm run seed:shop -- --reset`.
+
+### Kênh người bán (`/seller`) + AI
+- Tổng quan (doanh thu/đơn/sản phẩm so với kỳ trước, biểu đồ 90 ngày, cảnh báo tồn kho, câu hỏi khách được AI chuyển cho shop), Sản phẩm & tồn kho (dự báo cần nhập theo 14/30/60/90 ngày, sửa giá/tồn kho, chi tiết sản phẩm), Đơn hàng, Đánh giá (lọc sao, phản hồi), Trợ lý AI.
+- **Seller Copilot Agent**: tự gọi công cụ phân tích (`server/src/services/seller-analytics.js`) — dự báo nhập hàng từ lịch sử bán, chẩn đoán vì sao doanh thu tăng/giảm + kế hoạch tăng doanh thu, phân tích đánh giá, đơn hàng, giá đối thủ. Mọi con số do máy chủ tính.
+- **Ảnh → niêm yết**: gửi ảnh trong chat hoặc nút "Tạo niêm yết từ ảnh" → AI soạn tiêu đề, mô tả, thuộc tính, hướng dẫn dùng; bộ kiểm tra cố định đánh dấu từ dễ bị sàn phạt (hàng nhái, liên hệ ngoài sàn, công dụng chữa bệnh, từ tuyệt đối…). Người bán sửa rồi bấm xác nhận mới đăng.
+- **Customer Support Agent** (phía người mua): trả lời cách dùng/thông số/bảo hành/còn hàng/đơn hàng sau khi tra dữ liệu thật; câu khó tạo phiếu chuyển cho shop.
+- Khi Gemini hết hạn mức/lỗi: trợ lý người bán và câu hỏi sản phẩm vẫn trả lời bằng "chế độ phân tích tự động" từ cùng số liệu.
+
+### Đối soát tài chính nhiều sàn (`/seller?tab=reconcile`)
+Tải file quyết toán CSV của các sàn → máy chủ khớp từng đơn với sổ đơn và biểu phí hợp đồng (`server/src/services/reconcile*.js`), phát hiện: đơn hoàn tất chưa được trả, hoa hồng/phí thanh toán/phí dịch vụ thu dư, phí ship trừ sai, tiền hàng khác sổ, đơn hủy/hoàn vẫn bị thu phí, thực nhận sai công thức, trùng dòng, đơn không có trong sổ, tiền về tài khoản thiếu. AI: nhận diện cột của file định dạng lạ (luôn được code kiểm chứng lại), tóm tắt bằng tiếng Việt, soạn thư khiếu nại; Trợ lý AI người bán trả lời "sàn nào trả thiếu", "vì sao đơn X bị trừ nhiều". ShopGo/MuaNhanh là **sàn hư cấu** minh họa định dạng; có 4 file mẫu (đã cài sẵn khoản lệch) tải ngay trong tab.
+
+### Phân quyền 3 vai trò (chặn ở máy chủ, không chỉ ẩn nút)
+| Vai trò | Được dùng | Bị chặn (HTTP 403 `ROLE_NOT_ALLOWED`) |
+|---|---|---|
+| Người mua (`buyer@`) | Trang mua sắm, giỏ hàng, đặt hàng, thanh toán mô phỏng, trả hàng, ngân sách, Bé Tín mua sắm | Kênh người bán, Quản trị |
+| Người bán (`shop@`, `seller@`) | Chỉ Kênh người bán: sản phẩm/đơn/doanh thu/đánh giá/đối soát **của shop mình** + Trợ lý AI người bán | Giỏ hàng, đặt hàng, trả hàng, trợ lý mua sắm, Quản trị; trang mua sắm chuyển về `/seller` |
+| Quản trị (`admin@`) | Chỉ trang Quản trị: An toàn sàn, dữ liệu, nhật ký AI; widget AI = Trust & Safety Agent | Mua hàng, Kênh người bán; trang mua sắm chuyển về `/admin` |
+
+### An toàn sàn — Trust & Safety Agent (`/admin`, tab mặc định)
+Agent **tự quét toàn sàn** (khi khởi động, theo lịch `FRAUD_SCAN_INTERVAL_MINUTES`, Vercel Cron mỗi ngày 08:00, hoặc nút **Quét ngay**) và báo cáo cho quản trị viên.
+- **Bộ phát hiện (code, `server/src/services/fraud-detect.js`)**: tự mua đẩy lượt bán (nhiều tài khoản chung SĐT, đánh giá mẫu), kéo khách ra ngoài sàn, lách phí qua phí ship, giảm giá ảo (nâng giá trước sale), nghi hàng giả, nhận tiền không giao, nhiều shop cùng chủ/lách lệnh khóa (hash SĐT/STK), người mua lạm dụng hoàn tiền (dùng lại ảnh bằng chứng), thao túng đánh giá. Mỗi ca có tín hiệu, mã bằng chứng, **thiệt hại ước tính (VND)**.
+- **Ca (`FraudCase`)**: mới / nặng thêm / tái diễn / hết tín hiệu giữa các lượt quét; quyết định "báo nhầm" của admin được giữ trừ khi ca nặng hơn.
+- **Agent (AI)** đọc ca qua công cụ chỉ-đọc, gộp vụ việc, xếp ưu tiên, viết báo cáo, trả lời câu hỏi. Không có khóa/hết quota → báo cáo tự động từ cùng dữ liệu.
+- **Hành động** (ẩn niêm yết, giữ tiền, yêu cầu KYC, tạm ngưng shop + shop liên kết, chặn trả hàng, báo nhầm): agent chỉ đề xuất; admin bấm và xác nhận; ghi `AuditLog`.
+- **Fraud lab** (`server/src/seed/fraud-lab.js`, `npm run seed:fraud -- --reset`): 9 shop/2 người mua gian lận + 7 trường hợp "trông đáng ngờ nhưng vô hại" có đáp án → trang hiển thị độ phủ/độ chính xác. Ngưỡng được thiết kế cùng bộ dữ liệu này nên con số trên dữ liệu thật sẽ thấp hơn.
+- Biến môi trường: `CRON_SECRET`, `FRAUD_SCAN_INTERVAL_MINUTES`, `FRAUD_ALERT_WEBHOOK_URL`, `PLATFORM_FEE_RATE`, `GEMINI_API_KEYS_ADMIN` (xem `.env.example`).
+
+### Nhiều khóa API theo chức năng
+`GEMINI_API_KEYS_BUYER`, `_SELLER`, `_LISTING`, `_SUPPORT` (mỗi biến 1 khóa hoặc danh sách cách nhau dấu phẩy) + tùy chọn `GEMINI_MODEL_<CHỨC_NĂNG>`. Mỗi chức năng có nhóm khóa riêng; khóa bị 429/hết hạn mức được tạm nghỉ và chuyển ngay sang khóa kế tiếp. Trạng thái (khóa đã che): `GET /api/v1/admin/ai-pools`. Lưu ý: hạn mức Gemini tính theo **dự án Google Cloud**, nên các khóa cùng một dự án vẫn dùng chung hạn mức.
+
 AI chat cần `GEMINI_API_KEY` (xem `.env.example`). Không có key thì chat báo "chưa cấu hình"; mọi chức năng còn lại, gồm nút **Kiểm tra rủi ro**, vẫn chạy.
 
 ## Lệnh

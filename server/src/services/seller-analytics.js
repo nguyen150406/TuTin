@@ -313,3 +313,88 @@ export async function listingDetail(sellerId, listingId, { now = new Date() } = 
     reviews: { total: reviews.total, avg: reviews.avg, distribution: reviews.distribution, negativeThemes: reviews.negativeThemes, positiveThemes: reviews.positiveThemes },
   };
 }
+
+/**
+ * Why did revenue change between the last `days` days and the `days` before? Decomposes the change into
+ * orders vs basket size, per-product contributions, and checks known causes (stockouts, rating drops,
+ * cancellations/refunds, declining demand). Also lists growth opportunities with rough monthly impact.
+ */
+export async function revenueDiagnosis(sellerId, { days = 30, now = new Date() } = {}) {
+  const [ov, perf, fc, prices] = await Promise.all([
+    shopOverview(sellerId, { days, seriesDays: days * 2, now }), productPerformance(sellerId, { days, sort: 'revenue', limit: 500, now }),
+    forecastInventory(sellerId, { horizonDays: 30, now }), priceComparison(sellerId),
+  ]);
+  const cur = ov.current; const prev = ov.previous;
+  const dRev = cur.revenueVnd - prev.revenueVnd;
+  const ordersEffect = Math.round((cur.orders - prev.orders) * prev.avgOrderValueVnd);
+  const basketEffect = dRev - ordersEffect;
+  const prevRev = new Map();
+  const { map } = await dailyUnits(sellerId, days * 2, now);
+  for (const [k, m] of map) prevRev.set(k, sum(m.revenue.slice(0, days)));
+  const contrib = perf.items.map((x) => ({ code: x.code, name: x.name, revenueVnd: x.revenueVnd, prevRevenueVnd: prevRev.get(x.id) || 0, deltaVnd: x.revenueVnd - (prevRev.get(x.id) || 0), units: x.units, prevUnits: x.prevUnits, growthPct: x.growthPct }));
+  contrib.sort((a, b) => a.deltaVnd - b.deltaVnd);
+  const f = new Map(fc.items.map((x) => [x.code, x]));
+  const drivers = [];
+  for (const x of fc.items.filter((i) => i.status === 'OUT_OF_STOCK')) {
+    const lost = Math.round((x.lostSalesEstimate || 0) * x.priceVnd);
+    drivers.push({ type: 'STOCKOUT', code: x.code, title: `Hết hàng: ${x.name} (${x.code})`, impactVnd: -lost, detail: `Đã hết ${x.outOfStockDays ?? '?'} ngày; trước đó bán ~${x.forecastDailyRate} sp/ngày → mất khoảng ${x.lostSalesEstimate ?? 0} sản phẩm (${lost.toLocaleString('vi-VN')}đ).` });
+  }
+  const [curRv, prevRv] = await Promise.all([
+    Review.aggregate([{ $match: { sellerId: oid(sellerId), reviewDate: { $gte: new Date(now - days * DAY) } } }, { $group: { _id: '$listingId', avg: { $avg: '$rating' }, n: { $sum: 1 } } }]),
+    Review.aggregate([{ $match: { sellerId: oid(sellerId), reviewDate: { $gte: new Date(now - 2 * days * DAY), $lt: new Date(now - days * DAY) } } }, { $group: { _id: '$listingId', avg: { $avg: '$rating' }, n: { $sum: 1 } } }]),
+  ]);
+  const pr = new Map(prevRv.map((x) => [String(x._id), x]));
+  for (const x of perf.items) {
+    const fx = f.get(x.code);
+    const lostVsPrev = Math.max(0, (prevRev.get(x.id) || 0) - x.revenueVnd);
+    if (fx && (fx.refundRate > 0.08 || (fx.rating && fx.rating < 3.2))) drivers.push({ type: 'QUALITY', code: x.code, title: `Chất lượng / hoàn tiền: ${x.name} (${x.code})`, impactVnd: -(x.refundedUnits * x.priceVnd + lostVsPrev), detail: `Đánh giá ${fx.rating}★, tỷ lệ hoàn ${Math.round(fx.refundRate * 100)}%; ${x.refundedUnits} sản phẩm bị hoàn trong ${days * 2} ngày. Đánh giá xấu kéo giảm tỷ lệ mua.` });
+    const c = curRv.find((r) => String(r._id) === x.id); const p = pr.get(x.id);
+    if (c && p && c.n >= 3 && p.n >= 3 && p.avg - c.avg >= 0.5) drivers.push({ type: 'RATING_DROP', code: x.code, title: `Điểm đánh giá giảm: ${x.name} (${x.code})`, impactVnd: -lostVsPrev, detail: `Từ ${r1(p.avg)}★ xuống ${r1(c.avg)}★ trong ${days} ngày gần nhất.` });
+  }
+  const explained = new Set(drivers.map((d) => d.code));
+  for (const c of contrib.filter((x) => x.deltaVnd < 0 && !explained.has(x.code) && x.prevUnits >= 5 && (x.growthPct ?? 0) <= -20).slice(0, 4)) drivers.push({ type: 'DEMAND_DOWN', code: c.code, title: `Nhu cầu giảm: ${c.name} (${c.code})`, impactVnd: c.deltaVnd, detail: `Bán ${c.units} sp so với ${c.prevUnits} sp kỳ trước (${c.growthPct}%). Có thể do hết mùa, đối thủ hoặc sản phẩm cũ dần.` });
+  // one-off sales spikes (promotions / mega-sale days): compare each day with the period median
+  const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)] || 0; };
+  const prevDays = ov.series.slice(0, days); const curDays = ov.series.slice(days);
+  const spikes = (arr) => { const m = median(arr.map((x) => x.revenueVnd)); return arr.filter((x) => m > 0 && x.revenueVnd > 2.2 * m).map((x) => ({ date: x.date, revenueVnd: x.revenueVnd, extraVnd: x.revenueVnd - m })); };
+  const prevSpikes = spikes(prevDays); const curSpikes = spikes(curDays);
+  const prevExtra = sum(prevSpikes.map((x) => x.extraVnd)); const curExtra = sum(curSpikes.map((x) => x.extraVnd));
+  if (prevExtra - curExtra > 0) drivers.push({ type: 'PROMO_SPIKE', title: 'Kỳ trước có ngày bán đột biến (khuyến mãi / sale lớn) mà kỳ này không có', impactVnd: -Math.round(prevExtra - curExtra), detail: `Kỳ trước: ${prevSpikes.map((x) => `${x.date.slice(8, 10)}/${x.date.slice(5, 7)} (${Math.round(x.revenueVnd / 1e6)} tr)`).join(', ')}${curSpikes.length ? `; kỳ này: ${curSpikes.map((x) => `${x.date.slice(8, 10)}/${x.date.slice(5, 7)}`).join(', ')}` : '; kỳ này không có ngày nào tương tự'}. Bỏ các ngày đột biến thì doanh thu hai kỳ chênh ${Math.round((dRev + prevExtra - curExtra) / 1e6).toLocaleString('vi-VN')} tr.` });
+  const prevAll = prev.orders + prev.cancelled; const prevCancel = prevAll ? prev.cancelled / prevAll : 0;
+  if (cur.cancelRate - prevCancel >= 0.02) drivers.push({ type: 'CANCELLATIONS', title: 'Tỷ lệ hủy đơn tăng', impactVnd: -Math.round((cur.cancelled - prev.cancelled) * cur.avgOrderValueVnd), detail: `Từ ${Math.round(prevCancel * 100)}% lên ${Math.round(cur.cancelRate * 100)}%.` });
+  drivers.sort((a, b) => a.impactVnd - b.impactVnd);
+  const gains = contrib.filter((x) => x.deltaVnd > 0).sort((a, b) => b.deltaVnd - a.deltaVnd).slice(0, 4).map((x) => ({ type: 'GROWTH', code: x.code, title: `Tăng trưởng: ${x.name} (${x.code})`, impactVnd: x.deltaVnd, detail: `Bán ${x.units} sp so với ${x.prevUnits} sp kỳ trước${x.growthPct != null ? ` (${x.growthPct > 0 ? '+' : ''}${x.growthPct}%)` : ' (sản phẩm mới)'}.` }));
+
+  const opp = [];
+  const restock = fc.items.filter((x) => ['OUT_OF_STOCK', 'CRITICAL'].includes(x.status));
+  if (restock.length) opp.push({ action: 'Nhập hàng ngay cho sản phẩm hết / sắp hết', estMonthlyRevenueVnd: Math.round(sum(restock.map((x) => x.forecastDailyRate * 30 * x.priceVnd))), detail: restock.map((x) => `${x.code} nhập ${x.recommendedQty}`).join(', ') });
+  const rising = fc.items.filter((x) => (x.trendPct ?? 0) >= 20 && x.status !== 'OUT_OF_STOCK');
+  if (rising.length) opp.push({ action: 'Đẩy mạnh sản phẩm đang tăng trưởng (quảng cáo, voucher, giữ đủ hàng)', estMonthlyRevenueVnd: Math.round(sum(rising.map((x) => x.forecastDailyRate * 30 * x.priceVnd * 0.15))), detail: rising.map((x) => `${x.code} (+${x.trendPct}%)`).join(', ') });
+  const over = fc.items.filter((x) => ['OVERSTOCK', 'NO_DEMAND'].includes(x.status));
+  if (over.length) opp.push({ action: 'Xả hàng tồn bằng combo / giảm giá có thời hạn', estMonthlyRevenueVnd: Math.round(sum(over.map((x) => Math.min(x.stockQuantity, Math.max(5, x.forecastDailyRate * 30)) * x.priceVnd * 0.85 * 0.3))), detail: `${over.map((x) => x.code).join(', ')} — đang giữ ~${fc.summary.overstockValueVnd.toLocaleString('vi-VN')}đ vốn` });
+  const pricey = prices.items.filter((x) => x.vsMedianPct != null && x.vsMedianPct > 5);
+  if (pricey.length) opp.push({ action: 'Xem lại giá các sản phẩm đắt hơn mặt bằng trên 5%', estMonthlyRevenueVnd: null, detail: pricey.map((x) => `${x.code} (+${x.vsMedianPct}%)`).join(', ') });
+  if (ov.reviews.unansweredNegative) opp.push({ action: `Phản hồi ${ov.reviews.unansweredNegative} đánh giá 1–2★ chưa trả lời`, estMonthlyRevenueVnd: null, detail: 'Phản hồi nhanh giúp giảm tác động của đánh giá xấu tới tỷ lệ mua.' });
+  const multi = await Order.find({ 'items.sellerId': oid(sellerId), 'items.1': { $exists: true }, placedAt: { $gte: new Date(now - 90 * DAY) } }, 'items').lean();
+  const pairs = new Map();
+  for (const o of multi) {
+    const names = [...new Set(o.items.filter((it) => String(it.sellerId) === String(sellerId)).map((it) => it.nameSnapshot))].sort();
+    for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) { const k = `${names[i]} + ${names[j]}`; pairs.set(k, (pairs.get(k) || 0) + 1); }
+  }
+  const topPairs = [...pairs.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  if (topPairs.length) opp.push({ action: 'Tạo combo từ các sản phẩm hay được mua cùng nhau', estMonthlyRevenueVnd: null, detail: topPairs.map(([k, n]) => `${k} (${n} đơn)`).join('; ') });
+
+  const weekly = [];
+  for (let i = ov.series.length; i > 0; i -= 7) { const w = ov.series.slice(Math.max(0, i - 7), i); weekly.unshift({ weekEnding: w[w.length - 1].date, revenueVnd: sum(w.map((x) => x.revenueVnd)), orders: sum(w.map((x) => x.orders)) }); }
+  return {
+    periodDays: days, comparison: `${days} ngày gần nhất so với ${days} ngày trước đó`,
+    current: { revenueVnd: cur.revenueVnd, orders: cur.orders, units: cur.units, avgOrderValueVnd: cur.avgOrderValueVnd, cancelRate: cur.cancelRate },
+    previous: { revenueVnd: prev.revenueVnd, orders: prev.orders, units: prev.units, avgOrderValueVnd: prev.avgOrderValueVnd },
+    change: { revenueVnd: dRev, revenuePct: ov.change.revenuePct, ordersPct: ov.change.ordersPct },
+    decomposition: { fromOrderCountVnd: ordersEffect, fromBasketSizeVnd: basketEffect, note: 'Phần do số đơn = (số đơn kỳ này − kỳ trước) × giá trị đơn TB kỳ trước; phần còn lại do giá trị đơn trung bình thay đổi.' },
+    biggestDecliners: contrib.filter((x) => x.deltaVnd < 0).slice(0, 5), biggestGainers: gains,
+    drivers: drivers.slice(0, 8), opportunities: opp, weekly,
+    series: ov.series,
+    dataLimits: 'Chưa có dữ liệu lượt xem/traffic và chi phí quảng cáo nên chưa tách được ảnh hưởng của lượng truy cập.',
+  };
+}

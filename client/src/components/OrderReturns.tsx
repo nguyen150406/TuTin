@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAsync } from '../lib/useAsync';
-import { dateTimeVi, newIdempotencyKey, vnd } from '../lib/format';
+import { dateTimeVi, vnd } from '../lib/format';
 import { TONE } from './ui';
+import { ReturnConfirmCard } from './ReturnWidgets';
 
 export const RETURN_TONE: Record<string, string> = { PENDING_SELLER: 'warn', APPROVED: 'info', IN_TRANSIT: 'info', REFUNDED: 'trust', REJECTED: 'danger', CANCELLED: 'ink' };
 
@@ -37,28 +38,21 @@ export function ReturnCard({ r, onChanged }: { r: any; onChanged?: () => void })
 export function OrderReturns({ order, onChanged }: { order: any; onChanged: () => void }) {
   const reasons = useAsync(() => api('/returns/reasons'), []);
   const list = useAsync(() => api('/returns'), [order.id]);
-  const returnable = ['PAID', 'COMPLETED'].includes(order.status);
+  const returnable = order.status === 'COMPLETED'; // only after the buyer confirms delivery
   const items = order.items.filter((i: any) => i.quantity - (i.returnedQty || 0) > 0);
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ itemId: items[0]?.itemId || '', quantity: 1, reasonCode: '', reasonDetail: '' });
-  const [preview, setPreview] = useState<any>(null); const [agree, setAgree] = useState(false);
+  const [f, setF] = useState({ itemId: items[0]?.itemId || '', quantity: 1, reasonCode: '' });
+  const [preview, setPreview] = useState<any>(null);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const mine = (list.data?.items || []).filter((r: any) => r.orderId === order.id);
   const item = order.items.find((i: any) => i.itemId === f.itemId);
-  const edit = (patch: Partial<typeof f>) => { setF({ ...f, ...patch }); setPreview(null); setAgree(false); };
-  const reload = () => { list.reload(); onChanged(); };
+  const edit = (patch: Partial<typeof f>) => { setF({ ...f, ...patch }); setPreview(null); };
 
   const doPreview = async () => {
     setBusy(true); setErr(null);
-    try { setPreview(await api('/returns/preview', { method: 'POST', body: { orderId: order.id, ...f, reasonDetail: f.reasonDetail || undefined } })); } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+    try { setPreview(await api('/returns/preview', { method: 'POST', body: { orderId: order.id, ...f } })); } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   };
-  const submit = async () => {
-    setBusy(true); setErr(null);
-    try {
-      await api('/returns', { method: 'POST', body: { orderId: order.id, ...f, reasonDetail: f.reasonDetail || undefined, confirm: true, confirmToken: preview.confirmToken, idempotencyKey: newIdempotencyKey() } });
-      setOpen(false); setPreview(null); setAgree(false); reload();
-    } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
-  };
+  const reload = () => { list.reload(); onChanged(); };
 
   if (!returnable && !mine.length) return null;
   return (
@@ -74,17 +68,12 @@ export function OrderReturns({ order, onChanged }: { order: any; onChanged: () =
             <input id="rt-qty" type="number" className="input" min={1} max={item ? item.quantity - (item.returnedQty || 0) : 1} value={f.quantity} onChange={(e) => edit({ quantity: Math.max(1, Number(e.target.value) || 1) })} /></div>
           <div><label className="label" htmlFor="rt-reason">Lý do</label>
             <select id="rt-reason" className="input" value={f.reasonCode} onChange={(e) => edit({ reasonCode: e.target.value })}><option value="">— Chọn lý do —</option>{reasons.data?.items.map((r: any) => <option key={r.code} value={r.code}>{r.label}</option>)}</select></div>
-          <div><label className="label" htmlFor="rt-detail">Mô tả thêm (không bắt buộc)</label>
-            <textarea id="rt-detail" className="input" rows={2} maxLength={500} value={f.reasonDetail} onChange={(e) => edit({ reasonDetail: e.target.value })} /></div>
           {!preview?.ok && <div className="flex gap-2"><button className="btn-primary" disabled={busy || !f.itemId || !f.reasonCode} onClick={doPreview}>Xem số tiền hoàn</button><button className="btn-ghost" onClick={() => { setOpen(false); setPreview(null); }}>Đóng</button></div>}
           {preview && !preview.ok && <ul className="space-y-1 text-sm text-danger" role="alert">{preview.issues.map((x: any, k: number) => <li key={k}>{x.message}</li>)}</ul>}
-          {preview?.ok && (
-            <div className="space-y-3 rounded-lg bg-cream p-3 text-sm">
-              <p>Tiền hàng: <b>{vnd(preview.refund.itemsVnd)}</b>{preview.refund.shippingRefundVnd > 0 && <> + phí vận chuyển <b>{vnd(preview.refund.shippingRefundVnd)}</b></>} = <b className="text-price">{vnd(preview.refund.totalVnd)}</b></p>
-              <p className="text-xs text-ink-mute">{preview.refund.method}. {preview.process.note}</p>
-              <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> Tôi xác nhận gửi yêu cầu trả hàng này (hoàn tiền mô phỏng).</label>
-              <div className="flex gap-2"><button className="btn-primary" disabled={!agree || busy} onClick={submit}>Gửi yêu cầu</button><button className="btn-ghost" onClick={() => { setPreview(null); setAgree(false); }}>Sửa lại</button></div>
-            </div>)}
+          {preview?.ok && <>
+            <p className="text-xs text-ink-mute">{preview.process.note}</p>
+            <ReturnConfirmCard card={{ orderId: preview.order.id, orderCode: preview.order.code, itemId: preview.item.itemId, itemName: preview.item.name, seller: preview.item.seller, quantity: preview.quantity, reasonCode: preview.reason.code, reasonLabel: preview.reason.label, reasonDetail: preview.reasonDetail, evidenceRules: preview.evidence, refund: preview.refund, process: preview.process, daysLeft: preview.order.daysLeft, confirmToken: preview.confirmToken }} />
+            <button className="btn-ghost" onClick={() => setPreview(null)}>Sửa lại</button></>}
           {err && <p className="text-sm text-danger" role="alert">{err}</p>}
         </div>)}
       {mine.length > 0 && <ul className="space-y-3">{mine.map((r: any) => <ReturnCard key={r.id} r={r} onChanged={reload} />)}</ul>}

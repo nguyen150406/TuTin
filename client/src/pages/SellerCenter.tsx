@@ -4,7 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
   AlertTriangle, BadgeCheck, Bot, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Cpu, ExternalLink, LayoutDashboard, Loader2, MessageSquarePlus,
-  MessageSquareText, Package, RefreshCw, Search, Send, Sparkles, Star, Store, User, X,
+  MessageSquareText, Package, RefreshCw, Search, Send, Sparkles, Star, Store, User, X, ImagePlus, Camera, Headset, Scale,
 } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { useAsync } from '../lib/useAsync';
@@ -12,11 +12,14 @@ import { dateTimeVi, dateVi, ORDER_STATUS, specLabel, specValue, vnd } from '../
 import { DemoBadge, ErrorBox, Spinner, TONE, VerifyBadge } from '../components/ui';
 import { BarSeries, Delta, RatingBars, Spark, StockBadge, dec, dm, vndShort } from '../components/SellerCharts';
 import { SellerChatCard } from '../components/SellerCards';
+import { ListingDraftEditor } from '../components/ListingDraft';
+import { fileToImage, type Img } from '../lib/image';
+import Reconciliation from './Reconciliation';
 
-type Tab = 'overview' | 'products' | 'orders' | 'reviews' | 'ai';
+type Tab = 'overview' | 'products' | 'orders' | 'reviews' | 'reconcile' | 'ai';
 const TABS: { key: Tab; label: string; Icon: typeof Store }[] = [
   { key: 'overview', label: 'Tổng quan', Icon: LayoutDashboard }, { key: 'products', label: 'Sản phẩm & tồn kho', Icon: Package },
-  { key: 'orders', label: 'Đơn hàng', Icon: ClipboardList }, { key: 'reviews', label: 'Đánh giá', Icon: MessageSquareText }, { key: 'ai', label: 'Trợ lý AI', Icon: Bot },
+  { key: 'orders', label: 'Đơn hàng', Icon: ClipboardList }, { key: 'reviews', label: 'Đánh giá', Icon: MessageSquareText }, { key: 'reconcile', label: 'Đối soát', Icon: Scale }, { key: 'ai', label: 'Trợ lý AI', Icon: Bot },
 ];
 
 export default function SellerCenter() {
@@ -37,10 +40,10 @@ export default function SellerCenter() {
             <div className="flex items-center gap-4">
               <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white/15"><Store size={28} aria-hidden /></span>
               <div><p className="text-xs uppercase tracking-wider text-white/80">Kênh người bán</p>
-                <h1 className="text-2xl font-extrabold">{head.data?.seller.displayName || '…'}</h1>
+                <h1 className="text-2xl font-extrabold !text-white">{head.data?.seller.displayName || '…'}</h1>
                 {head.data && <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-white/85">{head.data.seller.code} · Tham gia {dateVi(head.data.seller.joinedAt)} · Phản hồi {Math.round(head.data.seller.responseRate * 100)}% {head.data.seller.verificationStatus === 'VERIFIED' && <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5"><BadgeCheck size={12} aria-hidden /> Đã xác minh</span>}</p>}</div>
             </div>
-            <div className="flex flex-wrap gap-2"><DemoBadge className="!bg-white/90" />{head.data && <Link to={`/sellers/${head.data.seller.id}`} className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold hover:bg-white/25">Xem gian hàng như khách <ExternalLink size={12} aria-hidden /></Link>}</div>
+            <div className="flex flex-wrap gap-2"><DemoBadge className="!bg-white/90" /></div>
           </div>
           <nav className="flex gap-1 overflow-x-auto px-3" aria-label="Các mục quản lý">
             {TABS.map(({ key, label, Icon }) => (
@@ -55,6 +58,7 @@ export default function SellerCenter() {
       {tab === 'products' && <Products openProduct={(id) => go({ product: id })} />}
       {tab === 'orders' && <Orders />}
       {tab === 'reviews' && <Reviews />}
+      {tab === 'reconcile' && <Reconciliation ask={(q) => go({ tab: 'ai', prompt: q })} />}
       {tab === 'ai' && <SellerAssistant initialPrompt={sp.get('prompt')} clearPrompt={() => go({ prompt: null })} openProduct={(id) => go({ product: id })} />}
       {productId && <ProductDrawer id={productId} onClose={() => go({ product: null })} onAsk={(q) => go({ tab: 'ai', product: null, prompt: q })} />}
     </div>
@@ -90,7 +94,7 @@ function Overview({ data, loading, openProduct, ask }: { data: any; loading: boo
         <Kpi label="Đánh giá" value={<span className="flex items-center gap-1">{o.reviews.avg}<Star size={18} className="fill-amber-400 text-amber-400" aria-hidden /></span>} sub={<span className="text-xs text-ink-mute">{o.reviews.total} đánh giá · {o.reviews.unansweredNegative} xấu chưa trả lời</span>} />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+      <div className="grid items-start gap-5 lg:grid-cols-[1.6fr_1fr]">
         <section className="card p-5" aria-labelledby="trend">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h2 id="trend" className="font-bold">Diễn biến 90 ngày</h2>
             <div className="flex rounded-full bg-cream p-1 text-xs" role="group" aria-label="Chọn chỉ số">{([['revenueVnd', 'Doanh thu'], ['orders', 'Đơn hàng'], ['units', 'Sản phẩm']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={metric === k} onClick={() => setMetric(k)} className={`rounded-full px-3 py-1 font-semibold ${metric === k ? 'bg-white text-brand shadow-sm' : 'text-ink-soft'}`}>{l}</button>)}</div></div>
@@ -117,7 +121,30 @@ function Overview({ data, loading, openProduct, ask }: { data: any; loading: boo
         <section className="card p-5" aria-labelledby="rv"><h2 id="rv" className="mb-3 font-bold">Phân bố đánh giá</h2><RatingBars dist={o.reviews.distribution} />
           <Link to="/seller?tab=reviews" className="btn-ghost mt-4 w-full !py-2">Xem & phản hồi đánh giá</Link></section>
       </div>
+      <Tickets />
     </div>
+  );
+}
+
+function Tickets() {
+  const d = useAsync(() => api('/seller/tickets'), []);
+  const [draft, setDraft] = useState<Record<string, string>>({}); const [err, setErr] = useState<string | null>(null);
+  if (!d.data || !d.data.items.length) return null;
+  const reply = async (id: string) => { setErr(null); try { await api(`/seller/tickets/${id}/reply`, { method: 'POST', body: { answer: draft[id] } }); d.reload(); } catch (e: any) { setErr(e.message); } };
+  return (
+    <section className="card p-5" aria-labelledby="tk">
+      <h2 id="tk" className="mb-1 flex flex-wrap items-center gap-2 font-bold"><Headset size={18} aria-hidden /> Câu hỏi khách được AI chuyển cho shop {d.data.open > 0 && <span className="chip bg-danger-soft text-danger">{d.data.open} chờ trả lời</span>}</h2>
+      <p className="mb-3 text-xs text-ink-mute">Trợ lý CSKH tự trả lời câu hỏi lặp lại bằng dữ liệu thật; câu khó (bảo hành, khiếu nại, ngoại lệ chính sách) được chuyển tới đây. Câu trả lời của bạn được AI dùng lại cho khách sau.</p>
+      <ul className="space-y-3">{d.data.items.slice(0, 6).map((t: any) => (
+        <li key={t.id} className="rounded-xl border border-line p-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2"><b>{t.question}</b><span className="text-xs text-ink-mute">{t.code} · {dateTimeVi(t.createdAt)}</span></div>
+          {t.listing && <p className="text-xs text-ink-mute">{t.listing.name} · {t.listing.code}</p>}
+          <p className="mt-1 text-xs text-ink-soft">Lý do chuyển: {t.reason}{t.aiSummary ? ` · AI đã tra: ${t.aiSummary}` : ''}</p>
+          {t.status === 'OPEN' ? <div className="mt-2 flex gap-2"><input className="input !py-1.5 text-sm" aria-label="Câu trả lời cho khách" value={draft[t.id] || ''} onChange={(e) => setDraft({ ...draft, [t.id]: e.target.value })} placeholder="Nhập câu trả lời cho khách…" /><button type="button" className="btn-primary !py-1.5" disabled={(draft[t.id] || '').trim().length < 2} onClick={() => reply(t.id)}>Trả lời</button></div>
+            : <p className="mt-2 rounded-lg bg-brand-soft p-2 text-xs"><b className="text-brand">Shop đã trả lời:</b> {t.answer}</p>}
+        </li>))}</ul>
+      {err && <p className="mt-2 text-sm text-danger" role="alert">{err}</p>}
+    </section>
   );
 }
 
@@ -128,7 +155,7 @@ function Products({ openProduct }: { openProduct: (id: string) => void }) {
   const d = useAsync(() => api('/seller/products', { query: { horizon } }), [horizon]);
   const [filter, setFilter] = useState('all'); const [q, setQ] = useState('');
   const [sort, setSort] = useState<{ k: string; dir: 1 | -1 }>({ k: 'severity', dir: -1 });
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(false); const [aiAdd, setAiAdd] = useState(false);
   const rows = useMemo(() => {
     let r = d.data?.items || [];
     if (filter === 'risk') r = r.filter((x: any) => ['OUT_OF_STOCK', 'CRITICAL', 'LOW'].includes(x.forecast?.status));
@@ -149,8 +176,10 @@ function Products({ openProduct }: { openProduct: (id: string) => void }) {
         <div className="flex rounded-full bg-cream p-1 text-xs" role="group" aria-label="Lọc theo tồn kho">{FILTERS.map(([k, l]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)} className={`rounded-full px-3 py-1.5 font-semibold ${filter === k ? 'bg-white text-brand shadow-sm' : 'text-ink-soft'}`}>{l}{k === 'risk' ? ` (${s.outOfStock + s.critical + s.low})` : ''}</button>)}</div>
         <label className="flex items-center gap-2 text-xs text-ink-soft">Dự báo đủ bán<select className="input !w-auto !py-1.5" value={horizon} onChange={(e) => setHorizon(Number(e.target.value))}>{[14, 30, 60, 90].map((h) => <option key={h} value={h}>{h} ngày</option>)}</select></label>
         <div className="relative ml-auto min-w-[200px]"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-mute" aria-hidden /><input className="input !pl-9 !py-2" aria-label="Tìm sản phẩm" placeholder="Tìm theo tên hoặc mã LST" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <button type="button" className="btn-ghost !py-2" onClick={() => setAdding(!adding)}>{adding ? 'Đóng' : '+ Thêm niêm yết'}</button>
+        <button type="button" className="btn-primary !py-2" onClick={() => { setAiAdd(!aiAdd); setAdding(false); }}><Camera size={15} aria-hidden /> {aiAdd ? 'Đóng' : 'Tạo niêm yết từ ảnh (AI)'}</button>
+        <button type="button" className="btn-ghost !py-2" onClick={() => { setAdding(!adding); setAiAdd(false); }}>{adding ? 'Đóng' : '+ Thêm theo SKU'}</button>
       </div>
+      {aiAdd && <AiListingCreator onCreated={d.reload} />}
       {adding && <AddListing onDone={d.reload} />}
       <p className="text-xs text-ink-mute">Với {horizon} ngày: nên nhập tổng <b className="text-ink">{s.totalRecommendedUnits}</b> sản phẩm · vốn ước tính <b className="text-ink">{vnd(s.totalRestockCostVnd)}</b> · vốn đang nằm ở hàng tồn nhiều/bán chậm <b className="text-ink">{vnd(s.overstockValueVnd)}</b>. Bấm một dòng để xem chi tiết.</p>
       <div className="card overflow-x-auto">
@@ -172,6 +201,39 @@ function Products({ openProduct }: { openProduct: (id: string) => void }) {
             </tr>))}
             {!rows.length && <tr><td colSpan={11} className="p-8 text-center text-ink-soft">Không có sản phẩm phù hợp.</td></tr>}</tbody></table>
       </div>
+    </div>
+  );
+}
+
+function AiListingCreator({ onCreated }: { onCreated: () => void }) {
+  const [img, setImg] = useState<Img | null>(null); const [hints, setHints] = useState({ name: '', brand: '', priceVnd: '', notes: '' });
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [draft, setDraft] = useState<any>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const pick = async (f?: File | null) => { if (!f) return; setErr(null); try { setImg(await fileToImage(f, 1024)); setDraft(null); } catch (e: any) { setErr(e.message); } };
+  const run = async () => {
+    if (!img) return; setBusy(true); setErr(null);
+    try { setDraft(await api('/seller/ai/listing-draft', { method: 'POST', body: { image: { mimeType: img.mimeType, data: img.data }, hints: { name: hints.name || undefined, brand: hints.brand || undefined, priceVnd: hints.priceVnd ? Number(hints.priceVnd) : undefined, notes: hints.notes || undefined } } })); }
+    catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="card space-y-4 p-4">
+      <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#0b74c4] to-[#7a4fa3] text-white"><Sparkles size={18} aria-hidden /></span><div><h2 className="font-bold">Tạo niêm yết từ ảnh</h2><p className="text-xs text-ink-soft">Tải ảnh sản phẩm (chụp rõ nhãn/bao bì càng tốt). AI soạn tiêu đề, mô tả, thuộc tính, hướng dẫn sử dụng và kiểm tra từ dễ bị sàn đánh vi phạm. Bạn chỉ cần sửa vài chi tiết và xác nhận.</p></div></div>
+      {!draft && (
+        <div className="grid gap-4 md:grid-cols-[200px_1fr]">
+          <button type="button" onClick={() => file.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void pick(e.dataTransfer.files?.[0]); }} className="grid aspect-square place-items-center overflow-hidden rounded-xl border-2 border-dashed border-line bg-cream text-center text-xs text-ink-soft hover:border-brand">
+            {img ? <img src={img.preview} alt="Ảnh sản phẩm" className="h-full w-full object-cover" /> : <span><ImagePlus size={28} className="mx-auto mb-1 text-ink-mute" aria-hidden />Bấm hoặc kéo thả ảnh</span>}
+          </button>
+          <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Chọn ảnh sản phẩm" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
+          <div className="grid content-start gap-3 sm:grid-cols-2">
+            <div><label className="label" htmlFor="h-name">Tên / loại sản phẩm (tùy chọn)</label><input id="h-name" className="input" value={hints.name} onChange={(e) => setHints({ ...hints, name: e.target.value })} placeholder="VD: bình giữ nhiệt 500ml" /></div>
+            <div><label className="label" htmlFor="h-brand">Thương hiệu (tùy chọn)</label><input id="h-brand" className="input" value={hints.brand} onChange={(e) => setHints({ ...hints, brand: e.target.value })} /></div>
+            <div><label className="label" htmlFor="h-price">Giá dự kiến (đ)</label><input id="h-price" className="input" inputMode="numeric" value={hints.priceVnd} onChange={(e) => setHints({ ...hints, priceVnd: e.target.value.replace(/\D/g, '') })} /></div>
+            <div><label className="label" htmlFor="h-notes">Ghi chú thêm</label><input id="h-notes" className="input" value={hints.notes} onChange={(e) => setHints({ ...hints, notes: e.target.value })} placeholder="VD: có 3 màu, bảo hành 6 tháng" /></div>
+            <div className="sm:col-span-2"><button type="button" className="btn-primary" disabled={!img || busy} onClick={run}>{busy ? <><Loader2 size={16} className="animate-spin" aria-hidden /> AI đang xem ảnh và soạn nội dung…</> : <><Sparkles size={16} aria-hidden /> Tạo nội dung bằng AI</>}</button></div>
+          </div>
+        </div>)}
+      {err && <p className="text-sm text-danger" role="alert">{err}</p>}
+      {draft && <><ListingDraftEditor data={draft} onCreated={onCreated} /><button type="button" className="text-xs font-semibold text-brand hover:underline" onClick={() => setDraft(null)}>← Dùng ảnh khác</button></>}
     </div>
   );
 }
@@ -337,8 +399,9 @@ function Orders() {
 }
 
 // ---------------------------------------------------------------- seller AI assistant
-interface Msg { id: string; role: 'user' | 'assistant'; content: string; cards?: any[]; steps?: { label: string; ok: boolean }[]; mode?: string; fallbackReason?: string; error?: { code: string; retryable?: boolean } }
+interface Msg { id: string; role: 'user' | 'assistant'; content: string; image?: string; cards?: any[]; steps?: { label: string; ok: boolean }[]; mode?: string; fallbackReason?: string; error?: { code: string; retryable?: boolean } }
 const SELLER_SUGGESTIONS = [
+  '📷 Gửi ảnh sản phẩm — AI tự viết tiêu đề, mô tả, thuộc tính để đăng bán', 'Tại sao tháng này doanh thu lại giảm so với tháng trước? Nên làm gì để tăng doanh thu?', 'Đối soát: tháng này sàn nào trả thiếu tiền cho tôi, vì sao?',
   'Những sản phẩm nào sắp hết hàng và cần nhập số lượng bao nhiêu để bán tiếp trong 1 tháng?', 'Hôm nay shop tôi cần ưu tiên làm gì?', 'Doanh thu 30 ngày qua thế nào, sản phẩm nào kéo doanh thu?',
   'Khách đang chê gì nhiều nhất? Soạn giúp phản hồi cho đánh giá 1 sao.', 'Hàng nào đang tồn nhiều, bán chậm? Nên xử lý thế nào?', 'Có bao nhiêu đơn cần giao, tỷ lệ hủy/hoàn có bất thường không?', 'Giá của tôi có cạnh tranh so với shop khác không?', 'Cần nhập bao nhiêu để đủ bán 2 tuần nếu nhà cung cấp giao trong 10 ngày?',
 ];
@@ -347,40 +410,43 @@ const FALLBACK_NOTE: Record<string, string> = { QUOTA_EXCEEDED: 'Gemini đang h�
 function SellerAssistant({ initialPrompt, clearPrompt, openProduct }: { initialPrompt: string | null; clearPrompt: () => void; openProduct: (id: string) => void }) {
   const [msgs, setMsgs] = useState<Msg[]>([]); const [text, setText] = useState(''); const [busy, setBusy] = useState(false); const [convId, setConvId] = useState<string>();
   const [phase, setPhase] = useState(0); const end = useRef<HTMLDivElement>(null); const sentInitial = useRef(false);
+  const [image, setImage] = useState<Img | null>(null); const [imgErr, setImgErr] = useState<string | null>(null); const file = useRef<HTMLInputElement>(null);
+  const attach = async (f?: File | null) => { if (!f) return; setImgErr(null); try { setImage(await fileToImage(f, 1024)); } catch (e: any) { setImgErr(e.message); } };
   const convs = useAsync(() => api('/seller/ai/conversations'), [msgs.length]);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [msgs, busy]);
   useEffect(() => { if (!busy) return undefined; setPhase(0); const t = setInterval(() => setPhase((p) => p + 1), 1400); return () => clearInterval(t); }, [busy]);
-  const send = async (message: string) => {
-    if (!message.trim() || busy) return;
-    setBusy(true); setText('');
-    setMsgs((m) => [...m, { id: `u${Date.now()}`, role: 'user', content: message.trim() }]);
+  const send = async (message: string, img: Img | null = image) => {
+    if ((!message.trim() && !img) || busy) return;
+    const msg = message.trim() || 'Hãy tự tạo thông tin mô tả cho sản phẩm này của tôi';
+    setBusy(true); setText(''); setImage(null);
+    setMsgs((m) => [...m, { id: `u${Date.now()}`, role: 'user', content: msg, image: img?.preview }]);
     try {
-      const r = await api('/seller/ai/chat', { method: 'POST', body: { message: message.trim(), conversationId: convId } });
+      const r = await api('/seller/ai/chat', { method: 'POST', body: { message: msg, conversationId: convId, image: img ? { mimeType: img.mimeType, data: img.data } : undefined } });
       setConvId(r.conversationId); setMsgs((m) => [...m, { id: r.message.id, role: 'assistant', content: r.message.content, cards: r.message.cards, steps: r.message.steps, mode: r.message.mode, fallbackReason: r.message.fallbackReason }]);
     } catch (e) { const err = e as ApiError; setMsgs((m) => [...m, { id: `e${Date.now()}`, role: 'assistant', content: err.message, error: { code: err.code, retryable: err.retryable } }]); }
     finally { setBusy(false); }
   };
   useEffect(() => { if (initialPrompt && !sentInitial.current) { sentInitial.current = true; clearPrompt(); void send(initialPrompt); } }, [initialPrompt]); // eslint-disable-line react-hooks/exhaustive-deps
   const open = async (id: string) => { const c = await api(`/seller/ai/conversations/${id}`); setConvId(id); setMsgs(c.messages.map((m: any) => ({ id: m.id, role: m.role, content: m.content, cards: m.cards, steps: m.steps, mode: m.mode, error: m.error }))); };
-  const PHASES = ['Đang hiểu câu hỏi…', 'Đang kiểm tra tồn kho & lịch sử bán…', 'Đang tính tốc độ bán, xu hướng, tồn an toàn…', 'Đang đối chiếu đánh giá & đơn hàng…', 'Đang soạn khuyến nghị…'];
+  const PHASES = msgs.at(-1)?.image ? ['Đang tải ảnh lên…', 'Đang nhận diện sản phẩm trong ảnh…', 'Đang soạn tiêu đề, mô tả, thuộc tính…', 'Đang kiểm tra từ ngữ dễ bị sàn đánh vi phạm…'] : ['Đang hiểu câu hỏi…', 'Đang kiểm tra tồn kho & lịch sử bán…', 'Đang tính tốc độ bán, xu hướng, tồn an toàn…', 'Đang đối chiếu đánh giá & đơn hàng…', 'Đang soạn khuyến nghị…'];
   const last = [...msgs].reverse().find((m) => m.role === 'user');
   return (
     <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
       <aside className="space-y-3 lg:sticky lg:top-36 lg:h-fit">
         <button type="button" className="btn-ghost w-full" onClick={() => { setMsgs([]); setConvId(undefined); }}><MessageSquarePlus size={16} aria-hidden /> Cuộc trò chuyện mới</button>
         <div className="card p-4"><h2 className="mb-2 text-sm font-semibold">Lịch sử</h2>{convs.data?.items.length ? <ul className="space-y-1">{convs.data.items.map((c: any) => <li key={c.id}><button type="button" onClick={() => open(c.id)} className={`w-full truncate rounded-lg px-2 py-1.5 text-left text-sm hover:bg-cream ${c.id === convId ? 'bg-brand-soft' : ''}`}>{c.title}</button></li>)}</ul> : <p className="text-xs text-ink-mute">Chưa có cuộc trò chuyện.</p>}</div>
-        <div className="card p-4 text-xs text-ink-soft"><b className="flex items-center gap-1 text-ink"><Cpu size={14} aria-hidden /> Trợ lý làm việc thế nào</b><ul className="mt-2 list-disc space-y-1 pl-4"><li>Tự chọn và chạy công cụ phân tích: tồn kho, lịch sử bán 90 ngày, đơn hàng, đánh giá, giá đối thủ.</li><li>Mọi con số do máy chủ tính; AI chỉ giải thích và đề xuất.</li><li>Không tự đổi giá, tồn kho hay đặt hàng nhà cung cấp.</li><li>Khi AI tạm không khả dụng, hệ thống vẫn trả lời bằng chế độ phân tích tự động.</li></ul></div>
+        <div className="card p-4 text-xs text-ink-soft"><b className="flex items-center gap-1 text-ink"><Cpu size={14} aria-hidden /> Trợ lý làm việc thế nào</b><ul className="mt-2 list-disc space-y-1 pl-4"><li>Tự chọn và chạy công cụ phân tích: tồn kho, lịch sử bán 90 ngày, đơn hàng, đánh giá, giá đối thủ, nguyên nhân doanh thu tăng/giảm.</li><li>Gửi ảnh sản phẩm: AI viết tiêu đề, mô tả, thuộc tính và kiểm tra từ ngữ vi phạm — bạn chỉ cần sửa và xác nhận.</li><li>Mọi con số do máy chủ tính; AI chỉ giải thích và đề xuất.</li><li>Không tự đổi giá, tồn kho hay đặt hàng nhà cung cấp.</li><li>Khi AI tạm không khả dụng, hệ thống vẫn trả lời bằng chế độ phân tích tự động.</li></ul></div>
       </aside>
-      <section className="card flex min-h-[72vh] flex-col" aria-label="Trò chuyện với Trợ lý AI người bán">
+      <section className="card flex min-h-[72vh] flex-col" aria-label="Trò chuyện với Trợ lý AI người bán" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files?.[0]); }}>
         <header className="flex items-center gap-3 border-b border-line p-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#0b74c4] to-[#7a4fa3] text-white"><Bot size={20} aria-hidden /></span><div><h2 className="text-lg font-bold leading-tight">Trợ lý AI người bán</h2><p className="text-xs text-ink-mute">Phân tích tồn kho · dự báo nhập hàng · doanh thu · đơn hàng · đánh giá</p></div></header>
         <div className="flex-1 space-y-5 overflow-y-auto p-4" role="log" aria-live="polite">
           {!msgs.length && (
             <div className="py-4"><p className="text-xl font-bold">Chào chủ shop! Hôm nay cần phân tích gì?</p><p className="mt-1 text-sm text-ink-soft">Nhập câu hỏi bằng tiếng Việt tự nhiên. Gợi ý:</p>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">{SELLER_SUGGESTIONS.map((s) => <button key={s} type="button" className="rounded-xl border border-line bg-white p-3 text-left text-sm text-ink-soft transition hover:border-brand hover:text-brand" onClick={() => send(s)}>{s}</button>)}</div></div>)}
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">{SELLER_SUGGESTIONS.map((s) => <button key={s} type="button" className="rounded-xl border border-line bg-white p-3 text-left text-sm text-ink-soft transition hover:border-brand hover:text-brand" onClick={() => (s.startsWith('📷') ? file.current?.click() : send(s, null))}>{s}</button>)}</div></div>)}
           {msgs.map((m) => m.role === 'user' ? (
-            <div key={m.id} className="flex justify-end"><p className="max-w-[80%] rounded-2xl rounded-br-sm bg-brand px-4 py-2.5 text-sm text-white">{m.content}</p></div>
+            <div key={m.id} className="flex justify-end"><div className="max-w-[80%] space-y-2 rounded-2xl rounded-br-sm bg-brand px-4 py-2.5 text-sm text-white">{m.image && <img src={m.image} alt="Ảnh sản phẩm bạn đã gửi" className="max-h-48 rounded-lg border border-white/30" />}<p>{m.content}</p></div></div>
           ) : m.error ? (
-            <div key={m.id} className="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm text-danger" role="alert"><b>Có lỗi xảy ra.</b> {m.content}{m.error.retryable && last && <button type="button" className="btn-ghost ml-2 !py-1" onClick={() => send(last.content)}><RefreshCw size={13} aria-hidden /> Thử lại</button>}</div>
+            <div key={m.id} className="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm text-danger" role="alert"><b>Có lỗi xảy ra.</b> {m.content}{m.error.retryable && last && <button type="button" className="btn-ghost ml-2 !py-1" onClick={() => send(last.content, null)}><RefreshCw size={13} aria-hidden /> Thử lại</button>}</div>
           ) : (
             <div key={m.id} className="space-y-2">
               {m.steps && m.steps.length > 0 && <div className="rounded-xl bg-cream px-3 py-2 text-xs text-ink-soft"><p className="mb-1 font-semibold text-ink">Các bước trợ lý đã làm</p><ol className="space-y-0.5">{m.steps.map((s, i) => <li key={i} className="flex items-start gap-1.5">{s.ok ? <CheckCircle2 size={13} className="mt-px shrink-0 text-[#047857]" aria-hidden /> : <AlertTriangle size={13} className="mt-px shrink-0 text-warn" aria-hidden />}{s.label}</li>)}</ol></div>}
@@ -391,10 +457,14 @@ function SellerAssistant({ initialPrompt, clearPrompt, openProduct }: { initialP
           {busy && <div className="flex items-center gap-2 text-sm text-ink-soft" role="status"><Loader2 size={16} className="animate-spin" aria-hidden /> {PHASES[Math.min(phase, PHASES.length - 1)]}</div>}
           <div ref={end} />
         </div>
+        {image && <div className="flex items-center gap-3 border-t border-line bg-cream px-3 py-2"><img src={image.preview} alt="Ảnh sẽ gửi" className="h-14 w-14 rounded-lg border border-line object-cover" /><p className="flex-1 text-xs text-ink-soft">Ảnh sản phẩm đã sẵn sàng. Bấm Gửi để AI tự viết nội dung niêm yết (có thể nhắn thêm tên, giá, ghi chú).</p><button type="button" className="btn-ghost !p-1.5" onClick={() => setImage(null)} aria-label="Bỏ ảnh"><X size={16} /></button></div>}
+        {imgErr && <p className="border-t border-line bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">{imgErr}</p>}
         <form onSubmit={(e) => { e.preventDefault(); void send(text); }} className="flex gap-2 border-t border-line p-3">
+          <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Chọn ảnh sản phẩm" onChange={(e) => { void attach(e.target.files?.[0]); e.target.value = ''; }} />
+          <button type="button" className="btn-ghost !px-3" onClick={() => file.current?.click()} aria-label="Đính kèm ảnh sản phẩm" title="Đính kèm ảnh sản phẩm (hoặc dán Ctrl+V)"><ImagePlus size={18} aria-hidden /></button>
           <label className="sr-only" htmlFor="seller-chat">Câu hỏi cho trợ lý</label>
-          <input id="seller-chat" className="input" value={text} maxLength={1500} onChange={(e) => setText(e.target.value)} placeholder="Ví dụ: Sản phẩm nào sắp hết hàng, cần nhập bao nhiêu để bán 1 tháng?" autoComplete="off" />
-          <button className="btn-primary" disabled={busy || !text.trim()} aria-label="Gửi"><Send size={16} aria-hidden /> <span className="hidden sm:inline">Gửi</span></button>
+          <input id="seller-chat" className="input" value={text} maxLength={1500} onChange={(e) => setText(e.target.value)} onPaste={(e) => { const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/')); if (f) { e.preventDefault(); void attach(f); } }} placeholder="Hỏi về tồn kho, doanh thu… hoặc gửi ảnh sản phẩm để AI viết mô tả" autoComplete="off" />
+          <button className="btn-primary" disabled={busy || (!text.trim() && !image)} aria-label="Gửi"><Send size={16} aria-hidden /> <span className="hidden sm:inline">Gửi</span></button>
         </form>
       </section>
     </div>

@@ -6,7 +6,7 @@ import { z } from 'zod';
 import rateLimit from 'express-rate-limit';
 import { config } from '../config.js';
 import { User, Seller, Category, Cart, Order, Listing, PaymentSession, RiskReport, RiskFeedback, audit, mongoose } from '../models/index.js';
-import { authOptional, authRequired, validate, signAccess, signRefresh, publicUser } from '../middleware/auth.js';
+import { authOptional, authRequired, validate, signAccess, signRefresh, publicUser, requireBuyer } from '../middleware/auth.js';
 import { searchProducts, getProductDetail, getSellerPublic, listReviews, isId } from '../services/catalog.js';
 import { searchListings, getListingDetail } from '../services/listings.js';
 import { analyzeListing, analyzeSeller, persistReport } from '../services/risk.js';
@@ -112,6 +112,7 @@ router.post('/risk/analyze', authOptional, validate(z.object({ targetType: z.enu
 }));
 
 // ---------- cart ----------
+router.use(['/cart', '/checkout', '/orders', '/payments'], authRequired, requireBuyer); // buyer-only area (seller/admin accounts cannot buy)
 router.get('/cart', authRequired, wrap(async (req, res) => res.json(await getCartView(req.user._id))));
 router.post('/cart/items', authRequired, validate(z.object({ listingId: z.string(), quantity: z.number().int().min(1).max(20).default(1) })), wrap(async (req, res) => {
   const l = isId(req.body.listingId) ? await Listing.findById(req.body.listingId) : null;
@@ -189,7 +190,7 @@ router.get('/ai/reports/:id', authOptional, wrap(async (req, res) => {
   if (!r) throw new HttpError(404, 'REPORT_NOT_FOUND', 'Không tìm thấy báo cáo.');
   res.json({ ...r, id: String(r._id), dataLabel: 'Dữ liệu mô phỏng' });
 }));
-router.post('/ai/reports/:id/feedback', authRequired, validate(z.object({ comment: z.string().min(3).max(1000) })), wrap(async (req, res) => {
+router.post('/ai/reports/:id/feedback', authRequired, requireBuyer, validate(z.object({ comment: z.string().min(3).max(1000) })), wrap(async (req, res) => {
   const r = isId(req.params.id) ? await RiskReport.findById(req.params.id) : null;
   if (!r) throw new HttpError(404, 'REPORT_NOT_FOUND', 'Không tìm thấy báo cáo.');
   const fb = await RiskFeedback.create({ reportId: r._id, userId: req.user._id, comment: req.body.comment });

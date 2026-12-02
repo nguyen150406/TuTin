@@ -5,11 +5,12 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { config } from './config.js';
-import { Product } from './models/index.js';
+import { Product, MediaAsset } from './models/index.js';
 import { router as shopRouter } from './routes/shop.js';
 import { aiRouter } from './routes/ai.js';
 import { sellerRouter, adminRouter } from './routes/admin.js';
 import { returnsRouter } from './routes/returns.js';
+import { trustRouter, cronRouter } from './routes/trust.js';
 import { errorHandler } from './middleware/auth.js';
 import { CATEGORIES } from './seed/catalog.js';
 
@@ -42,9 +43,18 @@ export function createApp() {
       res.set('Content-Type', 'image/svg+xml').set('Cache-Control', 'public, max-age=86400').send(productSvg(p || { name: 'Sản phẩm', categorySlug: '' }));
     } catch (e) { next(e); }
   });
+  app.get('/api/v1/media/:id', async (req, res, next) => {
+    try {
+      const m = /^[a-f0-9]{24}$/.test(req.params.id) ? await MediaAsset.findById(req.params.id).lean() : null;
+      if (!m) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Không tìm thấy ảnh.' } });
+      return res.set('Content-Type', m.mimeType).set('Cache-Control', 'public, max-age=604800, immutable').set('X-Content-Type-Options', 'nosniff').send(Buffer.from(m.data.buffer || m.data));
+    } catch (e) { return next(e); }
+  });
   app.use('/api/v1/ai', aiRouter);
   app.use('/api/v1/returns', returnsRouter);
   app.use('/api/v1/seller', sellerRouter);
+  app.use('/api/v1/admin/trust', trustRouter);
+  app.use('/api/v1/cron', cronRouter);
   app.use('/api/v1/admin', adminRouter);
   app.use('/api/v1', shopRouter);
   app.use('/api', (_req, res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Không tìm thấy endpoint.' } }));

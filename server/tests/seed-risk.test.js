@@ -17,7 +17,7 @@ describe('M2 seed pipeline', () => {
   });
 
   it('meets the target volumes and relationships', async () => {
-    const [cats, prods, sellers, listings, reviews, orders, snaps, policies] = await Promise.all([Category.countDocuments(), Product.countDocuments(), Seller.countDocuments(), Listing.countDocuments(), Review.countDocuments(), Order.countDocuments({ code: /^DEMO-ORD-/ }), PriceSnapshot.countDocuments(), Policy.countDocuments()]);
+    const [cats, prods, sellers, listings, reviews, orders, snaps, policies] = await Promise.all([Category.countDocuments(), Product.countDocuments(), Seller.countDocuments({ code: { $not: /^SLR-7\d\d$/ } }) /* fraud-lab shops SLR-7xx are extra */, Listing.countDocuments(), Review.countDocuments(), Order.countDocuments({ code: /^DEMO-ORD-/ }), PriceSnapshot.countDocuments(), Policy.countDocuments()]);
     expect(cats).toBeGreaterThanOrEqual(6); expect(cats).toBeLessThanOrEqual(8);
     expect(prods).toBeGreaterThanOrEqual(250); expect(prods).toBeLessThanOrEqual(400);
     expect(sellers).toBeGreaterThanOrEqual(30); expect(sellers).toBeLessThanOrEqual(40);

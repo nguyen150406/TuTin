@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { vnd } from '../lib/format';
 import { BarSeries, Delta, RatingBars, Spark, StockBadge, dec, dm, vndShort } from './SellerCharts';
+import { ListingDraftEditor } from './ListingDraft';
 
 /** Structured, server-computed results attached to a Seller AI answer. Numbers come from the backend, not the LLM. */
 export function SellerChatCard({ card, onOpenProduct }: { card: any; onOpenProduct?: (id: string) => void }) {
@@ -64,6 +65,40 @@ export function SellerChatCard({ card, onOpenProduct }: { card: any; onOpenProdu
         <div className="rounded-xl border border-line bg-white p-3 text-xs">
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{[['Chờ giao', b.PAID], ['Chờ thanh toán', b.PENDING_PAYMENT], ['Hoàn tất', b.COMPLETED], ['Đã hủy', b.CANCELLED], ['Hoàn tiền', b.REFUNDED], ['Tổng', card.totalOrders]].map(([l, v]) => <div key={l as string} className="rounded-lg bg-cream p-2"><p className="text-ink-mute">{l}</p><p className="text-base font-bold tabular-nums">{(v as number) || 0}</p></div>)}</div>
           <Link className="mt-2 inline-block font-semibold text-brand underline" to="/seller?tab=orders">Mở danh sách đơn hàng</Link>
+        </div>
+      );
+    }
+    case 'seller_reconciliation':
+      return (
+        <div className="overflow-hidden rounded-xl border border-line bg-white text-xs">
+          <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-line bg-cream px-3 py-2 text-ink-soft"><span>Kỳ <b className="text-ink">{card.summary.periodLabel}</b></span><span>Sàn còn nợ <b className="text-danger">{vnd(card.summary.owedVnd)}</b></span><span>{card.summary.issueCount} khoản lệch</span></div>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2 p-3">{card.channels.map((c: any) => <div key={c.channel} className="rounded-lg bg-cream p-2"><p className="font-semibold">{c.channelName}</p><p className="text-ink-mute">Dự kiến {vndShort(c.expectedNetVnd)} · file {vndShort(c.actualNetVnd)}</p><p className="font-bold text-danger">Cần đòi {vnd(c.owedVnd)}</p></div>)}</div>
+          {card.issues.length > 0 && <ul className="divide-y divide-line border-t border-line">{card.issues.slice(0, 6).map((i: any, k: number) => <li key={k} className="flex justify-between gap-3 px-3 py-1.5"><span className="line-clamp-1">{i.title} · <span className="font-mono">{i.orderId || i.file}</span></span><b className={i.amountVnd > 0 ? 'text-danger' : 'text-warn'}>{i.amountVnd > 0 ? '+' : ''}{vnd(i.amountVnd)}</b></li>)}</ul>}
+          <Link to="/seller?tab=reconcile" className="block border-t border-line px-3 py-2 font-semibold text-brand hover:underline">Mở tab Đối soát (chi tiết + thư khiếu nại)</Link>
+        </div>
+      );
+    case 'listing_draft':
+      return <ListingDraftEditor data={card} />;
+    case 'seller_diagnosis': {
+      const up = card.change.revenueVnd >= 0;
+      const neg = card.drivers.filter((x: any) => x.impactVnd < 0);
+      const maxImpact = Math.max(1, ...neg.map((x: any) => Math.abs(x.impactVnd)), ...card.gains.map((x: any) => x.impactVnd));
+      return (
+        <div className="space-y-3 rounded-xl border border-line bg-white p-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div><p className="text-xs text-ink-mute">Doanh thu {card.periodDays} ngày</p><p className="font-bold tabular-nums">{vnd(card.current.revenueVnd)}</p><Delta pct={card.change.revenuePct} suffix="" /></div>
+            <div><p className="text-xs text-ink-mute">Kỳ trước</p><p className="font-bold tabular-nums text-ink-soft">{vnd(card.previous.revenueVnd)}</p></div>
+            <div><p className="text-xs text-ink-mute">Do số đơn</p><p className={`font-bold tabular-nums ${card.decomposition.fromOrderCountVnd < 0 ? 'text-danger' : 'text-[#047857]'}`}>{card.decomposition.fromOrderCountVnd > 0 ? '+' : ''}{vndShort(card.decomposition.fromOrderCountVnd)}</p></div>
+            <div><p className="text-xs text-ink-mute">Do giá trị đơn TB</p><p className={`font-bold tabular-nums ${card.decomposition.fromBasketSizeVnd < 0 ? 'text-danger' : 'text-[#047857]'}`}>{card.decomposition.fromBasketSizeVnd > 0 ? '+' : ''}{vndShort(card.decomposition.fromBasketSizeVnd)}</p></div>
+          </div>
+          <BarSeries data={card.series} value={(d) => d.revenueVnd} label={`Doanh thu theo ngày: ${card.periodDays} ngày trước và ${card.periodDays} ngày gần nhất`} format={vndShort} height={140} />
+          <p className="-mt-2 text-[11px] text-ink-mute">Nửa trái: kỳ trước · nửa phải: kỳ này</p>
+          <div className="grid gap-3 md:grid-cols-2">
+            <div><p className="mb-1 text-xs font-semibold text-danger">{up ? 'Yếu tố kìm doanh thu' : 'Nguyên nhân làm giảm'}</p>
+              <ul className="space-y-1.5">{neg.slice(0, 6).map((x: any, i: number) => <li key={i} className="text-xs"><div className="flex justify-between gap-2"><span className="line-clamp-1">{x.title}</span><b className="shrink-0 tabular-nums text-danger">−{vndShort(Math.abs(x.impactVnd))}</b></div><span className="mt-0.5 block h-1.5 rounded-full bg-danger/70" style={{ width: `${(Math.abs(x.impactVnd) / maxImpact) * 100}%` }} /></li>)}</ul></div>
+            <div><p className="mb-1 text-xs font-semibold text-[#047857]">Điều kéo doanh thu lên</p>
+              <ul className="space-y-1.5">{card.gains.slice(0, 4).map((x: any, i: number) => <li key={i} className="text-xs"><div className="flex justify-between gap-2"><span className="line-clamp-1">{x.title.replace('Tăng trưởng: ', '')}</span><b className="shrink-0 tabular-nums text-[#047857]">+{vndShort(x.impactVnd)}</b></div><span className="mt-0.5 block h-1.5 rounded-full bg-[#047857]/70" style={{ width: `${(x.impactVnd / maxImpact) * 100}%` }} /></li>)}</ul></div>
+          </div>
         </div>
       );
     }

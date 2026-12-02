@@ -16,7 +16,8 @@
     "test": "npm run test -w server",
     "typecheck": "npm run typecheck -w client",
     "db:check": "node --env-file-if-exists=.env scripts/check-db.mjs",
-    "seed:shop": "npm run seed:shop -w server --"
+    "seed:shop": "npm run seed:shop -w server --",
+    "seed:fraud": "npm run seed:fraud -w server --"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

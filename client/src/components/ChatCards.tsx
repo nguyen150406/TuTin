@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Headset, PackageCheck } from 'lucide-react';
 import { RiskBadge, Stars, VerifyBadge } from './ui';
 import { CheckoutConfirm } from './CheckoutConfirm';
 import { ReturnConfirmCard, ReturnStatusCard } from './ReturnWidgets';
@@ -53,6 +53,20 @@ export function ChatCard({ card }: { card: any }) {
       return <ReturnConfirmCard card={{ ...card, via: 'AI_ASSISTANT' }} />;
     case 'return_status':
       return <ReturnStatusCard card={card} />;
+    case 'product_info':
+      return (
+        <Link to={card.listingId ? `/item/${card.listingId}` : `/products/${card.productId}`} className="flex items-center gap-3 rounded-lg border border-line bg-white p-2.5 hover:border-brand">
+          <img src={card.imageUrl} alt="" className="h-14 w-14 rounded object-cover" />
+          <div className="min-w-0 flex-1 text-sm"><p className="line-clamp-1 font-semibold">{card.name}</p>
+            <p className="flex flex-wrap items-center gap-x-3 text-xs text-ink-mute">{card.priceVnd != null && <b className="text-price">{vnd(card.priceVnd)}</b>}{card.stock != null && <span className="flex items-center gap-1"><PackageCheck size={12} aria-hidden />{card.stock > 0 ? `Còn ${card.stock}` : 'Tạm hết hàng'}</span>}{card.sellerName && <span>{card.sellerName}</span>}<span>Bảo hành {card.warrantyMonths || 0} tháng</span></p></div>
+          <span className="text-xs text-ink-mute">Dữ liệu đã tra</span>
+        </Link>);
+    case 'handoff':
+      return (
+        <div className="flex items-start gap-3 rounded-lg border border-info/30 bg-info-soft p-3 text-sm text-info" role="status">
+          <Headset size={18} className="mt-0.5 shrink-0" aria-hidden />
+          <div><b>Đã chuyển câu hỏi cho shop · mã {card.ticketCode}</b><p className="mt-0.5 text-xs">“{card.question}”{card.productName ? ` — ${card.productName}` : ''}. Shop sẽ trả lời trong ứng dụng (thường trong 24 giờ).</p></div>
+        </div>);
     default:
       return null;
   }

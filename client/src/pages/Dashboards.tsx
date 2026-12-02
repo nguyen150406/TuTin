@@ -3,6 +3,8 @@ import { api } from '../lib/api';
 import { useAsync } from '../lib/useAsync';
 import { dateTimeVi, vnd } from '../lib/format';
 import { DemoBadge, ErrorBox, PageTitle, Spinner, VerifyBadge } from '../components/ui';
+import { useSearchParams } from 'react-router-dom';
+import { TrustSafety } from './TrustSafety';
 
 export function SellerDashboard() {
   const d = useAsync(() => api('/seller/dashboard'), []);
@@ -34,6 +36,18 @@ export function SellerDashboard() {
 }
 
 export function Admin() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'data' ? 'data' : 'trust';
+  const btn = (t: string) => `rounded-lg px-4 py-2 text-sm font-semibold ${tab === t ? 'bg-brand text-white' : 'text-ink-soft hover:bg-cream'}`;
+  return (
+    <div className="space-y-6"><PageTitle sub="An toàn sàn (agent tự kiểm tra gian lận), dữ liệu, nguồn gốc dữ liệu và nhật ký AI.">Quản trị</PageTitle>
+      <div className="flex gap-2" role="tablist"><button role="tab" aria-selected={tab === 'trust'} className={btn('trust')} onClick={() => setParams({})}>An toàn sàn</button><button role="tab" aria-selected={tab === 'data'} className={btn('data')} onClick={() => setParams({ tab: 'data' })}>Dữ liệu &amp; AI</button></div>
+      {tab === 'trust' ? <TrustSafety /> : <AdminData />}
+    </div>
+  );
+}
+
+function AdminData() {
   const stats = useAsync(() => api('/admin/stats'), []);
   const src = useAsync(() => api('/admin/sources'), []);
   const fb = useAsync(() => api('/admin/feedback'), []);
@@ -45,7 +59,7 @@ export function Admin() {
   if (stats.error) return <ErrorBox error={stats.error} onRetry={stats.reload} />;
   const c = stats.data.counts;
   return (
-    <div className="space-y-8"><PageTitle sub="Quản lý dữ liệu, nguồn gốc dữ liệu và nhật ký AI.">Quản trị</PageTitle>
+    <div className="space-y-8">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-8">{Object.entries({ 'Sản phẩm': c.products, 'Người bán': c.sellers, 'Niêm yết': c.listings, 'Đánh giá': c.reviews, 'Đơn hàng': c.orders, 'Người dùng': c.users, 'Mô phỏng': c.syntheticProducts, 'Lượt AI': c.aiRuns }).map(([l, v]) => <div key={l} className="card p-3"><p className="text-xs text-ink-mute">{l}</p><p className="font-display text-xl font-bold">{(v as number).toLocaleString('vi-VN')}</p></div>)}</div>
 
       <section className="card space-y-3 p-5" aria-labelledby="imp"><h2 id="imp" className="font-semibold">Nhập dữ liệu CSV/JSON</h2>

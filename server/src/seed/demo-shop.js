@@ -5,7 +5,8 @@
 // Everything is SYNTHETIC and deterministic (fixed seed). Dates are generated relative to "today" and slid
 // forward later (refreshDemoShopDates) so "last 7 / 30 days" stays meaningful for the demo.
 import bcrypt from 'bcryptjs';
-import { Product, Listing, Seller, Review, Order, User } from '../models/index.js';
+import { Product, Listing, Seller, Review, Order, User, ChannelOrder } from '../models/index.js';
+import { ensureDemoChannelOrders } from '../services/reconcile-data.js';
 import { makeRand } from '../utils/rng.js';
 import { buildProducts } from './catalog.js';
 import { reviewText, sampleRating } from './reviews.js';
@@ -34,11 +35,11 @@ const PROFILES = {
   HOT_LOW: { base: [3, 4.5], start: 0.75, stockDays: [9, 14], rating: 4.4, lead: [5, 7] },
   LOW: { base: [1.5, 2.2], start: 0.9, stockDays: [12, 20], rating: 4.3, lead: [10, 14] },
   RISING: { base: [2, 3], start: 0.3, stockDays: [16, 24], rating: 4.6, lead: [7, 10] },
-  NEW_RISING: { base: [2.5, 3.2], start: 0.4, stockDays: [8, 12], rating: 4.5, lead: [7, 7], listedDaysAgo: 28 },
+  NEW_RISING: { base: [1.1, 1.5], start: 0.4, stockDays: [8, 12], rating: 4.5, lead: [7, 7], listedDaysAgo: 28 },
   STEADY: { base: [1, 2.2], start: 1, stockDays: [45, 75], rating: 4.3, lead: [7, 10] },
-  DECLINING_OVERSTOCK: { base: [0.35, 0.7], start: 2.6, stockDays: [160, 260], rating: 4.1, lead: [7, 14] },
+  DECLINING_OVERSTOCK: { base: [0.35, 0.7], start: 3.4, stockDays: [160, 260], rating: 4.1, lead: [7, 14] },
   SLOW: { base: [0.06, 0.15], start: 1, stockFixed: [35, 70], rating: 4.0, lead: [14, 21] },
-  OUT_OF_STOCK: { base: [1.6, 2.6], start: 0.9, stockFixed: [0, 0], rating: 4.4, lead: [7, 10], outForDays: [3, 6] },
+  OUT_OF_STOCK: { base: [2.2, 3], start: 0.95, stockFixed: [0, 0], rating: 4.4, lead: [7, 10], outForDays: [10, 15] },
   QUALITY_ISSUE: { base: [1.2, 1.8], start: 1.5, stockDays: [8, 12], rating: 2.3, lead: [10, 14], refund: 0.14, cancel: 0.06 },
   MIXED_REVIEWS: { base: [1, 1.6], start: 1.1, stockDays: [35, 50], rating: 3.3, lead: [7, 10], refund: 0.06 },
 };
@@ -118,7 +119,7 @@ export async function buildDemoShop(now = new Date()) {
       const date = new Date(today0 - d * DAY);
       const dow = date.getDay();
       let rate = base * (pr.start + (1 - pr.start) * progress) * (dow === 0 || dow === 6 ? 1.25 : 0.92);
-      if ((date.getMonth() === 10 && date.getDate() === 11) || (date.getMonth() === 9 && date.getDate() === 10)) rate *= 3.2; // mega-sale days
+      if (d === 38) rate *= 3.4; if (d === 52) rate *= 2.2; // shop promotions (mega-sale days) in the PREVIOUS 30-day window
       if (outForDays && d < outForDays) rate = 0; // sold out: no sales for the last few days
       let units = poisson(r, rate);
       while (units > 0) {
@@ -187,6 +188,7 @@ export async function ensureDemoShop({ now = new Date(), force = false } = {}) {
   if (existing && !force && (await Listing.countDocuments({ sellerId: existing._id })) >= 20) {
     await ensureDemoShopUser(existing._id);
     await refreshDemoShopDates({ now, force: true });
+    await ensureDemoChannelOrders(existing._id, now); // ledger for the reconciliation demo (other marketplaces)
     return { created: false };
   }
   if (existing) await removeDemoShop(existing._id);
@@ -223,7 +225,8 @@ export async function ensureDemoShop({ now = new Date(), force = false } = {}) {
     reviewDate: x.reviewDate, verifiedPurchase: x.verifiedPurchase, helpfulCount: x.helpfulCount, sellerReply: x.sellerReply, isSynthetic: true, scenarioLabel: 'DEMO_SHOP',
   })));
   await ensureDemoShopUser(seller._id);
-  return { created: true, listings: created.length, orders: orderDocs.length, reviews: ds.reviews.length };
+  const channelOrders = await ensureDemoChannelOrders(seller._id, now);
+  return { created: true, channelOrders, listings: created.length, orders: orderDocs.length, reviews: ds.reviews.length };
 }
 
 async function ensureDemoShopUser(sellerId) {
@@ -235,7 +238,7 @@ export async function removeDemoShop(sellerId) {
   const listingIds = (await Listing.find({ sellerId }, '_id').lean()).map((l) => l._id);
   await Promise.all([
     Order.deleteMany({ code: { $regex: `^${ORDER_PREFIX}` } }), Review.deleteMany({ sellerId, scenarioLabel: 'DEMO_SHOP' }),
-    Listing.deleteMany({ _id: { $in: listingIds } }), Seller.deleteOne({ _id: sellerId }),
+    Listing.deleteMany({ _id: { $in: listingIds } }), Seller.deleteOne({ _id: sellerId }), ChannelOrder.deleteMany({ sellerId }),
   ]);
 }
 
@@ -254,6 +257,7 @@ export async function refreshDemoShopDates({ now = new Date(), force = false } =
   await Review.updateMany({ sellerId: s._id, scenarioLabel: 'DEMO_SHOP' }, shift('reviewDate'));
   await Review.updateMany({ sellerId: s._id, scenarioLabel: 'DEMO_SHOP', 'sellerReply.repliedAt': { $type: 'date' } }, [{ $set: { 'sellerReply.repliedAt': { $add: ['$sellerReply.repliedAt', ms] } } }]);
   await Listing.updateMany({ sellerId: s._id, isSynthetic: true }, shift('listedAt'));
+  await ChannelOrder.updateMany({ sellerId: s._id, isSynthetic: true }, shift('placedAt'));
   await Seller.updateOne({ _id: s._id }, { $set: { demoAnchorAt: new Date(s.demoAnchorAt.getTime() + ms) } });
   return gapDays;
 }

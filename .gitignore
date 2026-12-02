@@ -17,3 +17,12 @@ server/.data
 
 # scratch tests
 server/tests/_tmp/
+
+# promo video: tool output and large models (regenerate with npm run make in promo-video/)
+promo-video/node_modules
+promo-video/out
+promo-video/public/audio
+promo-video/public/captures
+promo-video/public/voice.json
+promo-video/public/captures.json
+promo-video/voices/*.onnx

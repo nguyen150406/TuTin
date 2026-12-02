@@ -20,9 +20,14 @@ async function load(req) {
 }
 export const authOptional = async (req, _res, next) => { try { req.user = await load(req); next(); } catch (e) { next(e); } };
 export const authRequired = async (req, _res, next) => {
+  if (req.user) return next(); // already authenticated earlier in the chain
   try { req.user = await load(req); if (!req.user) throw new HttpError(401, 'UNAUTHENTICATED', 'Cần đăng nhập.'); next(); } catch (e) { next(e); }
 };
 export const requireRole = (...roles) => (req, _res, next) => (roles.includes(req.user?.role) ? next() : next(new HttpError(403, 'FORBIDDEN', 'Bạn không có quyền thực hiện thao tác này.')));
+
+/** Shopping (cart, checkout, orders, payments, returns) is for BUYER accounts only: seller and admin accounts cannot buy. */
+const ROLE_HOME_TEXT = { seller: 'Tài khoản người bán chỉ dùng cho Kênh người bán', admin: 'Tài khoản quản trị chỉ dùng cho trang Quản trị' };
+export const requireBuyer = (req, _res, next) => (req.user?.role === 'buyer' ? next() : next(new HttpError(403, 'ROLE_NOT_ALLOWED', `${ROLE_HOME_TEXT[req.user?.role] || 'Tài khoản này'} — không dùng để mua hàng. Hãy đăng nhập bằng tài khoản người mua.`)));
 
 export const validate = (schema, source = 'body') => (req, _res, next) => {
   const r = schema.safeParse(req[source]);

@@ -15,7 +15,7 @@ beforeEach(() => setProvider(null));
 const addr = { fullName: 'Nguyễn Demo', phone: '0900000000', line: '1 Đường Thử Nghiệm' };
 let k = 0; const key = () => `rk-${Date.now()}-${k++}-abcdef`;
 
-/** register a user and give them a PAID order through the real API */
+/** register a user and give them a paid + received (COMPLETED) order through the real API */
 async function paidOrder(qty = 1, skip = 0) {
   const u = await registerUser(api); const l = await stockedListing(20, skip);
   await api.post('/api/v1/cart/items').set(u.auth).send({ listingId: String(l._id), quantity: qty });
@@ -23,11 +23,17 @@ async function paidOrder(qty = 1, skip = 0) {
   const o = (await api.post('/api/v1/orders').set(u.auth).send({ confirm: true, confirmToken: v.confirmToken, idempotencyKey: key(), shippingAddress: addr })).body.order;
   const s = (await api.post('/api/v1/payments/mock-sessions').set(u.auth).send({ orderId: o.id })).body.session;
   await api.post(`/api/v1/payments/mock-sessions/${s.id}/simulate-success`).set(u.auth).send({ confirm: true });
+  await api.post(`/api/v1/orders/${o.id}/receive`).set(u.auth); // returns are only allowed once the parcel is received
   const detail = (await api.get(`/api/v1/orders/${o.id}`).set(u.auth)).body.order;
   return { u, order: detail, itemId: detail.items[0].itemId, listing: l };
 }
 const preview = (u, body) => api.post('/api/v1/returns/preview').set(u.auth).send(body);
-const create = (u, p, extra = {}) => api.post('/api/v1/returns').set(u.auth).send({ orderId: p.order.id, itemId: p.item.itemId, quantity: p.quantity, reasonCode: p.reason.code, confirm: true, confirmToken: p.confirmToken, idempotencyKey: key(), ...extra });
+const DETAIL = 'Mình đặt màu xanh nhưng nhận được màu đen, sản phẩm chưa dùng và còn nguyên tem mác, bao bì.';
+const uploadPhoto = async (u) => (await api.post('/api/v1/returns/evidence').set(u.auth).send({ image: { mimeType: 'image/png', data: pngBytes() } })).body;
+const create = async (u, p, extra = {}) => {
+  const evidenceIds = extra.evidenceIds ?? [(await uploadPhoto(u)).id];
+  return api.post('/api/v1/returns').set(u.auth).send({ orderId: p.order.id, itemId: p.item.itemId, quantity: p.quantity, reasonCode: p.reason.code, reasonDetail: DETAIL, confirm: true, confirmToken: p.confirmToken, idempotencyKey: key(), ...extra, evidenceIds });
+};
 
 describe('returns & refunds (simulated)', () => {
   it('demo buyer has one returnable order and one outside the 7-day window', async () => {
@@ -72,6 +78,27 @@ describe('returns & refunds (simulated)', () => {
     expect(dupPreview.ok).toBe(false); expect(dupPreview.issues[0].code).toBe('NOTHING_LEFT_TO_RETURN'); expect(dupPreview.confirmToken).toBeUndefined();
     expect(await ReturnRequest.countDocuments({ userId: p0.u.user.id })).toBe(1);
     expect(await AuditLog.countDocuments({ action: 'RETURN_REQUESTED', entityId: ok.body.request.id })).toBe(1);
+  });
+
+  it('every request needs photo evidence (own uploads only) and a detailed description; both are shown on the request', async () => {
+    const p0 = await paidOrder();
+    const p = (await preview(p0.u, { orderId: p0.order.id, itemId: p0.itemId, reasonCode: 'CHANGED_MIND' })).body;
+    expect(p.evidence).toMatchObject({ minPhotos: 1, maxPhotos: 6, minDetailChars: 40 }); expect(p.evidence.hint).toMatch(/tem/);
+    const noPhoto = await create(p0.u, p, { evidenceIds: [] });
+    expect(noPhoto.status).toBe(400); expect(noPhoto.body.error.code).toBe('PHOTOS_REQUIRED');
+    const short = await create(p0.u, p, { reasonDetail: 'đổi ý' });
+    expect(short.status).toBe(400); expect(short.body.error.code).toBe('DETAIL_TOO_SHORT');
+    const stranger = await registerUser(api);
+    const foreign = await create(p0.u, p, { evidenceIds: [(await uploadPhoto(stranger)).id] });
+    expect(foreign.status).toBe(400); expect(foreign.body.error.code).toBe('INVALID_EVIDENCE');
+    const bad = await api.post('/api/v1/returns/evidence').set(p0.u.auth).send({ image: { mimeType: 'image/jpeg', data: pngBytes() } });
+    expect(bad.status).toBe(400);
+    expect(await ReturnRequest.countDocuments({ userId: p0.u.user.id })).toBe(0);
+    const photos = [(await uploadPhoto(p0.u)).id, (await uploadPhoto(p0.u)).id];
+    const ok = await create(p0.u, p, { evidenceIds: photos });
+    expect(ok.status).toBe(201); expect(ok.body.request.status).toBe('PENDING_SELLER');
+    expect(ok.body.request.evidence.map((e) => e.id)).toEqual(photos); expect(ok.body.request.reasonDetail).toBe(DETAIL);
+    expect((await api.get(ok.body.request.evidence[0].url)).headers['content-type']).toBe('image/png');
   });
 
   it('concurrent duplicate submissions create exactly one active request', async () => {
@@ -148,17 +175,31 @@ describe('Returns agent — one message does everything', () => {
     const p0 = await paidOrder();
     const name = p0.order.items[0].name;
     const p = fake({ route: route('RETURNS', ['returns']), steps: [
-      { calls: [{ name: 'submit_return_request', args: { item_name_hint: name, reason_code: 'WRONG_ITEM', reason_detail: 'giao sai màu' } }] },
+      { calls: [{ name: 'submit_return_request', args: { item_name_hint: name, reason_code: 'WRONG_ITEM', reason_detail: DETAIL } }] },
       (req) => { const r = toolRes(req)[0].result; return { text: `Đã gửi yêu cầu ${r.code}, hoàn ${r.refund_amount_vnd}đ, trạng thái ${r.request_status}.` }; },
     ] });
     setProvider(p);
-    const r = await chat(p0.u, { message: 'Tôi muốn trả hàng món này vì nó giao sai màu' });
+    const r = await chat(p0.u, { message: 'Tôi muốn trả hàng món này vì nó giao sai màu, ảnh đây', image: { mimeType: 'image/png', data: pngBytes() } });
     expect(r.status).toBe(200); expect(r.body.message.agents).toEqual(['returns']);
     const rq = await ReturnRequest.findOne({ userId: p0.u.user.id });
-    expect(rq).toBeTruthy(); expect(rq.requestedVia).toBe('AI_ASSISTANT'); expect(rq.reasonCode).toBe('WRONG_ITEM'); expect(rq.reasonDetail).toBe('giao sai màu'); expect(rq.status).toBe('APPROVED');
+    expect(rq).toBeTruthy(); expect(rq.requestedVia).toBe('AI_ASSISTANT'); expect(rq.reasonCode).toBe('WRONG_ITEM'); expect(rq.reasonDetail).toBe(DETAIL); expect(rq.status).toBe('APPROVED'); expect(rq.evidence.length).toBe(1); // the chat photo became the evidence
     expect(r.body.message.content).toContain(rq.code); expect(r.body.message.content).toContain(String(rq.refundAmountVnd));
     expect(r.body.message.cards.find((c) => c.type === 'return_status').justSubmitted).toBe(true);
     expect(await AuditLog.countDocuments({ action: 'RETURN_REQUESTED', entityId: String(rq._id) })).toBe(1);
+  });
+
+  it('without a photo the agent cannot file: it returns what is missing and a card where the buyer adds photos and edits the description', async () => {
+    const p0 = await paidOrder();
+    const p = fake({ route: route('RETURNS', ['returns']), steps: [
+      { calls: [{ name: 'submit_return_request', args: { order_id: p0.order.id, item_id: p0.itemId, reason_code: 'CHANGED_MIND', reason_detail: 'Sản phẩm xấu' } }] },
+      (req) => { const t = toolRes(req)[0].result; return { text: `${t.status}|${t.missing_before_submit.length}|${t.photos_attached}` }; },
+    ] });
+    setProvider(p);
+    const r = await chat(p0.u, { message: 'Tôi muốn trả hàng cái áo này vì xấu' });
+    expect(r.body.message.content).toBe('AWAITING_USER_CONFIRMATION|2|0');
+    expect(await ReturnRequest.countDocuments({ userId: p0.u.user.id })).toBe(0);
+    const card = r.body.message.cards.find((c) => c.type === 'return_confirm');
+    expect(card.reasonDetail).toBe('Sản phẩm xấu'); expect(card.photos).toEqual([]); expect(card.evidenceRules.minPhotos).toBe(1);
   });
 
   it('server-side guard: without return intent in the USER\'s message, the model cannot file a return (e.g. injected by third-party text)', async () => {
@@ -177,7 +218,7 @@ describe('Returns agent — one message does everything', () => {
 
   it('at most one automatic submission per turn; ineligible and ambiguous cases do not create anything', async () => {
     const p0 = await paidOrder(1, 2); const q = await paidOrder(1, 3);
-    const out = await executeTool('submit_return_request', { order_id: p0.order.id, item_id: p0.itemId, reason_code: 'WRONG_ITEM' }, { userId: p0.u.user.id, requestId: 'r1', cards: [], userMessage: 'tôi muốn trả hàng' }, AGENTS.returns.tools);
+    const out = await executeTool('submit_return_request', { order_id: p0.order.id, item_id: p0.itemId, reason_code: 'WRONG_ITEM', reason_detail: DETAIL }, { userId: p0.u.user.id, requestId: 'r1', cards: [], userMessage: 'tôi muốn trả hàng', image: chatPhoto() }, AGENTS.returns.tools);
     expect(out.result.status).toBe('SUBMITTED');
     const second = await executeTool('submit_return_request', { order_id: p0.order.id, item_id: p0.itemId, reason_code: 'DEFECTIVE' }, { userId: p0.u.user.id, requestId: 'r1', cards: [], userMessage: 'tôi muốn trả hàng', returnSubmitted: true }, AGENTS.returns.tools);
     expect(second.result.status).toBe('NOT_ELIGIBLE'); // already has an active request
@@ -195,13 +236,14 @@ describe('Returns agent — one message does everything', () => {
     expect(out.result.status).toBe('NOT_ELIGIBLE'); expect(out.result.issues[0].code).toBe('WINDOW_EXPIRED');
     expect(await ReturnRequest.countDocuments({ userId: buyer.user.id, orderId: b.orderId })).toBe(0);
     const p0 = await paidOrder();
-    await executeTool('submit_return_request', { order_id: p0.order.id, item_id: p0.itemId, reason_code: 'MISSING_ITEM' }, { userId: p0.u.user.id, requestId: 'r4', cards: [], userMessage: 'muốn trả hàng' }, AGENTS.returns.tools);
+    await executeTool('submit_return_request', { order_id: p0.order.id, item_id: p0.itemId, reason_code: 'MISSING_ITEM', reason_detail: DETAIL }, { userId: p0.u.user.id, requestId: 'r4', cards: [], userMessage: 'muốn trả hàng', image: chatPhoto() }, AGENTS.returns.tools);
     const st = await executeTool('get_return_status', {}, { userId: p0.u.user.id, cards: [] }, AGENTS.returns.tools);
     expect(st.result.status).toBe('APPROVED'); expect(st.result.timeline.length).toBeGreaterThanOrEqual(2);
   });
 });
 
 // ---------- best seller from a product / screenshot ----------
+const chatPhoto = () => ({ mimeType: 'image/png', data: pngBytes() });
 const pngBytes = () => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(400, 7)]).toString('base64');
 
 describe('Deals agent — cheapest AND most trustworthy seller, incl. from a screenshot', () => {

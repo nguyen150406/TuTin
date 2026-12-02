@@ -10,14 +10,20 @@ import { productDoc } from '../seed/import.js';
 import { refreshDemoShopDates } from '../seed/demo-shop.js';
 import { forecastInventory, shopOverview, productPerformance, reviewInsights, orderOverview, listingDetail } from '../services/seller-analytics.js';
 import { runSellerChat } from '../ai/seller-runner.js';
-import { AiConversation, AiMessage, mongoose } from '../models/index.js';
+import { aiPoolStatus } from '../ai/provider.js';
+import { runReconciliation, latestRun, publicRun } from '../services/reconcile.js';
+import { CHANNELS, SAMPLES, buildSampleFile, defaultPeriod } from '../services/reconcile-data.js';
+import { AiConversation, AiMessage, MediaAsset, SupportTicket, ReconciliationRun, mongoose } from '../models/index.js';
+import { imageOk } from './ai.js';
+import { generateListingDraft, checkCompliance, CATEGORY_SLUGS } from '../services/listing-content.js';
+import crypto from 'node:crypto';
 
 export const sellerRouter = Router();
 export const adminRouter = Router();
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 // ---------------- seller ----------------
-sellerRouter.use(authRequired, requireRole('seller', 'admin'));
+sellerRouter.use(authRequired, requireRole('seller')); // Seller Center is for shop owners only (admins oversee shops via Trust & Safety)
 sellerRouter.use((_req, _res, next) => { refreshDemoShopDates().catch(() => {}).finally(() => next()); }); // keeps the demo shop's history anchored at "today" (throttled)
 const mySeller = async (req) => {
   if (!req.user.sellerId) throw new HttpError(400, 'NO_SELLER_PROFILE', 'Tài khoản này chưa gắn với gian hàng.');
@@ -97,11 +103,95 @@ sellerRouter.post('/reviews/:id/reply', validate(z.object({ text: z.string().tri
   res.json({ id: String(r._id), reply: r.sellerReply });
 }));
 
-// ---- Seller AI agent (own channel; never mixed with the buyer assistant) ----
-sellerRouter.post('/ai/chat', validate(z.object({ message: z.string().trim().min(1).max(1500), conversationId: z.string().optional() })), wrap(async (req, res) => {
+// ---- AI listing content: photo -> draft -> seller edits -> confirm ----
+export const imageSchema = z.object({ mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']), data: z.string().min(100).max(5_500_000).regex(/^[A-Za-z0-9+/]+={0,2}$/) });
+const hintsSchema = z.object({ name: z.string().max(200).optional(), brand: z.string().max(80).optional(), priceVnd: z.number().int().min(0).max(1e10).optional(), notes: z.string().max(500).optional() }).default({});
+export async function saveImage(userId, image) {
+  if (!imageOk(image)) throw new HttpError(400, 'INVALID_IMAGE', 'Ảnh không hợp lệ hoặc không đúng định dạng JPEG/PNG/WebP.');
+  const data = Buffer.from(image.data, 'base64');
+  const m = await MediaAsset.create({ ownerId: userId, mimeType: image.mimeType, data, bytes: data.length });
+  return { id: String(m._id), url: `/api/v1/media/${m._id}` };
+}
+async function draftFromImage(user, image, hints = {}, message = '') {
+  const asset = await saveImage(user._id, image);
+  const out = await generateListingDraft({ image, hints, message });
+  return { ...out, image: asset };
+}
+sellerRouter.post('/ai/listing-draft', validate(z.object({ image: imageSchema, hints: hintsSchema })), wrap(async (req, res) => {
   sid(req);
+  res.json(await draftFromImage(req.user, req.body.image, req.body.hints));
+}));
+const draftBody = z.object({
+  title: z.string().trim().min(5).max(140), categorySlug: z.enum(CATEGORY_SLUGS), brand: z.string().max(80).optional().default(''), description: z.string().max(3000).default(''),
+  attributes: z.record(z.string().max(40), z.string().max(120)).default({}), imageAssetId: z.string().optional(),
+  priceVnd: z.number().int().min(1000).max(1e10), costPriceVnd: z.number().int().min(0).max(1e10).optional(), stockQuantity: z.number().int().min(0).max(100000),
+  shippingFeeVnd: z.number().int().min(0).max(1e6).default(15000), leadTimeDays: z.number().int().min(1).max(90).default(7), acceptWarnings: z.boolean().default(false),
+});
+sellerRouter.post('/listings/check-content', validate(z.object({ title: z.string().max(300).default(''), description: z.string().max(5000).default(''), attributes: z.record(z.string(), z.string()).default({}) })), wrap(async (req, res) => res.json(checkCompliance(req.body))));
+sellerRouter.post('/listings/from-draft', validate(draftBody), wrap(async (req, res) => {
+  const s = await mySeller(req);
+  const b = req.body;
+  const comp = checkCompliance(b);
+  if (comp.blocking) throw new HttpError(422, 'CONTENT_BLOCKED', 'Nội dung có từ ngữ vi phạm nghiêm trọng, cần sửa trước khi đăng.', comp.issues);
+  if (comp.issues.some((i) => i.severity === 'HIGH') && !b.acceptWarnings) throw new HttpError(422, 'CONTENT_WARNINGS', 'Nội dung còn cảnh báo mức cao. Hãy sửa hoặc xác nhận vẫn đăng.', comp.issues);
+  let imageUrl;
+  if (b.imageAssetId && isId(b.imageAssetId)) { const m = await MediaAsset.findOne({ _id: b.imageAssetId, ownerId: req.user._id }, '_id').lean(); if (m) imageUrl = `/api/v1/media/${m._id}`; }
+  const sku = `SL-${s.code.replace(/\W/g, '')}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  const p = await Product.create({ ...productDoc({ sku, name: b.title, brand: b.brand, model: '', category_slug: b.categorySlug, description: b.description, specifications_json: JSON.stringify(b.attributes), is_synthetic: false, data_source: 'Người bán tạo (bản nháp AI, đã xác nhận)', source_license: 'Nội dung do người bán cung cấp' }), imageUrl: imageUrl || `/api/v1/img/${sku}.svg` });
+  const l = await Listing.create({ code: `LST-U${Date.now().toString(36).toUpperCase()}`, productId: p._id, sellerId: s._id, listingTitle: b.title, description: b.description, listedAt: new Date(), priceVnd: b.priceVnd, originalPriceVnd: b.priceVnd, costPriceVnd: b.costPriceVnd, stockQuantity: b.stockQuantity, shippingFeeVnd: b.shippingFeeVnd, leadTimeDays: b.leadTimeDays, isSynthetic: false, status: 'ACTIVE' });
+  await audit(req.user._id, 'LISTING_CREATED_FROM_AI_DRAFT', 'Listing', l._id, { code: l.code, complianceScore: comp.score, warnings: comp.issues.length });
+  res.status(201).json({ listingId: String(l._id), code: l.code, productId: String(p._id), sku, compliance: comp });
+}));
+
+// ---- multi-marketplace financial reconciliation ----
+sellerRouter.get('/reconciliation', wrap(async (req, res) => {
+  const id = sid(req);
+  const p = defaultPeriod();
+  res.json({ latest: await latestRun(id), samples: Object.entries(SAMPLES).map(([key, v]) => ({ key, ...v })), channels: Object.entries(CHANNELS).map(([key, c]) => ({ key, name: c.name, feeNote: c.note, payoutLagDays: c.payoutLagDays })), defaultPeriod: p,
+    history: (await ReconciliationRun.find({ sellerId: id }, 'createdAt summary files.name').sort({ createdAt: -1 }).limit(10).lean()).map((r) => ({ id: String(r._id), createdAt: r.createdAt, owedVnd: r.summary?.owedVnd, issueCount: r.summary?.issueCount, files: r.files.map((f) => f.name) })) });
+}));
+sellerRouter.get('/reconciliation/samples/:key', wrap(async (req, res) => {
+  if (!SAMPLES[req.params.key]) throw new HttpError(404, 'NOT_FOUND', 'Không có file mẫu này.');
+  const f = await buildSampleFile(sid(req), req.params.key);
+  res.set('Content-Type', 'text/csv; charset=utf-8').set('Content-Disposition', `attachment; filename="${f.filename}"`).send(f.csv);
+}));
+const reconFile = z.object({ name: z.string().min(1).max(200), content: z.string().min(10).max(3_000_000), channel: z.enum(['AUTO', 'TRUSTMART', 'SHOPGO', 'MUANHANH']).default('AUTO'), bankReceivedVnd: z.number().int().min(0).max(1e12).nullable().optional() });
+sellerRouter.post('/reconciliation/run', validate(z.object({ files: z.array(reconFile).min(1).max(6), from: z.string().optional(), to: z.string().optional() })), wrap(async (req, res) => {
+  const s = await mySeller(req);
+  const from = req.body.from ? new Date(`${req.body.from}T00:00:00`) : undefined;
+  const to = req.body.to ? new Date(`${req.body.to}T23:59:59`) : undefined;
+  if ((from && Number.isNaN(from.getTime())) || (to && Number.isNaN(to.getTime())) || (from && to && from > to)) throw new HttpError(400, 'VALIDATION_ERROR', 'Kỳ đối soát không hợp lệ.');
+  const run = await runReconciliation({ seller: s, userId: req.user._id, files: req.body.files, from, to });
+  await audit(req.user._id, 'RECONCILIATION_RUN', 'ReconciliationRun', run.id, { owedVnd: run.summary.owedVnd, issues: run.summary.issueCount });
+  res.json(run);
+}));
+sellerRouter.get('/reconciliation/runs/:id', wrap(async (req, res) => {
+  const r = isId(req.params.id) ? await ReconciliationRun.findOne({ _id: req.params.id, sellerId: sid(req) }).lean() : null;
+  if (!r) throw new HttpError(404, 'NOT_FOUND', 'Không tìm thấy lần đối soát.');
+  res.json(publicRun(r));
+}));
+
+// ---- questions handed over by the buyer support agent ----
+sellerRouter.get('/tickets', wrap(async (req, res) => {
+  const items = await SupportTicket.find({ sellerId: sid(req) }).sort({ status: -1, createdAt: -1 }).limit(50).populate({ path: 'listingId', select: 'code productId', populate: { path: 'productId', select: 'name imageUrl' } }).lean();
+  res.json({ open: items.filter((t) => t.status === 'OPEN').length, items: items.map((t) => ({ id: String(t._id), code: t.code, status: t.status, question: t.question, reason: t.reason, aiSummary: t.aiSummary, answer: t.answer, createdAt: t.createdAt, answeredAt: t.answeredAt, listing: t.listingId ? { code: t.listingId.code, name: t.listingId.productId?.name, imageUrl: t.listingId.productId?.imageUrl } : null })) });
+}));
+sellerRouter.post('/tickets/:id/reply', validate(z.object({ answer: z.string().trim().min(2).max(1500) })), wrap(async (req, res) => {
+  const t = isId(req.params.id) ? await SupportTicket.findOne({ _id: req.params.id, sellerId: sid(req) }) : null;
+  if (!t) throw new HttpError(404, 'TICKET_NOT_FOUND', 'Không tìm thấy câu hỏi.');
+  Object.assign(t, { answer: req.body.answer, answeredAt: new Date(), status: 'ANSWERED' });
+  await t.save();
+  await audit(req.user._id, 'TICKET_ANSWERED', 'SupportTicket', t._id, {});
+  res.json({ id: String(t._id), status: t.status });
+}));
+
+// ---- Seller AI agent (own channel; never mixed with the buyer assistant) ----
+sellerRouter.post('/ai/chat', validate(z.object({ message: z.string().trim().max(1500).default(''), conversationId: z.string().optional(), image: imageSchema.optional() })), wrap(async (req, res) => {
+  sid(req);
+  if (!req.body.message && !req.body.image) throw new HttpError(400, 'VALIDATION_ERROR', 'Hãy nhập câu hỏi hoặc đính kèm ảnh.');
+  if (req.body.image && !imageOk(req.body.image)) throw new HttpError(400, 'INVALID_IMAGE', 'Ảnh không hợp lệ hoặc không đúng định dạng JPEG/PNG/WebP.');
   try {
-    res.json(await runSellerChat({ message: req.body.message, user: req.user, conversationId: isId(req.body.conversationId) ? req.body.conversationId : undefined }));
+    res.json(await runSellerChat({ message: req.body.message || 'Hãy tự tạo thông tin mô tả cho sản phẩm này của tôi', image: req.body.image, user: req.user, conversationId: isId(req.body.conversationId) ? req.body.conversationId : undefined, draftFromImage }));
   } catch (e) {
     if (e.code && e.httpStatus) return res.status(e.httpStatus).json({ error: { code: e.code, message: e.message, retryable: Boolean(e.retryable) } });
     throw e;
@@ -157,6 +247,7 @@ adminRouter.get('/stats', wrap(async (_req, res) => {
   const tokens = await AiRun.aggregate([{ $group: { _id: '$status', calls: { $sum: '$modelCalls' }, input: { $sum: '$inputTokens' }, output: { $sum: '$outputTokens' }, avgLatency: { $avg: '$latencyMs' } } }]);
   res.json({ counts: { products, sellers, listings, reviews, orders, users, syntheticProducts, feedback, aiRuns }, aiUsage: tokens, categories: await Category.countDocuments() });
 }));
+adminRouter.get('/ai-pools', (_req, res) => res.json({ pools: aiPoolStatus() })); // keys are masked (last 4 chars only)
 adminRouter.get('/sources', wrap(async (_req, res) => res.json({ items: await EvidenceSource.find().sort({ sourceId: 1 }).lean() })));
 adminRouter.get('/feedback', wrap(async (_req, res) => res.json({ items: await RiskFeedback.find().sort({ createdAt: -1 }).limit(50).populate('reportId', 'targetLabel band score').lean() })));
 adminRouter.get('/audit', wrap(async (_req, res) => res.json({ items: await AuditLog.find().sort({ createdAt: -1 }).limit(100).lean() })));

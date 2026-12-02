@@ -8,6 +8,7 @@ import {
 import { norm } from '../utils/text.js';
 import { viKeywords } from './glossary.js';
 import { ensureDemoShop } from './demo-shop.js';
+import { ensureFraudLab } from './fraud-lab.js';
 
 const bool = (v) => v === true || ['true', '1', 'yes', 'True', 'TRUE'].includes(String(v));
 const num = (v, d = 0) => (v === '' || v == null || Number.isNaN(Number(v)) ? d : Number(v));
@@ -121,19 +122,23 @@ export async function ensureDemoUsers() {
   for (const d of defs) await User.updateOne({ email: d.email }, { $setOnInsert: { ...d, passwordHash: hash, isSynthetic: true } }, { upsert: true });
   await ensureDemoOrders();
   await ensureDemoShop(); // Seller Center demo shop (shop@trustmart.demo): 24 listings, order history, reviews
+  await ensureFraudLab(); // Trust & Safety lab: synthetic fraudulent + innocent-lookalike shops/buyers with ground truth
 }
 
 /** Two demo orders for the demo buyer: one inside the 7-day return window, one outside it. */
 export async function ensureDemoOrders() {
   const buyer = await User.findOne({ email: 'buyer@trustmart.demo' });
-  if (!buyer || (await Order.countDocuments({ userId: buyer._id }))) return;
+  if (!buyer) return;
+  // demo orders are already delivered (a return needs the parcel in hand); upgrade databases seeded when they were PAID
+  await Order.updateMany({ userId: buyer._id, code: { $in: ['DEMO-BUYER-A', 'DEMO-BUYER-B'] }, status: 'PAID' }, { $set: { status: 'COMPLETED' } });
+  if (await Order.countDocuments({ userId: buyer._id })) return;
   const pick = async (cat, n) => (await Listing.find({ status: 'ACTIVE', stockQuantity: { $gt: 5 } }).populate('productId', 'name categorySlug').populate('sellerId', 'displayName').lean())
     .filter((l) => l.productId?.categorySlug === cat && !l.scenarioLabel).slice(n, n + 1)[0];
   const defs = [['fashion', 0, 1, 'DEMO-BUYER-A'], ['audio', 0, 10, 'DEMO-BUYER-B']];
   for (const [cat, n, daysAgo, code] of defs) {
     const l = await pick(cat, n); if (!l) continue;
     const sub = l.priceVnd; const total = sub + l.shippingFeeVnd;
-    await Order.create({ code, userId: buyer._id, status: 'PAID', placedAt: new Date(Date.now() - daysAgo * 86400000), isSynthetic: true, subtotalVnd: sub, shippingTotalVnd: l.shippingFeeVnd, totalVnd: total,
+    await Order.create({ code, userId: buyer._id, status: 'COMPLETED', placedAt: new Date(Date.now() - daysAgo * 86400000), isSynthetic: true, subtotalVnd: sub, shippingTotalVnd: l.shippingFeeVnd, totalVnd: total,
       shippingAddress: { fullName: 'Người mua Demo', phone: '0900000000', line: 'Địa chỉ giả lập' },
       items: [{ listingId: l._id, productId: l.productId._id, sellerId: l.sellerId._id, nameSnapshot: l.productId.name, sellerNameSnapshot: l.sellerId.displayName, priceSnapshot: l.priceVnd, shippingFeeSnapshot: l.shippingFeeVnd, quantity: 1 }] });
   }

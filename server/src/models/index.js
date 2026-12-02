@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 const { Schema } = mongoose;
 const oid = (ref, extra = {}) => ({ type: Schema.Types.ObjectId, ref, ...extra });
@@ -13,6 +14,7 @@ export const User = mongoose.model('User', new Schema({
   budget: { monthlyVnd: { type: Number, min: 0, default: 0 }, notes: { type: String, default: '', maxlength: 500 } },
   preferences: { preferVerifiedSellers: { type: Boolean, default: true } },
   isSynthetic: { type: Boolean, default: false },
+  returnsRestricted: { type: Boolean, default: false }, // set by an admin (Trust & Safety): new return requests are blocked
 }, opts));
 
 export const Category = mongoose.model('Category', new Schema({
@@ -59,6 +61,11 @@ export const Seller = mongoose.model('Seller', new Schema({
   responseRate: { type: Number, min: 0, max: 1, default: 0 },
   isSynthetic: { type: Boolean, default: true },
   demoAnchorAt: Date, // demo shop only: the "today" its synthetic history was generated for (dates are slid forward to stay fresh)
+  // Trust & Safety: account status + identity fingerprints (SHA-256 of normalised phone / bank account / business address — never the raw value)
+  status: { type: String, enum: ['ACTIVE', 'SUSPENDED', 'BANNED'], default: 'ACTIVE', index: true },
+  kyc: { phoneHash: String, bankAccountHash: String, addressHash: String },
+  payoutHold: { type: Boolean, default: false },
+  payoutHoldReason: String,
 }, opts));
 
 export const Listing = mongoose.model('Listing', new Schema({
@@ -166,7 +173,8 @@ const returnSchema = new Schema({
   nameSnapshot: String, sellerNameSnapshot: String,
   unitPriceVnd: money, quantity: { type: Number, min: 1, validate: Number.isInteger },
   reasonCode: { type: String, enum: ['WRONG_ITEM', 'DEFECTIVE', 'DAMAGED', 'MISSING_ITEM', 'NOT_AS_DESCRIBED', 'SUSPECTED_FAKE', 'CHANGED_MIND'], required: true },
-  reasonDetail: { type: String, default: '', maxlength: 500 }, // free text typed by the buyer
+  reasonDetail: { type: String, default: '', maxlength: 1000 }, // detailed description for the seller, written/confirmed by the buyer
+  evidence: [{ assetId: { type: Schema.Types.ObjectId, ref: 'MediaAsset' }, url: String, sha256: String, _id: false }], // photos of the received item (MediaAsset)
   refundAmountVnd: money, shippingRefundVnd: { ...money, default: 0 },
   returnShippingBy: { type: String, enum: ['SELLER', 'BUYER'] },
   status: { type: String, enum: ['PENDING_SELLER', 'APPROVED', 'IN_TRANSIT', 'REFUNDED', 'REJECTED', 'CANCELLED'], default: 'PENDING_SELLER', index: true },
@@ -230,9 +238,15 @@ export async function audit(actorId, action, entityType, entityId, meta) {
 export { mongoose };
 
 // Images uploaded by sellers (listing photos). Served at /api/v1/media/:id.
-export const MediaAsset = mongoose.model('MediaAsset', new Schema({
+const mediaSchema = new Schema({
   ownerId: oid('User', { index: true }), mimeType: { type: String, enum: ['image/jpeg', 'image/png', 'image/webp'] }, data: Buffer, bytes: Number,
-}, opts));
+  sha256: { type: String, index: true }, // content fingerprint: the same photo reused as evidence on different returns is a fraud signal
+}, opts);
+mediaSchema.pre('save', function hashMedia(next) {
+  if (this.data && !this.sha256) this.sha256 = crypto.createHash('sha256').update(Buffer.from(this.data.buffer || this.data)).digest('hex');
+  next();
+});
+export const MediaAsset = mongoose.model('MediaAsset', mediaSchema);
 
 // Questions the buyer support agent could not answer from data -> handed to the shop (human).
 export const SupportTicket = mongoose.model('SupportTicket', new Schema({
@@ -241,4 +255,73 @@ export const SupportTicket = mongoose.model('SupportTicket', new Schema({
   question: { type: String, maxlength: 1500 }, reason: { type: String, maxlength: 300 }, aiSummary: { type: String, maxlength: 800 },
   status: { type: String, enum: ['OPEN', 'ANSWERED', 'CLOSED'], default: 'OPEN', index: true },
   answer: { type: String, maxlength: 1500 }, answeredAt: Date,
+}, opts));
+
+// Seller's own order ledger for OTHER marketplaces (TrustMart orders come from the Order collection).
+export const ChannelOrder = mongoose.model('ChannelOrder', new Schema({
+  sellerId: oid('Seller', { index: true, required: true }),
+  channel: { type: String, enum: ['SHOPGO', 'MUANHANH'], required: true },
+  orderCode: { type: String, required: true },
+  placedAt: { type: Date, index: true },
+  status: { type: String, enum: ['COMPLETED', 'REFUNDED', 'CANCELLED'], default: 'COMPLETED' },
+  categorySlug: String,
+  items: [{ name: String, quantity: Number, priceVnd: Number, _id: false }],
+  grossVnd: Number,
+  sellerShippingVnd: { type: Number, default: 0 }, // shipping the seller agreed to pay (0 = buyer pays)
+  isSynthetic: { type: Boolean, default: true },
+}, opts).index({ sellerId: 1, channel: 1, orderCode: 1 }, { unique: true }));
+
+// One reconciliation run: uploaded settlement files vs the seller's ledger + fee schedules.
+export const ReconciliationRun = mongoose.model('ReconciliationRun', new Schema({
+  sellerId: oid('Seller', { index: true, required: true }), userId: oid('User'),
+  periodFrom: Date, periodTo: Date,
+  files: [Schema.Types.Mixed], summary: Schema.Types.Mixed, channels: [Schema.Types.Mixed], issues: [Schema.Types.Mixed],
+  ai: Schema.Types.Mixed, // { mode, summary, disputes: [{channel, text}] }
+}, opts));
+
+// ---------------- Trust & Safety (platform-level fraud monitoring, admin only) ----------------
+// A case = one detector firing on one entity (seller / buyer). Detectors are deterministic code; the AI agent only
+// summarises, groups and prioritises cases for the admin. Every action on a case needs an admin and is audited.
+const caseEvidence = new Schema({ type: String, ref: String, note: String }, { _id: false });
+export const FraudCase = mongoose.model('FraudCase', new Schema({
+  code: { type: String, unique: true, required: true }, // FC-0001
+  key: { type: String, unique: true, required: true }, // detector + entity: the same problem found again updates the same case
+  detector: { type: String, index: true },
+  entityType: { type: String, enum: ['SELLER', 'USER'] },
+  entityId: { type: Schema.Types.ObjectId, index: true },
+  entityLabel: String,
+  relatedSellerIds: [{ type: Schema.Types.ObjectId }],
+  severity: { type: String, enum: ['MEDIUM', 'HIGH', 'CRITICAL'], index: true },
+  score: Number,
+  title: String,
+  summary: String,
+  signals: [{ code: String, points: Number, detail: String, _id: false }],
+  evidence: [caseEvidence],
+  impact: { revenueLossVnd: { type: Number, default: 0 }, refundExposureVnd: { type: Number, default: 0 }, fakeGmvVnd: { type: Number, default: 0 }, note: String },
+  recommendedActions: [String],
+  status: { type: String, enum: ['NEW', 'REVIEWING', 'ACTIONED', 'DISMISSED'], default: 'NEW', index: true },
+  stillDetected: { type: Boolean, default: true },
+  firstSeenAt: Date, lastSeenAt: Date, escalatedAt: Date, lastScanId: Schema.Types.ObjectId,
+  history: [{ at: { type: Date, default: Date.now }, actor: String, action: String, note: String, _id: false }],
+  isSynthetic: { type: Boolean, default: false },
+}, opts));
+
+export const FraudScan = mongoose.model('FraudScan', new Schema({
+  trigger: { type: String, enum: ['MANUAL', 'CRON', 'TEST'], default: 'MANUAL' },
+  triggeredBy: oid('User'),
+  startedAt: Date, finishedAt: Date, durationMs: Number,
+  windowDays: Number,
+  stats: Schema.Types.Mixed, // { sellers, users, orders, returns, reviews, findings, newCases, escalated, reopened, cleared, open }
+  newCaseCodes: [String], escalatedCaseCodes: [String],
+  evaluation: Schema.Types.Mixed, // precision / recall against the synthetic ground truth
+  report: { mode: String, text: String, fallbackReason: String, model: String },
+  alert: { sent: Boolean, error: String },
+}, opts));
+
+// Answer key for the SYNTHETIC fraud lab (and the base seed scenarios). Detectors never read it; it is only used to
+// score the scan (precision / recall) so the admin can see how well the agent checks itself.
+export const FraudGroundTruth = mongoose.model('FraudGroundTruth', new Schema({
+  entityType: { type: String, enum: ['SELLER', 'USER'] }, entityId: Schema.Types.ObjectId, entityCode: { type: String, unique: true },
+  label: { type: String, enum: ['FRAUD', 'INNOCENT'] }, scenario: String, expectedDetectors: [String], note: String,
+  source: { type: String, enum: ['FRAUD_LAB', 'BASE_SEED'] },
 }, opts));

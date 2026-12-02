@@ -1,0 +1,161 @@
+{
+  "title": "TrustMart — Mua sắm có kiểm chứng",
+  "baseUrl": "http://localhost:5173",
+  "apiUrl": "http://localhost:4000/api/v1",
+  "voice": {
+    "engine": "piper",
+    "piperModel": "voices/vi_VN-vais1000-medium.onnx",
+    "edgeVoice": "vi-VN-HoaiMyNeural",
+    "rate": "+0%"
+  },
+  "brand": {
+    "primary": "#005A9C",
+    "dark": "#1B365D",
+    "sky": "#60C1E5",
+    "aqua": "#A0E0EF",
+    "danger": "#b3321f",
+    "paper": "#f3f5f8",
+    "tagline": "Mua sắm an tâm. Bán hàng minh bạch.",
+    "url": ""
+  },
+  "disclaimer": "Dữ liệu trong video là dữ liệu mô phỏng của bản demo.",
+  "scenes": [
+    {
+      "id": "hook",
+      "type": "title",
+      "kicker": "Mua sắm online",
+      "headline": "Giá rẻ bất ngờ.\nShop lạ.\nLời mời chuyển khoản ngoài sàn.",
+      "sub": "Thật, hay là bẫy?",
+      "voiceover": "Mua sắm online, gặp giá rẻ bất ngờ, shop lạ, hay lời mời chuyển khoản ngoài sàn. Bạn có chắc đó không phải là bẫy?"
+    },
+    {
+      "id": "brand",
+      "type": "logo",
+      "headline": "TrustMart",
+      "sub": "Sàn mua sắm có trợ lý AI đứng về phía người mua",
+      "voiceover": "TrustMart, sàn mua sắm có trợ lý AI đứng về phía người mua."
+    },
+    {
+      "id": "compare",
+      "type": "screen",
+      "capture": "home",
+      "caption": "Mỗi shop một giá, mỗi giá một bằng chứng",
+      "voiceover": "Mỗi sản phẩm được so sánh giữa nhiều shop, và mỗi mức giá đều đi kèm bằng chứng.",
+      "tag": "Người mua"
+    },
+    {
+      "id": "risk",
+      "type": "screen",
+      "capture": "risk-critical",
+      "caption": "Kiểm tra rủi ro chỉ với một nút bấm",
+      "voiceover": "Chỉ một nút bấm, TrustMart chấm điểm rủi ro và chỉ rõ dấu hiệu. Ở đây, người bán đang dụ khách chuyển khoản ngoài sàn.",
+      "tag": "Người mua"
+    },
+    {
+      "id": "assistant",
+      "type": "screen",
+      "capture": "assistant-answer",
+      "caption": "Trợ lý AI tra dữ liệu thật trước khi trả lời",
+      "voiceover": "Trợ lý AI tra dữ liệu thật trước khi trả lời, và không bao giờ tự đặt hàng hay thanh toán thay bạn.",
+      "tag": "Người mua"
+    },
+    {
+      "id": "seller",
+      "type": "screen",
+      "capture": "seller-overview",
+      "caption": "Seller Copilot: dự báo tồn kho, gợi ý nhập hàng",
+      "voiceover": "Với người bán, Copilot AI theo dõi doanh thu, cảnh báo hàng sắp hết và gợi ý cần nhập bao nhiêu.",
+      "tag": "Người bán"
+    },
+    {
+      "id": "reconcile",
+      "type": "screen",
+      "capture": "seller-reconcile",
+      "caption": "Đối soát nhiều sàn: tìm từng đồng bị trả thiếu",
+      "voiceover": "Đối soát tài chính nhiều sàn tự động, tìm ra từng khoản bị trả thiếu, rồi soạn sẵn thư khiếu nại.",
+      "tag": "Người bán"
+    },
+    {
+      "id": "admin",
+      "type": "screen",
+      "capture": "admin",
+      "caption": "Trust & Safety Agent tự quét toàn sàn",
+      "voiceover": "Còn quản trị viên có Trust and Safety Agent tự quét toàn sàn, phát hiện gian lận và ước tính thiệt hại.",
+      "tag": "Quản trị sàn"
+    },
+    {
+      "id": "cta",
+      "type": "cta",
+      "headline": "TrustMart",
+      "sub": "Mua sắm an tâm. Bán hàng minh bạch.",
+      "voiceover": "TrustMart. Mua sắm an tâm, bán hàng minh bạch."
+    }
+  ],
+  "captures": [
+    {
+      "id": "home",
+      "url": "/",
+      "focus": "Mỗi shop một giá",
+      "focusSelector": "h1"
+    },
+    {
+      "id": "risk-critical",
+      "url": "/item/6b105ed25fe8725b34ffc530",
+      "steps": [
+        {
+          "click": "Kiểm tra rủi ro shop này"
+        },
+        {
+          "waitText": "chỉ số"
+        }
+      ],
+      "focusSelector": "text=/chỉ số \\d+\\/100/"
+    },
+    {
+      "id": "assistant-answer",
+      "role": "buyer",
+      "url": "/assistant",
+      "steps": [
+        {
+          "fill": [
+            "#chat-input",
+            "Tìm tai nghe Bluetooth dưới 1 triệu, pin tốt, dùng với iPhone."
+          ]
+        },
+        {
+          "click": "Gửi"
+        },
+        {
+          "waitGone": "đang tra cứu dữ liệu",
+          "timeout": 90000
+        }
+      ],
+      "fullPage": false
+    },
+    {
+      "id": "seller-overview",
+      "role": "shop",
+      "url": "/seller?tab=overview",
+      "focus": "Cảnh báo tồn kho"
+    },
+    {
+      "id": "seller-reconcile",
+      "role": "shop",
+      "url": "/seller?tab=reconcile",
+      "focus": "Tóm tắt của AI",
+      "steps": [
+        {
+          "waitText": "Tóm tắt của AI"
+        }
+      ]
+    },
+    {
+      "id": "admin",
+      "role": "admin",
+      "url": "/admin",
+      "focus": "Báo cáo của agent"
+    }
+  ],
+  "music": null,
+  "fps": 30
+}

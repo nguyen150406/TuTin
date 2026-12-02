@@ -7,10 +7,11 @@ import { useApp } from '../lib/store';
 import { ChatCard } from '../components/ChatCards';
 import { useAsync } from '../lib/useAsync';
 
-interface Img { mimeType: string; data: string; preview: string }
-interface Msg { id: string; role: 'user' | 'assistant'; content: string; agents?: string[]; cards?: any[]; error?: { code: string; message?: string; retryable?: boolean }; plan?: string[]; image?: string }
-const AGENT_LABEL: Record<string, string> = { shopping: 'Shopping', fraud: 'Fraud & Trust', finance: 'Finance', checkout: 'Checkout', deals: 'Deal Finder', returns: 'Trả hàng & Hoàn tiền' };
+import { fileToImage, type Img } from '../lib/image';
+interface Msg { id: string; role: 'user' | 'assistant'; content: string; mode?: string; agents?: string[]; cards?: any[]; error?: { code: string; message?: string; retryable?: boolean }; plan?: string[]; image?: string }
+const AGENT_LABEL: Record<string, string> = { shopping: 'Shopping', fraud: 'Fraud & Trust', finance: 'Finance', checkout: 'Checkout', deals: 'Deal Finder', returns: 'Trả hàng & Hoàn tiền', support: 'CSKH' };
 const SUGGESTIONS = [
+  'Cách dùng sản phẩm này cụ thể như thế nào? (mở từ trang sản phẩm)', 'Đơn hàng của tôi đang ở đâu, khi nào giao?',
   'Tôi muốn trả hàng món này vì nó giao sai màu', 'Tìm mua sản phẩm trong ảnh ở chỗ rẻ nhất và uy tín nhất (đính kèm ảnh chụp màn hình)',
   'Tìm tai nghe Bluetooth dưới 1 triệu, pin tốt, dùng với iPhone.', 'So sánh ba máy lọc không khí phù hợp phòng 25 m².', 'Tôi có 3 triệu, chọn giúp một bàn phím và một con chuột, không vượt ngân sách.',
   'Shop mới mở nhưng giá thấp hơn 45%, tôi nên kiểm tra gì?', 'Thêm sản phẩm tốt nhất vào giỏ hàng, nhưng chưa đặt đơn.', 'Yêu cầu trả hàng của tôi đang ở bước nào?',
@@ -20,21 +21,6 @@ const ERR_TITLE: Record<string, string> = {
   UPSTREAM_ERROR: 'Dịch vụ AI tạm gián đoạn', MALFORMED_OUTPUT: 'AI trả về kết quả không hợp lệ', RATE_LIMITED: 'Bạn gửi quá nhanh', NETWORK_ERROR: 'Mất kết nối máy chủ', AI_INTERNAL_ERROR: 'Lỗi nội bộ khi chạy trợ lý AI',
   AI_BILLING_REQUIRED: 'Khóa Gemini chưa dùng được (cần bật thanh toán)', AI_REGION_UNSUPPORTED: 'Khu vực máy chủ chưa được Gemini hỗ trợ', INVALID_IMAGE: 'Ảnh không hợp lệ', VALIDATION_ERROR: 'Tin nhắn hoặc ảnh không hợp lệ',
 };
-
-/** Downscale a screenshot to <=1280px JPEG so uploads stay small and fast. */
-async function fileToImage(file: File): Promise<Img> {
-  if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) throw new Error('Chỉ hỗ trợ ảnh PNG, JPEG hoặc WebP.');
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Không đọc được ảnh.')); i.src = url; });
-    const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
-    const c = document.createElement('canvas'); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-    const g = c.getContext('2d'); if (!g) throw new Error('Trình duyệt không hỗ trợ xử lý ảnh.');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
-    const preview = c.toDataURL('image/jpeg', 0.85);
-    return { mimeType: 'image/jpeg', data: preview.split(',')[1], preview };
-  } finally { URL.revokeObjectURL(url); }
-}
 
 export default function Assistant() {
   const { user } = useApp(); const [sp] = useSearchParams();
@@ -60,7 +46,7 @@ export default function Assistant() {
     try {
       const r = await api('/ai/chat', { method: 'POST', body: { message: msg, conversationId: convId, context: Object.values(ctx).some(Boolean) ? ctx : undefined, image: img ? { mimeType: img.mimeType, data: img.data } : undefined } });
       setConvId(r.conversationId);
-      setMsgs((m) => [...m, { id: r.message.id, role: 'assistant', content: r.message.content, agents: r.message.agents, cards: r.message.cards, plan: r.message.plan }]);
+      setMsgs((m) => [...m, { id: r.message.id, role: 'assistant', content: r.message.content, agents: r.message.agents, cards: r.message.cards, plan: r.message.plan, mode: r.message.mode }]);
     } catch (e) {
       const err = e as ApiError; if ((err.details as any)?.conversationId) setConvId((err.details as any).conversationId);
       setMsgs((m) => [...m, { id: `e${Date.now()}`, role: 'assistant', content: err.message, error: { code: err.code, retryable: err.retryable } }]);
@@ -78,7 +64,7 @@ export default function Assistant() {
         <div className="card p-4"><h2 className="mb-2 text-sm font-semibold">Lịch sử</h2>
           {!user ? <p className="text-xs text-ink-soft"><Link className="font-semibold text-brand underline" to="/login" state={{ from: '/assistant' }}>Đăng nhập</Link> để lưu lịch sử, dùng giỏ hàng và trả hàng qua trợ lý.</p>
             : convs.data?.items.length ? <ul className="space-y-1">{convs.data.items.map((c: any) => <li key={c.id}><button onClick={() => open(c.id)} className={`w-full truncate rounded-sm px-2 py-1.5 text-left text-sm hover:bg-cream ${c.id === convId ? 'bg-brand-soft' : ''}`}>{c.title}</button></li>)}</ul> : <p className="text-xs text-ink-mute">Chưa có cuộc trò chuyện nào.</p>}</div>
-        <div className="card p-4 text-xs text-ink-soft"><b className="flex items-center gap-1 text-ink"><ShieldCheck size={14} aria-hidden /> Cách trợ lý làm việc</b><ul className="mt-2 list-disc space-y-1 pl-4"><li>Truy vấn dữ liệu thật qua công cụ; số tiền do máy chủ tính.</li><li>Gửi ảnh chụp màn hình sản phẩm: trợ lý tìm shop rẻ nhất và uy tín nhất.</li><li>Trả hàng: chỉ cần nhắn lý do, trợ lý tự làm hết (hoàn tiền là mô phỏng).</li><li>Không tự đặt hàng hay thanh toán.</li></ul></div>
+        <div className="card p-4 text-xs text-ink-soft"><b className="flex items-center gap-1 text-ink"><ShieldCheck size={14} aria-hidden /> Cách trợ lý làm việc</b><ul className="mt-2 list-disc space-y-1 pl-4"><li>Truy vấn dữ liệu thật qua công cụ; số tiền do máy chủ tính.</li><li>Gửi ảnh chụp màn hình sản phẩm: trợ lý tìm shop rẻ nhất và uy tín nhất.</li><li>Trả hàng: chỉ cần nhắn lý do, trợ lý tự làm hết (hoàn tiền là mô phỏng).</li><li>Hỏi cách dùng, bảo hành, còn hàng, đơn ở đâu: trợ lý tra dữ liệu thật trước khi trả lời; câu khó được chuyển cho shop.</li><li>Không tự đặt hàng hay thanh toán.</li></ul></div>
       </aside>
 
       <section className={`card flex min-h-[70vh] flex-col ${drag ? 'ring-2 ring-sky' : ''}`} aria-label="Khung trò chuyện với trợ lý TrustMart" onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}>
@@ -99,6 +85,7 @@ export default function Assistant() {
             <div key={m.id} className="flex gap-2"><span className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-soft text-brand"><Bot size={14} aria-hidden /></span>
               <div className="min-w-0 max-w-[92%] space-y-2">
                 {m.agents && m.agents.length > 0 && <p className="flex flex-wrap gap-1.5">{m.agents.map((a) => <span key={a} className="chip bg-cream text-ink-soft">{AGENT_LABEL[a] || a} Agent</span>)}</p>}
+                {m.mode === 'rules' && <p className="text-xs text-warn">Trợ lý AI đang quá tải — câu trả lời được soạn trực tiếp từ dữ liệu sản phẩm.</p>}
                 <div className="prose-chat rounded-2xl rounded-bl-sm border border-line bg-white px-4 py-3 text-sm leading-relaxed"><ReactMarkdown>{m.content}</ReactMarkdown></div>
                 {m.cards?.map((c, i) => <ChatCard key={i} card={c} />)}</div></div>))}
           {busy && <div className="flex items-center gap-2 text-sm text-ink-soft" role="status"><Loader2 size={16} className="animate-spin" aria-hidden /> Trợ lý đang tra cứu dữ liệu…</div>}

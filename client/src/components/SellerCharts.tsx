@@ -11,7 +11,7 @@ export function BarSeries({ data, value, label, format = (v) => String(v), heigh
   data: { date: string }[]; value: (d: any) => number; label: string; format?: (v: number) => string; height?: number; unit?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
-  const W = 720; const H = height; const padL = 44; const padB = 22; const padT = 10;
+  const W = 720; const H = height; const padL = 60; const padB = 22; const padT = 10;
   const vals = data.map(value); const max = Math.max(1, ...vals);
   const nice = (() => { const p = 10 ** Math.floor(Math.log10(max)); const m = max / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; })();
   const n = data.length; const bw = (W - padL) / n; const gap = Math.min(2, bw * 0.25);

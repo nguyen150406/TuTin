@@ -251,7 +251,20 @@ describe('orchestrator behaviour and quota controls', () => {
     expect(heuristicRoute('Thêm sản phẩm tốt nhất vào giỏ hàng').intent).toBe('CHECKOUT');
     expect(heuristicRoute('Tìm tai nghe Bluetooth dưới 1 triệu').intent).toBe('SHOPPING');
   });
-  it('tool loop is bounded: after AI_MAX_TOOL_ROUNDS the final call offers no tools', async () => {
+  it('final round forbids tool calls (mode NONE) and the model answers from data already fetched', async () => {
+    const loop = { calls: [{ name: 'search_products', args: { query: 'tai nghe' } }] };
+    const final = (req) => (req.toolMode === 'NONE' ? { text: 'Tóm tắt từ dữ liệu đã tra cứu.' } : loop);
+    const p = fakeProvider({ route: route('SHOPPING', ['shopping']), steps: [loop, loop, loop, final] });
+    setProvider(p);
+    const r = await chat({ message: 'tìm mãi' });
+    expect(r.status).toBe(200);
+    expect(r.body.message.content).toContain('Tóm tắt');
+    const last = agentCalls(p).at(-1);
+    expect(last.toolMode).toBe('NONE');
+    expect(last.contents.at(-1).parts.some((x) => /hết lượt tra cứu/.test(x.text || ''))).toBe(true);
+  });
+
+  it('tool loop is bounded: after AI_MAX_TOOL_ROUNDS the final call forbids tools', async () => {
     const loop = { calls: [{ name: 'search_products', args: { query: 'tai nghe' } }] };
     const p = fakeProvider({ route: route('SHOPPING', ['shopping']), steps: [loop, loop, loop, loop, loop] });
     setProvider(p);
@@ -259,7 +272,7 @@ describe('orchestrator behaviour and quota controls', () => {
     expect(r.status).toBe(502); expect(r.body.error.code).toBe('MALFORMED_OUTPUT');
     const calls = agentCalls(p);
     expect(calls.length).toBe(config.ai.maxToolRounds + 1);
-    expect(calls.at(-1).tools).toBeUndefined();
+    expect(calls.at(-1).toolMode).toBe('NONE');
     expect((await AiRun.findOne({ requestId: r.body.requestId, agentName: 'shopping' }).lean())).toMatchObject({ status: 'ERROR', errorCode: 'MALFORMED_OUTPUT' });
   });
   it('invalid / disallowed / unknown tool calls are rejected server-side and the model can recover', async () => {
@@ -366,7 +379,7 @@ describe('guards and tool unit behaviour', () => {
   });
   it('every declared agent tool exists and has a schema', () => {
     for (const a of Object.values(AGENTS)) for (const t of a.tools) { expect(TOOLS[t], t).toBeTruthy(); expect(TOOLS[t].schema).toBeTruthy(); expect(TOOLS[t].parameters.type).toBe('object'); }
-    expect(Object.keys(AGENTS).sort()).toEqual(['checkout', 'deals', 'finance', 'fraud', 'returns', 'seller', 'shopping']);
+    expect(Object.keys(AGENTS).sort()).toEqual(['checkout', 'deals', 'finance', 'fraud', 'returns', 'seller', 'shopping', 'support', 'trust']);
   });
   it('product with no reviews is reported explicitly', async () => {
     const l = await Listing.findOne({ scenarioLabel: 'NO_COMPARABLE' }).lean();

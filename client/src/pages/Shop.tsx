@@ -4,7 +4,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import { Minus, PackageCheck, Plus, QrCode, Store, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAsync } from '../lib/useAsync';
-import { useApp } from '../lib/store';
+import { useApp, roleHome } from '../lib/store';
 import { ORDER_STATUS, dateTimeVi, vnd } from '../lib/format';
 import { Empty, ErrorBox, PageTitle, Spinner, TONE, VerifyBadge } from '../components/ui';
 import { Bot, PackageX } from 'lucide-react';
@@ -15,7 +15,7 @@ export function RequireAuth({ children, roles }: { children: JSX.Element; roles?
   const { user, loading } = useApp(); const loc = useLocation();
   if (loading) return <Spinner />;
   if (!user) return <Navigate to="/login" state={{ from: loc.pathname + loc.search }} replace />;
-  if (roles && !roles.includes(user.role)) return <Empty title="Bạn không có quyền truy cập trang này" />;
+  if (roles && !roles.includes(user.role)) return <Navigate to={roleHome(user.role)} replace />;
   return children;
 }
 
@@ -25,7 +25,7 @@ export function Auth({ mode }: { mode: 'login' | 'register' }) {
   const [f, setF] = useState({ email: '', password: '', name: '', asSeller: false, shopName: '' }); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
-    try { if (mode === 'login') await login(f.email, f.password); else await register({ email: f.email, password: f.password, name: f.name, ...(f.asSeller ? { asSeller: true, shopName: f.shopName || undefined } : {}) }); nav(from, { replace: true }); }
+    try { const u = mode === 'login' ? await login(f.email, f.password) : await register({ email: f.email, password: f.password, name: f.name, ...(f.asSeller ? { asSeller: true, shopName: f.shopName || undefined } : {}) }); nav(u.role === 'buyer' ? from : roleHome(u.role), { replace: true }); }
     catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   };
   const demo = (email: string) => setF({ ...f, email, password: 'Demo@12345' });
@@ -94,7 +94,8 @@ export function Checkout() {
   );
 }
 
-const ORDER_TABS: [string, string][] = [['', 'Tất cả'], ['PENDING_PAYMENT', 'Chờ thanh toán'], ['PAID', 'Đã thanh toán'], ['COMPLETED', 'Đã nhận'], ['RETURNS', 'Trả hàng/Hoàn tiền'], ['PAYMENT_FAILED', 'Thanh toán lỗi'], ['CANCELLED', 'Đã hủy']];
+// Buyer-facing tabs follow the order lifecycle (like common VN marketplaces); a failed payment is still "waiting for payment" since it can be retried.
+const ORDER_TABS: [string, string, string[]][] = [['', 'Tất cả', []], ['TO_PAY', 'Chờ thanh toán', ['PENDING_PAYMENT', 'PAYMENT_FAILED']], ['TO_RECEIVE', 'Chờ giao hàng', ['PAID']], ['DONE', 'Hoàn thành', ['COMPLETED']], ['RETURNS', 'Trả hàng/Hoàn tiền', []], ['CANCELLED', 'Đã hủy', ['CANCELLED']]];
 export function Orders() {
   const o = useAsync(() => api('/orders'), []);
   const rt = useAsync(() => api('/returns'), []);
@@ -104,19 +105,22 @@ export function Orders() {
   const returns: any[] = rt.data?.items || [];
   // fully refunded orders that have no return request on record (e.g. seeded history)
   const refundedOnly = o.data.items.filter((x: any) => x.status === 'REFUNDED' && !returns.some((r) => r.orderId === x.id));
-  const count = (k: string) => (k === 'RETURNS' ? returns.length + refundedOnly.length : o.data.items.filter((x: any) => x.status === k).length);
-  const items = tab === 'RETURNS' ? refundedOnly : o.data.items.filter((x: any) => !tab || x.status === tab);
+  const inTab = (k: string) => { const sts = ORDER_TABS.find((t) => t[0] === k)?.[2] || []; return o.data.items.filter((x: any) => !k || sts.includes(x.status)); };
+  const count = (k: string) => (k === 'RETURNS' ? returns.length + refundedOnly.length : inTab(k).length);
+  const items = tab === 'RETURNS' ? refundedOnly : inTab(tab);
   return (
     <div><PageTitle>Đơn mua</PageTitle>
       <div className="mb-3 flex overflow-x-auto overflow-hidden rounded-2xl bg-white shadow-sm" role="tablist" aria-label="Lọc đơn hàng">{ORDER_TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={`flex-1 whitespace-nowrap border-b-2 px-4 py-3 text-sm ${tab === k ? 'border-brand text-brand' : 'border-transparent hover:text-brand'}`} onClick={() => setTab(k)}>{l}{k === '' ? '' : ` (${count(k)})`}</button>)}</div>
       {tab === 'RETURNS' && returns.length > 0 && <ul className="mb-3 space-y-3">{returns.map((r) => <li key={r.id}><Link to={`/orders/${r.orderId}`} className="block hover:opacity-90"><ul><ReturnCard r={r} /></ul></Link></li>)}</ul>}
-      {tab === 'RETURNS' && !returns.length && !refundedOnly.length ? <Empty title="Chưa có yêu cầu trả hàng nào"><p className="mt-1 text-sm text-ink-mute">Mở một đơn đã thanh toán hoặc đã nhận để yêu cầu trả hàng.</p></Empty>
+      {tab === 'RETURNS' && !returns.length && !refundedOnly.length ? <Empty title="Chưa có yêu cầu trả hàng nào"><p className="mt-1 text-sm text-ink-mute">Mở một đơn đã nhận hàng (tab Hoàn thành) để yêu cầu trả hàng.</p></Empty>
       : items.length ? <ul className="space-y-3">{items.map((x: any) => { const st = ORDER_STATUS[x.status]; return (
         <li key={x.id} className="overflow-hidden rounded-2xl bg-white shadow-sm"><Link to={`/orders/${x.id}`} className="block hover:bg-cream">
           <div className="flex items-center justify-between border-b border-line px-4 py-2.5 text-sm"><b>{x.code}</b><span className={`chip border ${TONE[st.tone]}`}>{st.label}</span></div>
           <ul className="divide-y divide-line">{x.items.map((i: any, k: number) => <li key={k} className="flex justify-between gap-3 px-4 py-2.5 text-sm"><span>{i.name} <span className="text-ink-mute">× {i.quantity}</span><br /><span className="text-xs text-ink-mute">{i.seller}</span></span><span>{vnd(i.priceVnd)}</span></li>)}</ul>
           <div className="flex items-center justify-between border-t border-line px-4 py-2.5 text-sm"><span className="text-xs text-ink-mute">{dateTimeVi(x.placedAt)}</span><span>Thành tiền: <b className="text-lg text-price">{vnd(x.totalVnd)}</b></span></div></Link>
-          {['PAID', 'COMPLETED'].includes(x.status) && <div className="flex flex-wrap justify-end gap-2 border-t border-line px-4 py-2"><Link to={`/assistant?orderId=${x.id}&prompt=${encodeURIComponent('Tôi muốn trả hàng món trong đơn này vì ')}`} className="btn-outline !py-1.5"><Bot size={14} aria-hidden /> Nhờ trợ lý trả hàng</Link><Link to={`/orders/${x.id}/return`} className="btn-ghost !py-1.5"><PackageX size={14} aria-hidden /> Trả hàng/Hoàn tiền</Link></div>}</li>); })}</ul>
+          {['PENDING_PAYMENT', 'PAYMENT_FAILED'].includes(x.status) && <div className="flex justify-end border-t border-line px-4 py-2"><Link to={`/orders/${x.id}`} className="btn-primary !py-1.5">{x.status === 'PAYMENT_FAILED' ? 'Thanh toán lại' : 'Thanh toán ngay'}</Link></div>}
+          {x.status === 'PAID' && <div className="flex items-center justify-end gap-3 border-t border-line px-4 py-2"><span className="text-xs text-ink-mute">Đơn đang được giao. Có thể trả hàng sau khi nhận.</span><Link to={`/orders/${x.id}`} className="btn-primary !py-1.5"><PackageCheck size={14} aria-hidden /> Đã nhận được hàng</Link></div>}
+          {x.status === 'COMPLETED' && <div className="flex flex-wrap justify-end gap-2 border-t border-line px-4 py-2"><Link to={`/assistant?orderId=${x.id}&prompt=${encodeURIComponent('Tôi muốn trả hàng món trong đơn này vì ')}`} className="btn-outline !py-1.5"><Bot size={14} aria-hidden /> Nhờ trợ lý trả hàng</Link><Link to={`/orders/${x.id}/return`} className="btn-ghost !py-1.5"><PackageX size={14} aria-hidden /> Trả hàng/Hoàn tiền</Link></div>}</li>); })}</ul>
         : tab === 'RETURNS' ? null : <Empty title="Chưa có đơn hàng ở mục này"><Link className="btn-primary mt-3" to="/products">Mua sắm ngay</Link></Empty>}
     </div>
   );
@@ -154,7 +158,7 @@ export function OrderDetail() {
           {order.status === 'PENDING_PAYMENT' && <button className="text-sm text-danger underline" disabled={busy} onClick={() => run(() => api(`/orders/${order.id}/cancel`, { method: 'POST' }))}>Hủy đơn hàng</button>}
         </div>)}
       {order.status === 'PAID' && <p className="rounded-sm bg-info-soft p-4 text-sm text-info" role="status">Thanh toán mô phỏng thành công. Đơn hàng đã được ghi nhận trong cơ sở dữ liệu; không có tiền thật được chuyển.</p>}
-      {['PAID', 'COMPLETED', 'REFUNDED'].includes(order.status) && <div className="card flex flex-wrap items-center justify-between gap-3 p-4"><div><b>Cần trả hàng hoặc hoàn tiền?</b><p className="text-sm text-ink-soft">Chỉ cần nhắn lý do (ví dụ “giao sai màu”), trợ lý tự làm hết các bước còn lại.</p></div><div className="flex flex-wrap gap-2"><Link to={`/assistant?orderId=${order.id}&prompt=${encodeURIComponent('Tôi muốn trả hàng món trong đơn này vì ')}`} className="btn-primary"><Bot size={16} aria-hidden /> Nhờ trợ lý</Link><Link to={`/orders/${order.id}/return`} className="btn-ghost">Tự điền yêu cầu</Link></div></div>}
+      {['COMPLETED', 'REFUNDED'].includes(order.status) && <div className="card flex flex-wrap items-center justify-between gap-3 p-4"><div><b>Cần trả hàng hoặc hoàn tiền?</b><p className="text-sm text-ink-soft">Chỉ cần nhắn lý do (ví dụ “giao sai màu”), trợ lý tự làm hết các bước còn lại.</p></div><div className="flex flex-wrap gap-2"><Link to={`/assistant?orderId=${order.id}&prompt=${encodeURIComponent('Tôi muốn trả hàng món trong đơn này vì ')}`} className="btn-primary"><Bot size={16} aria-hidden /> Nhờ trợ lý</Link><Link to={`/orders/${order.id}/return`} className="btn-ghost">Tự điền yêu cầu</Link></div></div>}
       {order.status === 'PAID' && (
         <div className="card flex flex-wrap items-center justify-between gap-3 p-5"><div><h2 className="font-semibold">Bạn đã nhận được hàng?</h2><p className="text-sm text-ink-mute">Chỉ bấm khi đã nhận và kiểm tra hàng. Bạn vẫn có thể yêu cầu trả hàng trong thời hạn đổi trả.</p></div>
           <button className="btn-primary" disabled={busy} onClick={() => { if (window.confirm('Xác nhận bạn đã nhận được hàng?')) run(() => api(`/orders/${order.id}/receive`, { method: 'POST' })); }}><PackageCheck size={16} aria-hidden /> Đã nhận được hàng</button></div>)}

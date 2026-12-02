@@ -13,8 +13,8 @@ export const BAND_META: Record<string, { label: string; tone: string; desc: stri
 };
 export const VERIFY_LABEL: Record<string, string> = { VERIFIED: 'Đã xác minh', PENDING: 'Chờ xác minh', UNVERIFIED: 'Chưa xác minh' };
 export const ORDER_STATUS: Record<string, { label: string; tone: string }> = {
-  PENDING_PAYMENT: { label: 'Chờ thanh toán', tone: 'warn' }, PAID: { label: 'Đã thanh toán (mô phỏng)', tone: 'trust' }, PAYMENT_FAILED: { label: 'Thanh toán thất bại', tone: 'danger' },
-  CANCELLED: { label: 'Đã hủy', tone: 'ink' }, COMPLETED: { label: 'Đã nhận hàng', tone: 'trust' }, REFUNDED: { label: 'Đã hoàn tiền', tone: 'info' },
+  PENDING_PAYMENT: { label: 'Chờ thanh toán', tone: 'warn' }, PAID: { label: 'Chờ giao hàng', tone: 'info' }, PAYMENT_FAILED: { label: 'Thanh toán thất bại', tone: 'danger' },
+  CANCELLED: { label: 'Đã hủy', tone: 'ink' }, COMPLETED: { label: 'Hoàn thành', tone: 'trust' }, REFUNDED: { label: 'Đã hoàn tiền', tone: 'info' },
 };
 export const SPEC_LABELS: Record<string, string> = {
   battery_hours: 'Thời lượng pin (giờ)', bluetooth_version: 'Bluetooth', compatibility: 'Tương thích', anc: 'Chống ồn chủ động', water_resistance: 'Kháng nước', driver_mm: 'Driver (mm)',

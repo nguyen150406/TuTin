@@ -1,6 +1,8 @@
 const num = (v, d) => (v !== undefined && v !== '' && !Number.isNaN(Number(v)) ? Number(v) : d);
 const bool = (v, d) => (v === undefined || v === '' ? d : ['1', 'true', 'yes'].includes(String(v).toLowerCase()));
 
+const list = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
+
 export function loadConfig(env = process.env) {
   const isProd = env.NODE_ENV === 'production';
   return {
@@ -27,8 +29,19 @@ export function loadConfig(env = process.env) {
       maxRetries: num(env.AI_MAX_RETRIES, 2),
       thinkingLevel: env.GEMINI_THINKING_LEVEL || '',
       chatRatePerMinute: num(env.AI_CHAT_RATE_PER_MINUTE, 15),
+      // Per-feature key pools: GEMINI_API_KEYS_<FEATURE>=k1,k2 (or GEMINI_API_KEY_<FEATURE>) and optional GEMINI_MODEL_<FEATURE>.
+      // Features: BUYER (buyer assistant), SELLER (seller copilot), LISTING (photo -> listing draft), SUPPORT (customer support agent), ADMIN (Trust & Safety agent).
+      defaultKeys: [...new Set([env.GEMINI_API_KEY, ...list(env.GEMINI_API_KEYS)].filter(Boolean))],
+      pools: Object.fromEntries(['buyer', 'seller', 'listing', 'support', 'admin'].map((f) => { const U = f.toUpperCase(); return [f, { keys: list(env[`GEMINI_API_KEYS_${U}`] || env[`GEMINI_API_KEY_${U}`]), model: env[`GEMINI_MODEL_${U}`] || '' }]; })),
+      poolFallbackToDefault: bool(env.AI_POOL_FALLBACK_TO_DEFAULT, true),
     },
     tavilyApiKey: env.TAVILY_API_KEY || '',
+    platformFeeRate: num(env.PLATFORM_FEE_RATE, 0.08), // commission on the item price; used only to ESTIMATE revenue impact of fraud cases
+    trust: {
+      cronSecret: env.CRON_SECRET || '', // Vercel Cron sends "Authorization: Bearer <CRON_SECRET>"
+      scanIntervalMinutes: num(env.FRAUD_SCAN_INTERVAL_MINUTES, 0), // long-running server only (0 = off; Vercel uses vercel.json crons)
+      alertWebhookUrl: env.FRAUD_ALERT_WEBHOOK_URL || '', // optional Slack/Discord-compatible webhook for new HIGH/CRITICAL cases
+    },
   };
 }
 

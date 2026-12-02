@@ -68,6 +68,7 @@ export default function Item() {
           <div className="mt-3 flex flex-wrap gap-2 text-sm">
             <button className="btn-ghost !py-1.5" onClick={check} disabled={busy === 'risk'}><ShieldAlert size={15} aria-hidden /> {busy === 'risk' ? 'Đang phân tích…' : 'Kiểm tra rủi ro shop này'}</button>
             <Link className="btn-ghost !py-1.5" to={`/assistant?listingId=${l.id}&productId=${p.id}&prompt=${encodeURIComponent('Shop này có đáng tin không? So với các shop khác bán cùng sản phẩm thì sao?')}`}><Bot size={15} aria-hidden /> Hỏi AI</Link>
+            <Link className="btn-ghost !py-1.5" to={`/assistant?listingId=${l.id}&productId=${p.id}&prompt=${encodeURIComponent('Cách dùng sản phẩm này cụ thể như thế nào?')}`}><Bot size={15} aria-hidden /> Hỏi cách dùng</Link>
           </div>
           {risk && (
             <div className="mt-3 rounded-sm border border-line bg-cream p-3" role="region" aria-label="Kết quả kiểm tra rủi ro">

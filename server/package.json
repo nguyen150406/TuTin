@@ -9,7 +9,8 @@
     "seed:generate": "node src/seed/generate.js",
     "seed": "node --env-file-if-exists=../.env src/seed/run.js",
     "test": "vitest run",
-    "seed:shop": "node --env-file-if-exists=../.env src/seed/shop.js"
+    "seed:shop": "node --env-file-if-exists=../.env src/seed/shop.js",
+    "seed:fraud": "node --env-file-if-exists=../.env src/seed/fraud.js"
   },
   "dependencies": {
     "@faker-js/faker": "^10.6.0",

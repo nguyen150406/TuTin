@@ -1,8 +1,9 @@
 // Seller-side tools. Only the Seller Copilot agent may call them, and every call is scoped to ctx.sellerId
 // (set by the authenticated /seller/ai route), so a seller can only ever analyse their own shop.
 import { z } from 'zod';
-import { forecastInventory, shopOverview, productPerformance, reviewInsights, orderOverview, priceComparison } from '../services/seller-analytics.js';
+import { forecastInventory, shopOverview, productPerformance, reviewInsights, orderOverview, priceComparison, revenueDiagnosis } from '../services/seller-analytics.js';
 import { S, str, int, ToolError, addCard } from './tool-utils.js';
+import { latestRun } from '../services/reconcile.js';
 
 const needSeller = (ctx) => { if (!ctx.sellerId) throw new ToolError('NO_SELLER_PROFILE', 'Tài khoản này chưa gắn với gian hàng.'); return ctx.sellerId; };
 const code = z.string().min(1).max(40).optional();
@@ -78,6 +79,35 @@ export const SELLER_TOOLS = {
       trace(ctx, `Kiểm tra ${r.totalOrders} đơn hàng ${r.days} ngày theo trạng thái`);
       addCard(ctx, { type: 'seller_orders', ...r });
       return r;
+    },
+  },
+  seller_revenue_diagnosis: {
+    description: 'CHẨN ĐOÁN vì sao doanh thu tăng/giảm giữa N ngày gần nhất và N ngày trước đó: tách phần do số đơn vs giá trị đơn, sản phẩm kéo giảm/kéo tăng, nguyên nhân (hết hàng, chất lượng/hoàn tiền, điểm đánh giá giảm, nhu cầu giảm, hủy đơn) kèm số tiền ảnh hưởng, và CƠ HỘI tăng doanh thu (nhập hàng, đẩy sản phẩm tăng trưởng, xả tồn, combo hay mua cùng, giá). Dùng cho câu hỏi "tại sao doanh thu giảm", "làm sao tăng/mở rộng doanh thu".',
+    parameters: S({ days: int('Độ dài mỗi kỳ so sánh (mặc định 30 = tháng này so với tháng trước)') }),
+    schema: z.object({ days: z.number().int().min(7).max(90).optional() }),
+    async run(a, ctx) {
+      const r = await revenueDiagnosis(needSeller(ctx), { days: a.days || 30 });
+      trace(ctx, `Chẩn đoán biến động doanh thu ${r.comparison}: ${r.drivers.length} nguyên nhân, ${r.opportunities.length} cơ hội`);
+      addCard(ctx, { type: 'seller_diagnosis', periodDays: r.periodDays, current: r.current, previous: r.previous, change: r.change, decomposition: r.decomposition, drivers: r.drivers, gains: r.biggestGainers, opportunities: r.opportunities, series: r.series });
+      const { series, ...rest } = r; void series;
+      return rest;
+    },
+  },
+  seller_reconciliation: {
+    description: 'Kết quả ĐỐI SOÁT TÀI CHÍNH nhiều sàn gần nhất (file quyết toán của các sàn so với sổ đơn và biểu phí hợp đồng): mỗi sàn dự kiến trả bao nhiêu, thực trả bao nhiêu, còn nợ bao nhiêu, các khoản lệch (đơn chưa thanh toán, phí thu dư, đơn hủy vẫn bị thu phí, trùng dòng, đơn lạ…) kèm giải thích và thư khiếu nại soạn sẵn. Dùng cho câu hỏi "sàn trả thiếu tiền không", "vì sao đơn X bị trừ nhiều", "đối soát tháng này".',
+    parameters: S({ order_id: str('Mã đơn cụ thể cần tra (tùy chọn)'), channel: str('Chỉ một sàn', { enum: ['TRUSTMART', 'SHOPGO', 'MUANHANH'] }) }),
+    schema: z.object({ order_id: z.string().max(60).optional(), channel: z.enum(['TRUSTMART', 'SHOPGO', 'MUANHANH']).optional() }),
+    async run(a, ctx) {
+      const r = await latestRun(needSeller(ctx));
+      if (!r) return { status: 'NO_RUN', note: 'Chưa có lần đối soát nào. Hướng dẫn chủ shop vào tab "Đối soát", tải file quyết toán của các sàn (hoặc file mẫu) rồi bấm Chạy đối soát.' };
+      let issues = r.issues;
+      if (a.channel) issues = issues.filter((i) => i.channel === a.channel);
+      if (a.order_id) issues = issues.filter((i) => String(i.orderId || '').toUpperCase().includes(a.order_id.toUpperCase()));
+      trace(ctx, `Đọc kết quả đối soát ${r.summary.periodLabel}: ${r.summary.issueCount} khoản lệch ở ${r.channels.length} sàn`);
+      addCard(ctx, { type: 'seller_reconciliation', runId: r.id, summary: r.summary, channels: r.channels, issues: issues.slice(0, 8) });
+      return { period: r.summary.periodLabel, run_at: r.createdAt, total: r.summary, channels: r.channels.map((c) => ({ channel: c.channel, name: c.channelName, fee_contract: c.feeNote, expected_net_vnd: c.expectedNetVnd, actual_net_vnd: c.actualNetVnd, owed_vnd: c.owedVnd, by_type: c.byType })),
+        issues: issues.slice(0, 25).map((i) => ({ channel: i.channel, type: i.type, title: i.title, order_id: i.orderId, amount_vnd: i.amountVnd, severity: i.severity, file: i.file, row: i.row, explanation: i.explanation })),
+        dispute_drafts_available: (r.ai?.disputes || []).map((d) => d.channel), note: a.order_id && !issues.length ? 'Đơn này không có khoản lệch nào trong lần đối soát gần nhất.' : undefined };
     },
   },
   seller_price_check: {

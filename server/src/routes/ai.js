@@ -5,6 +5,7 @@ import { config } from '../config.js';
 import { AiConversation, AiMessage } from '../models/index.js';
 import { authOptional, authRequired, validate } from '../middleware/auth.js';
 import { runChat } from '../ai/runner.js';
+import { runAdminTrustChat } from '../ai/trust-agent.js';
 import { HttpError } from '../services/orders.js';
 import { isId } from '../services/catalog.js';
 
@@ -30,11 +31,14 @@ const MAGIC = {
   'image/png': (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
   'image/webp': (b) => b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP',
 };
-const imageOk = (img) => { try { return MAGIC[img.mimeType](Buffer.from(img.data.slice(0, 64), 'base64')); } catch { return false; } };
+export const imageOk = (img) => { try { return MAGIC[img.mimeType](Buffer.from(img.data.slice(0, 64), 'base64')); } catch { return false; } };
 
 aiRouter.post('/chat', authOptional, chatLimiter, validate(chatSchema), wrap(async (req, res) => {
   const { message, conversationId, context, image } = req.body;
   if (image && !imageOk(image)) return res.status(400).json({ error: { code: 'INVALID_IMAGE', message: 'Ảnh không hợp lệ hoặc không đúng định dạng JPEG/PNG/WebP.' } });
+  // each role has its own assistant: buyers/guests -> shopping agents, admins -> Trust & Safety agent, sellers -> Seller Copilot (/seller/ai/chat)
+  if (req.user?.role === 'seller') throw new HttpError(403, 'ROLE_NOT_ALLOWED', 'Tài khoản người bán dùng Trợ lý AI trong Kênh người bán (không dùng trợ lý mua sắm).');
+  if (req.user?.role === 'admin') return res.json(await runAdminTrustChat({ message, user: req.user, conversationId: isId(conversationId) ? conversationId : undefined }));
   try {
     const out = await runChat({ message, userId: req.user?._id, role: req.user?.role, conversationId: isId(conversationId) ? conversationId : undefined, pageContext: context, image });
     res.json(out);
