@@ -1,4 +1,4 @@
-import { doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { CheckEvidence } from "@/lib/agent/ledger";
 import type { AnyResult } from "@/lib/schema/check";
 import type { CheckEvent } from "@/lib/schema/events";
@@ -185,4 +185,147 @@ export const cho_mau_orders = pgTable(
     received_at: timestamp("received_at", { withTimezone: true }),
   },
   (t) => [index("cho_mau_orders_buyer_idx").on(t.buyer_hash, t.created_at)],
+);
+
+// ---------------------------------------------------------------- Phần người bán (/ban-hang)
+// Một tài khoản = một shop bán trên nhiều sàn. Dữ liệu vào từ file xuất của Seller Center từng sàn (đơn hàng,
+// quyết toán, sản phẩm) hoặc từ bộ dữ liệu mẫu ("Dùng thử"). Tiền lưu theo VND (số nguyên).
+
+/** Tài khoản người bán. `is_demo` = tài khoản dùng thử tự tạo (có dữ liệu mẫu, tự xóa sau 7 ngày). */
+export const ban_hang_accounts = pgTable("ban_hang_accounts", {
+  id: uuid("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  /** scrypt: "salt:hash" (hex). Tài khoản dùng thử không có mật khẩu. */
+  password_hash: text("password_hash"),
+  shop_name: text("shop_name").notNull(),
+  is_demo: boolean("is_demo").notNull().default(false),
+  created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Phiên đăng nhập: chỉ lưu SHA-256 của token trong cookie. */
+export const ban_hang_sessions = pgTable(
+  "ban_hang_sessions",
+  {
+    token_hash: text("token_hash").primaryKey(),
+    account_id: uuid("account_id")
+      .notNull()
+      .references(() => ban_hang_accounts.id, { onDelete: "cascade" }),
+    created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expires_at: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("ban_hang_sessions_account_idx").on(t.account_id)],
+);
+
+/** Sản phẩm của shop (SKU chung cho mọi sàn): giá vốn, tồn kho để tính lãi và dự báo nhập hàng. */
+export const ban_hang_products = pgTable(
+  "ban_hang_products",
+  {
+    id: uuid("id").primaryKey(),
+    account_id: uuid("account_id")
+      .notNull()
+      .references(() => ban_hang_accounts.id, { onDelete: "cascade" }),
+    sku: text("sku").notNull(),
+    name: text("name").notNull(),
+    category: text("category"),
+    cost_vnd: bigint("cost_vnd", { mode: "number" }),
+    price_vnd: bigint("price_vnd", { mode: "number" }),
+    stock: integer("stock"),
+    image_url: text("image_url"),
+    created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updated_at: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("ban_hang_products_sku_idx").on(t.account_id, t.sku)],
+);
+
+/** Một dòng hàng trong đơn của một sàn (đơn nhiều món = nhiều dòng). Phí có thể trống nếu file đơn không có. */
+export const ban_hang_orders = pgTable(
+  "ban_hang_orders",
+  {
+    id: uuid("id").primaryKey(),
+    account_id: uuid("account_id")
+      .notNull()
+      .references(() => ban_hang_accounts.id, { onDelete: "cascade" }),
+    /** shopee | tiktok | lazada | tiki | khac */
+    channel: text("channel").notNull(),
+    order_code: text("order_code").notNull(),
+    placed_at: timestamp("placed_at", { withTimezone: true }).notNull(),
+    /** hoan_thanh | dang_xu_ly | huy | tra_hang */
+    status: text("status").notNull(),
+    sku: text("sku").notNull().default(""),
+    product_name: text("product_name").notNull().default(""),
+    quantity: integer("quantity").notNull().default(1),
+    /** Tiền hàng (sau giảm giá của shop, trước phí sàn). */
+    gross_vnd: bigint("gross_vnd", { mode: "number" }).notNull().default(0),
+    commission_vnd: bigint("commission_vnd", { mode: "number" }),
+    payment_fee_vnd: bigint("payment_fee_vnd", { mode: "number" }),
+    service_fee_vnd: bigint("service_fee_vnd", { mode: "number" }),
+    shipping_fee_vnd: bigint("shipping_fee_vnd", { mode: "number" }),
+    import_id: uuid("import_id"),
+  },
+  (t) => [uniqueIndex("ban_hang_orders_line_idx").on(t.account_id, t.channel, t.order_code, t.sku), index("ban_hang_orders_time_idx").on(t.account_id, t.placed_at)],
+);
+
+/** Một dòng trong file quyết toán (tiền sàn trả). Giữ nguyên từng dòng để phát hiện trùng / thiếu khi đối soát. */
+export const ban_hang_payouts = pgTable(
+  "ban_hang_payouts",
+  {
+    id: uuid("id").primaryKey(),
+    account_id: uuid("account_id")
+      .notNull()
+      .references(() => ban_hang_accounts.id, { onDelete: "cascade" }),
+    channel: text("channel").notNull(),
+    import_id: uuid("import_id").notNull(),
+    line_no: integer("line_no").notNull(),
+    order_code: text("order_code").notNull(),
+    paid_at: timestamp("paid_at", { withTimezone: true }),
+    status_text: text("status_text").notNull().default(""),
+    gross_vnd: bigint("gross_vnd", { mode: "number" }).notNull().default(0),
+    commission_vnd: bigint("commission_vnd", { mode: "number" }).notNull().default(0),
+    payment_fee_vnd: bigint("payment_fee_vnd", { mode: "number" }).notNull().default(0),
+    service_fee_vnd: bigint("service_fee_vnd", { mode: "number" }).notNull().default(0),
+    shipping_fee_vnd: bigint("shipping_fee_vnd", { mode: "number" }).notNull().default(0),
+    adjustment_vnd: bigint("adjustment_vnd", { mode: "number" }).notNull().default(0),
+    net_vnd: bigint("net_vnd", { mode: "number" }).notNull().default(0),
+  },
+  (t) => [index("ban_hang_payouts_order_idx").on(t.account_id, t.channel, t.order_code), uniqueIndex("ban_hang_payouts_line_idx").on(t.import_id, t.line_no)],
+);
+
+/** Lịch sử nhập file: sàn, loại file, cột được ánh xạ thế nào (mẫu đã biết / AI / luật) và độ khớp. */
+export const ban_hang_imports = pgTable(
+  "ban_hang_imports",
+  {
+    id: uuid("id").primaryKey(),
+    account_id: uuid("account_id")
+      .notNull()
+      .references(() => ban_hang_accounts.id, { onDelete: "cascade" }),
+    channel: text("channel").notNull(),
+    /** don_hang | quyet_toan | san_pham */
+    kind: text("kind").notNull(),
+    file_name: text("file_name").notNull(),
+    rows: integer("rows").notNull().default(0),
+    mapping: jsonb("mapping").$type<Record<string, string>>().notNull().default({}),
+    mapping_source: text("mapping_source").notNull(),
+    quality: doublePrecision("quality"),
+    created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("ban_hang_imports_account_idx").on(t.account_id, t.created_at)],
+);
+
+/** Biểu phí người bán khai cho từng sàn (theo hợp đồng / trang phí của sàn). Trống = suy từ file quyết toán. */
+export const ban_hang_channel_fees = pgTable(
+  "ban_hang_channel_fees",
+  {
+    account_id: uuid("account_id")
+      .notNull()
+      .references(() => ban_hang_accounts.id, { onDelete: "cascade" }),
+    channel: text("channel").notNull(),
+    commission_pct: doublePrecision("commission_pct"),
+    payment_pct: doublePrecision("payment_pct"),
+    payment_fixed_vnd: integer("payment_fixed_vnd"),
+    service_pct: doublePrecision("service_pct"),
+    service_cap_vnd: integer("service_cap_vnd"),
+    seller_pays_shipping: boolean("seller_pays_shipping").notNull().default(false),
+    updated_at: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.account_id, t.channel] })],
 );

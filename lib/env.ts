@@ -48,6 +48,16 @@ export const envSchema = z.object({
   // Ngân sách Tavily mỗi phiên bảo vệ (credit) và số vòng xác minh bổ sung.
   SEARCH_MAX_CREDITS_PER_SESSION: z.coerce.number().int().min(0).max(20).default(6),
   SEARCH_MAX_ROUNDS: z.coerce.number().int().min(0).max(3).default(2),
+  // ---- Phần người bán (/ban-hang): agent dùng Gemini, tách khỏi LLM_PROVIDER của phần người mua ----
+  // Một khóa hoặc nhiều khóa cách nhau dấu phẩy; khóa bị 429 / hết hạn mức thì tạm nghỉ và chuyển khóa kế tiếp.
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  GEMINI_API_KEYS: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : [])),
+  GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
+  // Model đọc ảnh (ảnh → niêm yết). Để trống = dùng GEMINI_MODEL.
+  GEMINI_MODEL_VISION: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

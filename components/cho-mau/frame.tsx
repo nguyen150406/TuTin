@@ -58,6 +58,9 @@ export function ChoMauFrame({
             </form>
           )}
           <nav aria-label="Tài khoản" className="ml-auto flex items-center gap-0.5">
+            <Link href="/ban-hang" className="hidden min-h-11 items-center gap-2 rounded-lg border border-white/30 px-2.5 text-base font-bold hover:bg-white/10 xl:flex">
+              Kênh người bán
+            </Link>
             <Link href="/yeu-thich" className="hidden min-h-11 items-center gap-2 rounded-lg px-2 text-base font-bold hover:bg-white/10 lg:flex">
               <IconHeart className="size-5" /> Yêu thích
             </Link>
@@ -91,6 +94,9 @@ export function ChoMauFrame({
             </Link>
             <Link href="/nguoi-than" className="inline-flex min-h-11 items-center font-semibold text-[#0f766e] underline underline-offset-4">
               Người thân nhận cảnh báo
+            </Link>
+            <Link href="/ban-hang" className="inline-flex min-h-11 items-center font-semibold text-[#005a9c] underline underline-offset-4">
+              Bạn bán hàng trên nhiều sàn? Kênh người bán
             </Link>
           </nav>
         </div>

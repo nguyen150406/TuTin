@@ -43,6 +43,13 @@
       "when": 1796236454602,
       "tag": "0005_cho_mau",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796247131410,
+      "tag": "0006_ban_hang",
+      "breakpoints": true
     }
   ]
 }
