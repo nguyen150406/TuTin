@@ -30,7 +30,9 @@ export type CaseExtra = {
   };
 };
 
-export function useCheck() {
+export function useCheck(opts: { syncUrl?: boolean; resumeId?: string } = {}) {
+  const syncUrl = opts.syncUrl !== false;
+  const resumeId = opts.resumeId;
   const [state, dispatch] = useReducer(reduce, INITIAL);
   const streaming = useRef(false);
   const polling = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -100,7 +102,7 @@ export function useCheck() {
           for (const e of events) {
             if (e.event === "accepted") {
               id = e.data.check_id;
-              setUrlId(id);
+              if (syncUrl) setUrlId(id);
             }
             if (e.event === "done") finished = true;
             dispatch({ type: "event", event: e });
@@ -114,7 +116,7 @@ export function useCheck() {
         streaming.current = false;
       }
     },
-    [poll],
+    [poll, syncUrl],
   );
 
   /** extra: chế độ bảo vệ – payload QR đã giải mã trên máy + gợi ý từ form (lib/check/service.ts CaseHintsSchema). */
@@ -136,16 +138,16 @@ export function useCheck() {
 
   const reset = useCallback(() => {
     stopPolling();
-    setUrlId(undefined);
+    if (syncUrl) setUrlId(undefined);
     dispatch({ type: "reset" });
-  }, []);
+  }, [syncUrl]);
 
-  // Mở trang có ?id=… → lấy lại tiến trình / kết quả.
+  // Mở trang có ?id=… (hoặc khung chat dựng lại một lượt đã chạy) → lấy lại tiến trình / kết quả.
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("id");
+    const id = resumeId ?? (syncUrl ? new URLSearchParams(window.location.search).get("id") : null);
     if (id) poll(id);
     return stopPolling;
-  }, [poll]);
+  }, [poll, resumeId, syncUrl]);
 
   // Quay lại tab khi đang chạy mà luồng đã đứt (iOS hay ngắt khi chuyển app) → hỏi lại.
   useEffect(() => {

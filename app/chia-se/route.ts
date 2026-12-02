@@ -5,5 +5,5 @@ import { shareToQuery } from "@/lib/ui/share";
 export function GET(request: Request) {
   const sp = new URL(request.url).searchParams;
   const q = shareToQuery({ title: sp.get("title"), text: sp.get("text"), url: sp.get("url") });
-  return new Response(null, { status: 303, headers: { Location: q ? `/?q=${encodeURIComponent(q)}` : "/" } });
+  return new Response(null, { status: 303, headers: { Location: q ? `/kiem-tra?q=${encodeURIComponent(q)}` : "/" } });
 }

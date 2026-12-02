@@ -1,0 +1,219 @@
+import { quote, VOUCHERS, type PaymentMethod, type ShippingMethod } from "@/lib/cho-mau/pricing";
+import { productById, type Product } from "@/lib/cho-mau/products";
+import { accessoryOf, fold, hasPhrase, keywords } from "@/lib/cho-mau/search";
+import type { OrderView } from "@/lib/cho-mau/service";
+import { budgetState, spendingOf, vnMonth } from "@/lib/personal/budget";
+import { autoOptions, findProducts, mini, qtyOf, type Who } from "./catalog";
+import { templateRest } from "./templates";
+import { parseMoney, vndShort } from "./parse";
+import type { AssistantRequest, Block, CheckoutLine, Memory } from "./types";
+
+// Trợ lý làm trọn việc theo lệnh: "mua giúp tôi…", "thêm món 2 vào giỏ", "thanh toán giỏ hàng", "mua lại đơn…",
+// "mở trang ngân sách". Việc đảo ngược được (thêm giỏ, yêu thích, mở trang) TuTin tự làm luôn; việc tốn tiền
+// (đặt hàng) TuTin soạn sẵn phiếu đầy đủ – địa chỉ, cách giao, mã giảm tốt nhất – người dùng chỉ bấm xác nhận.
+
+type Out = { blocks: Block[]; memory?: Memory; route: string };
+type Line = { product_id: string; options: Record<string, string>; quantity: number };
+
+const v = (n: number) => `${Math.round(n).toLocaleString("de-DE")}đ`;
+
+export const ACT = {
+  nav: /^(mo|xem|vao|den|toi|chuyen|di) (sang |qua |toi |den )?(trang )?(gio hang|gio|don mua|don hang|ngan sach|ho so|yeu thich|trang chu|thanh toan|danh sach yeu thich)\b/,
+  checkoutCart: /thanh toan (gio|het|tat ca|luon|ngay|cho toi|giup)|dat (het|ca|toan bo) gio|chot (gio|het gio)|mua (het|ca|toan bo) gio|dat hang (gio|tat ca|het)|^thanh toan\W*$|dat (hang )?cac mon trong gio/,
+  orderProposed: /(dat|mua|chot|lay) (luon |het |ca |tat ca )*(gio nay|cac mon nay|nhung mon nay|het|tat ca|ca gio|ca bo|combo nay|bo nay)\b/,
+  addProposed: /them (het|tat ca|ca) (vao|vo) gio|(bo|cho) (het|tat ca) (vao|vo) gio/,
+  reorder: /mua lai|dat lai|mua them (cai|lan|mot cai) nua|dat them (cai|lan) nua/,
+  addCart: /\b(them|bo|cho|nem)\b.{0,60}\b(vao|vo) gio\b|\badd to cart\b/,
+  fav: /yeu thich|luu (lai )?(mon|cai) (nay|do)|tha tim|wishlist|danh dau (mon|cai)/,
+  buy: /^(mua|dat|order|lay|chot)\b|\b(mua|dat) (giup|ho|gium|cho) (toi|minh|em|tui)\b|(mua|dat|chot|lay) (luon|ngay|lien)\b|chot don|dat hang (mon|cai) nay|mua (mon|cai) (nay|do|thu)/,
+};
+
+const NAV: [RegExp, string, string][] = [
+  [/gio hang|\bgio\b/, "/gio-hang", "giỏ hàng"],
+  [/don mua|don hang/, "/don", "đơn mua"],
+  [/ngan sach/, "/ngan-sach", "ngân sách"],
+  [/ho so/, "/ho-so", "hồ sơ"],
+  [/yeu thich/, "/yeu-thich", "danh sách yêu thích"],
+  [/thanh toan/, "/thanh-toan", "thanh toán"],
+  [/trang chu/, "/", "trang chủ"],
+];
+
+/** Lệnh mở trang ngắn ("mở trang ngân sách", "xem giỏ hàng"), không phải câu hỏi kèm theo. */
+export function navCommand(t: string): Out | undefined {
+  return ACT.nav.test(t) && t.replace(ACT.nav, "").trim().split(/\s+/).filter(Boolean).length <= 2 ? navigate(t) : undefined;
+}
+
+export function navigate(t: string): Out | undefined {
+  for (const [re, href, label] of NAV)
+    if (re.test(t)) return { route: "hanh_dong:mo_trang", blocks: [{ type: "do", action: { kind: "go", href }, done: `Đã mở ${label}.` }] };
+  return undefined;
+}
+
+const NUM_WORDS: Record<string, number> = { mot: 1, dau: 1, "dau tien": 1, hai: 2, ba: 3, bon: 4, tu: 4, nam: 5, sau: 6 };
+
+/** Câu tìm món trong lệnh mua: bỏ người nhận, lời lệnh, số tiền (chữ đã bỏ dấu). */
+function buyQuery(t: string): string {
+  return t
+    .replace(/\b(cho|tang|bieu)\s+(me|ma|bo|ba|ong|vo|chong|con|be|ban gai|ban trai|ban|nguoi yeu|em gai|em trai|em|anh trai|anh|chi gai|chi|sep|dong nghiep)(\s+(trai|gai))?(\s+\d{1,2}\s*tuoi)?\b/g, " ")
+    .replace(/\b(mua|dat|order|lay|chot|giup|ho|gium|cho|toi|minh|em|tui|luon|ngay|lien|don|hang|them|vao|vo|gio|bo|nhe|nha|voi|a|di|mot|cai|chiec|doi|bo|mon|nay|giao|hoa toc|nhanh|gap|cod|tien mat|khi nhan|thanh toan|size|sz|co|so|mau|tot nhat|re nhat|ban chay|loai)\b/g, " ")
+    .replace(/\d+(?:[.,]\d+)*\s*(k|ngan|nghin|tr|trieu|cu|m|d|dong)?\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Món người dùng đang nói tới: "món 2", "cái rẻ nhất", "món này" (đang xem), hoặc tìm theo câu. */
+export function resolveProduct(req: AssistantRequest, t: string, who: Who): { p?: Product; how: "shown" | "context" | "search" | "none"; query?: string } {
+  const shown = (req.memory?.shown ?? []).map((id) => productById(id)).filter(Boolean) as Product[];
+  const idx = t.match(/\b(?:mon|cai|so|san pham|lua chon)\s*(?:thu\s*)?(\d|mot|hai|ba|bon|tu|nam|sau|dau tien|dau)\b/);
+  if (idx && shown.length) {
+    const n = /\d/.test(idx[1]) ? Number(idx[1]) : NUM_WORDS[idx[1]];
+    if (n && shown[n - 1]) return { p: shown[n - 1], how: "shown" };
+  }
+  if (shown.length && /(cai|mon) (re nhat)/.test(t)) return { p: shown.reduce((a, b) => (a.price < b.price ? a : b)), how: "shown" };
+  if (shown.length && /(cai|mon) (tot nhat|dau|xin nhat|ban chay nhat)|\bcai do\b|\bmon do\b/.test(t)) return { p: shown[0], how: "shown" };
+  const ctx = req.context.product_id ? productById(req.context.product_id) : undefined;
+  let query = buyQuery(t);
+  // "mua balo đi học chống gù": cả câu chỉ khớp lơ mơ ("balo học sinh") thì bỏ phần hoàn cảnh ("đi học") rồi tìm lại.
+  const alt = buyQuery(fold(templateRest(req.message, true).join(" ")));
+  const top = (q: string) => Math.max(0, ...findProducts({ query: q }, 5).map((h) => h.rel));
+  if (alt && alt !== query && keywords(alt).length && top(query) < 8 && top(alt) >= 8) query = alt;
+  if (ctx && (/(mon|cai|san pham) nay|\bno\b/.test(t) || keywords(query).length === 0)) return { p: ctx, how: "context" };
+  if (keywords(query).length) {
+    const m = parseMoney(t);
+    const max = m ? (m.max ?? m.approx) : undefined;
+    const sort = /re nhat/.test(t) ? "gia_thap" : /ban chay/.test(t) ? "ban_chay" : "phu_hop";
+    // Bỏ món chỉ là phụ kiện của thứ cần tìm ("túi đựng bình giữ nhiệt" khi cần bình giữ nhiệt).
+    const real = (xs: { p: Product }[]) => xs.find((x) => !accessoryOf(fold(x.p.name), fold(query)));
+    const hit = real(findProducts({ query, max, min: m?.min, who, sort }, 6)) ?? real(findProducts({ query, max, min: m?.min, sort }, 6));
+    if (hit) return { p: hit.p, how: "search" };
+    return { how: "none", query };
+  }
+  if (ctx) return { p: ctx, how: "context" };
+  return { how: "none" };
+}
+
+function prefsOf(t: string): { shipping: ShippingMethod; payment: PaymentMethod; voucher?: string } {
+  const shipping: ShippingMethod = /hoa toc|giao nhanh|\bgap\b|trong ngay|cang nhanh|express/.test(t) ? "hoa_toc" : "tieu_chuan";
+  const payment: PaymentMethod = /\bcod\b|khi nhan|tien mat|nhan hang (moi|roi) tra/.test(t) ? "cod" : "vi_mo_phong";
+  const code = VOUCHERS.find((x) => hasPhrase(t, x.code.toLowerCase()))?.code;
+  return { shipping, payment, voucher: code };
+}
+
+/** Mã giảm có lợi nhất cho các dòng này (nếu có). */
+export function bestVoucher(lines: { price: number; quantity: number }[], method: ShippingMethod): string | undefined {
+  const ql = lines.map((l) => ({ unit_price: l.price, quantity: l.quantity }));
+  const base = quote(ql, method).total;
+  const best = VOUCHERS.map((x) => ({ code: x.code, q: quote(ql, method, x.code) }))
+    .filter((x) => !x.q.voucher_error && x.q.total < base)
+    .sort((a, b) => a.q.total - b.q.total)[0];
+  return best?.code;
+}
+
+function toCheckoutLines(lines: Line[]): CheckoutLine[] {
+  return lines.flatMap((l) => {
+    const p = productById(l.product_id);
+    if (!p) return [];
+    return [{ product: mini(p), options: l.options, quantity: l.quantity, option_values: Object.fromEntries(p.options.map((o) => [o.name, o.values.map((x) => x.label)])) }];
+  });
+}
+
+async function checkoutBlock(req: AssistantRequest, t: string, lines: Line[], title: string, opts: { fromCart?: boolean; orders: () => Promise<OrderView[]>; now: Date }): Promise<Block | undefined> {
+  const cl = toCheckoutLines(lines);
+  if (!cl.length) return undefined;
+  const pr = prefsOf(t);
+  const voucher = pr.voucher ?? bestVoucher(cl.map((l) => ({ price: l.product.price, quantity: l.quantity })), pr.shipping);
+  const total = quote(
+    cl.map((l) => ({ unit_price: l.product.price, quantity: l.quantity })),
+    pr.shipping,
+    voucher,
+  ).total;
+  let budget_note: string | undefined;
+  if (req.budget?.monthly) {
+    const orders = await opts.orders().catch(() => []);
+    const st = budgetState(req.budget, spendingOf(orders, vnMonth(opts.now)), opts.now, { total, byCat: {} });
+    budget_note = st.level === "over" ? `⚠ Đơn này làm bạn vượt ngân sách tháng ${v(-(st.remaining ?? 0))}.` : `Sau đơn này, ngân sách tháng còn ${v(st.remaining ?? 0)} (đã dùng ${st.pct}%).`;
+  }
+  return { type: "checkout", title, lines: cl, shipping_method: pr.shipping, payment_method: pr.payment, voucher, from_cart: opts.fromCart, budget_note };
+}
+
+const linesOfCart = (req: AssistantRequest): Line[] => req.cart.filter((l) => l.selected !== false).map((l) => ({ product_id: l.product_id, options: l.options, quantity: l.quantity }));
+
+export async function act(req: AssistantRequest, t: string, who: Who, deps: { orders: () => Promise<OrderView[]>; now: Date; skipBuy?: boolean }): Promise<Out | undefined> {
+  // Mở trang
+  // "mở giỏ hàng" → mở trang; "xem giỏ hàng dùng mã nào lợi nhất" là câu hỏi, để luật giỏ trả lời.
+  const nav = navCommand(t);
+  if (nav) return nav;
+
+  // Thanh toán cả giỏ
+  if (ACT.checkoutCart.test(t)) {
+    const lines = linesOfCart(req);
+    if (!lines.length) return { route: "hanh_dong:thanh_toan_gio", blocks: [{ type: "text", text: "Giỏ đang trống hoặc chưa chọn món nào. Bạn muốn mua gì, mình tìm và soạn phiếu đặt hàng luôn?" }] };
+    const b = await checkoutBlock(req, t, lines, `Thanh toán ${lines.length} món trong giỏ`, { fromCart: true, ...deps });
+    return b ? { route: "hanh_dong:thanh_toan_gio", blocks: [{ type: "text", text: "Mình đã soạn sẵn phiếu đặt hàng cho các món đang chọn trong giỏ, kèm mã giảm có lợi nhất. Bạn xem lại rồi bấm đặt nhé." }, b] } : undefined;
+  }
+
+  // Đặt / thêm giỏ các món vừa đề xuất (giỏ TuTin soạn)
+  const proposed = req.memory?.lines ?? [];
+  if (proposed.length && ACT.orderProposed.test(t)) {
+    const b = await checkoutBlock(req, t, proposed, `Đặt ${proposed.length} món TuTin vừa soạn`, deps);
+    if (b) return { route: "hanh_dong:dat_gio_soan", blocks: [{ type: "text", text: "Phiếu đặt hàng cho các món vừa soạn đây. Món nào chưa chọn size thì chọn ngay trong phiếu." }, b] };
+  }
+  if (proposed.length && ACT.addProposed.test(t)) {
+    return { route: "hanh_dong:them_gio", blocks: [{ type: "do", action: { kind: "add_to_cart", lines: proposed }, done: `Đã thêm ${proposed.length} món vào giỏ.` }, { type: "suggest", items: ["Thanh toán giỏ hàng", "Giỏ này dùng mã nào lợi nhất?"] }] };
+  }
+
+  // Mua lại đơn cũ
+  if (ACT.reorder.test(t)) {
+    const orders = await deps.orders().catch(() => []);
+    const code = t.match(/\bcm\s?(\d{5,6})\b/)?.[1];
+    const o = (code ? orders.find((x) => x.id === `cm${code}`) : undefined) ?? (req.context.order_id ? orders.find((x) => x.id === req.context.order_id) : undefined) ?? orders.find((x) => x.status === "da_giao");
+    if (!o) return { route: "hanh_dong:mua_lai", blocks: [{ type: "text", text: "Mình chưa thấy đơn nào để mua lại." }] };
+    if (!productById(o.product_id)) return { route: "hanh_dong:mua_lai", blocks: [{ type: "text", text: `Món trong đơn ${o.code} đã ngừng bán trên Chợ Mẫu.` }] };
+    const b = await checkoutBlock(req, t, [{ product_id: o.product_id, options: Object.fromEntries(o.variant), quantity: qtyOf(t) ?? o.quantity }], `Mua lại đơn ${o.code}`, deps);
+    return b ? { route: "hanh_dong:mua_lai", blocks: [{ type: "text", text: `Mua lại đúng món và phân loại như đơn ${o.code}. Giá hiện tại có thể khác lần trước.` }, b] } : undefined;
+  }
+
+  const wantsAdd = ACT.addCart.test(t);
+  const wantsFav = ACT.fav.test(t) && !wantsAdd;
+  const wantsBuy = !wantsAdd && !wantsFav && !deps.skipBuy && ACT.buy.test(t);
+  if (!wantsAdd && !wantsFav && !wantsBuy) return undefined;
+
+  const { p, how, query } = resolveProduct(req, t, who);
+  if (!p) {
+    if (wantsBuy) return undefined; // để phần tìm hàng / soạn giỏ xử lý
+    // Lấy lại chữ có dấu từ câu gốc để hiện cho người dùng.
+    const shown = query ? req.message.split(/\s+/).filter((w) => keywords(query).some((k) => k.split(" ").includes(fold(w).replace(/[^a-z0-9]/g, "")))).join(" ") || query : undefined;
+    if (shown) return { route: "hanh_dong", blocks: [{ type: "text", text: `Chợ Mẫu chưa bán “${shown}” nên mình chưa thêm được. Bạn thử tên khác, hoặc để mình tìm món gần giống?` }, { type: "suggest", items: [`Tìm ${shown}`] }] };
+    return { route: "hanh_dong", blocks: [{ type: "text", text: "Bạn muốn thêm món nào? Mở trang sản phẩm rồi nhắn mình, hoặc nói tên món (vd “thêm tai nghe Baseus vào giỏ”)." }] };
+  }
+  if (wantsFav) return { route: "hanh_dong:yeu_thich", memory: { shown: [p.id] }, blocks: [{ type: "do", action: { kind: "favorite", product_id: p.id }, done: `Đã lưu “${p.name.slice(0, 50)}${p.name.length > 50 ? "…" : ""}” vào Yêu thích.` }] };
+
+  const a = autoOptions(p, who, t);
+  const quantity = qtyOf(t) ?? 1;
+  const line: Line = { product_id: p.id, options: a.options, quantity };
+  const found = how === "search" ? `Mình chọn “${p.name.slice(0, 70)}${p.name.length > 70 ? "…" : ""}” (${v(p.price)}${p.rating ? `, ${p.rating.toLocaleString("vi-VN")}★` : ""}${p.sold ? `, đã bán ${p.sold.toLocaleString("vi-VN")}` : ""}) – khớp nhất với yêu cầu. ` : "";
+  const notes = a.notes.length ? `Đã chọn ${a.notes.join(", ")}. ` : "";
+
+  if (wantsAdd) {
+    if (a.missing.length) {
+      const opt = p.options.find((o) => o.name === a.missing[0])!;
+      return {
+        route: "hanh_dong:them_gio",
+        memory: { shown: [p.id] },
+        blocks: [{ type: "text", text: `${found}Bạn lấy ${opt.name.toLowerCase()} nào?` }, { type: "suggest", items: opt.values.slice(0, 8).map((x) => `Thêm món này vào giỏ ${opt.name}: ${x.label}`) }],
+      };
+    }
+    return { route: "hanh_dong:them_gio", memory: { shown: [p.id], lines: [line] }, blocks: [{ type: "do", action: { kind: "add_to_cart", lines: [line] }, done: `${found}${notes}Đã thêm vào giỏ${quantity > 1 ? ` ${quantity} cái` : ""}.` }, { type: "suggest", items: ["Thanh toán giỏ hàng", "Mở giỏ hàng"] }] };
+  }
+
+  // Mua ngay → phiếu đặt hàng soạn sẵn
+  const b = await checkoutBlock(req, t, [line], "Phiếu đặt hàng TuTin soạn sẵn", deps);
+  if (!b) return undefined;
+  return {
+    route: "hanh_dong:mua_ngay",
+    memory: { shown: [p.id], lines: [line] },
+    blocks: [{ type: "text", text: `${found}${notes}Mình đã soạn sẵn phiếu đặt hàng${a.missing.length ? ` – bạn chọn thêm ${a.missing.join(", ").toLowerCase()} trong phiếu` : ""}. Kiểm tra địa chỉ rồi bấm đặt là xong.` }, b],
+  };
+}
+
+export { vndShort };

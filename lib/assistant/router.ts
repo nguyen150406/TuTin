@@ -1,0 +1,841 @@
+import { variantText, type OrderStatus } from "@/lib/cho-mau/catalog";
+import { quote, SHIPPING, VOUCHERS } from "@/lib/cho-mau/pricing";
+import { CATEGORIES, PRODUCTS, productById, returnDaysFor, shopFor, similarTo, type Product } from "@/lib/cho-mau/products";
+import { fold, keywords, qualityOf } from "@/lib/cho-mau/search";
+import type { OrderView } from "@/lib/cho-mau/service";
+import { budgetState, budgetTips, spendingOf, vnMonth } from "@/lib/personal/budget";
+import { hasBody, profileSummary, type Profile } from "@/lib/personal/profile";
+import { suggestSize } from "@/lib/personal/size";
+import { catName, findProducts, isTypeWord, mini, namesType, pickOf, relatedProducts, type Find, type Who } from "./catalog";
+import { act, navCommand } from "./act";
+import { composeCart, slotAvailable } from "./compose";
+import { answerAboutProduct, classify, Meter, planWithModel, type Classified } from "./llm";
+import { budgetOf, orderCodeOf, parseBody, parseMoney, parseRecipient, vndShort, type Recipient } from "./parse";
+import { templatePlan, templateRest, type Plan } from "./templates";
+import type { AssistantRequest, AssistantResponse, Block, ComposedCart, Memory, OrderLite, Pick } from "./types";
+
+// Bộ điều phối trợ lý TuTin trong sàn: LUẬT TRƯỚC, MODEL SAU.
+// Phần lớn câu hỏi (tìm hàng, soạn giỏ cho nhu cầu quen, size, đơn hàng, ngân sách, so sánh, giỏ hàng)
+// trả lời bằng dữ liệu + luật, 0 token. Chỉ gọi model khi: nhu cầu lạ cần lập kế hoạch giỏ, hỏi chi tiết
+// về một món, hoặc câu không hiểu được bằng luật. Kiểm link / tin nhắn chuyển tiền / đổi trả giao cho
+// bộ máy kiểm chứng sẵn có (/api/check) – trình duyệt chạy, khối "check".
+
+export type Deps = {
+  now: Date;
+  /** Đơn của máy này (cần buyer_key). */
+  orders: () => Promise<OrderView[]>;
+  /** Còn được gọi model không (hạn mức theo IP / ngân sách ngày). */
+  allowLlm: () => Promise<boolean>;
+  llmReady: boolean;
+};
+
+type Out = { blocks: Block[]; memory?: Memory; route: string };
+
+const v = (n: number) => `${Math.round(n).toLocaleString("de-DE")}đ`;
+const text = (t: string): Block => ({ type: "text", text: t });
+const suggest = (...items: string[]): Block => ({ type: "suggest", items: items.filter(Boolean).slice(0, 4) });
+
+// ---------- Nhận diện bằng luật (trên chữ đã bỏ dấu) ----------
+
+const RE = {
+  url: /https?:\/\/\S+|www\.\S+|\b[\w-]+\.(?:vn|com|net|shop|store)\/\S*|shp\.ee\/\S+|vt\.tiktok\.com\/\S+/i,
+  hello: /^(xin )?chao( ban| tutin| shop)?\W*$|^(hi|hello|alo|hey|ê|e)\b.{0,12}$|ban (la ai|lam (duoc )?gi|giup (duoc )?gi|co the lam gi)|^(help|tro giup|huong dan)\W*$/,
+  thanks: /^(cam on|thank|thanks|ok|oke|okela|tuyet|hay qua|good)\b.{0,20}$/,
+  budget: /ngan sach|chi tieu|tieu (bao nhieu|het|nhieu|qua)|da tieu|da mua (bao nhieu|het)|con (bao nhieu|lai bao nhieu)( tien)?|han muc|tiet kiem|qua tay|vuot (ngan sach|muc)|thang nay (mua|tieu|het)/,
+  setBudget: /(dat|dat lai|set|dieu chinh|doi|gioi han|dat muc|tang|giam).{0,24}(ngan sach|han muc)|(ngan sach|han muc).{0,16}(la|moi thang|mot thang|thang nay|thanh|xuong|len)\s*\d/,
+  ret: /tra hang|tra lai|doi hang|doi size|doi mau|doi sang|hoan tien|giao sai|sai (mau|size|co|mau ma|hang|phan loai)|bi loi|hang loi|hu hong|bi hu|bi vo|bi rach|bi moc|bi bung|thieu (hang|phu kien|mon|do)|khong giong (hinh|mo ta|anh)|khac mo ta|khieu nai|khong dung (hang|mau|size)/,
+  cancel: /huy don|huy dat|huy mon|khong muon mua nua|dat nham|bo don|khong mua nua/,
+  received: /da nhan (duoc )?hang|xac nhan (da )?nhan|nhan duoc roi/,
+  orders: /don (hang|cua toi|cua minh|cua em|vua dat|moi dat|gan nhat|dang giao|nao)|toi dau( roi)?|giao chua|bao gio (toi|giao|nhan|den)|khi nao (toi|giao|nhan|den)|theo doi don|trang thai|kiem tra don|xem don|lich su mua/,
+  pay: /chuyen khoan|chuyen tien|\bck\b|\bstk\b|so tai khoan|dat coc|coc truoc|tien coc|\botp\b|ma xac (nhan|thuc)|nap tien|quet ma|ma qr|link thanh toan|trung thuong|nhan qua mien phi|phi (giu hang|kich hoat|mo khoa)|tai khoan ngan hang|thanh toan truoc|lua dao|scam/,
+  size: /\bsize\b|\bsai?z\b|\bco nao\b|mac (vua|size|co|so|duoc)|so (may|bao nhieu)|vua khong|chon size|giay so|\bcỡ\b|\bco (s|m|l|xl)\b/,
+  compare: /so sanh|khac (gi|nhau)|cai nao (tot|hon|ngon|ben|dang)|nen chon (cai|mon|loai) nao|\bvs\b|hay hon|so voi (cac )?(loai|mon|cai|hang|noi|may) (khac|tuong tu|cung loai)|(loai|mon|cai) (nao|khac) tot hon/,
+  deep: /kiem tra (gia|do tin cay|mon nay|san pham nay|sau|ky)|so gia|gia (o|tren) (cho|noi|san) khac|co bi (lua|dat)|gia (co )?that khong|hang that|hang gia|chinh hang khong/,
+  worth: /dang (mua|tien)|co nen mua|nen mua khong|co tot khong|co on khong|co ben khong|chat luong (the nao|ra sao|sao)|review|danh gia (the nao|ra sao|sao)|co xin khong|mua duoc khong|nen lay khong/,
+  cart: /ma giam|voucher|ma khuyen mai|thieu gi|toi uu|giam (gia|tien|bot)|mien phi (giao|ship)|freeship|phi (giao|ship)/,
+  compose: /soan (ca |lai |mot |1 )?gio|soan (giup|giup minh|cho minh)|len (gio|danh sach|list)|combo|tron bo|tron goi|bo do (de|cho)|chuan bi (do|cho|di)|sam (do|sua|tet|cho)|can (nhung )?gi (de|khi|cho)|mua (gi|nhung gi) (de|khi|cho)|qua (tang|sinh nhat|cho|tet|noel|8\/3|20\/10)|\btang (me|bo|ba|ban|vo|chong|con|ong|sep|dong nghiep|nguoi yeu|em|chi|anh)|nen mua gi|goi y (vai|mot so|nhieu) mon|setup/,
+  cheaper: /re hon|gia thap hon|mac qua|dat qua|gia mem hon|it tien hon|tiet kiem hon/,
+  better: /tot hon|xin hon|cao cap hon|chat luong hon|loai xin|mac hon cung duoc|nang cap/,
+  other: /^(cai |mon |loai )?(khac|nua)\b|loai khac|mau khac|xem them|them (nua|mon)|con (gi|nua|loai nao) khong|goi y khac|doi (mon|cai) khac/,
+  women: /\b(cho |cua |danh cho )?(nu|con gai|phu nu)\b/,
+  men: /\b(cho |cua |danh cho )?(nam|con trai|dan ong)\b/,
+  search: /\b(tim|co ban|co (cai|mon|loai)|muon mua|can mua|can tim|goi y|nen mua|loai nao|mua (cai|mon|chiec|doi|bo)|ban (cai|mon)|xem)\b/,
+  qa: /\?|co (duoc|phai|bi)|bao lau|the nao|ra sao|dung (duoc|cho)|pin|chong nuoc|chat lieu|bao hanh|kich thuoc|nang bao nhieu|cong suat|xuat xu|co kem|bao nhieu (w|gb|ml|lit|cm|kg)|hop gom|phu kien|giat may|may giat/,
+};
+
+/** Câu có nhắc "giỏ" (giỏ hàng). Gõ có dấu thì không lẫn với "giờ" ("có hẹn giờ không"). */
+function saysGio(msg: string): boolean {
+  const l = msg.toLowerCase().normalize("NFC");
+  return /(^|[^\p{L}])giỏ(?![\p{L}])/u.test(l) || (fold(l) === l && /\bgio\b/.test(l));
+}
+
+const has = (re: RegExp, t: string) => re.test(t);
+
+// ---------- Tiện ích ----------
+
+function orderLite(o: OrderView): OrderLite {
+  return {
+    id: o.id,
+    code: o.code,
+    product: o.product,
+    img: o.image,
+    total: o.total_vnd,
+    status: o.status,
+    status_label: o.status_label,
+    can_cancel: o.can_cancel,
+    returnable: o.returnable && !(o.return && o.return.status !== "da_huy"),
+    return_label: o.return ? `${o.return.code}: ${o.return.status_label}` : undefined,
+    delivered_at: o.delivered_at,
+    return_until: o.return_until,
+  };
+}
+
+const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+function selfWho(profile: Profile | undefined, t: string): Who {
+  const g = has(/\b(cho|cua|danh cho) (nu|con gai|phu nu)\b|\bnu\b/, t) ? "nu" : has(/\b(cho|cua|danh cho) (nam|con trai|dan ong)\b|\bnam\b/, t) ? "nam" : undefined;
+  return { profile, gender: g };
+}
+
+function recipientWho(r: Recipient): Who {
+  return { gender: r.gender, age: r.group };
+}
+
+/** Câu tìm sau khi bỏ phần giá, lời đệm. */
+function cleanQuery(msg: string): string {
+  // "không dầu", "không dây"… là đặc tính hàng, không phải lời hỏi: cất đi rồi trả lại sau khi lọc lời đệm.
+  const kept: string[] = [];
+  return msg
+    .replace(/(?<![\p{L}])không\s+(dầu|dây|đường|gian|khói|chì|viền|thấm nước|mùi|ồn|lõi|xương|quai|nắp)(?![\p{L}])/giu, (m) => ` \u0001${String.fromCharCode(97 + kept.push(m) - 1)}\u0001 `)
+    .replace(/^\s*(tìm|tim|kiếm|kiem|cho (tôi|toi|mình|minh|em) xem)\s+/iu, " ")
+    .replace(/(?<![\p{L}])(để|de)\s+(học|làm|đi|dùng|tập|chơi|nấu|tặng|xài|mang|đọc|ngủ)(?![\p{L}]).*$/giu, " ")
+    .replace(/(?<![\p{L}])(so sánh|soạn giỏ|soạn|giỏ hàng)(?![\p{L}])/giu, " ")
+    .replace(/\b(cho|tặng|biếu|tang|bieu)\s+(mẹ|má|bố|ba|ông|bà|vợ|chồng|con|bé|bạn gái|bạn trai|bạn|người yêu|em gái|em trai|em|anh trai|anh|chị gái|chị|sếp|đồng nghiệp)(\s+(trai|gái))?(\s+\d{1,2}\s*tuổi)?/giu, " ")
+    .replace(/(dưới|trên|tầm|khoảng|từ|đến|tới|không quá|tối đa|ngân sách|giá|chỉ có|có|budget)?\s*\d+(?:[.,]\d+)*\s*(k|ngàn|nghìn|tr|triệu|củ|m|đ|đồng|vnd)?(\s*\d{1,3})?(?![\p{L}])/giu, " ")
+    .replace(/(?<![\p{L}])(tìm|giúp|mình|tôi|em|cho|với|nhé|nha|ạ|ơi|muốn|cần|mua|xem|gợi ý|có|không|nào|loại|cái|chiếc|đôi|bộ|hộ|giùm|tutin|shop|bán|kiếm|đang|nên|thử|hãy|đi|vài|một|những|các|nhất|tốt|đẹp|rẻ|xịn|ngon|chất lượng|hàng|sản phẩm)(?![\p{L}])/giu, " ")
+    .replace(/[?!.,]+/g, " ")
+    .replace(/\u0001([a-z])\u0001/g, (_, c: string) => kept[c.charCodeAt(0) - 97] ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function money(t: string): { min?: number; max?: number } {
+  const r = parseMoney(t);
+  if (!r) return {};
+  return { min: r.min, max: r.max ?? (r.approx ? Math.round(r.approx * 1.1) : undefined) };
+}
+
+// ---------- Trả lời ----------
+
+function help(req: AssistantRequest, p?: Product): Out {
+  const page = req.context.page;
+  const chips =
+    page === "product" && p
+      ? ["Mình nên lấy size nào?", "Món này có đáng mua không?", "So sánh với món tương tự", "Kiểm tra giá và độ tin cậy"]
+      : page === "cart"
+        ? ["Giỏ này dùng mã nào lợi nhất?", "Có món nào rẻ hơn mà vẫn tốt?", "Giỏ này có vượt ngân sách không?"]
+        : page === "order" || page === "orders"
+          ? ["Đơn của tôi tới đâu rồi?", "Hàng giao sai, muốn trả", "Tháng này tôi tiêu bao nhiêu?"]
+          : ["Soạn giỏ đi cắm trại 2 người dưới 1,5 triệu", "Quà sinh nhật cho mẹ tầm 500k", "Tìm tai nghe bluetooth dưới 500k", "Tháng này tôi tiêu bao nhiêu?"];
+  return {
+    route: "luat:gioi_thieu",
+    blocks: [
+      text(
+        "Mình là TuTin, trợ lý mua sắm đứng về phía bạn. Mình làm được:\n• Tìm hàng theo ngân sách, chọn size theo số đo của bạn\n• Soạn cả giỏ cho một nhu cầu (đi cắm trại, quà tặng, góc học tập…) vừa túi tiền\n• So sánh, đánh giá món đang xem, kiểm tra giá và độ tin cậy\n• Theo dõi đơn, hủy đơn, soạn yêu cầu đổi trả\n• Kiểm tin nhắn đòi chuyển khoản trước khi bạn chuyển tiền\n• Theo dõi ngân sách mua sắm hàng tháng",
+      ),
+      suggest(...chips),
+    ],
+  };
+}
+
+async function doBudget(req: AssistantRequest, deps: Deps, t: string): Promise<Out> {
+  // Đặt ngân sách: "đặt ngân sách 3 triệu mỗi tháng".
+  if (has(RE.setBudget, t)) {
+    const amount = budgetOf(req.message);
+    if (amount && amount >= 50_000) {
+      return {
+        route: "luat:dat_ngan_sach",
+        blocks: [
+          text(`Đặt ngân sách mua sắm ${v(amount)} mỗi tháng nhé? Mình sẽ nhắc khi bạn dùng tới ${req.budget?.warn_pct ?? 80}% và soạn giỏ vừa phần còn lại. Ngân sách chỉ lưu trên máy này.`),
+          { type: "actions", items: [{ label: `Đặt ${vndShort(amount)}/tháng`, action: { kind: "set_budget", monthly: amount }, tone: "primary" }, { label: "Mở trang ngân sách", action: { kind: "go", href: "/ngan-sach" }, tone: "quiet" }] },
+        ],
+      };
+    }
+  }
+  const orders = await deps.orders().catch(() => []);
+  const month = vnMonth(deps.now);
+  const s = spendingOf(orders, month);
+  const pendingTotal = req.context.page === "cart" || saysGio(req.message) ? cartTotal(req) : 0;
+  const pending = { total: pendingTotal, byCat: {} as Record<string, number> };
+  const st = budgetState(req.budget, s, deps.now, pending);
+  const tips = budgetTips(st, s, catName);
+  const cats = Object.entries(s.byCat)
+    .sort((a, b) => b[1] - a[1])
+    .map(([key, spent]) => ({ key, name: catName(key), spent }));
+  const lead = st.limit
+    ? `Tháng ${Number(month.slice(5))} bạn đã chi ${v(st.spent)} / ${v(st.limit)}${pendingTotal ? `, cộng giỏ hiện tại ${v(pendingTotal)}` : ""} – ${st.remaining! >= 0 ? `còn ${v(st.remaining!)}` : `vượt ${v(-st.remaining!)}`}.`
+    : `Tháng ${Number(month.slice(5))} bạn đã chi ${v(st.spent)} trên Chợ Mẫu (${s.orders.length} đơn, không tính đơn đã hủy).`;
+  return {
+    route: "luat:ngan_sach",
+    blocks: [text(lead), { type: "budget", state: st, tips, cats }, st.limit ? suggest("Soạn giỏ trong ngân sách còn lại", "Đặt lại ngân sách", "Món nào làm tôi tiêu nhiều nhất?") : suggest("Đặt ngân sách 3 triệu mỗi tháng", "Đặt ngân sách 5 triệu mỗi tháng")],
+  };
+}
+
+function cartLines(req: AssistantRequest) {
+  return req.cart.filter((l) => l.selected !== false).flatMap((l) => {
+    const p = productById(l.product_id);
+    return p ? [{ ...l, p }] : [];
+  });
+}
+
+const cartTotal = (req: AssistantRequest) => cartLines(req).reduce((s, l) => s + l.p.price * l.quantity, 0);
+
+async function doOrders(req: AssistantRequest, deps: Deps, t: string, kind: "status" | "return" | "cancel" | "received"): Promise<Out> {
+  if (!req.buyer_key) return { route: "luat:don", blocks: [text("Mình chưa đọc được đơn trên máy này. Bạn mở trang Đơn mua thử nhé.")] };
+  const orders = await deps.orders().catch(() => undefined);
+  if (!orders) return { route: "luat:don", blocks: [text("Chợ Mẫu đang bận, mình chưa đọc được đơn. Bạn thử lại sau ít phút nhé.")] };
+  const code = orderCodeOf(req.message) ?? req.context.order_id ?? (has(/don (nay|do|vua roi)|no\b/, t) ? req.memory?.order_id : undefined);
+  const target = code ? orders.find((o) => o.id === code) : undefined;
+  if (code && !target) return { route: "luat:don", blocks: [text(`Mình không thấy đơn ${code.toUpperCase()} trên máy này. Đây là các đơn gần đây của bạn:`), { type: "orders", orders: orders.slice(0, 4).map(orderLite) }] };
+
+  if (kind === "cancel") {
+    const list = target ? [target] : orders.filter((o) => o.can_cancel);
+    if (!list.length) return { route: "luat:huy_don", blocks: [text("Không có đơn nào còn hủy được: đơn đã giao cho đơn vị vận chuyển thì không hủy được nữa. Nếu hàng có vấn đề khi nhận, mình giúp bạn soạn yêu cầu trả hàng.")] };
+    const o = list[0];
+    if (!o.can_cancel) return { route: "luat:huy_don", memory: { order_id: o.id }, blocks: [text(`Đơn ${o.code} đang ở bước "${o.status_label}" nên không hủy được nữa.${o.status === "da_giao" && o.returnable ? " Hàng có vấn đề thì mình giúp bạn trả hàng nhé." : ""}`), { type: "orders", orders: [orderLite(o)] }] };
+    if (list.length > 1 && !target)
+      return { route: "luat:huy_don", blocks: [text("Bạn muốn hủy đơn nào?"), { type: "orders", orders: list.slice(0, 5).map(orderLite), pick: "Hủy đơn" }] };
+    const reason = has(/re hon|cho khac/, t) ? "Tìm được chỗ khác rẻ hơn" : has(/nham/, t) ? "Đặt nhầm" : has(/doi (size|mau|phan loai|so luong)/, t) ? "Muốn đổi phân loại / số lượng" : "Đổi ý, không muốn mua nữa";
+    return {
+      route: "luat:huy_don",
+      memory: { order_id: o.id },
+      blocks: [
+        text(`Hủy đơn ${o.code} (${o.product.slice(0, 60)}${o.product.length > 60 ? "…" : ""}, ${v(o.total_vnd)})? Đơn đang "${o.status_label.toLowerCase()}" nên vẫn hủy được.`),
+        { type: "actions", items: [{ label: "Hủy đơn này", action: { kind: "cancel_order", order_id: o.id, reason }, tone: "danger" }, { label: "Giữ lại", action: { kind: "ask", text: "Thôi giữ đơn" }, tone: "quiet" }] },
+      ],
+    };
+  }
+
+  if (kind === "received") {
+    const o = target ?? orders.find((x) => x.status === "da_giao" && !x.received && !x.sample);
+    if (!o) return { route: "luat:da_nhan", blocks: [text("Không có đơn nào đang chờ bạn xác nhận đã nhận hàng.")] };
+    if (o.status !== "da_giao") return { route: "luat:da_nhan", blocks: [text(`Đơn ${o.code} chưa giao xong (${o.status_label.toLowerCase()}).`), { type: "orders", orders: [orderLite(o)] }] };
+    return { route: "luat:da_nhan", memory: { order_id: o.id }, blocks: [text(`Xác nhận đã nhận đơn ${o.code}? Bạn vẫn trả hàng được tới hết ngày ${ddmm(o.return_until)} nếu có vấn đề.`), { type: "actions", items: [{ label: "Đã nhận hàng", action: { kind: "confirm_received", order_id: o.id }, tone: "primary" }] }] };
+  }
+
+  if (kind === "return") {
+    const returnable = orders.filter((o) => o.status === "da_giao" && o.returnable && !(o.return && o.return.status !== "da_huy"));
+    const o = target ?? (returnable.length === 1 ? returnable[0] : undefined);
+    if (!o) {
+      if (!returnable.length) return { route: "luat:tra_hang", blocks: [text("Hiện không có đơn nào còn trong hạn trả hàng. Đơn chưa giao thì bạn có thể hủy; đơn đã quá hạn thì nên liên hệ shop trực tiếp.")] };
+      return {
+        route: "luat:tra_hang",
+        blocks: [text("Bạn muốn trả hàng cho đơn nào? Chọn đơn, rồi mô tả vấn đề (giao sai màu, lỗi chỗ nào, có video mở hộp không) để mình kiểm và soạn yêu cầu."), { type: "orders", orders: returnable.slice(0, 5).map(orderLite), pick: "Trả hàng đơn" }],
+      };
+    }
+    if (o.status !== "da_giao") {
+      return {
+        route: "luat:tra_hang",
+        memory: { order_id: o.id },
+        blocks: [
+          text(`Đơn ${o.code} chưa giao xong (${o.status_label.toLowerCase()}), nên chưa gửi yêu cầu trả hàng được.${o.can_cancel ? " Nếu không muốn nhận nữa, bạn có thể hủy ngay bây giờ." : " Khi nhận hàng có vấn đề, quay lại đây mình soạn yêu cầu giúp."}`),
+          ...(o.can_cancel ? [{ type: "actions" as const, items: [{ label: "Hủy đơn này", action: { kind: "cancel_order" as const, order_id: o.id, reason: "Đổi ý, không muốn mua nữa" }, tone: "danger" as const }] }] : []),
+        ],
+      };
+    }
+    if (o.return && o.return.status !== "da_huy") return { route: "luat:tra_hang", memory: { order_id: o.id }, blocks: [text(`Đơn ${o.code} đã có yêu cầu ${o.return.code}: ${o.return.status_label}.`), { type: "orders", orders: [orderLite(o)] }] };
+    if (!o.returnable) return { route: "luat:tra_hang", memory: { order_id: o.id }, blocks: [text(`Đơn ${o.code} đã quá hạn trả hàng (hết ngày ${ddmm(o.return_until)}). Bạn vẫn có thể nhắn shop; nếu là lỗi sản xuất, hỏi về bảo hành của hãng.`)] };
+    // Đủ chi tiết thì giao cho agent sau mua kiểm và soạn yêu cầu; chưa đủ thì hỏi thêm.
+    const detail = req.message.replace(/cm\s?\d{5,6}/gi, "").replace(/(trả hàng|đổi hàng|hoàn tiền|đơn|muốn|giúp|mình|tôi)/giu, "").trim();
+    const problem = /giao sai|sai (mau|size|co|so|hang|phan loai|mau ma)|\bloi\b|hong|\bhu\b|\bvo\b|rach|moc|bung|thieu|khac mo ta|khong giong|nham|khong (dung|vua|chay|len)|het han|bi (do|ban|tray|xuoc|meo)/.test(fold(detail));
+    if (detail.length < 14 && !problem) {
+      const v0 = variantText(o);
+      return {
+        route: "luat:tra_hang",
+        memory: { order_id: o.id, intent: "tra_hang" },
+        blocks: [
+          text(`Đơn ${o.code}: ${o.product.slice(0, 70)}${v0 ? ` (${v0})` : ""}, giao ngày ${ddmm(o.delivered_at)}, còn hạn trả tới ${ddmm(o.return_until)}. Hàng bị sao vậy bạn?`),
+          suggest(`Đơn ${o.code} giao sai màu`, `Đơn ${o.code} giao sai size`, `Đơn ${o.code} hàng bị lỗi, hỏng`, `Đơn ${o.code} giao thiếu phụ kiện`),
+        ],
+      };
+    }
+    return {
+      route: "luat:tra_hang",
+      memory: { order_id: o.id },
+      blocks: [
+        text(`Mình sẽ đối chiếu đơn ${o.code} với điều bạn mô tả, rồi soạn sẵn yêu cầu trả hàng để bạn xem lại trước khi gửi.`),
+        { type: "check", input: fold(req.message).includes(o.code.toLowerCase()) ? req.message : `Đơn ${o.code}: ${req.message}`, hints: { task: "sau_mua", cho_mau_order: o.id, order_paid: true }, label: "Kiểm đơn và soạn yêu cầu trả hàng" },
+      ],
+    };
+  }
+
+  // Trạng thái đơn
+  if (target) {
+    const o = target;
+    const next =
+      o.status === "da_giao"
+        ? o.return
+          ? `Yêu cầu ${o.return.code}: ${o.return.status_label}.`
+          : o.returnable
+            ? `Đã giao ngày ${ddmm(o.delivered_at)}; còn trả hàng được tới hết ngày ${ddmm(o.return_until)}.`
+            : `Đã giao ngày ${ddmm(o.delivered_at)}; đã hết hạn trả hàng.`
+        : o.status === "da_huy"
+          ? "Đơn đã hủy, không bị tính vào chi tiêu."
+          : `Dự kiến giao ${ddmm(o.delivered_at)} (sàn mô phỏng: chỉ vài chục giây).${o.can_cancel ? " Vẫn hủy được." : ""}`;
+    return { route: "luat:don", memory: { order_id: o.id }, blocks: [text(`Đơn ${o.code}: ${o.status_label}. ${next}`), { type: "orders", orders: [orderLite(o)] }, suggest(o.returnable ? `Đơn ${o.code} có vấn đề, muốn trả hàng` : "", o.can_cancel ? `Hủy đơn ${o.code}` : "", "Tháng này tôi tiêu bao nhiêu?")] };
+  }
+  const active = orders.filter((o) => o.status !== "da_giao" && o.status !== "da_huy");
+  const list = (active.length ? active : orders).slice(0, 4);
+  if (!list.length) return { route: "luat:don", blocks: [text("Bạn chưa có đơn nào trên máy này."), suggest("Soạn giỏ đi cắm trại dưới 1,5 triệu", "Tìm tai nghe dưới 500k")] };
+  return {
+    route: "luat:don",
+    blocks: [text(active.length ? `Bạn có ${active.length} đơn đang xử lý:` : "Các đơn gần đây của bạn:"), { type: "orders", orders: list.map(orderLite) }],
+  };
+}
+
+function doSize(req: AssistantRequest, t: string, p: Product | undefined): Out {
+  const body = parseBody(req.message);
+  const merged: Profile = { ...(req.profile ?? {}), ...body };
+  const saveAction = Object.keys(body).length ? [{ label: "Lưu số đo vào hồ sơ", action: { kind: "save_profile" as const, patch: body }, tone: "quiet" as const }] : [];
+  if (!p) {
+    if (!hasBody(merged)) return { route: "luat:size", blocks: [text("Cho mình xin số đo để chọn size nhé (chỉ lưu trên máy bạn):"), { type: "profile_form", resend: req.message }] };
+    const shirt = suggestSize("Size", ["S", "M", "L", "XL", "2XL", "3XL"], merged, { name: "Áo thun", cat: "thoi-trang" });
+    const shoe = merged.foot_cm ? suggestSize("Size", ["36", "37", "38", "39", "40", "41", "42", "43", "44"], merged, { name: "Giày", cat: "giay-dep" }) : undefined;
+    return {
+      route: "luat:size",
+      blocks: [
+        text(
+          [shirt ? `Áo / quần theo bảng size phổ biến: ${shirt.value} (${shirt.reason}).` : undefined, shoe ? `Giày: ${shoe.value} (${shoe.reason}).` : undefined, "Mở một món cụ thể, mình sẽ đọc bảng size riêng của shop đó để chọn chính xác hơn."]
+            .filter(Boolean)
+            .join("\n"),
+        ),
+        ...(saveAction.length ? [{ type: "actions" as const, items: saveAction }] : []),
+      ],
+    };
+  }
+  const opt = p.options.find((o) => /size|cỡ|kích|số/iu.test(o.name));
+  if (!opt) return { route: "luat:size", blocks: [text(`Món này không có phân loại size${p.options.length ? ` (chỉ chọn ${p.options.map((o) => o.name.toLowerCase()).join(", ")})` : ""}.`)] };
+  if (!hasBody(merged)) return { route: "luat:size", blocks: [text(`Để chọn size cho "${p.name.slice(0, 50)}…", mình cần vài số đo (chỉ lưu trên máy bạn):`), { type: "profile_form", product_id: p.id, resend: req.message }] };
+  const values = opt.values.map((x) => x.label);
+  const advice = suggestSize(opt.name, values, merged, { name: p.name, cat: p.cat });
+  if (!advice) {
+    const shoe = /giày|dép|sandal|sneaker/iu.test(p.name) || p.cat === "giay-dep";
+    return {
+      route: "luat:size",
+      blocks: [
+        text(shoe && !merged.foot_cm ? "Món này là giày: cho mình chiều dài bàn chân (đo từ gót tới ngón dài nhất, cm) để quy ra size EU." : `Bảng size của món này (${values.slice(0, 8).join(", ")}) không ghi số đo nên mình chưa dám chọn. Bạn xem bảng size trong ảnh, hoặc nhắn số đo vòng ngực / eo cho mình.`),
+        ...(shoe && !merged.foot_cm ? [{ type: "profile_form" as const, product_id: p.id, resend: req.message }] : []),
+      ],
+    };
+  }
+  return {
+    route: "luat:size",
+    blocks: [
+      { type: "size", product: mini(p), option: opt.name, advice, values },
+      {
+        type: "actions",
+        items: [
+          { label: `Thêm ${opt.name.toLowerCase()} ${advice.value} vào giỏ`, action: { kind: "add_to_cart", lines: [{ product_id: p.id, options: { ...pickOf(p, { profile: merged }).options, [opt.name]: advice.value }, quantity: 1 }] }, tone: "primary" },
+          ...saveAction,
+        ],
+      },
+    ],
+  };
+}
+
+function evaluate(p: Product): Out {
+  const sim = similarTo(p, 12);
+  const prices = sim.map((s) => s.price).sort((a, b) => a - b);
+  const median = prices.length ? prices[Math.floor(prices.length / 2)] : undefined;
+  const st = p.stars;
+  const total = st ? st.reduce((a, b) => a + b, 0) : 0;
+  const bad = st && total ? Math.round(((st[3] + st[4]) / total) * 100) : undefined;
+  const off = p.list_price && p.list_price > p.price ? Math.round((1 - p.price / p.list_price) * 100) : 0;
+  const lines: string[] = [];
+  let score = 0;
+  if (p.rating && p.reviews >= 20) {
+    lines.push(`Đánh giá ${p.rating.toLocaleString("vi-VN")}★ từ ${p.reviews.toLocaleString("vi-VN")} lượt${bad !== undefined ? `, ${bad}% chê (1–2★)` : ""}.`);
+    score += p.rating >= 4.6 ? 2 : p.rating >= 4.2 ? 1 : -1;
+    if (bad !== undefined && bad >= 12) score -= 1;
+  } else lines.push(p.reviews ? `Mới có ${p.reviews} đánh giá, còn ít để tin chắc.` : "Chưa có đánh giá nào.");
+  if (p.sold >= 1000) {
+    lines.push(`Đã bán ${p.sold.toLocaleString("vi-VN")}, nhiều người mua.`);
+    score += 1;
+  }
+  if (median) {
+    const diff = Math.round(((p.price - median) / median) * 100);
+    lines.push(diff <= -15 ? `Giá thấp hơn khoảng ${-diff}% so với món cùng loại trên sàn.` : diff >= 25 ? `Giá cao hơn khoảng ${diff}% so với món cùng loại – trả thêm thì nên có lý do (thương hiệu, bảo hành).` : "Giá ngang mặt bằng món cùng loại trên sàn.");
+    if (diff >= 40) score -= 1;
+  }
+  if (off >= 50) lines.push(`Giảm ${off}% là mức giảm sâu: giá gốc có thể đã bị đẩy lên, nên so giá nơi khác.`);
+  const neg = (p.rv ?? []).filter((r) => r.s <= 3).sort((a, b) => a.s - b.s)[0];
+  const pos = (p.rv ?? []).filter((r) => r.s >= 5)[0];
+  if (pos) lines.push(`Người mua khen: “${pos.t.slice(0, 120)}${pos.t.length > 120 ? "…" : ""}”`);
+  if (neg) lines.push(`Có người chê (${neg.s}★): “${neg.t.slice(0, 120)}${neg.t.length > 120 ? "…" : ""}”`);
+  const verdict = !p.rating || p.reviews < 20 ? "Chưa đủ dữ liệu để kết luận" : score >= 3 ? "Đáng mua" : score >= 1 ? "Ổn, cân nhắc theo nhu cầu" : "Nên cân nhắc kỹ";
+  const pick = pickOf(p, {});
+  return {
+    route: "luat:danh_gia_nhanh",
+    blocks: [
+      text(`${verdict}.\n${lines.join("\n")}`),
+      {
+        type: "actions",
+        items: [
+          ...(pick.missing.length ? [] : [{ label: "Thêm vào giỏ", action: { kind: "add_to_cart" as const, lines: [{ product_id: p.id, options: pick.options, quantity: 1 }] }, tone: "primary" as const }]),
+          { label: "Kiểm tra sâu: so giá nơi khác", action: { kind: "ask", text: "Kiểm tra giá và độ tin cậy" }, tone: "quiet" },
+        ],
+      },
+      { type: "text", text: "Đánh giá nhanh này dùng dữ liệu trên sàn (0 lượt gọi AI). Kiểm tra sâu sẽ đọc món gốc và tìm giá ở nơi bán khác." },
+    ],
+  };
+}
+
+function compare(req: AssistantRequest, t: string, ctxProduct: Product | undefined): Out {
+  const shown = (req.memory?.shown ?? []).map((id) => productById(id)).filter(Boolean) as Product[];
+  const idxs = [...fold(req.message).matchAll(/\b(\d)\b/g)].map((m) => Number(m[1]) - 1).filter((i) => i >= 0 && i < shown.length);
+  let items: Product[] = [];
+  if (idxs.length >= 2) items = idxs.map((i) => shown[i]);
+  else if (ctxProduct) {
+    const sim = similarTo(ctxProduct, 20)
+      .filter((s) => Math.abs(s.price - ctxProduct.price) / ctxProduct.price < 0.6)
+      .sort((a, b) => qualityOf(b) - qualityOf(a));
+    items = [ctxProduct, ...sim.slice(0, 2)];
+  } else if (shown.length >= 2) items = shown.slice(0, 3);
+  else {
+    const q = cleanQuery(req.message);
+    if (keywords(q).length) items = findProducts({ query: q, ...money(req.message), who: selfWho(req.profile, t) }, 3).map((x) => x.p);
+  }
+  if (items.length < 2) return { route: "luat:so_sanh", blocks: [text("Bạn mở một món rồi bấm “So sánh với món tương tự”, hoặc tìm hàng trước rồi nói “so sánh món 1 và 2” nhé.")] };
+  const minI = (a: number[]) => a.indexOf(Math.min(...a));
+  const maxI = (a: number[]) => a.indexOf(Math.max(...a));
+  const rows: { label: string; values: string[]; best?: number }[] = [
+    { label: "Giá", values: items.map((p) => v(p.price)), best: minI(items.map((p) => p.price)) },
+    { label: "Đánh giá", values: items.map((p) => (p.rating ? `${p.rating.toLocaleString("vi-VN")}★ (${p.reviews.toLocaleString("vi-VN")})` : "chưa có")), best: maxI(items.map((p) => qualityOf(p))) },
+    { label: "Đã bán", values: items.map((p) => p.sold.toLocaleString("vi-VN")), best: maxI(items.map((p) => p.sold)) },
+    { label: "Đổi trả", values: items.map((p) => `${returnDaysFor(p.cat)} ngày`) },
+    { label: "Shop", values: items.map((p) => shopFor(p)) },
+  ];
+  // Thông số chung của cả các món (tối đa 4 dòng).
+  const keys = items[0].specs.map(([k]) => k).filter((k) => items.every((p) => p.specs.some(([k2]) => k2 === k)));
+  for (const k of keys.slice(0, 4)) rows.push({ label: k, values: items.map((p) => p.specs.find(([k2]) => k2 === k)![1].slice(0, 40)) });
+  const qs = items.map((p) => qualityOf(p));
+  const value = items.map((p, i) => qs[i] / Math.log10(p.price + 10));
+  const bestQ = maxI(qs);
+  const bestV = maxI(value);
+  const short = (p: Product) => `“${p.name.slice(0, 40)}${p.name.length > 40 ? "…" : ""}”`;
+  const verdict =
+    bestQ === bestV ? `${short(items[bestQ])} vừa được đánh giá tốt nhất vừa đáng tiền nhất trong nhóm này.` : `Ưu tiên chất lượng: ${short(items[bestQ])}. Ưu tiên giá tốt: ${short(items[bestV])}.`;
+  return { route: "luat:so_sanh", memory: { shown: items.map((p) => p.id) }, blocks: [{ type: "compare", items: items.map(mini), rows, verdict }] };
+}
+
+async function productQA(req: AssistantRequest, deps: Deps, p: Product, meter: Meter): Promise<Out> {
+  // Thông số có sẵn trả lời được thì khỏi gọi model.
+  const words = keywords(req.message).filter((w) => w.length >= 3);
+  const specHits = p.specs.filter(([k, val]) => words.some((w) => fold(`${k} ${val}`).includes(w)));
+  if (specHits.length && specHits.length <= 3 && words.length <= 3) {
+    return { route: "luat:thong_so", blocks: [text(`Theo thông số shop ghi: ${specHits.map(([k, val]) => `${k}: ${val}`).join("; ")}.`), suggest("Món này có đáng mua không?", "So sánh với món tương tự")] };
+  }
+  if (deps.llmReady && (await deps.allowLlm())) {
+    const a = await answerAboutProduct(p, req.message, meter);
+    if (a) return { route: meter.cached ? "cache:hoi_dap" : "model:hoi_dap", blocks: [text(a), suggest("Món này có đáng mua không?", "Mình nên lấy size nào?", "Kiểm tra giá và độ tin cậy")] };
+  }
+  const about = p.about ? p.about.slice(0, 400) : undefined;
+  return { route: "luat:mo_ta", blocks: [text(about ? `Mình chưa trả lời chắc được. Mô tả của shop: ${about}${p.about!.length > 400 ? "…" : ""}` : "Shop không ghi thông tin này. Bạn có thể hỏi shop trước khi đặt.")] };
+}
+
+async function cartReview(req: AssistantRequest, deps: Deps): Promise<Out> {
+  const lines = cartLines(req);
+  if (!lines.length) return { route: "luat:gio", blocks: [text("Giỏ của bạn đang trống (hoặc chưa chọn món nào để mua)."), suggest("Soạn giỏ đi cắm trại dưới 1,5 triệu", "Quà sinh nhật cho mẹ tầm 500k")] };
+  const ql = lines.map((l) => ({ unit_price: l.p.price, quantity: l.quantity }));
+  const base = quote(ql, "tieu_chuan");
+  const best = VOUCHERS.map((vc) => ({ vc, q: quote(ql, "tieu_chuan", vc.code) }))
+    .filter((x) => !x.q.voucher_error)
+    .map((x) => ({ ...x, save: base.total - x.q.total }))
+    .sort((a, b) => b.save - a.save)[0];
+  const out: string[] = [`Giỏ có ${lines.length} món, tiền hàng ${v(base.subtotal)}, phí giao ${v(base.shipping)}${base.shipping ? ` (mỗi món là một đơn; đơn từ ${v(SHIPPING.tieu_chuan.freeFrom)} được miễn phí giao)` : ""}.`];
+  const blocks: Block[] = [];
+  if (best && best.save > 0) out.push(`Dùng mã ${best.vc.code} tiết kiệm ${v(best.save)} → còn ${v(best.q.total)}.`);
+  else {
+    const near = VOUCHERS.filter((vc) => vc.minSubtotal > base.subtotal).sort((a, b) => a.minSubtotal - b.minSubtotal)[0];
+    if (near) out.push(`Thêm ${v(near.minSubtotal - base.subtotal)} nữa là dùng được mã ${near.code} (${near.label.toLowerCase()}).`);
+  }
+  // Ngân sách
+  if (req.budget?.monthly) {
+    const orders = await deps.orders().catch(() => []);
+    const st = budgetState(req.budget, spendingOf(orders, vnMonth(deps.now)), deps.now, { total: best?.save ? best.q.total : base.total, byCat: {} });
+    out.push(st.level === "over" ? `⚠ Đặt giỏ này sẽ vượt ngân sách tháng ${v(-(st.remaining ?? 0))}.` : `Sau khi đặt, ngân sách tháng còn ${v(st.remaining ?? 0)} (${st.pct}% đã dùng).`);
+  }
+  // Món có lựa chọn rẻ hơn mà chất lượng tương đương
+  const swaps: Pick[] = [];
+  for (const l of lines) {
+    const head = keywords(l.p.name).slice(0, 2).join(" ");
+    const alt = findProducts({ query: head, cats: [l.p.cat], max: Math.round(l.p.price * 0.8), exclude: new Set(lines.map((x) => x.p.id)) }, 10).find((x) => x.q >= qualityOf(l.p) - 0.02 && x.rel >= 2);
+    if (alt) swaps.push(pickOf(alt.p, { profile: req.profile }, "", [`rẻ hơn ${v(l.p.price - alt.p.price)} so với “${l.p.name.slice(0, 28)}…”`]));
+  }
+  const actions: Block = {
+    type: "actions",
+    items: [...(best && best.save > 0 ? [{ label: `Dùng mã ${best.vc.code}`, action: { kind: "use_voucher" as const, code: best.vc.code }, tone: "primary" as const }] : []), { label: "Thanh toán", action: { kind: "go", href: "/thanh-toan" }, tone: "quiet" }],
+  };
+  blocks.push(text(out.join("\n")), actions);
+  if (swaps.length) blocks.push({ type: "products", title: "Có lựa chọn rẻ hơn mà đánh giá tương đương", items: swaps.slice(0, 3) });
+  return { route: "luat:gio", blocks, memory: { shown: swaps.map((s) => s.product.id) } };
+}
+
+async function doCompose(req: AssistantRequest, deps: Deps, t: string, meter: Meter, opts: { plan?: Plan; budget?: number } = {}): Promise<Out> {
+  const recipient = parseRecipient(req.message);
+  const who: Who = recipient ? recipientWho(recipient) : selfWho(req.profile, t);
+  let budget = opts.budget ?? budgetOf(req.message);
+  let source: ComposedCart["budget_source"] = budget ? "message" : "none";
+  if (!budget && req.budget?.monthly) {
+    const orders = await deps.orders().catch(() => []);
+    const st = budgetState(req.budget, spendingOf(orders, vnMonth(deps.now)), deps.now);
+    if ((st.remaining ?? 0) > 50_000) {
+      budget = st.remaining;
+      source = "monthly";
+    }
+  }
+  let plan = opts.plan ?? templatePlan(req.message, recipient);
+  let route = "luat:soan_gio";
+  if (!plan) {
+    if (deps.llmReady && (await deps.allowLlm())) {
+      const mp = await planWithModel(
+        req.message,
+        { budget, who: recipient ? `${recipient.relation}${recipient.age ? ` ${recipient.age} tuổi` : ""}` : req.profile ? profileSummary(req.profile) : undefined, available: (s) => slotAvailable(s, who) },
+        meter,
+      );
+      if (mp) {
+        plan = { need: mp.need, slots: mp.slots, source: "model", recipient: recipient?.relation };
+        route = meter.cached ? "cache:soan_gio" : "model:soan_gio";
+      }
+    }
+  }
+  if (!plan && !keywords(cleanQuery(req.message)).length) {
+    return {
+      route: "luat:soan_gio_hoi",
+      blocks: [text("Bạn cần soạn giỏ cho việc gì, và định chi khoảng bao nhiêu? Ví dụ: đi cắm trại 2 người dưới 1,5 triệu, quà sinh nhật cho mẹ tầm 500k, đồ dùng phòng trọ mới 2 triệu."), suggest("Đi cắm trại 2 người dưới 1,5 triệu", "Quà cho mẹ tầm 500k", "Đồ phòng trọ mới 2 triệu", "Góc làm việc tại nhà 3 triệu")],
+    };
+  }
+  if (!plan) {
+    // Không lập được kế hoạch (model bận / lỗi): đưa vài món có tên gần với nhu cầu ("mụn" → sữa rửa mặt ngăn mụn).
+    const rel = relatedProducts(req.message, 6, 2).filter((p) => !budget || p.price <= budget);
+    if (rel.length)
+      return {
+        route: "luat:lien_quan",
+        memory: { intent: "tim_hang", query: cleanQuery(req.message), shown: rel.map((p) => p.id), lines: [] },
+        blocks: [text("Mình chưa soạn được cả giỏ lúc này. Đây là vài món trên Chợ Mẫu liên quan tới điều bạn kể:"), { type: "products", items: rel.map((p) => pickOf(p, who, req.message)) }, suggest("Rẻ hơn", "So sánh món 1 và 2")],
+      };
+    return doSearch(req, t, { reason: "Mình chưa hiểu rõ nhu cầu để soạn cả giỏ, đây là các món khớp nhất:" });
+  }
+  if (!budget) {
+    return {
+      route,
+      memory: { intent: "soan_gio", plan, query: req.message.slice(0, 200) },
+      blocks: [text(askBudgetText(plan, who)), suggest("Dưới 500k", "Khoảng 1 triệu", "Khoảng 2 triệu", "Không giới hạn, chọn loại tốt")],
+    };
+  }
+  const cart = composeCart(plan, { budget, who, text: req.message, budgetSource: source });
+  const lead = cart.items.length
+    ? `Giỏ “${plan.need}”${cart.recipient ? ` (cho ${cart.recipient})` : ""}: ${cart.items.length} món, tổng ${v(cart.total)}${budget ? ` / ngân sách ${v(budget)}${source === "monthly" ? " (phần còn lại của ngân sách tháng)" : ""}` : ""}.`
+    : cart.missing.every((m) => m.reason.startsWith("Chợ Mẫu chưa có"))
+      ? `Chợ Mẫu chưa bán món phù hợp cho nhu cầu “${plan.need.toLowerCase()}”. Bạn thử gọi tên món cụ thể để mình tìm nhé.`
+      : `Với ${v(budget)} mình chưa soạn được giỏ “${plan.need.toLowerCase()}” – các món cần thiết đều vượt ngân sách.`;
+  const noneSold = !cart.items.length && cart.missing.every((m) => m.reason.startsWith("Chợ Mẫu chưa có"));
+  return {
+    route,
+    memory: { intent: "soan_gio", plan, budget, query: req.message.slice(0, 200), shown: cart.items.map((i) => i.product.id), lines: cart.items.map((i) => ({ product_id: i.product.id, options: i.options, quantity: i.quantity })) },
+    blocks: noneSold
+      ? [text(lead), suggest("Tai nghe bluetooth dưới 500k", "Soạn giỏ đi cắm trại dưới 1,5 triệu")]
+      : [text(lead), { type: "cart", cart }, suggest(cart.items.length ? "Rẻ hơn nữa" : "", cart.items.length ? "Chọn loại tốt hơn" : "", budget ? `Tăng lên ${vndShort(Math.round((budget * 1.5) / 50_000) * 50_000)}` : "")],
+  };
+}
+
+/** "Mình sẽ soạn giỏ … gồm: a, b, c (Chợ Mẫu chưa bán d). Bạn định chi khoảng bao nhiêu?" */
+function askBudgetText(plan: Plan, who: Who): string {
+  const ok = plan.slots.filter((s) => slotAvailable(s, who)).map((s) => s.slot.toLowerCase());
+  const no = plan.slots.filter((s) => !slotAvailable(s, who)).map((s) => s.slot.toLowerCase());
+  if (!ok.length) return `Chợ Mẫu chưa bán các món cho nhu cầu “${plan.need.toLowerCase()}” (${no.join(", ")}). Bạn thử nói cụ thể món cần tìm nhé.`;
+  return `Mình sẽ soạn giỏ “${plan.need.toLowerCase()}” gồm ${ok.length} món: ${ok.join(", ")}${no.length ? ` (Chợ Mẫu chưa bán ${no.join(", ")})` : ""}. Bạn định chi khoảng bao nhiêu?`;
+}
+
+function doSearch(req: AssistantRequest, t: string, opts: { reason?: string; f?: Partial<Find>; memoryBase?: Memory } = {}): Out {
+  const m = money(req.message);
+  const q = opts.f?.query ?? cleanQuery(req.message);
+  const who = selfWho(req.profile, t);
+  const sort: Find["sort"] = has(/re nhat|gia thap nhat|re thoi/, t) ? "gia_thap" : has(/ban chay|pho bien|nhieu nguoi mua/, t) ? "ban_chay" : has(/danh gia cao|tot nhat|chat luong nhat/, t) ? "danh_gia" : "phu_hop";
+  const f: Find = { query: q, min: m.min, max: m.max, who, sort, ...opts.f };
+  let found = q ? findProducts(f, 24) : [];
+  if (!found.length && who.profile) found = findProducts({ ...f, who: { gender: who.gender } }, 24);
+  if (!found.length && (f.max || f.min)) {
+    const loose = findProducts({ ...f, min: undefined, max: undefined, who: { gender: who.gender } }, 24);
+    if (loose.length) {
+      const cheapest = loose.reduce((a, b) => (a.p.price < b.p.price ? a : b));
+      return {
+        route: "luat:tim_hang",
+        memory: { intent: "tim_hang", query: q, shown: [] },
+        blocks: [text(`Chưa có “${q}” trong khoảng giá này. Rẻ nhất Chợ Mẫu đang bán là ${v(cheapest.p.price)}:`), { type: "products", items: [pickOf(cheapest.p, who, req.message)] }],
+      };
+    }
+  }
+  if (!found.length) {
+    return {
+      route: "luat:tim_hang",
+      blocks: [text(q ? `Chợ Mẫu chưa có món nào khớp “${q}”. Bạn thử gọi tên khác (vd “tai nghe”, “nồi cơm điện”), hoặc nói nhu cầu để mình soạn giỏ.` : "Bạn muốn tìm món gì?"), suggest("Tai nghe bluetooth dưới 500k", "Nồi cơm điện", "Quà cho mẹ tầm 500k")],
+    };
+  }
+  // Khớp đúng quá ít ("kem chống nắng da dầu" chỉ 1 món) → thêm vài món cùng loại (theo 2–3 từ đầu) để có cái mà chọn.
+  const kwq = keywords(q);
+  let widened = false;
+  if (found.length < 3 && kwq.length >= 3) {
+    const ids = new Set(found.map((x) => x.p.id));
+    const more = findProducts({ ...f, query: kwq.slice(0, kwq.length >= 4 ? 3 : 2).join(" ") }, 12).filter((x) => !ids.has(x.p.id) && x.rel >= 10);
+    if (more.length) {
+      found = [...found, ...more];
+      widened = true;
+    }
+  }
+  const items = found.slice(0, 6).map((x) => pickOf(x.p, who, req.message));
+  const range = m.max ? ` dưới ${vndShort(m.max)}` : m.min ? ` trên ${vndShort(m.min)}` : "";
+  const partial = !found.some((x) => x.rel >= 8) && kwq.length >= 3;
+  const lead = opts.reason ?? `${partial ? `Chưa có món khớp đủ “${q}”, đây là các món gần nhất` : widened ? `Món khớp đúng “${q}” còn ít, mình thêm vài món cùng loại` : `${found.length > 6 ? `Có ${found.length} món` : `${found.length} món`} khớp “${q}”`}${range}${who.profile?.gender && !who.gender ? " (đã lọc theo hồ sơ của bạn)" : ""}. Đây là ${items.length} món đáng xem nhất (đánh giá + bán chạy${sort === "gia_thap" ? ", giá thấp trước" : ""}):`;
+  return {
+    route: "luat:tim_hang",
+    memory: { intent: "tim_hang", query: q, min: m.min ?? opts.f?.min, max: m.max ?? opts.f?.max, gender: who.gender === "unisex" ? undefined : who.gender, shown: items.map((i) => i.product.id), lines: [], ...opts.memoryBase },
+    blocks: [text(lead), { type: "products", items, more: `/?q=${encodeURIComponent(q)}` }, suggest("Rẻ hơn", "So sánh món 1 và 2", items.some((i) => i.missing.some((m) => /size|cỡ|kích/iu.test(m))) ? "Mình nên lấy size nào?" : "Loại khác")],
+  };
+}
+
+function followUp(req: AssistantRequest, deps: Deps, t: string, meter: Meter): Promise<Out> | Out | undefined {
+  const mem = req.memory;
+  if (!mem?.intent) return undefined;
+  const short = req.message.length <= 60;
+  if (mem.intent === "soan_gio" && mem.plan) {
+    const plan = mem.plan as Plan;
+    const b = budgetOf(req.message);
+    if (b && short) return doCompose(req, deps, t, meter, { plan, budget: b });
+    if (has(/khong gioi han|loai tot|thoai mai|bao nhieu cung duoc/, t)) return doCompose(req, deps, t, meter, { plan, budget: 50_000_000 });
+    if (has(RE.cheaper, t) && mem.budget) return doCompose(req, deps, t, meter, { plan, budget: Math.round((mem.budget * 0.7) / 10_000) * 10_000 });
+    if (has(RE.better, t) && mem.budget) return doCompose(req, deps, t, meter, { plan, budget: Math.round((mem.budget * 1.5) / 10_000) * 10_000 });
+    if (has(/^(tang|giam|nang|ha)\b/, t) && b) return doCompose(req, deps, t, meter, { plan, budget: b });
+  }
+  if (mem.intent === "tim_hang" && mem.query && short) {
+    const shown = new Set(mem.shown ?? []);
+    const base: Partial<Find> = { query: mem.query, min: mem.min, max: mem.max };
+    if (has(RE.cheaper, t)) {
+      const prices = (mem.shown ?? []).map((id) => productById(id)?.price ?? 0).filter(Boolean);
+      const cap = prices.length ? Math.min(...prices) : mem.max;
+      return doSearch({ ...req, message: mem.query }, t, { f: { ...base, max: cap ? cap - 1 : undefined, sort: "phu_hop" }, reason: `Các món “${mem.query}” rẻ hơn:` });
+    }
+    if (has(RE.better, t)) return doSearch({ ...req, message: mem.query }, t, { f: { ...base, max: undefined, sort: "danh_gia", exclude: shown }, reason: `Các món “${mem.query}” được đánh giá cao nhất:` });
+    if (has(RE.other, t)) return doSearch({ ...req, message: mem.query }, t, { f: { ...base, exclude: shown }, reason: `Thêm vài món “${mem.query}” khác:` });
+    const g = has(/\b(nu|con gai)\b/, t) ? "nu" : has(/\b(nam|con trai)\b/, t) ? "nam" : undefined;
+    if (g && req.message.length < 25) return doSearch({ ...req, message: `${mem.query} ${g === "nu" ? "nữ" : "nam"}` }, t, { f: base });
+    const m = money(req.message);
+    if ((m.max || m.min) && keywords(cleanQuery(req.message)).length === 0) return doSearch({ ...req, message: mem.query }, t, { f: { ...base, ...m } });
+  }
+  return undefined;
+}
+
+/** Câu ngắn trùng câu gợi ý cũ: "Thôi giữ đơn". */
+function smallTalk(t: string): Out | undefined {
+  if (has(/^thoi giu don/, t)) return { route: "luat:tro_chuyen", blocks: [text("Ok, đơn vẫn giữ nguyên nhé.")] };
+  if (has(RE.thanks, t)) return { route: "luat:tro_chuyen", blocks: [text("Không có gì! Cần tìm hay kiểm gì nữa cứ nhắn mình nhé.")] };
+  return undefined;
+}
+
+// ---------- Điều phối ----------
+
+export async function respond(req: AssistantRequest, deps: Deps): Promise<AssistantResponse> {
+  const started = performance.now();
+  const meter = new Meter();
+  const out = await dispatch(req, deps, meter);
+  return {
+    blocks: out.blocks,
+    memory: out.memory,
+    usage: {
+      route: out.route,
+      llm_calls: meter.calls,
+      tokens_in: meter.usage.input_tokens,
+      tokens_out: meter.usage.output_tokens,
+      ms: Math.round(performance.now() - started),
+      model: meter.model,
+      cached: meter.cached || undefined,
+    },
+  };
+}
+
+async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promise<Out> {
+  const msg = req.message;
+  const t = fold(msg);
+  const ctxProduct = req.context.product_id ? productById(req.context.product_id) : undefined;
+
+  const st = smallTalk(t);
+  if (st) return st;
+  if (has(RE.hello, t)) return help(req, ctxProduct);
+
+  // 1. Link → bộ máy kiểm chứng (đọc món gốc, so giá, soi lừa đảo).
+  const url = msg.match(RE.url)?.[0];
+  if (url && !has(RE.pay, t)) {
+    return { route: "kiem_chung:link", blocks: [text("Mình sẽ đọc link này, đối chiếu giá ở nơi bán uy tín và soi dấu hiệu đáng ngờ."), { type: "check", input: msg, label: "Kiểm tra link sản phẩm" }] };
+  }
+
+  // 2. Đơn hàng: trả hàng / hủy / đã nhận / trạng thái.
+  const code = orderCodeOf(msg);
+  if (has(RE.ret, t) && !(has(RE.pay, t) && !code && req.context.page !== "order")) return doOrders(req, deps, t, "return");
+  if (has(RE.cancel, t)) return doOrders(req, deps, t, "cancel");
+  if (has(RE.received, t)) return doOrders(req, deps, t, "received");
+
+  // 3. Chuyển tiền / nghi lừa đảo → agent thanh toán.
+  if (has(RE.pay, t)) {
+    const detailed = msg.length >= 60 || /\d{6,}/.test(msg) || url;
+    if (!detailed)
+      return {
+        route: "luat:chuyen_tien",
+        blocks: [
+          text("Trước khi chuyển tiền cho ai, bạn dán nguyên tin nhắn (kèm số tài khoản, tên người nhận, link nếu có) vào đây – mình soi dấu hiệu lừa đảo và kiểm tài khoản giúp.\nLưu ý: trên Chợ Mẫu bạn luôn thanh toán trong trang thanh toán của sàn; shop đòi chuyển khoản riêng là dấu hiệu đáng ngờ."),
+          suggest("Shop nhắn: chuyển khoản trước 500k vào STK 0123456789 để giữ hàng, ưu đãi chỉ hôm nay"),
+        ],
+      };
+    return { route: "kiem_chung:chuyen_tien", blocks: [text("Mình sẽ soi tin nhắn này: dấu hiệu lừa đảo, tài khoản nhận tiền, link lạ."), { type: "check", input: msg, hints: { task: "thanh_toan" }, label: "Kiểm yêu cầu chuyển tiền" }] };
+  }
+
+  // Lệnh làm việc: mở trang, thanh toán giỏ, mua ngay, thêm giỏ, mua lại, yêu thích.
+  const nav = navCommand(t);
+  if (nav) return nav;
+  if (!has(RE.setBudget, t) && !has(RE.budget, t)) {
+    const composeLike = has(RE.compose, t) || (Boolean(templatePlan(msg, parseRecipient(msg))) && !namesType(templateRest(msg)));
+    const a = await act(req, t, selfWho(req.profile, t), { orders: deps.orders, now: deps.now, skipBuy: composeLike });
+    if (a) return a;
+  }
+
+  if (code || has(RE.orders, t)) return doOrders(req, deps, t, "status");
+
+  // 4. Ngân sách
+  if (has(RE.budget, t) || has(RE.setBudget, t)) return doBudget(req, deps, t);
+
+  // 5. Hỏi tiếp câu trước (rẻ hơn, loại khác, đổi ngân sách…)
+  const fu = followUp(req, deps, t, meter);
+  if (fu) return fu;
+
+  // 6. Về món đang xem
+  if (has(RE.size, t) || (Object.keys(parseBody(msg)).length >= 2 && (ctxProduct || req.memory?.intent === "size"))) {
+    const p = ctxProduct ?? (req.memory?.shown?.[0] ? productById(req.memory.shown[0]) : undefined);
+    const out = doSize(req, t, p);
+    return { ...out, memory: { ...out.memory, intent: "size" } };
+  }
+  if (has(RE.compare, t)) return compare(req, t, ctxProduct);
+  if (ctxProduct && has(RE.deep, t)) {
+    const input = ctxProduct.tiki ? `https://tiki.vn/${ctxProduct.tiki}.html` : ctxProduct.name;
+    return { route: "kiem_chung:mon", blocks: [text(`Mình sẽ đọc món gốc, tìm giá ở nơi bán uy tín khác và soi đánh giá cho “${ctxProduct.name.slice(0, 60)}…”. Mất khoảng 30–60 giây.`), { type: "check", input, label: "Kiểm tra giá và độ tin cậy" }] };
+  }
+  if (ctxProduct && has(RE.worth, t)) return evaluate(ctxProduct);
+
+  // 7. Giỏ hàng
+  if ((req.context.page === "cart" || req.context.page === "checkout" || saysGio(msg)) && (has(RE.cart, t) || saysGio(msg)) && !has(RE.compose, t)) return cartReview(req, deps);
+
+  // 8. Soạn giỏ / tìm hàng
+  const recipient = parseRecipient(msg);
+  const q = cleanQuery(msg);
+  const hits = q ? findProducts({ query: q, ...money(msg) }, 5) : [];
+  if (has(RE.compose, t)) return doCompose(req, deps, t, meter);
+  if (templatePlan(msg, recipient)) {
+    // Khớp mẫu giỏ nhưng thật ra đang tìm một loại hàng cụ thể ("kem chống nắng cho da dầu", "đồ chơi cho mèo",
+    // "balo đi học chống gù"): ngoài phần khớp mẫu còn gọi tên một loại hàng, hoặc chưa nói ngân sách mà tìm ra
+    // nhiều món khớp rõ → tìm hàng, kèm gợi ý soạn cả giỏ.
+    const kw = keywords(q);
+    const head = kw.slice(0, Math.min(3, kw.length)).join(" ");
+    const headHits = kw.length >= 2 || (kw.length === 1 && !/^(do|qua|bo|set|mon)$/.test(kw[0])) ? findProducts({ query: head }, 40).filter((h) => h.rel >= 10).length : 0;
+    const strong = headHits >= 3 || hits.filter((h) => h.rel >= 8).length >= 2;
+    const named = namesType(templateRest(msg));
+    if (!named && (!strong || budgetOf(msg))) return doCompose(req, deps, t, meter);
+    const plan = templatePlan(msg, recipient)!;
+    let s: Out | undefined;
+    if (named) {
+      // "balo đi học chống gù": cả câu chỉ khớp lơ mơ ("balo học sinh") thì tìm lại bỏ phần hoàn cảnh ("balo chống gù").
+      const restQ = cleanQuery(templateRest(msg, true).join(" "));
+      const top = (query: string) => Math.max(0, ...findProducts({ query }, 5).map((h) => h.rel));
+      const full = top(q);
+      const rest = restQ && restQ !== q ? top(restQ) : 0;
+      // Sàn không bán loại hàng đó cho đúng đối tượng ("đồ chơi cho mèo") → nói thật, không đưa đồ chơi trẻ em.
+      if (full < 8 && rest < 8)
+        return {
+          route: "luat:tim_hang",
+          memory: { intent: "tim_hang", query: q, shown: [] },
+          blocks: [text(`Chợ Mẫu chưa bán “${msg.length <= 60 ? msg.trim().replace(/[?.!…]+$/u, "") : q}”. Mình có thể soạn giỏ ${plan.need.toLowerCase()} từ những món sàn đang có.`), suggest(`Soạn cả giỏ ${plan.need.toLowerCase()}`)],
+        };
+      if (full < 8) s = doSearch(req, t, { f: { query: restQ } });
+    }
+    s ??= doSearch(req, t);
+    const shown = s.blocks.some((b) => b.type === "products");
+    return { ...s, blocks: [...s.blocks.filter((b) => b.type !== "suggest"), shown ? suggest(`Soạn cả giỏ ${plan.need.toLowerCase()}`, "Rẻ hơn", "So sánh món 1 và 2") : suggest(`Soạn cả giỏ ${plan.need.toLowerCase()}`)] };
+  }
+  if (hits.length && (has(RE.search, t) || keywords(q).length <= 5)) return doSearch(req, t);
+  if (budgetOf(msg) && !hits.length && keywords(q).length >= 2) return doCompose(req, deps, t, meter);
+
+  // 9. Câu hỏi về món đang xem (cần model nếu thông số không trả lời được)
+  if (ctxProduct && (has(RE.qa, t) || msg.length < 120)) return productQA(req, deps, ctxProduct, meter);
+
+  // Câu ngắn bắt đầu bằng tên một loại hàng ("nồi chiên không dầu") mà sàn không có → báo chưa có, không cần model.
+  const kw0 = keywords(q);
+  if (!hits.length && kw0.length && kw0.length <= 4 && !has(RE.qa, t) && isTypeWord(q)) return doSearch(req, t);
+
+  // 10. Luật không hiểu → model phân loại (1 lượt nhỏ), rồi xử lý bằng luật.
+  if (deps.llmReady && (await deps.allowLlm())) {
+    const c = await classify(msg, req.history, req.context.page, meter);
+    if (c) return fromClassified(c, req, deps, meter);
+  }
+  if (hits.length) return doSearch(req, t);
+  return fallback(req, ctxProduct);
+}
+
+/** Câu luật không hiểu (và không gọi được model): nói thật là chưa hiểu, gợi ý việc làm được ở trang này. */
+function fallback(req: AssistantRequest, p?: Product): Out {
+  const h = help(req, p);
+  return {
+    route: "luat:chua_hieu",
+    blocks: [text("Mình chưa hiểu ý bạn. Mình chuyên việc mua sắm trên Chợ Mẫu: tìm hàng, soạn giỏ theo ngân sách, chọn size, đặt hàng, theo dõi đơn, đổi trả và kiểm tin nhắn đòi chuyển tiền. Bạn thử nói cụ thể hơn, ví dụ “tìm tai nghe bluetooth dưới 500k”."), h.blocks[1]],
+  };
+}
+
+async function fromClassified(c: Classified, req: AssistantRequest, deps: Deps, meter: Meter): Promise<Out> {
+  const t = fold(req.message);
+  const tag = (o: Out): Out => ({ ...o, route: `${meter.cached ? "cache" : "model"}:phan_loai>${o.route}` });
+  switch (c.intent) {
+    case "tim_hang": {
+      // Model nói "tìm hàng" mà không chỉ ra được món nào ("hôm nay trời đẹp ghê") → coi như trò chuyện.
+      if (!c.query?.trim()) return tag(chat(c.reply));
+      const s = doSearch(req, t, { f: { query: c.query, min: c.min_price, max: c.max_price } });
+      // Câu kể một vấn đề ("đau lưng khi ngồi lâu") mà không có đúng món đó → lập giỏ vài món giải quyết vấn đề.
+      if (!s.blocks.some((b) => b.type === "products") && req.message.trim().split(/\s+/).length >= 6) return tag(await doCompose(req, deps, t, meter, { budget: c.max_price }));
+      return tag(s);
+    }
+    case "soan_gio":
+      return tag(await doCompose({ ...req, message: c.need ?? req.message }, deps, t, meter, { budget: c.max_price }));
+    case "hoi_mon": {
+      const p = req.context.product_id ? productById(req.context.product_id) : undefined;
+      return p ? tag(await productQA(req, deps, p, meter)) : tag(help(req));
+    }
+    case "so_sanh":
+      return tag(compare(req, t, req.context.product_id ? productById(req.context.product_id) : undefined));
+    case "don_hang":
+      return tag(await doOrders(req, deps, t, "status"));
+    case "tra_hang":
+      return tag(await doOrders(req, deps, t, "return"));
+    case "huy_don":
+      return tag(await doOrders(req, deps, t, "cancel"));
+    case "chuyen_tien":
+      return tag({ route: "kiem_chung:chuyen_tien", blocks: [{ type: "check", input: req.message, hints: { task: "thanh_toan" }, label: "Kiểm yêu cầu chuyển tiền" }] });
+    case "ngan_sach":
+      return tag(await doBudget(req, deps, t));
+    case "size":
+      return tag(doSize(req, t, req.context.product_id ? productById(req.context.product_id) : undefined));
+    default:
+      return tag(chat(c.reply));
+  }
+}
+
+function chat(reply?: string): Out {
+  return { route: "tro_chuyen", blocks: [text(reply ?? "Mình chuyên giúp mua sắm: tìm hàng, soạn giỏ, chọn size, kiểm giá, đổi trả và quản lý ngân sách. Bạn cần gì nào?"), suggest("Soạn giỏ đi cắm trại dưới 1,5 triệu", "Tìm tai nghe bluetooth dưới 500k", "Tháng này tôi tiêu bao nhiêu?")] };
+}
+
+export const _test = { RE, cleanQuery, PRODUCTS_COUNT: PRODUCTS.length, CATEGORIES_COUNT: CATEGORIES.length };
+export type { OrderStatus };

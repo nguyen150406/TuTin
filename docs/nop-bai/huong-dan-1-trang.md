@@ -1,42 +1,31 @@
 <!--
 BẢN NHÁP cho SAA-50 – hướng dẫn 1 trang A4 (PDF) gửi Ban giám khảo.
-Trước khi xuất PDF, thay 3 chỗ ⟨…⟩: mã giám khảo (đặt trong biến JUDGE_CODES trên Render), link món đáng ngờ, ngày giờ hệ thống chạy tới.
+Trước khi xuất PDF, thay 2 chỗ ⟨…⟩: mã giám khảo (biến JUDGE_CODES trên Render) và ngày giờ hệ thống chạy tới.
 Giữ ≤ 1 trang A4: không thêm mục; cần thêm chữ thì bớt chữ chỗ khác.
 -->
 
-# TuTin – Hỏi trước khi mua
+# TuTin – Trợ lý mua sắm làm trọn việc cho người mua
 
 **Mở trên điện thoại hoặc máy tính:** https://tutin.onrender.com/?code=⟨MÃ-GIÁM-KHẢO⟩
 
-Link này có mã riêng cho Ban giám khảo, được 100 lượt kiểm mỗi ngày. Không cần đăng nhập. Lần mở đầu có thể mất khoảng 30 giây để máy chủ khởi động.
+Không cần đăng nhập. Lần mở đầu có thể mất khoảng 30 giây để máy chủ khởi động. Trang web là **Chợ Mẫu – sàn mô phỏng**: 781 món thật lấy từ Tiki, shop hư cấu, **không trừ tiền, không giao hàng thật**. TuTin là trợ lý nằm ở nút "Hỏi TuTin": giữa thanh dưới (điện thoại) hoặc góc phải dưới (máy tính).
 
-## TuTin làm gì
+## 5 câu nên thử với TuTin
 
-Bạn dán link một món hàng, hoặc gõ tên món. Khoảng 10–20 giây sau, TuTin cho biết **nên mua, cân nhắc hay đừng mua**, kèm 3 lý do. TuTin cũng chỉ **nơi bán uy tín rẻ hơn** và các **dấu hiệu đáng ngờ**. Câu nào cũng có nguồn bấm mở được.
+1. **"Soạn giỏ đi cắm trại 2 người dưới 1,5 triệu"** → cả giỏ vừa ngân sách, mỗi món có nút Đổi. Nói tiếp **"đặt luôn giỏ này"** → phiếu đặt hàng có địa chỉ và mã giảm tốt nhất; bạn bấm Đặt hàng.
+2. **"Mua ngay tai nghe rẻ nhất dưới 300k"** → TuTin chọn món, soạn sẵn phiếu; bạn chỉ xác nhận.
+3. Vào **Tôi → Hồ sơ**, lưu chiều cao, cân nặng. Mở một chiếc áo thun rồi hỏi **"mình nên lấy size nào"** → TuTin đọc bảng size của shop và chọn sẵn.
+4. **"CM24051 giao sai màu"** (đơn mẫu có sẵn) → TuTin kiểm hạn trả, soạn sẵn yêu cầu trả hàng; bạn bấm Gửi. Yêu cầu hiện trên trang đơn với nhãn "Gửi qua TuTin".
+5. **"Shop bảo chuyển khoản trước mới giữ hàng, có sao không?"** → TuTin cảnh báo ngay (không cần AI) và chỉ cách trả tiền trong sàn. Dán nguyên tin nhắn kèm số tài khoản để TuTin soi kỹ hơn.
 
-## 3 cách thử nhanh
+## Thử thêm
 
-**1. Bấm một ví dụ có sẵn** (khoảng 1 giây)
-Ở trang chủ, bấm "Tai nghe không dây khoảng 300 nghìn".
-→ Kết luận, chỗ mua rẻ hơn kèm giờ đọc giá, và danh sách nguồn ở cuối thẻ.
-
-**2. Dán link từ app Shopee, TikTok Shop, Lazada hoặc Tiki**
-Trong app, mở một món, bấm **Chia sẻ → Sao chép liên kết**, rồi dán vào TuTin và bấm Kiểm tra.
-→ Màn hình hiện từng bước TuTin đang làm. Với link Shopee và TikTok Shop, TuTin hỏi tên món một lần, vì hai sàn này chặn đọc tự động. Bạn gõ tên ngắn, ví dụ "Redmi Buds 6 Play". Không có link thì gõ thẳng tên món, đủ hãng và mẫu.
-
-**3. Món có dấu hiệu đáng ngờ**
-Dán link: ⟨link món thực phẩm chức năng quảng cáo chữa bệnh⟩
-→ TuTin kết luận "Đừng mua" hoặc "Cân nhắc", và nêu đúng câu quảng cáo đáng ngờ trên trang.
-
-## Thử thêm trên thẻ kết quả
-
-- **Hỏi tư vấn khi chưa có món cụ thể:** bấm ví dụ "Hỏi tư vấn: máy lọc không khí khoảng 3 triệu". TuTin đưa 3 lựa chọn đúng tầm tiền, mỗi món đã kiểm người bán và giá ở nơi khác.
-- **Gửi người thân xem:** tạo link riêng. Dán vào Zalo sẽ có ảnh tóm tắt kết luận.
-- **Canh giá giúp tôi** (khi kết luận là Cân nhắc): đặt giá mong muốn và email. TuTin kiểm lại mỗi 6 giờ và gửi email khi có nơi uy tín bán rẻ hơn.
-- **Chữ lớn:** nút ở góc trên, phóng to 125%. Trên Chrome có nút **Nói** để đọc tên món thay vì gõ.
+- **Ngân sách:** "đặt ngân sách tháng 3 triệu", rồi "tháng này tôi tiêu bao nhiêu". Giỏ và trang thanh toán báo trước nếu đơn làm vượt mức.
+- **Sàn như thật:** tìm kiếm có / không dấu, giỏ hàng, thanh toán (giao thường / hỏa tốc, mã giảm), đơn tự chạy tới "Giao hàng thành công", hủy đơn, yêu thích, trang shop.
+- **Kiểm một món ngoài sàn:** trang "Kiểm tra" – dán link Tiki, Lazada, Shopee, TikTok Shop để xem có nên mua, nơi bán uy tín rẻ hơn, dấu hiệu đáng ngờ.
 
 ## Lưu ý
 
-- TuTin chỉ gợi ý nhà bán lẻ lớn hoặc gian hàng chính hãng. Thiếu bằng chứng thì TuTin nói "chưa đủ dữ liệu", không đoán.
-- Món đã có người kiểm trong 24 giờ thì kết quả hiện ngay, lấy từ bộ nhớ đệm.
+- Việc tốn tiền hoặc gửi đi (đặt đơn, trả hàng, chuyển tiền) TuTin luôn chờ bạn bấm. Giá, tổng tiền do code tính, không do AI viết.
+- Hồ sơ, số đo, ngân sách chỉ lưu trên máy bạn.
 - Hệ thống chạy liên tục tới ⟨11/12/2026⟩. Mã nguồn và tài liệu nằm trong file .zip nộp kèm (README.md).

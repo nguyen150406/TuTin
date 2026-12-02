@@ -8,6 +8,13 @@ const nextConfig: NextConfig = {
   // (metadata chỉ tốn một lần đọc DB; các trang khác metadata tĩnh).
   htmlLimitedBots: /.*/,
   partialPrefetching: true,
+  // Chợ Mẫu (sàn mô phỏng) giờ là cả trang web; link cũ /cho-mau/... chuyển về đường dẫn mới.
+  async redirects() {
+    return [
+      { source: "/cho-mau", destination: "/", permanent: false },
+      { source: "/cho-mau/:path*", destination: "/:path*", permanent: false },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -112,3 +112,20 @@ Những bước cần đúng tuyệt đối (giá, link, dấu hiệu lừa đ�
 Mỗi lượt chạy nền trên server. Đóng tab hay mất mạng thì lượt vẫn chạy và kết quả hiện khi mở lại.
 - Model quá tải thì tự chuyển model dự phòng. Món giống nhau dùng chung cache.
 - Giới hạn của gói free: server ngủ khi không ai dùng (lần đầu mất khoảng 30 giây) và hạn mức token của model. Đội trực uptime trong thời gian chấm.
+
+## G. Trợ lý trong sàn (Chợ Mẫu)
+
+**22. Chợ Mẫu là sàn thật hay giả? Sao không làm thẳng trên sàn thật?**
+Sàn mô phỏng, ghi rõ trên mọi trang: hàng là dữ liệu thật lấy từ Tiki (781 món, có ghi nguồn), shop hư cấu, không trừ tiền, không giao hàng. Sàn thật không cho bên thứ ba đặt đơn hay gửi trả hàng thay người mua, nên Chợ Mẫu có API riêng để giám khảo thấy trọn luồng: soạn giỏ → đặt → theo dõi → trả hàng. Khi có đối tác, TuTin nối vào API của sàn đó.
+
+**23. Soạn giỏ có tốn nhiều token không? Model có làm sai tổng tiền không?**
+13 mẫu nhu cầu thường gặp (cắm trại, vào lớp 1, nuôi mèo, phòng trọ…) và quà tặng chạy bằng luật, 0 token. Nhu cầu lạ mới gọi model lớn (≈2.300–4.100 token) và model chỉ lập danh sách "cần gì". Chọn món, cộng tiền, tối ưu cho vừa ngân sách đều do code (quy hoạch động), nên tổng không bao giờ sai và không vượt ngân sách. Trên 42 câu thử: 81% câu 0 token, trung bình ≈310 token mỗi câu.
+
+**24. TuTin có tự đặt hàng, tự chuyển tiền không?**
+Không. Việc hoàn tác được (tìm, bỏ vào giỏ, mở trang) TuTin làm luôn. Đặt đơn, gửi trả hàng, chuyển tiền luôn dừng ở một phiếu soạn sẵn để người dùng bấm.
+
+**25. Chọn size theo số đo có chính xác không? Số đo lưu ở đâu?**
+TuTin ưu tiên bảng size chính shop ghi trong phân loại ("L (60–70kg)"), không có thì dùng bảng chuẩn theo giới tính, và luôn nói lý do để người dùng tự kiểm. Hồ sơ, số đo, ngân sách chỉ lưu trong trình duyệt, gửi kèm từng câu hỏi; server không lưu.
+
+**26. Sàn không có món người dùng cần thì sao?**
+TuTin nói thật: "Chợ Mẫu chưa bán đồ chơi cho mèo", trong giỏ thì ghi "chưa có" cho chỗ đó, không thay bằng món lạc đề.

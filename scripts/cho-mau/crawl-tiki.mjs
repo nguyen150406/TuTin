@@ -30,6 +30,21 @@ const CATEGORIES = [
   { key: "balo-tui", name: "Balo, vali", tiki: [27608, 6526] },
   { key: "dong-ho", name: "Đồng hồ", tiki: [1778, 977] },
   { key: "the-thao", name: "Thể thao", tiki: [67647, 67703] },
+  { key: "gym", name: "Gym, yoga", tiki: [69498, 24306] },
+  { key: "da-ngoai", name: "Dã ngoại", tiki: [67485] },
+  { key: "me-be", name: "Mẹ và bé", tiki: [11601, 2640] },
+  { key: "do-choi", name: "Đồ chơi", tiki: [5250] },
+  { key: "van-phong-pham", name: "Văn phòng phẩm", tiki: [1862, 2365, 1899, 5674] },
+  { key: "noi-that", name: "Nội thất, phòng ngủ", tiki: [2150, 8313] },
+  { key: "trang-tri", name: "Đèn, trang trí", tiki: [2015, 1973] },
+  { key: "nha-tam", name: "Nhà tắm, vệ sinh", tiki: [1966, 15078] },
+  { key: "cham-soc-ca-nhan", name: "Chăm sóc cá nhân", tiki: [1594, 1625, 1592] },
+  { key: "suc-khoe", name: "Sức khỏe", tiki: [2307, 71066] },
+  { key: "thu-cung", name: "Thú cưng", tiki: [5451] },
+  { key: "an-vat", name: "Đồ ăn vặt, quà", tiki: [4421, 24024, 11347] },
+  { key: "phu-kien-thoi-trang", name: "Phụ kiện thời trang", tiki: [27498] },
+  { key: "tui-xach", name: "Túi xách", tiki: [976, 27616] },
+  { key: "phu-kien-xe", name: "Phụ kiện xe", tiki: [24832] },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -98,7 +113,24 @@ function aboutText(html) {
 const SKIP_SPEC = /bảo hành|vat|sku|hướng dẫn|xuất xứ thương hiệu|hạn sử dụng|ngày sản xuất|bảo quản|có được|thời gian|hình thức|chính sách|chịu trách nhiệm|địa chỉ|tên đơn vị|nhà (sản xuất|nhập khẩu|phân phối)|seller|giao hàng|dịch vụ|điện thoại liên hệ|hotline/i;
 /** Chỉ phân loại kiểu màu / mẫu mới gắn ảnh (size gắn ảnh thì đổi ảnh vô nghĩa). */
 const IMG_OPTION = /màu|color|mẫu|kiểu|loại/i;
-const BAD_NAME = /\bbra\b|hai dây|ren ngọc|bikini|combo \d+|bộ \d+ |thanh lý|quà tặng kèm|\bset\b.*\bquà|tặng kèm|\bsex|nội y|đồ lót|quần lót|áo lót|phần mềm|thẻ cào|voucher|e-voucher/i;
+const BAD_NAME = /\bbra\b|hai dây|ren ngọc|bikini|combo \d+|bộ \d+ |thanh lý|quà tặng kèm|\bset\b.*\bquà|tặng kèm|\bsex|nội y|đồ lót|quần lót|áo lót|phần mềm|thẻ cào|voucher|e-voucher|(^|\s)thuốc(?!\s*(diệt|xịt|chống muỗi|đuổi))|kháng sinh/i;
+
+/** Vài review thật (bỏ tên người viết) + phân bố sao. */
+async function reviews(id) {
+  const r = await getJson(`https://tiki.vn/api/v2/reviews?product_id=${id}&limit=6&page=1&sort=score%7Cdesc,id%7Cdesc,stars%7Call&include=comments`);
+  if (!r) return undefined;
+  const list = (r.data ?? [])
+    .map((x) => ({
+      s: Number(x.rating) || 0,
+      t: decode(String(x.content ?? "").replace(/<[^>]+>/g, " ")).replace(/(\+?84|0)[\d .-]{8,12}\d/g, "").replace(/\s+/g, " ").trim().slice(0, 320),
+      d: typeof x.created_at === "number" ? new Date(x.created_at * 1000).toISOString().slice(0, 7) : undefined,
+      m: Boolean(x.created_by?.purchased),
+    }))
+    .filter((x) => x.s > 0 && x.t.length >= 8)
+    .slice(0, 5);
+  const stars = r.stars ? [5, 4, 3, 2, 1].map((n) => Number(r.stars[n]?.count ?? 0)) : undefined;
+  return { list, stars };
+}
 
 async function detail(id, cat) {
   const x = await getJson(`https://tiki.vn/api/v2/products/${id}`);
@@ -175,24 +207,40 @@ try {
     }
     console.log(`${c.name}: ${picked.length}${picked.length ? "" : " (giữ dữ liệu cũ)"}`);
     if (picked.length) products = [...products.filter((p) => p.cat !== c.key), ...picked];
+    save();
+  }
+  // Review cho món chưa có (cả hàng lấy từ lần trước).
+  if (!process.env.SKIP_REVIEWS) {
+    let n = 0;
+    for (const p of products) {
+      if (p.rv) continue;
+      const r = p.reviews > 0 ? await reviews(p.id) : { list: [] };
+      await sleep(DELAY);
+      if (!r) continue;
+      p.rv = r.list;
+      if (r.stars) p.stars = r.stars;
+      if (++n % 40 === 0) {
+        save();
+        console.log(`  review: ${n}`);
+      }
+    }
   }
 } catch (e) {
   console.warn(e.message);
   process.exitCode = 1;
 }
 
-mkdirSync(dirname(OUT), { recursive: true });
-writeFileSync(
-  OUT,
-  `${JSON.stringify(
-    {
+function save() {
+  mkdirSync(dirname(OUT), { recursive: true });
+  writeFileSync(
+    OUT,
+    `${JSON.stringify({
       source: "tiki.vn (endpoint công khai, ảnh dùng trực tiếp từ CDN Tiki)",
       fetched_at: new Date().toISOString(),
       categories: CATEGORIES.map(({ key, name }) => ({ key, name })),
       products: CATEGORIES.flatMap((c) => products.filter((p) => p.cat === c.key)),
-    },
-    null,
-    0,
-  )}\n`,
-);
+    })}\n`,
+  );
+}
+save();
 console.log(`Đã ghi ${products.length} sản phẩm → ${OUT}`);

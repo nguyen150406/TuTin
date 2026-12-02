@@ -169,8 +169,20 @@ export const cho_mau_orders = pgTable(
     buyer_hash: text("buyer_hash").notNull(),
     product_id: text("product_id").notNull(),
     variant: jsonb("variant").$type<[string, string][]>().notNull().default([]),
+    quantity: integer("quantity").notNull().default(1),
+    /** Đơn giá lúc đặt. */
     price_vnd: integer("price_vnd").notNull(),
+    shipping_vnd: integer("shipping_vnd").notNull().default(0),
+    discount_vnd: integer("discount_vnd").notNull().default(0),
+    shipping_method: text("shipping_method").notNull().default("tieu_chuan"),
+    payment_method: text("payment_method").notNull().default("vi_mo_phong"),
+    voucher: text("voucher"),
+    /** Các đơn cùng một lần thanh toán. */
+    checkout_id: text("checkout_id"),
     created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    cancelled_at: timestamp("cancelled_at", { withTimezone: true }),
+    cancel_reason: text("cancel_reason"),
+    received_at: timestamp("received_at", { withTimezone: true }),
   },
   (t) => [index("cho_mau_orders_buyer_idx").on(t.buyer_hash, t.created_at)],
 );

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { RESOLUTIONS, type Resolution } from "@/lib/cho-mau/catalog";
+import { RESOLUTIONS, type Resolution } from "@/lib/cho-mau/labels";
 import type { AfterSalesSummary } from "@/lib/schema/check";
 import { fetchOrders, hhmm, submitReturn, type ReturnView } from "@/lib/ui/cho-mau";
 import { IconArrowUpRight, IconBasket, IconCheck, IconRefresh, IconSend } from "./icons";
@@ -45,7 +45,7 @@ export function ReturnRequestCard({ as, checkId, readOnly = false }: Props) {
   const [sent, setSent] = useState<ReturnView | undefined>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const orderHref = `/cho-mau/don/${order.id}`;
+  const orderHref = `/don/${order.id}`;
 
   const refresh = async () => {
     setBusy(true);

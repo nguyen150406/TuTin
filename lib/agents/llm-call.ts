@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { allowNullOptional, dropFormats, stripNulls } from "@/lib/agent/tools";
-import type { LlmClient, Usage } from "@/lib/llm";
+import type { Effort, LlmClient, Usage } from "@/lib/llm";
 
 // Một lần gọi LLM ép trả JSON qua công cụ (structured tool calling, Architecture mục 13). Dùng chung cho các agent.
 // Lỗi / hết giờ / sai schema → undefined: agent tự chạy tiếp bằng luật (rules-first, fail safely).
@@ -16,7 +16,7 @@ export type StructuredCall<T> = { data?: T; usage: Usage; model?: string; error?
 
 export async function callStructured<T>(
   llm: LlmClient,
-  opts: { name: string; description: string; schema: z.ZodType<T>; prompt: string; timeoutMs: number; maxTokens?: number; system?: string },
+  opts: { name: string; description: string; schema: z.ZodType<T>; prompt: string; timeoutMs: number; maxTokens?: number; system?: string; effort?: Effort },
 ): Promise<StructuredCall<T>> {
   const usage: Usage = { input_tokens: 0, output_tokens: 0 };
   const parameters = dropFormats(allowNullOptional(z.toJSONSchema(opts.schema, { target: "draft-7", io: "input" }))) as Record<string, unknown>;
@@ -29,6 +29,7 @@ export async function callStructured<T>(
       tools: [{ name: opts.name, description: opts.description, parameters }],
       toolChoice: llm.provider === "anthropic" ? "auto" : { name: opts.name },
       maxTokens: opts.maxTokens ?? 900,
+      ...(opts.effort ? { effort: opts.effort } : {}),
       signal: abort.signal,
     });
     usage.input_tokens += res.usage.input_tokens;
