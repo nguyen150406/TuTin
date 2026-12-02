@@ -225,10 +225,54 @@ describe("TuTin – trang sản phẩm", () => {
   });
 });
 
+describe("TuTin – các câu người dùng thật hay gõ", () => {
+  const names = (r: AssistantResponse) => block(r, "products")?.items.map((i) => i.product.name.toLowerCase()) ?? [];
+  it("quà cho sếp: giỏ quà công sở, không có gấu bông; “năm mới” không bị hiểu là sếp nam", async () => {
+    const r = await ask("quà tặng sếp nam tầm 1 triệu");
+    const cart = block(r, "cart")!.cart;
+    expect(cart.need).toMatch(/sếp/);
+    expect(cart.items.some((i) => /gấu bông/i.test(i.product.name))).toBe(false);
+  });
+  it("mẫu giỏ khớp trọn từ: “bình giữ nhiệt nào tốt” không thành giỏ đi xe (“o to” trong “nào tốt”)", async () => {
+    const r = await ask("bình giữ nhiệt nào tốt");
+    expect(r.usage.route).toBe("luat:tim_hang");
+    expect(textOf(r)).not.toMatch(/đi xe/);
+  });
+  it("đi Đà Lạt → giỏ du lịch bằng luật, 0 model", async () => {
+    const r = await ask("chuẩn bị đi Đà Lạt 3 ngày 2 đêm khoảng 2 triệu");
+    expect(r.usage.route).toBe("luat:soan_gio");
+    expect(block(r, "cart")!.cart.total).toBeLessThanOrEqual(2_000_000);
+  });
+  it("sàn chỉ có đồ dùng kèm thì nói rõ chưa bán món chính", async () => {
+    expect(textOf(await ask("xe đạp cho bé"))).toMatch(/chưa bán “xe đạp”/);
+  });
+  it("đã nói sẵn size thì tìm hàng, không hỏi số đo; “2 hộp” không lọt vào câu tìm", async () => {
+    expect((await ask("giày chạy bộ nam size 42")).usage.route).toBe("luat:tim_hang");
+    expect(names(await ask("mua 2 hộp sữa rửa mặt")).every((n) => n.includes("sữa rửa mặt"))).toBe(true);
+  });
+  it("“chó” không bị bỏ như chữ “cho”: thức ăn cho chó không ra thức ăn cho mèo", async () => {
+    const n = names(await ask("thức ăn cho chó"));
+    expect(n.length).toBeGreaterThan(0);
+    expect(n.every((x) => x.includes("chó"))).toBe(true);
+  });
+  it("“2 triệu đồng” không bị coi là tên hàng (“đồng hồ”)", async () => {
+    expect((await ask("đồ cắm trại 2 triệu đồng")).usage.route).toBe("luat:soan_gio");
+  });
+  it("gõ không dấu “duoi 1 trieu” vẫn là giá", async () => {
+    expect(names(await ask("noi com dien duoi 1 trieu")).every((n) => n.includes("nồi cơm điện"))).toBe(true);
+  });
+});
+
 describe("TuTin – tiết kiệm lượt model", () => {
   let asked = 0;
   const spy = { ...deps, llmReady: true, allowLlm: async () => (asked++, false) };
   const ask2 = (message: string) => respond(AssistantRequest.parse({ message, buyer_key: "a".repeat(64) }), spy);
+  it("loại hàng sàn chưa bán, câu dài vừa (“máy lọc không khí cho phòng ngủ”, “son môi màu đỏ”) → không hỏi model", async () => {
+    asked = 0;
+    expect((await ask2("máy lọc không khí cho phòng ngủ")).usage.route).toBe("luat:tim_hang");
+    expect((await ask2("son môi màu đỏ")).usage.route).toBe("luat:tim_hang");
+    expect(asked).toBe(0);
+  });
   it("tên một loại hàng sàn không bán → báo chưa có, không hỏi model", async () => {
     asked = 0;
     const r = await ask2("nồi chiên không dầu");

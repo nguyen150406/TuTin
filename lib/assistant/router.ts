@@ -1,12 +1,12 @@
 import { variantText, type OrderStatus } from "@/lib/cho-mau/catalog";
 import { quote, SHIPPING, VOUCHERS } from "@/lib/cho-mau/pricing";
 import { CATEGORIES, PRODUCTS, productById, returnDaysFor, shopFor, similarTo, type Product } from "@/lib/cho-mau/products";
-import { fold, keywords, qualityOf } from "@/lib/cho-mau/search";
+import { accessoryOf, fold, keywords, qualityOf } from "@/lib/cho-mau/search";
 import type { OrderView } from "@/lib/cho-mau/service";
 import { budgetState, budgetTips, spendingOf, vnMonth } from "@/lib/personal/budget";
 import { hasBody, profileSummary, type Profile } from "@/lib/personal/profile";
 import { suggestSize } from "@/lib/personal/size";
-import { catName, findProducts, isTypeWord, mini, namesType, pickOf, relatedProducts, type Find, type Who } from "./catalog";
+import { catName, findProducts, isTypeWord, mini, namesType, pickOf, relatedProducts, type Find, type Scored, type Who } from "./catalog";
 import { act, navCommand } from "./act";
 import { composeCart, slotAvailable } from "./compose";
 import { answerAboutProduct, classify, Meter, planWithModel, type Classified } from "./llm";
@@ -53,7 +53,7 @@ const RE = {
   deep: /kiem tra (gia|do tin cay|mon nay|san pham nay|sau|ky)|so gia|gia (o|tren) (cho|noi|san) khac|co bi (lua|dat)|gia (co )?that khong|hang that|hang gia|chinh hang khong/,
   worth: /dang (mua|tien)|co nen mua|nen mua khong|co tot khong|co on khong|co ben khong|chat luong (the nao|ra sao|sao)|review|danh gia (the nao|ra sao|sao)|co xin khong|mua duoc khong|nen lay khong/,
   cart: /ma giam|voucher|ma khuyen mai|thieu gi|toi uu|giam (gia|tien|bot)|mien phi (giao|ship)|freeship|phi (giao|ship)/,
-  compose: /soan (ca |lai |mot |1 )?gio|soan (giup|giup minh|cho minh)|len (gio|danh sach|list)|combo|tron bo|tron goi|bo do (de|cho)|chuan bi (do|cho|di)|sam (do|sua|tet|cho)|can (nhung )?gi (de|khi|cho)|mua (gi|nhung gi) (de|khi|cho)|qua (tang|sinh nhat|cho|tet|noel|8\/3|20\/10)|\btang (me|bo|ba|ban|vo|chong|con|ong|sep|dong nghiep|nguoi yeu|em|chi|anh)|nen mua gi|goi y (vai|mot so|nhieu) mon|setup/,
+  compose: /(can|nen) (mang|chuan bi|mua|sam|co) (theo )?(nhung )?gi\b|mang (theo )?nhung gi|soan (ca |lai |mot |1 )?gio|soan (giup|giup minh|cho minh)|len (gio|danh sach|list)|combo|tron bo|tron goi|bo do (de|cho)|chuan bi (do|cho|di)|sam (do|sua|tet|cho)|can (nhung )?gi (de|khi|cho)|mua (gi|nhung gi) (de|khi|cho)|qua (tang|sinh nhat|cho|tet|noel|8\/3|20\/10)|\btang (me|bo|ba|ban|vo|chong|con|ong|sep|dong nghiep|nguoi yeu|em|chi|anh)|nen mua gi|goi y (vai|mot so|nhieu) mon|setup/,
   cheaper: /re hon|gia thap hon|mac qua|dat qua|gia mem hon|it tien hon|tiet kiem hon/,
   better: /tot hon|xin hon|cao cap hon|chat luong hon|loai xin|mac hon cung duoc|nang cap/,
   other: /^(cai |mon |loai )?(khac|nua)\b|loai khac|mau khac|xem them|them (nua|mon)|con (gi|nua|loai nao) khong|goi y khac|doi (mon|cai) khac/,
@@ -106,12 +106,14 @@ function cleanQuery(msg: string): string {
   // "không dầu", "không dây"… là đặc tính hàng, không phải lời hỏi: cất đi rồi trả lại sau khi lọc lời đệm.
   const kept: string[] = [];
   return msg
-    .replace(/(?<![\p{L}])không\s+(dầu|dây|đường|gian|khói|chì|viền|thấm nước|mùi|ồn|lõi|xương|quai|nắp)(?![\p{L}])/giu, (m) => ` \u0001${String.fromCharCode(97 + kept.push(m) - 1)}\u0001 `)
+    .replace(/(?<![\p{L}])không\s+(dầu|dây|đường|gian|khói|khí|chì|viền|thấm nước|mùi|ồn|lõi|xương|quai|nắp)(?![\p{L}])/giu, (m) => ` \u0001${String.fromCharCode(97 + kept.push(m) - 1)}\u0001 `)
     .replace(/^\s*(tìm|tim|kiếm|kiem|cho (tôi|toi|mình|minh|em) xem)\s+/iu, " ")
     .replace(/(?<![\p{L}])(để|de)\s+(học|làm|đi|dùng|tập|chơi|nấu|tặng|xài|mang|đọc|ngủ)(?![\p{L}]).*$/giu, " ")
     .replace(/(?<![\p{L}])(so sánh|soạn giỏ|soạn|giỏ hàng)(?![\p{L}])/giu, " ")
     .replace(/\b(cho|tặng|biếu|tang|bieu)\s+(mẹ|má|bố|ba|ông|bà|vợ|chồng|con|bé|bạn gái|bạn trai|bạn|người yêu|em gái|em trai|em|anh trai|anh|chị gái|chị|sếp|đồng nghiệp)(\s+(trai|gái))?(\s+\d{1,2}\s*tuổi)?/giu, " ")
-    .replace(/(dưới|trên|tầm|khoảng|từ|đến|tới|không quá|tối đa|ngân sách|giá|chỉ có|có|budget)?\s*\d+(?:[.,]\d+)*\s*(k|ngàn|nghìn|tr|triệu|củ|m|đ|đồng|vnd)?(\s*\d{1,3})?(?![\p{L}])/giu, " ")
+    .replace(/(?<![\p{L}\d])\d{1,2}\s*(cái|chiếc|hộp|gói|đôi|bộ|cuộn|chai|lọ|túi|thùng|cặp|món|cai|chiec|hop|goi|doi|bo|cuon|chai|lo|tui|thung|cap|mon)(?![\p{L}])/giu, " ")
+    .replace(/(?<![\p{L}])(size|sz|cỡ|số)\s*(\d{2}|[1-5]?x{0,3}l|x{1,3}s|s|m|l)(?![\p{L}\d])/giu, " ")
+    .replace(/(dưới|trên|tầm|khoảng|từ|đến|tới|không quá|tối đa|ngân sách|giá|chỉ có|có|budget|duoi|tren|tam|khoang|khong qua|toi da|ngan sach|gia)?\s*\d+(?:[.,]\d+)*\s*(k|ngàn|nghìn|tr|triệu|củ|m|đ|đồng|vnd|ngan|nghin|trieu|cu|dong)?(\s*\d{1,3})?(?![\p{L}])/giu, " ")
     .replace(/(?<![\p{L}])(tìm|giúp|mình|tôi|em|cho|với|nhé|nha|ạ|ơi|muốn|cần|mua|xem|gợi ý|có|không|nào|loại|cái|chiếc|đôi|bộ|hộ|giùm|tutin|shop|bán|kiếm|đang|nên|thử|hãy|đi|vài|một|những|các|nhất|tốt|đẹp|rẻ|xịn|ngon|chất lượng|hàng|sản phẩm)(?![\p{L}])/giu, " ")
     .replace(/[?!.,]+/g, " ")
     .replace(/\u0001([a-z])\u0001/g, (_, c: string) => kept[c.charCodeAt(0) - 97] ?? "")
@@ -494,7 +496,11 @@ async function doCompose(req: AssistantRequest, deps: Deps, t: string, meter: Me
       source = "monthly";
     }
   }
-  let plan = opts.plan ?? templatePlan(req.message, recipient);
+  const tpl = opts.plan ? undefined : templatePlan(req.message, recipient);
+  // "mèo nhà mình bị rụng lông": kể một vấn đề cụ thể thì mẫu giỏ chung chung không đúng ý → để model lập kế hoạch,
+  // mẫu chỉ làm dự phòng khi không gọi được model.
+  const problem = Boolean(tpl) && /\b(bi (rung|ngua|om|benh|dau|non|mun|kho|hoi|tieu chay|tao bon)|rung long|hay om|mat ngu|kho ngu|bieng an|luoi an|hoi chan|tao bon)\b/.test(t) && !has(RE.compose, t);
+  let plan = opts.plan ?? (problem ? undefined : tpl);
   let route = "luat:soan_gio";
   if (!plan) {
     if (deps.llmReady && (await deps.allowLlm())) {
@@ -508,6 +514,11 @@ async function doCompose(req: AssistantRequest, deps: Deps, t: string, meter: Me
         route = meter.cached ? "cache:soan_gio" : "model:soan_gio";
       }
     }
+  }
+  // Model chỉ ra được 0–1 món cho vấn đề đã kể thì dùng mẫu giỏ (nhiều món đúng chủ đề hơn).
+  if (problem && tpl && (!plan || plan.slots.length < 2)) {
+    plan = tpl;
+    route = "luat:soan_gio";
   }
   if (!plan && !keywords(cleanQuery(req.message)).length) {
     return {
@@ -576,6 +587,24 @@ function doSearch(req: AssistantRequest, t: string, opts: { reason?: string; f?:
       };
     }
   }
+  // "áo khoác nữ mùa đông" không có → đưa các món cùng loại ("áo khoác") đang bán, nói rõ là chưa khớp đủ.
+  // Bỏ dần chữ cuối (tối đa 2 chữ, giữ ≥ 2 chữ): "tai nghe người già" → "tai nghe"; "máy lọc không khí phòng ngủ"
+  // dừng ở "máy lọc không khí", không lùi về "máy lọc" (ra máy lọc nước).
+  const qw = q.split(/\s+/);
+  let head = "";
+  let near: Scored[] = [];
+  for (let n = qw.length - 1; !found.length && n >= Math.max(2, qw.length - 2) && !near.length; n--) {
+    head = qw.slice(0, n).join(" ");
+    near = findProducts({ ...f, query: head, min: undefined, max: undefined }, 12).filter((x) => x.rel >= 8);
+  }
+  if (!found.length && keywords(q).length >= 3) {
+    if (near.length)
+      return {
+        route: "luat:tim_hang",
+        memory: { intent: "tim_hang", query: head, shown: near.slice(0, 6).map((x) => x.p.id) },
+        blocks: [text(`Chợ Mẫu chưa có món khớp đủ “${q}”. Đây là các món “${head}” đang bán:`), { type: "products", items: near.slice(0, 6).map((x) => pickOf(x.p, who, req.message)) }, suggest("Rẻ hơn", "So sánh món 1 và 2")],
+      };
+  }
   if (!found.length) {
     return {
       route: "luat:tim_hang",
@@ -596,7 +625,10 @@ function doSearch(req: AssistantRequest, t: string, opts: { reason?: string; f?:
   const items = found.slice(0, 6).map((x) => pickOf(x.p, who, req.message));
   const range = m.max ? ` dưới ${vndShort(m.max)}` : m.min ? ` trên ${vndShort(m.min)}` : "";
   const partial = !found.some((x) => x.rel >= 8) && kwq.length >= 3;
-  const lead = opts.reason ?? `${partial ? `Chưa có món khớp đủ “${q}”, đây là các món gần nhất` : widened ? `Món khớp đúng “${q}” còn ít, mình thêm vài món cùng loại` : `${found.length > 6 ? `Có ${found.length} món` : `${found.length} món`} khớp “${q}”`}${range}${who.profile?.gender && !who.gender ? " (đã lọc theo hồ sơ của bạn)" : ""}. Đây là ${items.length} món đáng xem nhất (đánh giá + bán chạy${sort === "gia_thap" ? ", giá thấp trước" : ""}):`;
+  // Chỉ toàn đồ đi kèm ("xe đạp" → bơm xe đạp, mũ bảo hiểm xe đạp): nói rõ sàn chưa bán chính món đó.
+  const fq = fold(q);
+  const onlyExtras = !partial && !opts.f?.query && kwq.length <= 3 && found.every((x) => accessoryOf(fold(x.p.name), fq) || x.rel < 8);
+  const lead = opts.reason ?? `${onlyExtras ? `Chợ Mẫu chưa bán “${q}”, chỉ có các món dùng kèm` : partial ? `Chưa có món khớp đủ “${q}”, đây là các món gần nhất` : widened ? `Món khớp đúng “${q}” còn ít, mình thêm vài món cùng loại` : `${found.length > 6 ? `Có ${found.length} món` : `${found.length} món`} khớp “${q}”`}${range}${who.profile?.gender && !who.gender ? " (đã lọc theo hồ sơ của bạn)" : ""}. Đây là ${items.length} món đáng xem nhất (đánh giá + bán chạy${sort === "gia_thap" ? ", giá thấp trước" : ""}):`;
   return {
     route: "luat:tim_hang",
     memory: { intent: "tim_hang", query: q, min: m.min ?? opts.f?.min, max: m.max ?? opts.f?.max, gender: who.gender === "unisex" ? undefined : who.gender, shown: items.map((i) => i.product.id), lines: [], ...opts.memoryBase },
@@ -717,7 +749,9 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
   if (fu) return fu;
 
   // 6. Về món đang xem
-  if (has(RE.size, t) || (Object.keys(parseBody(msg)).length >= 2 && (ctxProduct || req.memory?.intent === "size"))) {
+  // "giày chạy bộ nam size 42": đã nói sẵn size và gọi tên món → đang tìm hàng, không hỏi số đo.
+  const statedSize = /\b(size|sz|co|so)\s*(\d{2}|[1-5]?x{0,3}l|x{1,3}s|s|m|l)\b/.test(t) && !ctxProduct && isTypeWord(cleanQuery(msg));
+  if (!statedSize && (has(RE.size, t) || (Object.keys(parseBody(msg)).length >= 2 && (ctxProduct || req.memory?.intent === "size")))) {
     const p = ctxProduct ?? (req.memory?.shown?.[0] ? productById(req.memory.shown[0]) : undefined);
     const out = doSize(req, t, p);
     return { ...out, memory: { ...out.memory, intent: "size" } };
@@ -776,7 +810,7 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
 
   // Câu ngắn bắt đầu bằng tên một loại hàng ("nồi chiên không dầu") mà sàn không có → báo chưa có, không cần model.
   const kw0 = keywords(q);
-  if (!hits.length && kw0.length && kw0.length <= 4 && !has(RE.qa, t) && isTypeWord(q)) return doSearch(req, t);
+  if (!hits.length && kw0.length && kw0.length <= 6 && !has(RE.qa, t) && isTypeWord(q)) return doSearch(req, t);
 
   // 10. Luật không hiểu → model phân loại (1 lượt nhỏ), rồi xử lý bằng luật.
   if (deps.llmReady && (await deps.allowLlm())) {

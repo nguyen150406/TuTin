@@ -21,13 +21,13 @@ Dự án dự thi MoMo Tech Contest 2026, chủ đề Trợ lý AI.
 
 | Tầng | Việc | Tỉ lệ câu (42 câu thử) | Chi phí |
 |---|---|---|---|
-| Luật | tìm hàng, giỏ, đơn, đổi trả, ngân sách, size, so sánh, lệnh mở trang / mua ngay, chuyển tiền | 81% | 0 token, trung vị 42 ms |
-| Model nhỏ (Groq `gpt-oss-20b`) | phân loại câu lạ, hỏi đáp về món đang xem | ≈10% | ≈600–800 token, 0,3–0,8 giây |
-| Model lớn (Groq `gpt-oss-120b`) | lập kế hoạch giỏ cho nhu cầu lạ, một vòng sửa bằng tên món thật | ≈10% | ≈2.300–4.100 token, 2,3–3,8 giây |
+| Luật | tìm hàng, giỏ, đơn, đổi trả, ngân sách, size, so sánh, lệnh mở trang / mua ngay, chuyển tiền | 81% | 0 token, trung vị 46 ms |
+| Model nhỏ (Groq `gpt-oss-20b`) | phân loại câu lạ, hỏi đáp về món đang xem | ≈10% | ≈650–820 token, 0,4–1,9 giây |
+| Model lớn (Groq `gpt-oss-120b`) | lập kế hoạch giỏ cho nhu cầu lạ, một vòng sửa bằng tên món thật | ≈10% | ≈2.100–3.500 token, 1,0–3,7 giây |
 
 Soạn giỏ (`lib/assistant/compose.ts`): kế hoạch từ 13 mẫu nhu cầu + quà tặng (`templates.ts`) hoặc từ model (gợi ý bằng tên món sàn có thật, món không có thì model đổi sang món cùng công dụng hoặc bỏ) → 8 ứng viên mỗi chỗ trong giỏ (khớp × chất lượng, loại phụ kiện) → quy hoạch động (bài toán cái túi) chọn tổ hợp tốt nhất không vượt ngân sách, món "cần có" ưu tiên. Kế hoạch từ model được nhớ 6 giờ.
 
-Đo lại: `pnpm test:live scripts/live/tro-ly.live.ts` (42 câu, 9 loại việc, model thật). Kết quả 03/12/2026: 81% câu 0 token, ≈310 token mỗi câu, 12/12 giỏ trong ngân sách. Chạy dồn 42 câu liền nhau có thể chạm giới hạn tốc độ của gói Groq miễn phí (429); khi đó TuTin không bỏ lửng mà đưa các món liên quan sàn đang có.
+Đo lại: `pnpm test:live scripts/live/tro-ly.live.ts` (42 câu, 9 loại việc, model thật). Kết quả 03/12/2026: 81% câu 0 token, ≈310 token mỗi câu, 14/14 giỏ trong ngân sách. Chạy dồn 42 câu liền nhau có thể chạm giới hạn tốc độ của gói Groq miễn phí (429); khi đó TuTin không bỏ lửng mà đưa các món liên quan sàn đang có.
 
 ## Cách TuTin kiểm tra một món
 

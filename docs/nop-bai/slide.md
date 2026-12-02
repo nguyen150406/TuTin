@@ -91,9 +91,9 @@ Hồ sơ và ngân sách ở trên máy người dùng; máy chủ không lưu. 
 
 | Tầng | Tỉ lệ câu (42 câu thử) | Chi phí | Thời gian |
 |---|---|---|---|
-| Luật | 81% | 0 token | trung vị 42 ms |
-| Model nhỏ (gpt-oss-20b) | ≈10% | ≈600–800 token | 0,3–0,8 giây |
-| Model lớn (gpt-oss-120b) | ≈10% | ≈2.300–4.100 token | 2,3–3,8 giây, thêm một vòng sửa bằng tên món thật |
+| Luật | 81% | 0 token | trung vị 46 ms |
+| Model nhỏ (gpt-oss-20b) | ≈10% | ≈650–820 token | 0,4–1,9 giây |
+| Model lớn (gpt-oss-120b) | ≈10% | ≈2.100–3.500 token | 1,0–3,7 giây, thêm một vòng sửa bằng tên món thật |
 
 Model không viết con số: giá, tổng tiền, phí giao do code tính. Bộ nhớ đệm 6 giờ, model dự phòng khi quá tải, trần chi phí mỗi ngày.
 
@@ -111,9 +111,9 @@ Không tự trả tiền · Không bịa con số · Nói thật khi thiếu · 
 |---|---|
 | Câu xử lý bằng luật, 0 token | 81% (34/42) |
 | Token trung bình mỗi câu | ≈310 |
-| Giỏ soạn ra nằm trong ngân sách | 12/12 |
-| Thời gian | trung vị 42 ms (luật); 0,3–3,8 giây khi cần model |
-| Kiểm thử tự động | 380, tất cả đạt |
+| Giỏ soạn ra nằm trong ngân sách | 14/14 |
+| Thời gian trung vị | 46 ms (luật), 1,2 giây (khi cần model) |
+| Kiểm thử tự động | 389, tất cả đạt |
 | Bước thử như người dùng thật (điện thoại + máy tính) | 22/22, 0 lỗi JS |
 
 9 loại việc: tìm hàng, soạn giỏ, hỏi đáp, đơn hàng, ngân sách, size, chuyển tiền, ra lệnh, trò chuyện.

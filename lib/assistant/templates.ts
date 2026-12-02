@@ -23,7 +23,7 @@ export type Plan = { need: string; slots: Slot[]; source: "mau" | "model"; recip
 
 type Template = { id: string; match: RegExp; need: string; slots: Slot[] };
 
-const T: Template[] = [
+const RAW: Template[] = [
   {
     id: "cam_trai",
     match: /cam trai|da ngoai|picnic|camping|phuot|glamping|di trai/,
@@ -152,7 +152,7 @@ const T: Template[] = [
   },
   {
     id: "du_lich",
-    match: /du lich|di bien|cong tac|di choi xa|nghi mat|di may bay|travel/,
+    match: /du lich|di bien|cong tac|di choi xa|nghi mat|di may bay|travel|da lat|sa ?pa|phu quoc|nha trang|vung tau|ha long|hoi an|da nang|quy nhon|mui ne|con dao|ha giang|moc chau|tam dao|phan thiet/,
     need: "Đồ đi du lịch",
     slots: [
       { slot: "Vali / balo", heads: ["vali", "balo du lich", "ba lo"], cats: ["balo-tui"], priority: 1 },
@@ -188,6 +188,9 @@ const T: Template[] = [
   },
 ];
 
+/** Khớp trọn từ: "o to" không được khớp giữa "nào tốt", "tap ta" không khớp "tập tành". */
+const T: Template[] = RAW.map((x) => ({ ...x, match: new RegExp(`(?<![a-z0-9])(?:${x.match.source})(?![a-z0-9])`, x.match.flags) }));
+
 /** Quà tặng theo người nhận (không cần model). */
 function giftSlots(r: Recipient | undefined): Slot[] {
   const g = r?.gender;
@@ -204,6 +207,15 @@ function giftSlots(r: Recipient | undefined): Slot[] {
       g === "nam" ? { slot: "Ví da nam", heads: ["vi nam", "vi da"], cats: ["tui-xach"], priority: 2 } : { slot: "Khăn lụa / túi xách", heads: ["khan lua", "tui xach nu", "khan choang"], cats: ["phu-kien-thoi-trang", "tui-xach"], priority: 2 },
       { slot: "Đồ ăn bổ dưỡng", heads: ["yen", "hat macca", "hat dieu", "hop qua"], cats: ["an-vat"], priority: 2 },
       { slot: "Gối / túi chườm", heads: ["tui chuom", "goi massage", "goi tua lung", "goi ke co", "goi co"], avoid: ["dau goi", "bao goi"], cats: ["suc-khoe", "noi-that"], priority: 3 },
+    ];
+  if (r?.relation === "sếp / đồng nghiệp")
+    return [
+      { slot: "Đồ để bàn làm việc", heads: ["binh giu nhiet", "ly giu nhiet", "may xong tinh dau", "may khuech tan tinh dau", "den ban"], cats: ["trang-tri", "nha-cua", "the-thao"], priority: 1, why: "dùng hằng ngày ở văn phòng" },
+      { slot: "Hộp quà đồ ăn", heads: ["hop qua", "hat macca", "hat dieu", "yen"], cats: ["an-vat"], priority: 2 },
+      { slot: "Sổ tay / bút", heads: ["so tay", "so bia da", "but ky", "but bi"], cats: ["van-phong-pham"], priority: 2 },
+      g === "nu"
+        ? { slot: "Khăn lụa / túi xách", heads: ["khan lua", "tui xach nu", "khan choang"], cats: ["phu-kien-thoi-trang", "tui-xach"], priority: 3 }
+        : { slot: "Ví da", heads: ["vi nam", "vi da"], cats: ["tui-xach"], priority: 3 },
     ];
   if (g === "nu")
     return [

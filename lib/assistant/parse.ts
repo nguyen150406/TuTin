@@ -80,7 +80,8 @@ const RELATIONS: [RegExp, Omit<Recipient, "relation"> & { label: string }][] = [
   [/\b(em gai|chi gai|chi)\b/, { label: "chị / em gái", gender: "nu" }],
   [/\b(em trai|anh trai)\b/, { label: "anh / em trai", gender: "nam" }],
   [/\b(be|con|em be|so sinh|tre em|tre nho)\b/, { label: "bé", group: "tre_em" }],
-  [/\b(dong nghiep|sep|ban than|ban)\b/, { label: "bạn / đồng nghiệp" }],
+  [/\b(sep|sếp|giam doc|truong phong|dong nghiep|đồng nghiệp|doi tac|khach hang)\b/, { label: "sếp / đồng nghiệp" }],
+  [/\b(ban than|ban)\b/, { label: "bạn" }],
 ];
 
 /** Người nhận khi mua cho người khác: "quà cho mẹ 50 tuổi", "đồ cho bé trai 5 tuổi". */
@@ -94,7 +95,12 @@ export function parseRecipient(text: string): Recipient | undefined {
       const ageM = after.match(/(\d{1,2})\s*(tuoi|t\b)/) ?? after.match(/(\d{1,2})\s*thang/);
       const age = ageM ? (/thang/.test(ageM[0]) ? 0 : Number(ageM[1])) : undefined;
       const group: AgeGroup | undefined = age !== undefined ? (age < 14 ? "tre_em" : age < 35 ? "thanh_nien" : age < 55 ? "trung_nien" : "lon_tuoi") : r.group;
-      return { relation: r.label, gender: r.gender, age, group };
+      // "sếp nam", "bạn nữ": người nhận chưa rõ giới tính thì đọc chữ nam / nữ (gõ có dấu thì "năm" không phải "nam").
+      const raw = text.toLowerCase().normalize("NFC");
+      const accented = fold(raw) !== raw;
+      const said = (w: string) => (accented ? new RegExp(`(?<![\\p{L}])${w}(?![\\p{L}])`, "u").test(raw) : new RegExp(`\\b${fold(w)}\\b`).test(after));
+      const gender = r.gender ?? (said("nam") ? "nam" : said("nữ") ? "nu" : undefined);
+      return { relation: r.label, gender, age, group };
     }
   }
   return undefined;

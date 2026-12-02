@@ -26,6 +26,7 @@ const SYNONYMS: Record<string, string[]> = {
   "giay the thao": ["sneaker", "giay chay bo"],
   sneaker: ["giay the thao"],
   balo: ["ba lo", "backpack"],
+  "chong on": ["anc", "khu on", "noise cancelling"],
   "ba lo": ["balo", "backpack"],
   "noi chien": ["noi chien khong dau", "air fryer"],
   "kem chong nang": ["chong nang", "sunscreen"],
@@ -59,19 +60,23 @@ const STOP = new Set(["cho", "toi", "minh", "em", "anh", "chi", "can", "mua", "t
 /** "không dầu", "không dây"… là đặc tính của hàng, không phải từ hỏi: giữ nguyên thành một cụm. */
 const KHONG_ATTR = /\bkhong (dau|day|duong|gian|khoi|chi|vien|tham nuoc|tham|bpa|mui|on|ro ri|gay|loi|xuong|quai|nap|co day)\b/g;
 
+// Chữ có dấu mà bỏ dấu thì trùng chữ đệm: "chó" ≠ "cho" – gõ đúng "chó" thì giữ làm từ khóa.
+const KEEP_ACCENTED = new Set(["chó"]);
+
 /** Tách từ khóa có nghĩa (đã bỏ dấu). */
 export function keywords(q: string): string[] {
+  const keep = new Set(q.toLowerCase().normalize("NFC").split(/[^\p{L}\p{N}]+/u).filter((w) => KEEP_ACCENTED.has(w)).map(fold));
   return fold(q)
     .replace(/[^a-z0-9\s-]/g, " ")
     .replace(/\bgoi y\b/g, " ")
     .replace(KHONG_ATTR, (m) => m.replace(/ /g, "_"))
     .split(/\s+/)
-    .filter((w) => w && !STOP.has(w))
+    .filter((w) => w && (!STOP.has(w) || keep.has(w)))
     .map((w) => w.replace(/_/g, " "));
 }
 
 /** Chữ đầu tên hàng là phụ kiện / đồ đi kèm ("Dây sạc đồng hồ…", "Ốp lưng iPhone…"). */
-const ACCESSORY_LEAD = /^(tui chong soc|tui|balo|ba lo|ban phim|chuot|lot|day|cap|op|op lung|bao da|bao|tui dung|hop dung|mieng dan|kinh cuong luc|cuong luc|gia do|gia treo|de|chan de|bo chuyen doi|cu sac|cuc sac|sac|phu kien|nap|vo boc|mieng|khay|bo dung cu|dung cu|bo ve sinh|nuoc ve sinh|nut|dem|dan|tem|mut|loi|cuon|thay the|linh kien|ke|moc|kep)\b/;
+const ACCESSORY_LEAD = /^(tui chong soc|tui|balo|ba lo|ban phim|chuot|lot|day|cap|op|op lung|bao da|bao|tui dung|hop dung|mieng dan|kinh cuong luc|cuong luc|gia do|gia treo|de|chan de|bo chuyen doi|cu sac|cuc sac|sac|phu kien|nap|vo boc|mieng|khay|bo dung cu|dung cu|bo ve sinh|nuoc ve sinh|nut|dem|dan|tem|mut|loi|cuon|thay the|linh kien|ke|moc|kep|bom|khoa|chuong)\b/;
 
 /** Bỏ phần đầu tên kiểu "[Hàng chính hãng]", "Combo 2", "Set" để biết món chính là gì. */
 const leadOf = (foldedName: string) =>

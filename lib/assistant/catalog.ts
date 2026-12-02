@@ -237,23 +237,33 @@ export function isTypeWord(query: string): boolean {
       firstWords.f.add(fold(w[i]));
     }
   }
-  const word = query.toLowerCase().split(/[^\p{L}\p{N}]+/u).find((w) => w && !NEED_STOP.has(fold(w)));
-  if (!word) return false;
-  return fold(word) === word ? firstWords.f.has(word) : firstWords.v.has(vkey(word));
+  const ws = query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const i = ws.findIndex((w) => !NEED_STOP.has(fold(w)));
+  if (i < 0) return false;
+  const word = ws[i];
+  const accented = ws.some((w) => fold(w) !== w);
+  return (accented ? firstWords.v.has(vkey(word)) : firstWords.f.has(fold(word))) || commonTypeAt(ws, i);
 }
 
 // Từ chung chung hoặc nhiều nghĩa, không tự nó là tên một loại hàng ("đồ", "bộ", "quà", "tập" trong "tập gym").
 const GENERIC_TYPE = new Set(["do", "bo", "set", "combo", "qua", "hop", "goi", "mon", "dung", "phu", "kien", "tap"]);
-// Loại hàng thường gặp dù sàn chưa bán (để báo "chưa có" thay vì soạn cả giỏ). So đúng dấu.
+// Loại hàng thường gặp dù sàn chưa bán (để báo "chưa có" thay vì soạn cả giỏ hay gọi model). So đúng dấu.
 const COMMON_TYPES = new Set(
-  "lều quần áo giày dép mũ nón kính túi ví balo đèn quạt nồi chảo bình ly cốc gối chăn nệm thảm võng ghế bàn kệ tủ máy sạc pin loa chuột bút vở sách đồng hồ tai nghe ô dù áo mưa"
-    .split(" ")
-    .map(vkey),
+  "lều|quần|áo|váy|đầm|giày|dép|mũ|nón|kính|túi|ví|balo|ba lô|đèn|quạt|nồi|chảo|bình|ly|cốc|gối|chăn|nệm|thảm|võng|ghế|bàn|kệ|tủ|máy|sạc|pin|loa|chuột|bút|vở|sách|son|son môi|nước hoa|đồng hồ|tai nghe|ô dù|áo mưa|điện thoại|laptop|tivi|tủ lạnh|xe đạp|bàn phím"
+    .split("|")
+    .map((p) => p.split(" ").map(vkey).join(" ")),
 );
-let typeIndex: { uni: Map<string, number>; bi: Map<string, number> } | undefined;
+/** Ở vị trí i có tên một loại hàng thường gặp không ("tai nghe", "son"). Chữ không dấu chỉ tính khi dài ≥ 4 ("laptop"). */
+function commonTypeAt(ws: string[], i: number): boolean {
+  const two = ws[i + 1] ? `${vkey(ws[i])} ${vkey(ws[i + 1])}` : "";
+  if (two && COMMON_TYPES.has(two) && (fold(ws[i]) !== ws[i] || fold(ws[i + 1]) !== ws[i + 1])) return true;
+  return COMMON_TYPES.has(vkey(ws[i])) && (fold(ws[i]) !== ws[i] || ws[i].length >= 4);
+}
+let typeIndex: { uni: Map<string, number>; bi: Map<string, number>; next: Map<string, Map<string, number>> } | undefined;
 /** Khóa so khớp một chữ: chữ không dấu so không dấu, chữ có dấu so đúng dấu. */
 const keysOf = (w: string) => [`f:${fold(w)}`, `v:${vkey(w)}`];
-const keyOf = (w: string) => (fold(w) === w ? `f:${w}` : `v:${vkey(w)}`);
+/** Câu gõ có dấu ở bất kỳ chữ nào thì so đúng dấu mọi chữ ("mang" ≠ "màng"); gõ không dấu cả câu thì so không dấu. */
+const keyFor = (accented: boolean) => (w: string) => (accented ? `v:${vkey(w)}` : `f:${fold(w)}`);
 
 /**
  * Câu có gọi tên một loại hàng cụ thể mà sàn bán không ("đồ chơi", "balo", "thức ăn", "kem") –
@@ -261,26 +271,36 @@ const keyOf = (w: string) => (fold(w) === w ? `f:${w}` : `v:${vkey(w)}`);
  */
 export function namesType(words: string[]): boolean {
   if (!typeIndex) {
-    typeIndex = { uni: new Map(), bi: new Map() };
+    typeIndex = { uni: new Map(), bi: new Map(), next: new Map() };
     const add = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
     for (const p of PRODUCTS) {
       const w = p.name.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter(Boolean);
       let i = 0;
       while (i < w.length && NAME_NOISE.test(fold(w[i]))) i++;
       if (!w[i]) continue;
-      for (const k of new Set(keysOf(w[i]))) add(typeIndex.uni, k);
+      for (const k of new Set(keysOf(w[i]))) {
+        add(typeIndex.uni, k);
+        if (!typeIndex.next.has(k)) typeIndex.next.set(k, new Map());
+        add(typeIndex.next.get(k)!, fold(w[i + 1] ?? ""));
+      }
       if (w[i + 1]) for (const a of new Set(keysOf(w[i]))) for (const b of new Set(keysOf(w[i + 1]))) add(typeIndex.bi, `${a} ${b}`);
     }
   }
   const ws = words.map((w) => w.toLowerCase()).filter(Boolean);
+  const keyOf = keyFor(ws.some((w) => fold(w) !== w));
   for (let i = 0; i < ws.length; i++) {
     const f = fold(ws[i]);
     if (i + 1 < ws.length) {
       const f2 = fold(ws[i + 1]);
       if (!(GENERIC_TYPE.has(f) && GENERIC_TYPE.has(f2)) && !NEED_STOP.has(f2) && (typeIndex.bi.get(`${keyOf(ws[i])} ${keyOf(ws[i + 1])}`) ?? 0) >= 2) return true;
     }
+    if (commonTypeAt(ws, i)) return true;
     if (NEED_STOP.has(f) || GENERIC_TYPE.has(f)) continue;
-    if ((typeIndex.uni.get(keyOf(ws[i])) ?? 0) >= 2 || (f !== ws[i] && COMMON_TYPES.has(vkey(ws[i])))) return true;
+    // Một chữ chỉ tính là tên loại hàng khi chữ sau nó trong tên sản phẩm đa dạng ("áo thun / áo khoác"),
+    // không phải nửa đầu của một từ ghép cố định ("đồng" luôn đi với "hồ", "thức" với "ăn").
+    const n = typeIndex.uni.get(keyOf(ws[i])) ?? 0;
+    const top = Math.max(0, ...(typeIndex.next.get(keyOf(ws[i]))?.values() ?? []));
+    if (n >= 2 && top < n * 0.8) return true;
   }
   return false;
 }
