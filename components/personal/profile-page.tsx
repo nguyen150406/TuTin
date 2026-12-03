@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
-import { INTERESTS, profileSummary, type Profile } from "@/lib/personal/profile";
+import { INTERESTS, parseMeasure, profileSummary, type Profile } from "@/lib/personal/profile";
 import { sizeForProduct } from "@/lib/personal/size";
 import { clearBudgetData } from "@/lib/ui/budget";
 import { STORAGE_BLOCKED } from "@/lib/ui/local-store";
@@ -44,7 +44,7 @@ function ProfileForm({ p, msg, onMsg: setMsg }: { p?: Profile; msg?: Msg; onMsg:
     const limits = { birth_year: [1930, year - 5, "Năm sinh"], ...Object.fromEntries(FIELDS.map((f) => [f[0], [f[3], f[4], f[1]]])) } as Record<Num, [number, number, string]>;
     for (const [k, raw] of Object.entries(vals) as [Num, string][]) {
       if (!raw.trim()) continue;
-      const n = Number(raw.replace(",", "."));
+      const n = parseMeasure(raw, k);
       const [lo, hi, label] = limits[k];
       if (!Number.isFinite(n) || n < lo || n > hi) return `${label.replace(/ \(.*\)/, "")} nên trong khoảng ${lo}–${hi}`;
       out[k] = k === "birth_year" ? Math.round(n) : n;
