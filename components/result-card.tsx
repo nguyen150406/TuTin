@@ -9,6 +9,7 @@ import { canWatch, WatchForm } from "./watch-form";
 import { ReportDraft } from "./report-draft";
 import { shouldOfferReport } from "@/lib/ui/report";
 import { IconAlert, IconCheckCircle, IconChevron, IconCopy, IconExternal, IconHelp, IconMinus, IconPlus, IconShare, IconStar, IconStop, IconTag } from "./icons";
+import { Followup } from "./followup";
 import { btn, cardFlat, refChip } from "./ui";
 
 // Thẻ kết quả thẩm định món hàng ("Xanh tin cậy"):
@@ -117,6 +118,7 @@ export function ResultCard({
   tryOn = false,
   checkId,
   watch = false,
+  gemini = false,
 }: {
   result: CheckResult;
   onRecheck: () => void;
@@ -129,6 +131,8 @@ export function ResultCard({
   checkId?: string;
   /** Canh giá bật trên server (DB + email, SAA-34). */
   watch?: boolean;
+  /** Server chạy Gemini: ghi rõ câu hỏi tiếp gửi cho Google (spec mục 3). */
+  gemini?: boolean;
 }) {
   const ui = VERDICT_UI[result.verdict];
   const order = new Map(result.sources.map((s, i) => [s.id, i + 1]));
@@ -404,6 +408,9 @@ export function ResultCard({
         {watchable && result.verdict === "nen_mua" && <WatchForm result={result} checkId={checkId!} primary={false} />}
         {shouldOfferReport(result) && <ReportDraft result={result} shareUrl={shareUrl} />}
       </div>
+
+      {/* F2: hỏi tiếp về món vừa kiểm (cần id lượt kiểm để server lấy bằng chứng 24 giờ) */}
+      {checkId && <Followup checkId={checkId} onRecheck={onRecheck} gemini={gemini} />}
 
       {/* Phần mở rộng */}
       {hasMore && (

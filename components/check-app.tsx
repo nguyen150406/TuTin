@@ -247,6 +247,7 @@ export function CheckApp({ tryOn = false, watch = false, imageInput = false }: {
             tryOn={tryOn}
             checkId={state.checkId}
             watch={watch}
+            gemini={imageInput}
           />
         )}
         {state.phase === "result" && state.result?.mode === "tu_van" && <AdviceCard advice={state.result} onCheck={begin} onNew={() => goHome()} />}

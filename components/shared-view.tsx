@@ -9,7 +9,7 @@ import { btn, Shell, Wordmark } from "./ui";
 // Nút chia sẻ dùng địa chỉ hiện tại (chính là /r/[id]).
 // Người nhận (thường là con cháu) bấm "Kiểm tra lại" → trang chủ chạy lại với link sản phẩm (cache 24h nên thường có ngay).
 
-export function SharedView({ id, result, checkedAt, tryOn = false, watch = false }: { id: string; result: CheckResult; checkedAt: number; tryOn?: boolean; watch?: boolean }) {
+export function SharedView({ id, result, checkedAt, tryOn = false, watch = false, gemini = false }: { id: string; result: CheckResult; checkedAt: number; tryOn?: boolean; watch?: boolean; gemini?: boolean }) {
   const at = new Date(checkedAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" });
   const again = `/?q=${encodeURIComponent(result.product.url ?? result.product.name)}`;
   const go = (href: string) => window.location.assign(href);
@@ -21,7 +21,7 @@ export function SharedView({ id, result, checkedAt, tryOn = false, watch = false
           Kiểm tra lại
         </Link>
       </p>
-      <ResultCard result={result} onRecheck={() => go(again)} onNew={() => go("/")} onRetryByName={() => go("/")} tryOn={tryOn} watch={watch} checkId={id} />
+      <ResultCard result={result} onRecheck={() => go(again)} onNew={() => go("/")} onRetryByName={() => go("/")} tryOn={tryOn} watch={watch} checkId={id} gemini={gemini} />
     </Shell>
   );
 }

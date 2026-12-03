@@ -67,4 +67,10 @@ describe("ResultCard", () => {
     expect(out).toContain("Ảnh bạn gửi");
     expect(out).not.toContain('href="tutin:anh-chup"');
   });
+  it("có id lượt kiểm → có mục 'Hỏi thêm về món này' (F2); không có id thì không", () => {
+    const withId = renderToStaticMarkup(createElement(ResultCard, { result: base, onRecheck: () => {}, onNew: () => {}, onRetryByName: () => {}, checkId: "6b0c3c1e-0000-4000-8000-000000000001", gemini: true }));
+    expect(withId).toContain("Hỏi thêm về món này");
+    expect(withId).toContain("Google Gemini");
+    expect(html(base)).not.toContain("Hỏi thêm về món này");
+  });
 });
