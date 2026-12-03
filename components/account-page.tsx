@@ -9,6 +9,7 @@ import { logoutAccount, useAccount } from "@/lib/ui/account";
 import { VERDICT_LABEL } from "@/lib/ui/check-state";
 import type { Verdict } from "@/lib/schema/check";
 import { AppHeader } from "./app-header";
+import { BuyerFrame } from "./buyer-frame";
 import { OnDevice } from "./personal/on-device";
 import { AuthPanel } from "./auth-panel";
 import { IconArrowRight, IconSearch, IconStore, IconTrash } from "./icons";
@@ -20,74 +21,80 @@ import { btn, card, Shell } from "./ui";
 
 const safeNext = (n: string | null) => (n && n.startsWith("/") && !n.startsWith("//") ? n : "/");
 
-export function AccountPage() {
+export function AccountPage({ family = false }: { family?: boolean }) {
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const mode = next.startsWith("/ban-hang") ? "ban" : "mua";
   const account = useAccount();
   const router = useRouter();
 
-  return (
-    <Shell header={<AppHeader mode={mode} />}>
-      <div className="flex flex-col gap-6">
-        {account === undefined ? (
-          <p className="py-16 text-center text-lg text-ink-3">Đang mở tài khoản…</p>
-        ) : account === null ? (
-          <>
-            <section className={`${card} flex flex-col gap-5 p-5 sm:p-7`} aria-labelledby="tk-title">
-              <div>
-                <h1 id="tk-title" className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">
-                  {mode === "ban" ? "Đăng nhập shop của bạn" : "Tài khoản TuTin"}
+  const body = (
+    <div className="flex flex-col gap-6">
+      {account === undefined ? (
+        <p className="py-16 text-center text-lg text-ink-3">Đang mở tài khoản…</p>
+      ) : account === null ? (
+        <>
+          <section className={`${card} flex flex-col gap-5 p-5 sm:p-7`} aria-labelledby="tk-title">
+            <div>
+              <h1 id="tk-title" className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">
+                {mode === "ban" ? "Đăng nhập shop của bạn" : "Tài khoản TuTin"}
+              </h1>
+              <p className="mt-2 text-lg leading-relaxed text-ink-2">
+                {mode === "ban"
+                  ? "Một tài khoản dùng cho cả kiểm hàng lẫn Kênh người bán."
+                  : "Kiểm hàng không cần tài khoản. Đăng nhập để xem lại món đã kiểm trên máy khác, và quản lý shop nếu bạn bán hàng."}
+              </p>
+            </div>
+            <AuthPanel showDemo={mode === "ban"} onAuthed={() => router.push(next)} />
+          </section>
+          {mode === "mua" && <OnDevice />}
+        </>
+      ) : (
+        <>
+          <section className={`${card} flex flex-col gap-4 p-5 sm:p-7`} aria-labelledby="tk-title">
+            <div className="flex items-center gap-4">
+              <span aria-hidden className="flex size-14 shrink-0 items-center justify-center rounded-full bg-navy text-xl font-extrabold uppercase text-white">
+                {account.shop_name.trim().charAt(0) || "T"}
+              </span>
+              <div className="min-w-0">
+                <h1 id="tk-title" className="text-[1.5rem] [overflow-wrap:anywhere] font-extrabold tracking-[-0.02em] text-ink">
+                  {account.shop_name}
                 </h1>
-                <p className="mt-2 text-lg leading-relaxed text-ink-2">
-                  {mode === "ban"
-                    ? "Một tài khoản dùng cho cả kiểm hàng lẫn Kênh người bán."
-                    : "Kiểm hàng không cần tài khoản. Đăng nhập để xem lại món đã kiểm trên máy khác, và quản lý shop nếu bạn bán hàng."}
-                </p>
+                <p className="text-base text-ink-3 [overflow-wrap:anywhere]">{account.is_demo ? "Tài khoản dùng thử, tự xóa sau 7 ngày" : account.email}</p>
               </div>
-              <AuthPanel showDemo={mode === "ban"} onAuthed={() => router.push(next)} />
-            </section>
-            {mode === "mua" && <OnDevice />}
-          </>
-        ) : (
-          <>
-            <section className={`${card} flex flex-col gap-4 p-5 sm:p-7`} aria-labelledby="tk-title">
-              <div className="flex items-center gap-4">
-                <span aria-hidden className="flex size-14 shrink-0 items-center justify-center rounded-full bg-navy text-xl font-extrabold uppercase text-white">
-                  {account.shop_name.trim().charAt(0) || "T"}
-                </span>
-                <div className="min-w-0">
-                  <h1 id="tk-title" className="text-[1.5rem] [overflow-wrap:anywhere] font-extrabold tracking-[-0.02em] text-ink">
-                    {account.shop_name}
-                  </h1>
-                  <p className="text-base text-ink-3 [overflow-wrap:anywhere]">{account.is_demo ? "Tài khoản dùng thử, tự xóa sau 7 ngày" : account.email}</p>
-                </div>
-              </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Link href="/" className={btn.secondary}>
-                  <IconSearch className="size-5" /> Kiểm món mới
-                </Link>
-                <Link href="/ban-hang" className={btn.secondary}>
-                  <IconStore className="size-5" /> Kênh người bán
-                </Link>
-              </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  await logoutAccount();
-                  router.push("/");
-                }}
-                className={`${btn.quiet} self-start`}
-              >
-                Đăng xuất
-              </button>
-            </section>
-            <OnDevice />
-            <CheckedSection />
-          </>
-        )}
-      </div>
-    </Shell>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Link href="/" className={btn.secondary}>
+                <IconSearch className="size-5" /> Kiểm món mới
+              </Link>
+              <Link href="/ban-hang" className={btn.secondary}>
+                <IconStore className="size-5" /> Kênh người bán
+              </Link>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                await logoutAccount();
+                router.push("/");
+              }}
+              className={`${btn.quiet} self-start`}
+            >
+              Đăng xuất
+            </button>
+          </section>
+          <OnDevice />
+          <CheckedSection />
+        </>
+      )}
+    </div>
+  );
+  // Bên mua: trang nằm trong khung menu trái (mục Đã kiểm). Bên bán giữ khung cũ.
+  return mode === "mua" ? (
+    <BuyerFrame active="da_kiem" family={family} showTitle={false}>
+      <div className="w-full max-w-3xl">{body}</div>
+    </BuyerFrame>
+  ) : (
+    <Shell header={<AppHeader mode={mode} />}>{body}</Shell>
   );
 }
 

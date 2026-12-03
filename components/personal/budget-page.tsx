@@ -20,9 +20,9 @@ import {
 } from "@/lib/personal/budget";
 import { addPurchase, removePurchase, saveBudget, useBudget, usePurchases } from "@/lib/ui/budget";
 import { STORAGE_BLOCKED } from "@/lib/ui/local-store";
-import { AppHeader } from "../app-header";
+import { BuyerFrame } from "../buyer-frame";
 import { IconChevron, IconPlus, IconTrash, IconWallet } from "../icons";
-import { btn, card, field, Shell } from "../ui";
+import { btn, card, field } from "../ui";
 
 // /ngan-sach: hạn mức tháng + khoản đã mua (nút "Tôi đã mua" trên kết quả, hoặc tự thêm ở đây). Chỉ lưu trên máy.
 
@@ -279,14 +279,16 @@ function AddForm({ now }: { now: Date }) {
 
 const subscribeNoop = () => () => {};
 
-export function BudgetPage() {
+export function BudgetPage({ family = false }: { family?: boolean }) {
   const budget = useBudget();
   const purchases = usePurchases();
   // Chỉ dựng sau khi gắn vào trình duyệt: số liệu nằm trong localStorage, máy chủ không có.
   const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
   return (
-    <Shell header={<AppHeader mode="mua" />}>
-      {mounted ? <BudgetView budget={budget} purchases={purchases} now={new Date()} /> : <p className="py-16 text-center text-lg text-ink-3">Đang mở ngân sách…</p>}
-    </Shell>
+    <BuyerFrame active="ngan_sach" family={family} showTitle={false}>
+      <div className="flex w-full max-w-3xl flex-col">
+        {mounted ? <BudgetView budget={budget} purchases={purchases} now={new Date()} /> : <p className="py-16 text-center text-lg text-ink-3">Đang mở ngân sách…</p>}
+      </div>
+    </BuyerFrame>
   );
 }

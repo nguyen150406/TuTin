@@ -7,9 +7,9 @@ import { sizeForProduct } from "@/lib/personal/size";
 import { clearBudgetData } from "@/lib/ui/budget";
 import { STORAGE_BLOCKED } from "@/lib/ui/local-store";
 import { clearProfile, saveProfile, setPersonalize, usePersonalize, useProfile } from "@/lib/ui/profile";
-import { AppHeader } from "../app-header";
+import { BuyerFrame } from "../buyer-frame";
 import { IconUser, IconWallet } from "../icons";
-import { btn, card, field, Shell } from "../ui";
+import { btn, card, field } from "../ui";
 
 // /ho-so: số đo để gợi ý size trên kết quả kiểm, tuổi / giới tính / sở thích để tư vấn đúng gu.
 // Chỉ nằm trên máy (localStorage); gửi kèm câu tư vấn khi công tắc bật, máy chủ không lưu.
@@ -248,13 +248,15 @@ export function ProfileView({ profile, personalize, gemini = false }: { profile:
 const subscribeNoop = () => () => {};
 
 /** gemini: máy chủ chạy Gemini – ghi rõ hồ sơ gửi cho Google khi tư vấn. */
-export function ProfilePage({ gemini = false }: { gemini?: boolean }) {
+export function ProfilePage({ gemini = false, family = false }: { gemini?: boolean; family?: boolean }) {
   const profile = useProfile();
   const personalize = usePersonalize();
   const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
   return (
-    <Shell header={<AppHeader mode="mua" />}>
-      {mounted ? <ProfileView profile={profile} personalize={personalize} gemini={gemini} /> : <p className="py-16 text-center text-lg text-ink-3">Đang mở hồ sơ…</p>}
-    </Shell>
+    <BuyerFrame active="ho_so" family={family} showTitle={false}>
+      <div className="flex w-full max-w-3xl flex-col">
+        {mounted ? <ProfileView profile={profile} personalize={personalize} gemini={gemini} /> : <p className="py-16 text-center text-lg text-ink-3">Đang mở hồ sơ…</p>}
+      </div>
+    </BuyerFrame>
   );
 }
