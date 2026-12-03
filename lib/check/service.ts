@@ -14,7 +14,7 @@ import { dbLimitStore, gate, memoryLimitStore, type Client, type LimitConfig, ty
 import { estimateCost } from "@/lib/limits/cost";
 import { createLlm, UnavailableLlm, type LlmClient } from "@/lib/llm";
 import type { CheckEvent } from "@/lib/schema/events";
-import { rememberEvidence } from "./evidence";
+import { getCheckEvidence, rememberEvidence } from "./evidence";
 import { defaultRepo, type CheckRepo } from "./repo";
 import { checkStore, type CheckRecord, type CheckStore } from "./store";
 
@@ -153,7 +153,15 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
         if (!isCaseRoute) throw e;
         llm = new UnavailableLlm("none", e instanceof Error ? e.message : "Chưa cấu hình LLM");
       }
-      const cache = repo ? (key: string) => repo.findCached(key).then((h) => h?.result) : undefined;
+      // Nhớ id lượt gốc khi trả kết quả từ cache, để chép bằng chứng của lượt đó (hỏi tiếp F2 cần bằng chứng).
+      let cachedFrom: string | undefined;
+      const cache = repo
+        ? (key: string) =>
+            repo.findCached(key).then((h) => {
+              cachedFrom = h?.id;
+              return h?.result;
+            })
+        : undefined;
       // Câu tư vấn ("cần mua X khoảng Y tiền", SAA-33) và lượt bảo vệ: không có cache, nên hết lượt thì báo luôn.
       const advice = !image && !r.answer && isAdviceRequest(r.input);
       const caseRoute = route?.kind === "case" || route?.kind === "ambiguous" ? route : undefined;
@@ -173,6 +181,7 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
         const text = image && "input" in req ? req.input : r.input;
         out = await (deps.run ?? runCheck)({ text, nameHint: r.answer, image }, emit, { cache, cacheOnly: gated?.cacheOnly, ...deps.runDeps, llm });
       }
+      if (out?.cached && !out.evidence && cachedFrom) out.evidence = (await getCheckEvidence(cachedFrom, { repo: repo ?? null })) ?? undefined;
       if (out) log(r.id, out, gated?.cacheOnly?.code);
     } catch (e) {
       console.error(JSON.stringify({ msg: "check_failed", check_id: r.id, error: e instanceof Error ? e.message : String(e) }));
