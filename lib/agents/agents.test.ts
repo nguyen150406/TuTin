@@ -264,6 +264,18 @@ describe("kịch bản demo", () => {
     expect(result.after_sales?.policy_notes.length).toBeGreaterThan(0);
   });
 
+  it.each([
+    ["Mình đặt mẫu hoa nhí mà shop giao mẫu kẻ sọc", "giao_sai"],
+    ["Đặt 3 hộp mà chỉ nhận được 2 hộp", "giao_sai"],
+    ["Order váy dài nhưng bên bán gửi váy ngắn", "giao_sai"],
+  ])("Gemini lỗi: \"đặt X mà shop giao Y\" vẫn ra vấn đề và bản nháp khiếu nại – %s", async (text, issue) => {
+    expect(routeByRules(text)).toMatchObject({ kind: "case", task: "sau_mua" });
+    const { result } = await run(text, { hints: { task: "sau_mua" } });
+    expect(result.after_sales?.issue).toBe(issue);
+    expect(result.verdict).toBe("can_bo_sung");
+    expect(result.after_sales?.complaint_draft).toContain("Hàng giao không đúng đơn đã đặt");
+  });
+
   it("D05b – thiếu ngày nhận: không tự đặt hạn", async () => {
     const { result } = await run("Mình đặt áo màu đen nhưng nhận áo trắng");
     expect(result.after_sales?.deadline).toBeUndefined();

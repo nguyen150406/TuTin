@@ -26,6 +26,9 @@ const ISSUE_RULES: { issue: AfterSalesSummary["issue"]; re: RegExp; text: string
   { issue: "khac_mo_ta", re: /(khác|không giống) (mô tả|hình|ảnh|quảng cáo)|không như (hình|quảng cáo)/iu, text: "Hàng khác mô tả / hình ảnh" },
 ];
 
+/** "Đặt mẫu hoa mà shop giao mẫu kẻ", "đặt 3 hộp mà chỉ nhận 2": hàng nhận khác đơn dù luật màu / size không đọc được. */
+const ORDERED_BUT_RE = /(?<![\p{L}])(?:đặt|order|mua|chọn)(?![\p{L}])[^.\n]{0,80}?(?:nhưng|mà|lại)\s+(?:(?:lại|shop|bên bán|người bán|họ|chỉ|được|em|mình|tôi)\s+){0,3}(?:nhận|giao|ship|gửi)(?![\p{L}])/iu;
+
 const FactsInput = z.object({
   issue: z.enum(["giao_sai", "hang_loi", "thieu_hang", "khac_mo_ta", "khong_ro"]).default("khong_ro"),
   differences: z
@@ -124,6 +127,15 @@ export async function runAfterSales(ctx: AgentContext): Promise<AgentReport> {
     if (issue === "khong_ro") issue = r.issue;
     const ev = ctx.evidence.quote(snippetAround(text, m.index, m[0].length));
     if (ev && !findings.some((f) => f.code === `issue_${r.issue}`)) findings.push({ id: `as${++seq}`, agent: "after_sales", code: `issue_${r.issue}`, text: r.text, severity: "nhe", evidence_ids: [ev], assessment: "observed_risk_signal" });
+  }
+
+  if (issue === "khong_ro") {
+    const m = ORDERED_BUT_RE.exec(text);
+    const ev = m && ctx.evidence.quote(snippetAround(text, m.index, m[0].length));
+    if (ev) {
+      issue = "giao_sai";
+      findings.push({ id: `as${++seq}`, agent: "after_sales", code: "issue_giao_sai", text: ISSUE_RULES.find((r) => r.issue === "giao_sai")!.text, severity: "nhe", evidence_ids: [ev], assessment: "observed_risk_signal" });
+    }
   }
 
   let platform: Platform | undefined = ctx.hints.platform;
