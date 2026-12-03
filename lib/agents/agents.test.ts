@@ -127,6 +127,51 @@ describe("luật thanh toán", () => {
   });
 });
 
+describe("tin bình thường không báo động giả, tin lừa không kèm phần đổi trả", () => {
+  it.each([
+    "Shop xác nhận đơn hàng của bạn: Áo thun nam size L, giá 199k, giao hàng COD, bạn thanh toán khi nhận hàng nhé.",
+    "Shop giao hàng miễn phí toàn quốc, bạn thanh toán khi nhận nha",
+    "Đơn của bạn đã đóng gói, shipper sẽ thu phí ship 30k khi giao, bạn kiểm hàng rồi trả tiền mặt nhé",
+  ])("shop xác nhận đơn trả khi nhận hàng: không báo shipper đòi tiền, không kèm phần đổi trả – %s", async (text) => {
+    const { result } = await run(text, { hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).not.toContain("shipper_payment_request");
+    expect(["chua_thay_dau_hieu", "chua_du_du_lieu"]).toContain(result.verdict);
+    expect(result.task).toBe("thanh_toan");
+    expect(result.agents).not.toContain("after_sales");
+    expect(result.after_sales).toBeUndefined();
+  });
+
+  it("vẫn bắt shipper đòi chuyển khoản / đòi thêm phí", () => {
+    const codes = (t: string) => detectPaymentSignals(t).map((h) => h.code);
+    expect(codes("Shipper bảo chị đóng thêm phí 20k mới giao")).toContain("shipper_payment_request");
+    expect(codes("Bên giao hàng nhắn chị chuyển khoản 250k tiền hàng trước")).toContain("shipper_payment_request");
+  });
+
+  it("tin shipper đòi chuyển khoản có chữ \"nhận hàng\": không kèm bảng bằng chứng mở hộp", async () => {
+    const { result } = await run("Em là shipper, chị chuyển khoản 30k phí ship giúp em nhé, nhận hàng rồi kiểm tra", { hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).toContain("shipper_payment_request");
+    expect(result.after_sales).toBeUndefined();
+    expect(result.missing_information.join(" ")).not.toMatch(/Video quay lúc mở hộp|đã đặt gì/);
+  });
+
+  it.each([
+    "Bên mình hỗ trợ hoàn tiền đơn lỗi, bạn tải app SupportShopee.apk về để làm thủ tục",
+    "Đơn hàng của bạn bị lỗi, bạn chuyển 300k phí kích hoạt để được hoàn tiền nhé",
+  ])("\"đơn (hàng) lỗi\" trong tin lừa không phải hàng lỗi → không soạn khiếu nại – %s", async (text) => {
+    const { result } = await run(text, { hints: { task: "thanh_toan" } });
+    expect(result.verdict).toBe("rui_ro_cao");
+    expect(result.after_sales).toBeUndefined();
+    expect(result.actions.some((a) => a.type === "copy_complaint")).toBe(false);
+  });
+
+  it("nhận hàng lỗi thật kèm đòi phí: vẫn đủ cả hai phần", async () => {
+    const { result } = await run("Mình nhận hàng bị lỗi màn hình, shop bảo chuyển 50k phí xác minh để được hoàn tiền", { hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).toEqual(expect.arrayContaining(["refund_fee", "issue_hang_loi"]));
+    expect(result.task).toBe("tong_hop");
+    expect(result.after_sales?.complaint_draft).toBeTruthy();
+  });
+});
+
 describe("Risk Policy Engine", () => {
   it("không hạ mức; NO_MATCH không thành an toàn; thiếu ngữ cảnh → chưa đủ dữ liệu", () => {
     const f = (severity: "nang" | "vua" | "nhe") => ({ id: "x", agent: "payment_scam" as const, code: "c" + severity, text: "t", severity, evidence_ids: ["e1"], assessment: "observed_risk_signal" as const });
@@ -199,11 +244,12 @@ describe("kịch bản demo", () => {
     expect(result.missing_information.join(" ")).toMatch(/ngày nhận/);
   });
 
-  it("D07 – giả nhân viên sàn đòi phí hoàn tiền: Payment + After-Sales phối hợp", async () => {
+  it("D07 – giả nhân viên sàn đòi phí hoàn tiền: rủi ro cao, \"đơn hàng lỗi\" không thành khiếu nại hàng lỗi", async () => {
     const { result } = await run("Em là nhân viên Shopee, đơn hàng lỗi sẽ được hoàn tiền, chị chuyển 200k phí xác minh để được hoàn tiền nhé");
-    expect(result.agents).toEqual(expect.arrayContaining(["payment_scam", "after_sales"]));
     expect(result.findings.map((f) => f.code)).toContain("refund_fee");
     expect(result.verdict).toBe("rui_ro_cao");
+    expect(result.agents).not.toContain("after_sales");
+    expect(result.actions.some((a) => a.type === "copy_complaint")).toBe(false);
   });
 
   it("D08 – chỉ có QR và thiếu quyền tra cứu: chưa đủ dữ liệu", async () => {

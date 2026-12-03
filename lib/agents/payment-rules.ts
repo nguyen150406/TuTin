@@ -92,7 +92,9 @@ const RULES: Partial<Record<PaymentSignalCode, string[]>> = {
     "(?:shopee|lazada|tiki|tiktok)[^.\\n]{0,15}(?:cskh|hỗ trợ|chăm sóc khách hàng)",
   ],
   shipper_payment_request: [
-    "(?:shipper|giao hàng|bưu tá|bên vận chuyển|nhân viên giao)[^.\\n]{0,60}(?:chuyển khoản|ck|chuyển tiền|thanh toán|phí|thu thêm)",
+    // "Trả khi nhận hàng" (COD), "giao hàng miễn phí", "thu phí ship khi giao" là bình thường, không phải đòi chuyển khoản.
+    "(?:shipper|bưu tá|bên vận chuyển|nhân viên giao|người giao)[^.\\n]{0,60}(?:chuyển khoản|ck|chuyển tiền|thanh toán(?! (?:khi|lúc|sau khi) (?:nhận|giao|có hàng))|(?<!miễn )phí(?![^.\\n]{0,25}(?:khi|lúc) (?:nhận|giao))|thu thêm|trả thêm|đóng thêm)",
+    "giao hàng[^.\\n]{0,60}(?:chuyển khoản|ck|chuyển tiền|thu thêm|trả thêm|đóng thêm)",
     "(?:chuyển khoản|ck)[^.\\n]{0,40}(?:shipper|bên giao hàng|tiền ship)",
   ],
   prize_lure: ["(?:trúng thưởng|trúng giải|quà tri ân|quà tặng miễn phí|khách hàng may mắn|nhận quà)"],

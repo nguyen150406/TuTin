@@ -41,7 +41,7 @@ const PLAN_LABEL: Record<string, string> = {
 };
 const AGENT_PLAN: Partial<Record<AgentName, string>> = { shopping: "p_shop", payment_scam: "p_pay", after_sales: "p_after", family_guardian: "p_family" };
 
-const AFTER_RE = /(?<![\p{L}])(nhận (được )?hàng|giao (sai|nhầm|thiếu)|nhận (sai|nhầm)|bị lỗi(?!\s*(?:hệ thống|thanh toán|giao dịch|tài khoản|kỹ thuật))|bị hỏng|hàng lỗi(?!\s*(?:hệ thống|thanh toán|giao dịch))|đổi trả|trả hàng|đổi hàng|khiếu nại|hoàn hàng|khác mô tả|không giống (hình|mô tả))(?![\p{L}])|(?<![\p{L}])(đặt|order|mua)(?![\p{L}])[^.\n]{0,80}(nhưng|mà|lại|thì)\s+(lại\s+)?(nhận|giao|ship|gửi)(?![\p{L}])/iu;
+const AFTER_RE = /(?<![\p{L}])(nhận (được )?hàng|giao (sai|nhầm|thiếu)|nhận (sai|nhầm)|(?<!đơn(?: hàng)?(?: của (?:bạn|chị|anh|em|quý khách|mình))? (?:đã )?)bị lỗi(?!\s*(?:hệ thống|thanh toán|giao dịch|tài khoản|kỹ thuật))|bị hỏng|(?<!đơn )hàng lỗi(?!\s*(?:hệ thống|thanh toán|giao dịch))|đổi trả|trả hàng|đổi hàng|khiếu nại|hoàn hàng|khác mô tả|không giống (hình|mô tả))(?![\p{L}])|(?<![\p{L}])(đặt|order|mua)(?![\p{L}])[^.\n]{0,80}(nhưng|mà|lại|thì)\s+(lại\s+)?(nhận|giao|ship|gửi)(?![\p{L}])/iu;
 const MESSAGE_RE = /\n|(?<![\p{L}])(?:chao (?:anh|chi|em|ban)|(?:anh|chi|em|ban|con|chau) oi|(?:toi|tui|minh|to) (?:co|da|dang|vua|nhan|muon|thay|mua|bi)|(?:shop|ho) (?:bao|noi|keu|nhan|gui|yeu cau)|hom (?:qua|truoc)|nhan tin|vui long|kinh gui|quy khach|giup (?:em|minh|anh|chi))(?![\p{L}])/iu;
 const MESSAGE_END_RE = /(?<![\p{L}])(?:nhé|nha|ạ)\s*[.!?]?$/iu;
 
@@ -210,17 +210,25 @@ export async function runCase(req: CaseRequest, emit: (e: CheckEvent) => void, d
     });
     return Promise.race([p.catch((e) => failed(a, e)), timeout]).finally(() => clearTimeout(timer));
   };
+  // After-Sales chạy kèm kiểm thanh toán (tin có chữ "nhận hàng", "hoàn tiền"…) mà chữ không tả món hàng nào bị sai / lỗi:
+  // không đưa vào phiếu, tránh bảng bằng chứng mở hộp và bản nháp khiếu nại đổi trả vô cớ. Chỉ model đoán (không có câu
+  // trích) cũng không tính. Người dùng chọn mục Đổi trả (task sau_mua) thì luôn giữ.
+  const noProductProblem = (r: AgentReport) => r.agent === "after_sales" && route.task !== "sau_mua" && !r.after_sales?.differences.length && !r.findings.some((f) => f.code.startsWith("issue_"));
   const wave1 = route.agents.filter((a) => a !== "family_guardian");
-  reports.push(...(await Promise.all(wave1.map(runAgent))));
+  for (const r of await Promise.all(wave1.map(runAgent))) {
+    if (noProductProblem(r) && wave1.includes("payment_scam")) {
+      trace.push("after_sales: không thấy món hàng bị sai / lỗi, bỏ khỏi phiếu kiểm thanh toán");
+      continue;
+    }
+    reports.push(r);
+  }
 
   // Agent đề nghị nghiệp vụ khác (vd Payment thấy "hoàn tiền" → After-Sales đối chiếu chính sách): Orchestrator gọi thêm 1 đợt.
-  const requested = [...new Set(reports.flatMap((r) => r.requests ?? []))].filter((a) => !reports.some((r) => r.agent === a) && a !== "family_guardian" && a !== "shopping");
+  const requested = [...new Set(reports.flatMap((r) => r.requests ?? []))].filter((a) => a !== "family_guardian" && a !== "shopping" && !wave1.includes(a) && !reports.some((r) => r.agent === a));
   if (requested.length && deadline - nowMs() > 10_000) {
     trace.push(`orchestrator: gọi thêm ${requested.join(", ")} theo đề nghị của agent`);
     for (const r of await Promise.all(requested.map(runAgent))) {
-      // After-Sales gọi thêm (vd tin lừa "hoàn tiền") mà chữ không tả món hàng nào bị sai / lỗi: không đưa vào phiếu,
-      // tránh bảng bằng chứng mở hộp và bản nháp khiếu nại đổi trả vô cớ. Chỉ model đoán (không có câu trích) cũng không tính.
-      if (r.agent === "after_sales" && !r.after_sales?.differences.length && !r.findings.some((f) => f.code.startsWith("issue_"))) {
+      if (noProductProblem(r)) {
         trace.push("after_sales (gọi thêm): không thấy món hàng bị sai / lỗi, bỏ khỏi phiếu");
         continue;
       }
