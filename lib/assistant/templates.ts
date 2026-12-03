@@ -152,6 +152,16 @@ const RAW: Template[] = [
     ],
   },
   {
+    id: "chong_muoi",
+    match: /(nhieu|bi|dot|chong|diet|duoi|bat) muoi|muoi (nhieu|qua|dot|can)|sot xuat huyet/,
+    need: "Đồ chống muỗi cho nhà",
+    slots: [
+      { slot: "Đèn bắt muỗi", heads: ["den bat muoi", "may bat muoi"], priority: 1, why: "bắt muỗi cả đêm, không mùi" },
+      { slot: "Màn / mùng chống muỗi", heads: ["man tuyn", "mung chong muoi", "man day", "man"], avoid: ["man hinh"], cats: ["noi-that"], priority: 1, why: "ngủ không bị đốt" },
+      { slot: "Xịt chống muỗi", heads: ["dung dich chong muoi", "chong muoi"], cats: ["cham-soc-ca-nhan"], priority: 2, why: "bôi / xịt khi ra ngoài" },
+    ],
+  },
+  {
     id: "di_lam",
     match: /(moi|bat dau|sap) di lam|nguoi (moi )?di lam|nhan vien van phong moi|sinh vien moi ra truong|di lam van phong|dan van phong moi/,
     need: "Đồ cho người mới đi làm",
@@ -242,11 +252,11 @@ const RAW: Template[] = [
   },
   {
     id: "skincare",
-    match: /skincare|cham soc da|duong da|lam dep co ban|routine|da mun|da dau/,
+    match: /skincare|cham soc da|duong da|lam dep co ban|routine|da mun|da dau|(bi|nhieu|noi|tri|tham) mun|mun (nhieu|an|dau den|trung ca)/,
     need: "Bộ chăm sóc da cơ bản",
     slots: [
-      { slot: "Sữa rửa mặt", heads: ["sua rua mat"], cats: ["lam-dep"], priority: 1 },
-      { slot: "Kem chống nắng", heads: ["kem chong nang"], cats: ["lam-dep"], priority: 1 },
+      { slot: "Sữa rửa mặt", heads: ["sua rua mat"], prefer: ["mun", "acnes"], cats: ["lam-dep"], priority: 1 },
+      { slot: "Kem chống nắng", heads: ["kem chong nang"], prefer: ["mun", "da dau"], cats: ["lam-dep"], priority: 1 },
       { slot: "Kem dưỡng ẩm", heads: ["kem duong am", "kem duong"], cats: ["lam-dep"], priority: 2 },
       { slot: "Nước tẩy trang", heads: ["nuoc tay trang", "tay trang"], cats: ["lam-dep"], priority: 2 },
       { slot: "Mặt nạ", heads: ["mat na"], cats: ["lam-dep"], priority: 3 },

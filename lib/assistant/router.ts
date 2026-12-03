@@ -950,7 +950,8 @@ async function doCompose(req: AssistantRequest, deps: Deps, t: string, meter: Me
   // "mèo nhà mình bị rụng lông": kể một vấn đề cụ thể thì mẫu giỏ chung chung không đúng ý → để model lập kế hoạch,
   // mẫu chỉ làm dự phòng khi không gọi được model.
   const problem = Boolean(tpl) && /\b(bi (rung|ngua|om|benh|dau|non|mun|kho|hoi|tieu chay|tao bon)|rung long|hay om|mat ngu|kho ngu|bieng an|luoi an|hoi chan|tao bon)\b/.test(t) && !has(RE.compose, t);
-  let plan = opts.plan ?? (problem ? undefined : tpl);
+  // Mẫu viết riêng cho đúng vấn đề đó (đau lưng, mụn, muỗi) thì dùng luôn, không cần model.
+  let plan = opts.plan ?? (problem && !/mỏi lưng|chăm sóc da|chống muỗi/u.test(tpl?.need ?? "") ? undefined : tpl);
   let route = "luat:soan_gio";
   if (!plan) {
     if (deps.llmReady && (await deps.allowLlm())) {

@@ -1157,3 +1157,18 @@ describe("TuTin – chiêu lừa nói gọn, đã nhận hàng", () => {
     expect(block(r, "actions")?.items[0].action.kind).toBe("confirm_received");
   });
 });
+
+describe("TuTin – vấn đề có mẫu riêng thì không cần model", () => {
+  it("đau lưng, mụn, muỗi → giỏ theo mẫu bằng luật", async () => {
+    const llm = { ...deps, llmReady: true, allowLlm: async () => true };
+    for (const [m, need] of [
+      ["tôi bị đau lưng khi ngồi làm việc lâu, có gì giúp không, tầm 1 triệu", /mỏi lưng/],
+      ["da mặt mình bị mụn nhiều, dưới 600k", /chăm sóc da/],
+      ["nhà nhiều muỗi quá, có cách nào không, khoảng 400k", /chống muỗi/],
+    ] as const) {
+      const r = await respond(AssistantRequest.parse({ message: m, buyer_key: "a".repeat(64) }), llm);
+      expect(r.usage.route).toBe("luat:soan_gio");
+      expect(block(r, "cart")!.cart.need).toMatch(need);
+    }
+  });
+});
