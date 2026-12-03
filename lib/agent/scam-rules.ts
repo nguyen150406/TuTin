@@ -1,7 +1,7 @@
 import type { ScamSignal } from "@/lib/schema/check";
 
-// Dấu hiệu lừa đảo bằng luật (SAA-30, docs/02 mục 6). Code bắt các dấu hiệu rõ ràng, model không bỏ được
-// (verify gắn lại vào kết quả); model vẫn tự thêm dấu hiệu khác từ dữ liệu đã đọc.
+// Gợi ý dấu hiệu lừa đảo (SAA-30; spec 03/12 mục 4.1): code bắt các mẫu chữ / số rõ ràng rồi đưa agent dưới tên scam_hints.
+// Agent tự đánh giá và quyết có dùng không. Chỉ gợi ý mức nặng mà agent bỏ qua mới bị verify gắn lại (sàn an toàn).
 // Ưu tiên KHÔNG báo nhầm món chính hãng: chỉ bắt câu hứa hẹn rõ, bỏ qua câu phủ định
 // ("không có tác dụng thay thế thuốc chữa bệnh" là câu bắt buộc trên nhãn thực phẩm chức năng).
 
@@ -116,6 +116,12 @@ export function scamRules(i: RuleInput): RuleSignal[] {
     if (i.price < med * 0.6) {
       out.push({ code: "tu_nhan_chinh_hang", severity: "vua", evidence: `Tự nhận chính hãng nhưng giá ${vnd(i.price)} thấp hơn 40% so với ${vnd(med)} ở nhà bán lẻ lớn` });
     }
+  }
+
+  // Giá thấp hơn một nửa giá trung vị ở ≥ 3 nhà bán lẻ lớn bán đúng món (trước 03/12 verify tự gắn; nay là gợi ý).
+  if (i.price && refs.length >= 3) {
+    const med = median(refs);
+    if (i.price < med * 0.5) out.push({ code: "gia_thap_bat_thuong", severity: "vua", evidence: `Giá ${vnd(i.price)} thấp hơn một nửa giá trung vị ${vnd(med)} ở nhà bán lẻ lớn` });
   }
 
   // Review lặp nguyên văn (≥ 3 bài giống hệt, đủ dài) – dấu hiệu review mua.
