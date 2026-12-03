@@ -174,6 +174,15 @@ describe("startCheck + checkStream (SAA-26)", () => {
     expect((await readAll(stream)).map((e) => e.event)).toEqual(["result", "done"]);
   });
 
+  it("lượt dừng ở câu hỏi → gửi 'done' ngay (người dùng bấm trả lời sớm thì 'done' cũ tới muộn sẽ bị coi là luồng mới kết thúc sớm)", async () => {
+    const store = new CheckStore();
+    const r = store.create("x");
+    const stream = checkStream(store, r.id, { holdDone: new Promise(() => {}), holdMaxMs: 60_000 });
+    store.append(r.id, { event: "ask", data: { question: "Tên?", quick_replies: [] } });
+    store.append(r.id, { event: "done", data: {} });
+    expect((await readAll(stream)).map((e) => e.event)).toEqual(["ask", "done"]);
+  });
+
   it("lượt không tồn tại → luồng đóng ngay, view undefined", async () => {
     const store = new CheckStore();
     expect(await readAll(checkStream(store, "khong-co"))).toEqual([]);

@@ -15,8 +15,9 @@ export const SSE_HEADERS = {
 const HOLD_MAX_MS = 5_000;
 
 /**
- * holdDone: mốc bản ghi cuối đã lưu DB (startCheck().saved). Vercel nhiều máy chủ: client nhận "done" rồi mới bấm trả lời /
- * hỏi lại / chia sẻ, mà các request đó có thể rơi vào máy khác chỉ đọc được DB → chỉ gửi "done" khi DB đã có bản cuối.
+ * holdDone: mốc bản ghi cuối đã lưu DB (startCheck().saved). Vercel nhiều máy chủ: luồng đứt sau kết quả thì client hỏi lại,
+ * rồi hỏi tiếp / chia sẻ / canh giá – các request đó có thể rơi vào máy khác chỉ đọc được DB → chỉ gửi "done" khi DB đã có
+ * bản cuối (trừ lượt dừng ở câu hỏi, xem bên dưới).
  */
 export function checkStream(
   store: CheckStore,
@@ -41,7 +42,9 @@ export function checkStream(
       let finishing = false;
       const send = (e: CheckEvent) => {
         if (closed || finishing) return;
-        if (e.event === "done" && opts.holdDone) {
+        // Dừng ở câu hỏi thì không chờ: giao diện coi "done" tới sau khi người dùng đã bấm trả lời là luồng mới kết thúc
+        // sớm; câu trả lời rơi vào máy khác đã có bước đọc lại DB (lib/check/service.ts).
+        if (e.event === "done" && opts.holdDone && store.get(id)?.status !== "ask") {
           finishing = true;
           let timer: ReturnType<typeof setTimeout> | undefined;
           const cap = new Promise((ok) => (timer = setTimeout(ok, opts.holdMaxMs ?? HOLD_MAX_MS)));
