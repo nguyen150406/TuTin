@@ -4,7 +4,7 @@ import { ArrowRight, Bot, Download, FileSpreadsheet, History, Loader2, Lock, Shu
 import { useState } from "react";
 import type { AllocPlanRes, AllocRes, AllocRunRow } from "@/lib/ban-hang/api-types";
 import { api, uploadTooBig, useApi } from "./api";
-import { ChannelChip, dateTimeVi, dec, ErrorBox, Kpi, Spinner, TONE } from "./ui";
+import { ChannelChip, dateTimeVi, dec, ErrorBox, Kpi, ScrollHint, Spinner, TONE } from "./ui";
 
 // Chia tồn kho giữa các sàn: mỗi sàn một hạn mức, trợ lý chia lại theo tốc độ bán (code tính), ghi nhật ký có hoàn tác.
 // TuTin chưa ghi thẳng vào sàn → người bán tải file cho từng sàn, hoặc tải lên file mẫu của sàn để TuTin điền số.
@@ -98,6 +98,7 @@ export function StockAllocPanel({ onChanged }: { onChanged?: () => void }) {
         )}
       </div>
       <div className="relative overflow-x-auto">
+        <ScrollHint />
         <table className="w-full min-w-[920px] text-left text-base">
           <caption className="sr-only">Hạn mức tồn kho từng sàn và đề xuất chia lại</caption>
           <thead className="bg-cream text-sm text-ink-mute">

@@ -6,7 +6,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ReconRes, ReconRun } from "@/lib/ban-hang/api-types";
 import { api } from "./api";
-import { ChannelChip, TONE, vnd, vndShort } from "./ui";
+import { ChannelChip, ScrollHint, TONE, vnd, vndShort } from "./ui";
 
 // Đối soát tiền sàn trả: so file quyết toán đã nhập với đơn hàng và biểu phí. Máy chủ tính; AI tóm tắt + soạn thư.
 
@@ -150,6 +150,7 @@ function Result({ run, ask }: { run: ReconRun; ask: (q: string) => void }) {
       )}
       <section className="relative card overflow-x-auto">
         <h3 className="p-5 pb-2 font-bold">Theo từng sàn</h3>
+        <ScrollHint pad="px-5" />
         <table className="w-full min-w-[820px] text-left text-base">
           <caption className="sr-only">Kết quả theo sàn</caption>
           <thead className="bg-cream text-sm text-ink-mute">
@@ -205,6 +206,7 @@ function Result({ run, ask }: { run: ReconRun; ask: (q: string) => void }) {
           </button>
         </div>
         <div className="relative overflow-x-auto">
+          <ScrollHint />
           <table className="w-full min-w-[760px] text-left text-base">
             <caption className="sr-only">Danh sách khoản lệch</caption>
             <thead className="bg-cream text-sm text-ink-mute">

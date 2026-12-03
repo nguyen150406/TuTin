@@ -4,7 +4,7 @@ import { Bot, CheckCircle2, FileSpreadsheet, FileUp, History, Info, Loader2, Per
 import { useRef, useState } from "react";
 import type { FeeRow, ImportsRes } from "@/lib/ban-hang/api-types";
 import { api, uploadTooBig, useApi } from "./api";
-import { channelColor, dateTimeVi, ErrorBox, Spinner, vnd } from "./ui";
+import { channelColor, dateTimeVi, ErrorBox, ScrollHint, Spinner, vnd } from "./ui";
 
 // Nhập dữ liệu thật của shop: file xuất từ trang quản lý người bán của từng sàn (CSV / Excel).
 // Xem trước → sửa ánh xạ cột nếu cần → lưu. Không lưu file gốc, chỉ lưu các dòng đã chuẩn hóa.
@@ -266,6 +266,7 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
             ))}
           </div>
           <div className="relative overflow-x-auto rounded-xl border border-line">
+            <ScrollHint />
             <table className="w-full min-w-[720px] text-left text-sm">
               <caption className="sr-only">Vài dòng đầu sau khi đọc</caption>
               <thead className="bg-cream text-ink-mute">

@@ -7,7 +7,7 @@ import remarkGfm from "remark-gfm";
 import type { ChatCard } from "@/lib/ban-hang/api-types";
 import { api } from "./api";
 import { MomoPaymentCard } from "./momo-panel";
-import { ChannelChip, TONE } from "./ui";
+import { ChannelChip, ScrollHint, TONE } from "./ui";
 import { drawFrame, loadImg, pickMime, type Script } from "./video";
 
 // Thẻ kết quả các việc agent đã làm trong khung Trợ lý AI: bản nháp niêm yết, thay đổi dữ liệu (có hoàn tác),
@@ -179,6 +179,7 @@ function ChangeCard({ c, onUndone, onChanged }: { c: Extract<ActionCard, { type:
         )}
       </div>
       <div className="relative overflow-x-auto">
+        <ScrollHint pad="px-2" />
         <table className="w-full min-w-[480px] text-left">
           <thead className="bg-cream text-ink-mute">
             <tr>

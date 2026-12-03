@@ -16,7 +16,7 @@ import { Reconcile } from "./reconcile";
 import { VideoStudio } from "./video";
 import { ShareBar, StackedBars } from "./charts";
 import type { Account } from "./seller-app";
-import { ChannelChip, dateTimeVi, dec, Delta, ErrorBox, Kpi, Spinner, StockBadge, vnd, vndShort } from "./ui";
+import { ChannelChip, dateTimeVi, dec, Delta, ErrorBox, Kpi, ScrollHint, Spinner, StockBadge, vnd, vndShort } from "./ui";
 
 // Khung Kênh người bán (spec khung chung, mục 4): 10 mục gom thành 5 nhóm Hôm nay · Bán hàng · Tiền · Kho · Trợ lý.
 // Điện thoại: thanh dưới 5 nút, mục con là chip trong nhóm. Máy tính: thanh trái liệt kê nhóm và mục con. Mặc định mở Hôm nay.
@@ -308,6 +308,7 @@ function Overview({ ask, goImport }: { ask: (q: string) => void; goImport: () =>
         <h3 className="flex items-center gap-2 p-5 pb-2 font-bold">
           <Percent size={16} aria-hidden /> So sánh các sàn
         </h3>
+        <ScrollHint pad="px-5" />
         {/* Điện thoại: mỗi sàn một thẻ (bảng 9 cột phải vuốt ngang). */}
         <ul className="divide-y divide-line px-5 pb-3 md:hidden">
           {o.channels.map((x) => (
@@ -476,6 +477,7 @@ function Products() {
         <Spinner />
       ) : (
         <div className="relative overflow-x-auto">
+          <ScrollHint />
           <table className="w-full min-w-[900px] text-left text-base">
             <caption className="sr-only">Sản phẩm</caption>
             <thead className="bg-cream text-sm text-ink-mute">
@@ -599,6 +601,7 @@ function InventoryTable({ horizon, lead, setHorizon, setLead }: { horizon: numbe
             <Kpi label="Giá trị hàng tồn" value={vndShort(q.data.totals.stock_value_vnd)} />
           </div>
           <div className="relative overflow-x-auto">
+            <ScrollHint />
             <table className="w-full min-w-[900px] text-left text-base">
               <caption className="sr-only">Dự báo nhập hàng</caption>
               <thead className="bg-cream text-sm text-ink-mute">

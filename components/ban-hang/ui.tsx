@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertOctagon, AlertTriangle, CheckCircle2, CircleDashed, Loader2, PackageOpen, PackageX, Warehouse } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 // Thành phần giao diện dùng chung của Kênh người bán – giữ nguyên kiểu TrustMart (class card / btn-* / chip / input trong .tm).
 
@@ -20,6 +20,30 @@ export const vndShort = (n: number) =>
 export const dm = (iso?: string | null) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : iso || "—");
 export const dec = (x?: number | null) => (x == null ? "—" : x.toLocaleString("vi-VN", { maximumFractionDigits: 1 }));
 export const dateTimeVi = (d: string | Date) => new Date(d).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
+
+/**
+ * Dòng nhắc đặt ngay trong khung cuộn ngang của bảng: chỉ hiện khi bảng rộng hơn khung (thường là trên điện thoại), để người
+ * bán biết còn cột bị khuất bên phải (vd. cột "Lãi thật" cuối bảng). Dính mép trái nên không trôi đi khi cuộn ngang.
+ */
+export function ScrollHint({ pad = "px-3" }: { pad?: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const box = ref.current?.parentElement;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const check = () => setShow(box.scrollWidth > box.clientWidth + 1);
+    const ro = new ResizeObserver(check);
+    ro.observe(box);
+    for (const child of Array.from(box.children)) ro.observe(child);
+    check();
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <p ref={ref} aria-hidden className={`sticky left-0 ${pad} py-1.5 text-xs text-ink-mute ${show ? "" : "hidden"}`}>
+      Cuộn ngang bảng để xem đủ các cột →
+    </p>
+  );
+}
 
 export function Spinner({ label = "Đang tải…" }: { label?: string }) {
   return (

@@ -8,7 +8,7 @@ import type { ChatCard } from "@/lib/ban-hang/api-types";
 import { ActionCardView, isActionCard } from "./agent-cards";
 import { api, uploadTooBig } from "./api";
 import { shrink } from "./listing";
-import { ChannelChip, dec, StockBadge, vnd } from "./ui";
+import { ChannelChip, dec, ScrollHint, StockBadge, vnd } from "./ui";
 
 // Trợ lý AI người bán (giao diện theo TrustMart) – agent nhận LỆNH: người bán gõ việc cần làm (kèm ảnh sản phẩm hoặc file
 // CSV/Excel từ sàn), agent tự tra số liệu, soạn và lưu niêm yết, sửa giá – tồn kho, làm video, nhập file, xuất file
@@ -357,6 +357,7 @@ function DataCard({ c }: { c: Card }) {
       <details className="card overflow-hidden text-sm" open>
         <summary className="cursor-pointer px-4 py-2.5 font-semibold">{c.title}</summary>
         <div className="relative overflow-x-auto">
+          <ScrollHint pad="px-2" />
           <table className="w-full min-w-[560px] text-left">
             <thead className="bg-cream text-ink-mute">
               <tr>
@@ -393,6 +394,7 @@ function DataCard({ c }: { c: Card }) {
       <details className="card overflow-hidden text-sm">
         <summary className="cursor-pointer px-4 py-2.5 font-semibold">{c.title}</summary>
         <div className="relative overflow-x-auto">
+          <ScrollHint pad="px-2" />
           <table className="w-full min-w-[520px] text-left">
             <thead className="bg-cream text-ink-mute">
               <tr>
