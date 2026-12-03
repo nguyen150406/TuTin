@@ -134,17 +134,23 @@ export const ERROR_TEXT: Record<string, ErrorText> = {
   loi_dau_vao: { title: "TuTin chưa hiểu nội dung này.", next: "Bạn dán link sản phẩm vào ô bên trên nhé.", clearInput: true },
   mat_mang: { title: "Điện thoại đang mất mạng.", next: "Bạn kiểm tra Wi-Fi hoặc 4G rồi bấm Thử lại nhé.", retry: true },
   lau_qua: { title: "TuTin làm lâu hơn bình thường.", next: "Bạn bấm Thử lại nhé. Nếu món vừa kiểm xong, kết quả sẽ có ngay.", retry: true },
+  // F4 gửi ảnh chụp màn hình.
+  anh_khong_ro: { title: "TuTin chưa đọc ra tên sản phẩm trên ảnh.", next: "Bạn chụp rõ phần tên và giá, hoặc gõ tên sản phẩm nhé." },
+  anh_chua_doc_duoc: { title: "TuTin chưa đọc được ảnh lúc này.", next: "Bạn gõ tên sản phẩm hoặc dán link nhé." },
 };
 
 /**
  * Chọn lời nhắn cho một lỗi. Link sàn không nhận ra dạng → link_khong_ho_tro; chữ không có link nào → khong_co_link.
  * Thử lại chỉ có khi còn chữ đã dán.
  */
-export function errorView(code: string | undefined, input: string | undefined): ErrorText & { key: string } {
+export function errorView(code: string | undefined, input: string | undefined, image = false): ErrorText & { key: string } {
   let key = code && ERROR_TEXT[code] ? code : "loi_he_thong";
-  if (key === "link_khong_ho_tro" && input && !detectPlatform(input)) key = "khong_co_link";
+  // Lượt gửi ảnh (F4): lỗi "không tìm thấy" / "không hỗ trợ" là do ảnh, không phải do link hay tên.
+  if (image && key === "khong_tim_thay") key = "anh_khong_ro";
+  else if (image && key === "link_khong_ho_tro") key = "anh_chua_doc_duoc";
+  else if (key === "link_khong_ho_tro" && input && !detectPlatform(input)) key = "khong_co_link";
   const t = ERROR_TEXT[key];
-  return { ...t, key, retry: Boolean(t.retry && input?.trim()) };
+  return { ...t, key, retry: Boolean(t.retry && (input?.trim() || image)) };
 }
 
 const PLATFORM_HOSTS: [RegExp, Platform][] = [

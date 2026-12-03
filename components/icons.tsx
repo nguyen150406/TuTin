@@ -292,6 +292,15 @@ export const IconHome = ({ className }: P) => (
   </svg>
 );
 
+/** Ảnh chụp màn hình (F4: kiểm từ ảnh). */
+export const IconImage = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <rect x="3" y="3" width="18" height="18" rx="3" />
+    <circle cx="9" cy="9" r="2" />
+    <path d="m21 15-5-5L5 21" />
+  </svg>
+);
+
 export const IconX = ({ className }: P) => (
   <svg {...base} className={className}>
     <path d="M18 6 6 18M6 6l12 12" />

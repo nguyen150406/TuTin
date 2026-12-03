@@ -8,6 +8,7 @@ import { OwnerKey } from "@/lib/family/service";
 import { Platform } from "@/lib/schema/check";
 import { scanPii } from "@/lib/services/pii";
 import { getDb } from "@/lib/db";
+import { IMAGE_ONLY_INPUT } from "@/lib/ui/image";
 import { env } from "@/lib/env";
 import { dbLimitStore, gate, memoryLimitStore, type Client, type LimitConfig, type LimitStore } from "@/lib/limits";
 import { estimateCost } from "@/lib/limits/cost";
@@ -43,8 +44,6 @@ export const ImageDataUri = z
   .max(1_500_000)
   .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/);
 
-/** Chữ lưu vào bản ghi khi người dùng chỉ gửi ảnh (không lưu ảnh). */
-const IMAGE_ONLY_INPUT = "(ảnh chụp màn hình)";
 
 export const CheckRequest = z.union([
   z

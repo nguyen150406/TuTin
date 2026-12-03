@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { detectPlatform, PLATFORM_LABEL } from "@/lib/ui/check-state";
 import { EXAMPLES, WARM_EXAMPLES } from "@/lib/ui/examples";
+import { compressImage, dataUriBytes, ImageError } from "@/lib/ui/image";
 import type { CaseExtra } from "@/lib/ui/use-check";
-import { IconArrowRight, IconArrowUpRight, IconBox, IconCheck, IconClock, IconDocCheck, IconLock, IconSearch, IconSend, IconShield, IconTag, IconUsers } from "./icons";
+import { IconArrowRight, IconArrowUpRight, IconBox, IconCheck, IconClock, IconDocCheck, IconImage, IconLock, IconSearch, IconSend, IconShield, IconTag, IconUsers, IconX } from "./icons";
 import { illoFor } from "./illos";
 import { AfterSalesForm, PaymentForm } from "./protect-form";
 import { btn } from "./ui";
@@ -59,6 +60,8 @@ const COPY: Record<HomeTab, { pre: string; hi: string; post: string; lead: strin
   },
 };
 
+const LEAD_WITH_IMAGE = "Dán link, gõ tên món hoặc gửi ảnh chụp livestream. TuTin xem có nên mua không, và mua ở đâu rẻ mà uy tín.";
+
 /** Trang chủ có 3 việc. Tab "Mua hàng" giữ nguyên luồng thẩm định; hai tab còn lại qua Orchestrator bảo vệ. */
 export function Home({
   onSubmit,
@@ -66,13 +69,16 @@ export function Home({
   initial = "",
   initialTab = "mua",
   header,
+  imageInput = false,
 }: {
-  onSubmit: (input: string) => void;
+  onSubmit: (input: string, image?: string) => void;
   onCase?: (input: string, extra: CaseExtra) => void;
   initial?: string;
   initialTab?: HomeTab;
   /** Logo + nút chữ lớn, hiển thị trên nền xanh đậm. */
   header?: ReactNode;
+  /** Cho gửi ảnh chụp màn hình (F4) – chỉ khi server chạy Gemini. */
+  imageInput?: boolean;
 }) {
   const [tab, setTab] = useState<HomeTab>(initialTab);
   const effectiveTab: HomeTab = onCase ? tab : "mua";
@@ -94,7 +100,7 @@ export function Home({
                 <span className="text-sky">{copy.hi}</span>
                 {copy.post}
               </h1>
-              <p className="max-w-[42ch] text-lg leading-relaxed text-white/85">{copy.lead}</p>
+              <p className="max-w-[42ch] text-lg leading-relaxed text-white/85">{effectiveTab === "mua" && imageInput ? LEAD_WITH_IMAGE : copy.lead}</p>
               {onCase && (
                 <div role="tablist" aria-label="Bạn cần TuTin giúp việc gì" className="mt-1 grid grid-cols-3 gap-1 rounded-full border border-sky/25 bg-white/10 p-1.5 lg:max-w-[30rem]">
                   {TABS.map((t) => {
@@ -121,7 +127,7 @@ export function Home({
             <div className="lg:col-span-6">
               <div className="rounded-lg bg-surface p-4 shadow-card sm:p-6">
                 {effectiveTab === "mua" || !onCase ? (
-                  <ProductHome onSubmit={onSubmit} initial={initial} />
+                  <ProductHome onSubmit={onSubmit} initial={initial} imageInput={imageInput} />
                 ) : effectiveTab === "chuyen_tien" ? (
                   <PaymentForm onSubmit={onCase} />
                 ) : (
@@ -185,13 +191,29 @@ export function Home({
   );
 }
 
-function ProductHome({ onSubmit, initial = "" }: { onSubmit: (input: string) => void; initial?: string }) {
+function ProductHome({ onSubmit, initial = "", imageInput = false }: { onSubmit: (input: string, image?: string) => void; initial?: string; imageInput?: boolean }) {
   const [text, setText] = useState(initial);
   const [voiceError, setVoiceError] = useState<string>();
+  /** Ảnh chụp màn hình đã nén (data URI), chỉ ở trên máy tới khi bấm Kiểm tra. */
+  const [image, setImage] = useState<string>();
+  const [reading, setReading] = useState(false);
   const platform = detectPlatform(text);
+  const ready = (text.trim().length > 0 || Boolean(image)) && !reading;
   const submit = () => {
     const v = text.trim();
-    if (v) onSubmit(v);
+    if (ready) onSubmit(v, image);
+  };
+  const attach = async (file: Blob | null | undefined) => {
+    if (!file) return;
+    setReading(true);
+    setVoiceError(undefined);
+    try {
+      setImage(await compressImage(file));
+    } catch (e) {
+      setVoiceError(e instanceof ImageError ? e.message : "Trình duyệt chưa đọc được ảnh này.");
+    } finally {
+      setReading(false);
+    }
   };
   const paste = async () => {
     try {
@@ -211,12 +233,21 @@ function ProductHome({ onSubmit, initial = "" }: { onSubmit: (input: string) => 
       }}
     >
       <label htmlFor="check-input" className="text-base font-bold text-ink-3">
-        Link sản phẩm hoặc tên món hàng
+        {imageInput ? "Link, tên món hoặc ảnh chụp màn hình" : "Link sản phẩm hoặc tên món hàng"}
       </label>
       <textarea
         id="check-input"
         value={text}
         onChange={(e) => setText(e.target.value)}
+        onPaste={(e) => {
+          // Dán ảnh chụp màn hình thẳng vào ô (máy tính, một số điện thoại).
+          if (!imageInput) return;
+          const file = [...e.clipboardData.items].find((i) => i.kind === "file" && i.type.startsWith("image/"))?.getAsFile();
+          if (file) {
+            e.preventDefault();
+            void attach(file);
+          }
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
@@ -225,12 +256,31 @@ function ProductHome({ onSubmit, initial = "" }: { onSubmit: (input: string) => 
         }}
         rows={3}
         autoFocus
-        placeholder="Dán link Shopee, TikTok Shop, Lazada, Tiki… hoặc gõ tên món"
+        placeholder={image ? "Hỏi thêm nếu cần, vd: shop này có đáng tin không" : "Dán link Shopee, TikTok Shop, Lazada, Tiki… hoặc gõ tên món"}
         className="w-full resize-none rounded-2xl border-2 border-transparent bg-paper px-4 py-3 text-lg leading-relaxed text-ink placeholder:text-[#8fa1ba] transition-[border-color,box-shadow,background-color] duration-150 focus:border-brand focus:bg-surface focus:shadow-[0_0_0_4px_rgb(73_136_196_/_0.22)] focus:outline-none"
       />
 
+      {image && (
+        <div className="flex items-center gap-3 rounded-2xl bg-brand-soft p-2.5 pr-2">
+          {/* eslint-disable-next-line @next/next/no-img-element -- ảnh data URI trên máy, không qua next/image */}
+          <img src={image} alt="Ảnh chụp màn hình bạn chọn" className="size-16 shrink-0 rounded-xl bg-white object-cover object-top" />
+          <div className="min-w-0 flex-1">
+            <p className="text-base font-bold text-brand-ink">Ảnh chụp màn hình · {Math.max(1, Math.round(dataUriBytes(image) / 1024))} KB</p>
+            <p className="text-sm leading-snug text-ink-2">Ảnh được gửi cho Google Gemini để đọc, TuTin không lưu ảnh.</p>
+          </div>
+          <button type="button" onClick={() => setImage(undefined)} aria-label="Bỏ ảnh" className="flex size-12 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-white hover:text-ink">
+            <IconX className="size-5" />
+          </button>
+        </div>
+      )}
+
       <p className="min-h-0 text-base empty:hidden" aria-live="polite">
-        {platform ? (
+        {image && !platform ? (
+          <span className="inline-flex items-center gap-1.5 py-1 font-semibold text-ink-2">
+            <IconImage className="size-4" />
+            Đọc ảnh rồi tìm nơi bán
+          </span>
+        ) : platform ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1.5 font-bold text-brand-ink">
             <IconCheck className="size-4" />
             {PLATFORM_LABEL[platform]}
@@ -248,7 +298,22 @@ function ProductHome({ onSubmit, initial = "" }: { onSubmit: (input: string) => 
         <button type="button" onClick={paste} className="inline-flex min-h-13 items-center rounded-full bg-surface-alt px-4 text-base font-bold text-ink transition-colors hover:bg-line">
           Dán link
         </button>
-        <button type="submit" disabled={!text.trim()} className={`${btn.primary} flex-1 max-sm:basis-full`}>
+        {imageInput && (
+          <label className="inline-flex min-h-13 cursor-pointer items-center gap-2 rounded-full bg-surface-alt px-4 text-base font-bold text-ink transition-colors hover:bg-line has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand">
+            <IconImage className="size-5" />
+            {reading ? "Đang nén ảnh…" : image ? "Đổi ảnh" : "Ảnh chụp"}
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(e) => {
+                const input = e.currentTarget;
+                void attach(input.files?.[0]).finally(() => (input.value = ""));
+              }}
+            />
+          </label>
+        )}
+        <button type="submit" disabled={!ready} className={`${btn.primary} flex-1 max-sm:basis-full`}>
           Kiểm tra
           <IconArrowRight className="size-5" />
         </button>
