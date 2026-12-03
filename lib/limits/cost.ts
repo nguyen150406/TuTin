@@ -11,6 +11,10 @@ export const PRICES_PER_MTOK: Record<string, { in: number; out: number }> = {
   "claude-opus-5-5": { in: 4, out: 20 },
   "claude-sonnet-5-5": { in: 2, out: 10 },
   "claude-haiku-5-5": { in: 0.1, out: 0.5 },
+  // Gemini (ai.google.dev/gemini-api/docs/pricing, giá trả phí 12/2026). Gói free thực tế 0 đ.
+  "gemini-3.8-flash": { in: 0.75, out: 3.75 },
+  "gemini-3.5-flash-lite": { in: 0.3, out: 2.5 },
+  "gemini-4-hydrogen": { in: 1.5, out: 7.5 },
 };
 
 /** Model lạ: tính theo giá cao để không vượt ngân sách khi đổi model mà quên cập nhật bảng. */

@@ -47,7 +47,7 @@ export type ChatResponse = {
 };
 
 export interface LlmClient {
-  readonly provider: "groq" | "anthropic";
+  readonly provider: "groq" | "anthropic" | "gemini";
   readonly model: string;
   /** Model có gọi nhiều công cụ trong một lượt không (gpt-oss trên Groq: không). */
   readonly parallelTools: boolean;
