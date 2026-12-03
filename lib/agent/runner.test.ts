@@ -430,6 +430,34 @@ describe("runCheck (SAA-22)", () => {
     expect(out.submitted).toBe(true);
   });
 
+  const VAGUE_SUBMIT = call("submit_result", {
+    product: { name: "Áo thun nam", platform: "khac", category: "quan_ao" },
+    verdict: "chua_du_du_lieu",
+    headline: "Vui lòng nhập tên cụ thể hoặc link sản phẩm áo thun nam để kiểm tra.",
+    reasons: [],
+    scam_signals: [],
+    cheaper: [],
+    alternatives: [],
+    sources: [],
+    confidence: "thap",
+  });
+
+  it("lượt lọc tên lỗi / quá giờ và lượt chính chưa đủ dữ liệu (thấy 03/12 trên Vercel: \"Mua áo thun nam\") → chuyển sang tư vấn, không phát kết quả cụt", async () => {
+    const llm = fakeLlm([new LlmError("quá 9 giây", "het_gio"), [VAGUE_SUBMIT]]);
+    const { out, events } = await run(llm, "áo thun nam", { tools: { ...tools, tikiSearch: async () => [] } });
+    expect(out.status).toBe("advise");
+    expect(events.some((e) => e.event === "result" || e.event === "done")).toBe(false);
+    expect(out.trace.join(" ")).toContain("chưa đủ dữ liệu → tư vấn");
+  });
+
+  it("lọc tên chạy xong (tên đủ rõ) mà lượt chính chưa đủ dữ liệu → vẫn trả kết quả chưa đủ dữ liệu", async () => {
+    const llm = fakeLlm([[], [VAGUE_SUBMIT]]);
+    const { out, types } = await run(llm, "Áo thun nam Coolmate Excool CM123", { tools: { ...tools, tikiSearch: async () => [] } });
+    expect(out.status).toBe("result");
+    expect(out.result?.verdict).toBe("chua_du_du_lieu");
+    expect(types).toContain("result");
+  });
+
   it("khóa cache khi gõ tên: dùng tên đã chọn khi trả lời câu hỏi lại", () => {
     const named = { platform: "khac", canonical_url: "", input_url: "", resolved: false, name_only: true, name_guess: "tai nghe bluetooth" } as const;
     expect(cacheKeyOf(named)).toBe("v3:ten:tai nghe bluetooth");
