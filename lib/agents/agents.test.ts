@@ -358,6 +358,22 @@ describe("kịch bản demo", () => {
     expect(result.findings.find((f) => f.code === "qr_mismatch")?.assessment).toBe("contradiction");
   });
 
+  it("QR số tiền gấp 10 lần số ghi không đơn vị \"1.250.000\" → mâu thuẫn", async () => {
+    const qr = buildVietQr({ bin: "970436", account: "0011223344", amount: 12_500_000 });
+    const { result } = await run("Bạn chuyển 1.250.000 tiền hàng theo mã này nhé", { qrs: [qr], hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).toContain("qr_mismatch");
+  });
+
+  it.each([
+    ["Áo 350k, ship 30k nhé bạn, chuyển khoản theo mã QR", 380_000],
+    ["Tổng đơn 1tr250 bạn chuyển giúp shop nha", 1_250_000],
+    ["Tiền hàng 1 triệu 250 nghìn, chuyển theo mã nhé", 1_250_000],
+  ])("QR đúng tổng tiền đã nói không bị báo lệch – %s", async (text, amount) => {
+    const qr = buildVietQr({ bin: "970436", account: "0011223344", amount });
+    const { result } = await run(text, { qrs: [qr], hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).not.toContain("qr_mismatch");
+  });
+
   it("kiểm đủ ba mã VietQR, giữ bằng chứng riêng và nhận ra mâu thuẫn từ các mã sau", async () => {
     const qrs = [
       buildVietQr({ bin: "970436", account: "0011223344", amount: 500000 }),

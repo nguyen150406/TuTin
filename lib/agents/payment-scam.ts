@@ -3,7 +3,7 @@ import type { CaseAction, Finding, PaymentSummary, Severity } from "@/lib/schema
 import { fingerprint, lookupBeneficiary, lookupScamIndicator, namesMatch } from "@/lib/services/account-lookup";
 import { bankDirectory, findBankInText, type Bank } from "@/lib/services/banks";
 import { matchPatterns } from "@/lib/services/knowledge";
-import { formatVnd, parseMoney } from "@/lib/services/money";
+import { amountMentioned, formatVnd, parseMoney } from "@/lib/services/money";
 import { maskAccount } from "@/lib/services/pii";
 import { checkUrl, extractUrls, type UrlCheck } from "@/lib/services/url-check";
 import type { DecodedQr } from "@/lib/services/vietqr";
@@ -154,7 +154,7 @@ export async function runPaymentScam(ctx: AgentContext): Promise<AgentReport> {
       });
       if (!q.crc_ok) add("qr_invalid", "Mã QR sai mã kiểm tra – có thể đã bị chỉnh sửa", "vua", [qrEvidence], "contradiction");
       if (!bank) add("qr_unknown_bank", "Mã ngân hàng trong QR không có trong danh bạ VietQR", "vua", [qrEvidence, dirEv()], "contradiction");
-      if (q.amount_vnd && amounts.length && !amounts.some((m) => m.vnd === q.amount_vnd)) {
+      if (q.amount_vnd && amounts.length && !amountMentioned(q.amount_vnd, amounts)) {
         const ev = ctx.evidence.quote(amounts[0].text);
         add("qr_mismatch", "Số tiền trong mã QR không khớp số tiền trong tin nhắn", "vua", ev ? [qrEvidence, ev] : [qrEvidence], "contradiction");
       }

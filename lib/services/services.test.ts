@@ -54,6 +54,14 @@ describe("money", () => {
     expect(parseMoney("cọc 500k, còn 1tr5 và 2.500.000đ, 3 triệu").map((m) => m.vnd)).toEqual([500_000, 1_500_000, 2_500_000, 3_000_000]);
     expect(parseMoney("giảm 30% nhé")).toEqual([]);
   });
+
+  it("số tiền không ghi đơn vị và kiểu \"1tr250\"", () => {
+    expect(parseMoney("Bạn chuyển 1.250.000 tiền hàng nhé").map((m) => m.vnd)).toEqual([1_250_000]);
+    expect(parseMoney("tổng 350,000 nha").map((m) => m.vnd)).toEqual([350_000]);
+    expect(parseMoney("1tr250, 1tr25, 2tr5, 1tr05").map((m) => m.vnd)).toEqual([1_250_000, 1_250_000, 2_500_000, 1_050_000]);
+    // Không phải tiền: số lẻ không nhóm, ngày, phần trăm, mã.
+    expect(parseMoney("mã đơn 2412039, ngày 03.12.2026, giảm 10%, size 42")).toEqual([]);
+  });
 });
 
 describe("VietQR", () => {
