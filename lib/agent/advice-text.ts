@@ -50,7 +50,8 @@ export function parseBudget(text: string, { answer = false }: { answer?: boolean
     if (!v || (!p[3] && !p[1] && !answer)) continue; // "20" trần không đơn vị, không từ chỉ giá → bỏ
     if (v < 20_000 && !p[1]) continue; // "4K 60Hz" (độ phân giải) không phải ngân sách 4.000 đ
     // "dưới 2 triệu": người hỏi thường muốn món gần mức đó → bỏ món quá rẻ (< 25%), thường là hàng không tên.
-    if (p[1] && UP_TO.test(p[1])) return { min: Math.round(v * 0.25), max: v, text: hit.trim() };
+    // Trừ lựa chọn "Dưới X (ngân sách tháng còn lại)": X là số tiền còn lại trong tháng, không phải mức muốn mua.
+    if (p[1] && UP_TO.test(p[1])) return /còn lại/.test(t) ? { max: v, text: hit.trim() } : { min: Math.round(v * 0.25), max: v, text: hit.trim() };
     // "trên 800.000 đ" (lựa chọn nhanh khi TuTin hỏi ngân sách): chỉ có mức tối thiểu.
     if (p[1] && AT_LEAST.test(p[1])) return { min: v, text: hit.trim() };
     return { min: Math.round(v * 0.6), max: Math.round(v * 1.15), around: v, text: hit.trim() };

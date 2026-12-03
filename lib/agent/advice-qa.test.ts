@@ -150,6 +150,15 @@ describe("trả lời câu hỏi ngân sách bằng số trần", () => {
     expect(out.advice!.options.map((o) => o.product.price?.vnd)).toEqual([399_000]);
   });
 
+  it("bấm 'Dưới 2.000.000 đ (ngân sách tháng còn lại)' → món rẻ (199k–790k) vẫn được chọn, không bị bỏ vì 'quá rẻ'", async () => {
+    const reply = "Dưới 2.000.000 đ (ngân sách tháng còn lại)";
+    expect(parseBudget(reply, { answer: true })?.min).toBeUndefined();
+    const llm = fakeLlm({ understand_need: understand, pick_options: { picks: [0, 1, 2] } });
+    const out = await runAdvice("Tư vấn giúp mình tai nghe bluetooth", () => {}, { llm, tools: toolsFor(PHONES) }, { answers: [reply] });
+    expect(out.status).toBe("result");
+    expect(out.advice!.options.length).toBe(3);
+  });
+
   it("câu có sẵn ngân sách: câu trả lời mục đích 'phòng 25 m2' không bị đọc thành tiền", async () => {
     const llm = fakeLlm({ understand_need: understand, pick_options: { picks: [0, 1, 2] } });
     const out = await runAdvice("tai nghe bluetooth dưới 1 triệu", () => {}, { llm, tools: toolsFor(PHONES) }, { answers: ["Dùng ở phòng 25 m2"] });
