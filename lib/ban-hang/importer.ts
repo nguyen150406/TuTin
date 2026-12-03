@@ -265,13 +265,23 @@ export function mappingQuality(kind: Kind, t: Table, map: Mapping): number {
   return Math.round((ok / sample.length) * 100) / 100;
 }
 
+// Cột chứa thông tin cá nhân của người mua (file đơn Shopee/TikTok có tên, số điện thoại, địa chỉ người nhận): chỉ gửi tên cột
+// cho Gemini, không gửi giá trị. Cột tiền như "Phí vận chuyển mà người mua trả" vẫn gửi để nhận diện cột.
+const PERSONAL_COL = /\b(nguoi nhan|nguoi mua|khach hang|ten khach|so dien thoai|dien thoai|sdt|phone|dia chi|address|e ?mail|buyer|recipient|receiver|customer|username|cccd|cmnd)\b/;
+const MONEY_COL = /\b(phi|tien|gia|vnd|amount|fee|price|so luong|quantity|ma don|order id)\b/;
+export const isPersonalColumn = (header: string) => {
+  const n = norm(header);
+  return PERSONAL_COL.test(n) && !MONEY_COL.test(n);
+};
+
 async function aiMapping(kind: Kind, t: Table, fileName: string, ai: AiProvider): Promise<{ map: Mapping; notes: string } | null> {
   if (!ai.configured) return null;
   const fields = FIELDS[kind];
   const schema = { type: "object", properties: { ...Object.fromEntries(fields.map((f) => [f.key, { type: ["string", "null"] }])), notes: { type: "string" } }, required: [...fields.map((f) => f.key), "notes"] };
+  const hidden = t.headers.map(isPersonalColumn);
   const sample = t.rows
     .slice(0, 6)
-    .map((r) => t.headers.map((h, i) => `${h}=${String(r[i] ?? "").slice(0, 40)}`).join(" | "))
+    .map((r) => t.headers.map((h, i) => `${h}=${hidden[i] ? "[đã ẩn]" : String(r[i] ?? "").slice(0, 40)}`).join(" | "))
     .join("\n");
   const system = `Bạn ánh xạ cột của file "${KIND_LABEL[kind]}" xuất từ trang quản lý người bán của một sàn TMĐT sang các trường chuẩn:
 ${fields.map((f) => `- ${f.key}: ${f.label}`).join("\n")}
