@@ -18,7 +18,7 @@ import { VideoStudio } from "./video";
 import { Sourcing, StockCardView, StockDocs } from "./warehouse";
 import { TrendChart } from "./charts";
 import type { Account } from "./seller-app";
-import { ChannelChip, dateTimeVi, dec, Delta, ErrorBox, Kpi, Spinner, StockBadge, vnd, vndShort } from "./ui";
+import { ChannelChip, dateTimeVi, dec, Delta, ErrorBox, Kpi, ProductThumb, Spinner, StockBadge, vnd, vndShort } from "./ui";
 
 // Khung Kênh người bán: menu dọc bên trái (3 nhóm), nội dung ở giữa, Trợ lý AI (agent) cố định bên phải mọi trang
 // (màn hẹp: ngăn kéo trượt ra từ nút "Trợ lý AI"). Trang đầu "Việc hôm nay": cảnh báo do code quét, mỗi việc giao được
@@ -446,13 +446,17 @@ function Overview({ goImport, goProducts }: { goImport: () => void; goProducts: 
             <ul className="divide-y divide-line text-sm">
               {d.inventory.items.map((i) => (
                 <li key={i.sku} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                  <span>
-                    <b>{i.name}</b>
-                    <span className="block text-xs text-ink-mute">
-                      Tồn {i.stock} · bán {dec(i.velocity_per_day)}/ngày{i.main_channel ? ` · chủ yếu ${i.main_channel.name} (${dec(i.main_channel.units_share_pct)}%)` : ""}
+                  <span className="flex min-w-0 items-start gap-3">
+                    <ProductThumb src={d.images[i.sku]} />
+                    <span className="min-w-0">
+                      <b>{i.name}</b>
+                      <span className="block text-xs text-ink-mute">
+                        Tồn {i.stock} · bán {dec(i.velocity_per_day)}/ngày{i.main_channel ? ` · chủ yếu ${i.main_channel.name} (${dec(i.main_channel.units_share_pct)}%)` : ""}
+                      </span>
                     </span>
                   </span>
-                  <span className="flex items-center gap-2">
+                  {/* Khi rớt xuống dòng dưới thì thẳng hàng với tên (ảnh 40px + khoảng cách 12px). */}
+                  <span className="flex items-center gap-2 pl-[52px]">
                     <StockBadge status={i.status} label={i.status_label} />
                     <span className="text-xs font-semibold tabular-nums">nhập {i.reorder_qty}</span>
                   </span>
@@ -465,19 +469,22 @@ function Overview({ goImport, goProducts }: { goImport: () => void; goProducts: 
         </section>
         <section className="card p-5">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className="font-bold">Bán chạy nhất</h3>
-            <button type="button" className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline" onClick={goProducts}>
-              Xem tất cả sản phẩm <ArrowRight size={14} aria-hidden />
+            <h3 className="whitespace-nowrap font-bold">Bán chạy nhất</h3>
+            <button type="button" className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold text-brand hover:underline" onClick={goProducts}>
+              Xem tất cả <ArrowRight size={14} aria-hidden />
             </button>
           </div>
           <ul className="divide-y divide-line text-sm">
             {d.top_products.map((p) => (
-              <li key={p.sku} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                <span>
-                  <b>{p.name}</b>
-                  <span className="block text-xs text-ink-mute">{p.by_channel.map((b) => `${b.name} ${b.units}`).join(" · ")}</span>
+              <li key={p.sku} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="flex min-w-0 flex-1 items-start gap-3">
+                  <ProductThumb src={d.images[p.sku]} />
+                  <span className="min-w-0">
+                    <b>{p.name}</b>
+                    <span className="block text-xs text-ink-mute">{p.by_channel.map((b) => `${b.name} ${b.units}`).join(" · ")}</span>
+                  </span>
                 </span>
-                <span className="text-right">
+                <span className="shrink-0 whitespace-nowrap text-right">
                   <b className="tabular-nums">{vnd(p.revenue_vnd)}</b>
                   <span className="block text-xs text-ink-mute">{p.units} món</span>
                 </span>
@@ -497,6 +504,7 @@ function Products() {
   const [sort, setSort] = useState("revenue");
   const [days, setDays] = useState(30);
   const q = useApi<ProductsRes>(`/san-pham?days=${days}&sort=${sort}${channel ? `&channel=${channel}` : ""}`);
+  const images = q.data?.images ?? {};
   return (
     <section className="card overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 p-5 pb-3">
@@ -546,8 +554,13 @@ function Products() {
               {q.data.items.map((p) => (
                 <tr key={p.sku} className="border-t border-line align-top">
                   <td className="p-3">
-                    <b>{p.name}</b>
-                    <span className="block font-mono text-xs text-ink-mute">{p.sku}</span>
+                    <span className="flex items-start gap-3">
+                      <ProductThumb src={images[p.sku]} />
+                      <span className="min-w-0">
+                        <b>{p.name}</b>
+                        <span className="block font-mono text-xs text-ink-mute">{p.sku}</span>
+                      </span>
+                    </span>
                   </td>
                   <td className="p-3 text-right tabular-nums">{p.units}</td>
                   <td className="p-3 text-right font-semibold tabular-nums">{vnd(p.revenue_vnd)}</td>
@@ -593,6 +606,7 @@ function Inventory() {
 
 function InventoryTable({ horizon, lead, setHorizon, setLead }: { horizon: number; lead: number; setHorizon: (n: number) => void; setLead: (n: number) => void }) {
   const q = useApi<InventoryRes>(`/ton-kho?horizon=${horizon}&lead=${lead}`);
+  const images = q.data?.images ?? {};
   const [edit, setEdit] = useState<Pick<InventoryItem, "sku" | "name" | "stock" | "cost_vnd" | "price_vnd"> | null | undefined>(undefined);
   const done = () => {
     setEdit(undefined);
@@ -669,8 +683,13 @@ function InventoryTable({ horizon, lead, setHorizon, setLead }: { horizon: numbe
                 {q.data.items.map((i) => (
                   <tr key={i.sku} className="border-t border-line">
                     <td className="p-3">
-                      <b>{i.name}</b>
-                      <span className="block font-mono text-xs text-ink-mute">{i.sku}</span>
+                      <span className="flex items-center gap-3">
+                        <ProductThumb src={images[i.sku]} />
+                        <span className="min-w-0">
+                          <b>{i.name}</b>
+                          <span className="block font-mono text-xs text-ink-mute">{i.sku}</span>
+                        </span>
+                      </span>
                     </td>
                     <td className="p-3">
                       <StockBadge status={i.status} label={i.status_label} />

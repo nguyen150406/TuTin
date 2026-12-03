@@ -1,7 +1,7 @@
 "use client";
 
-import { AlertOctagon, AlertTriangle, CheckCircle2, CircleDashed, Loader2, PackageOpen, PackageX, Warehouse } from "lucide-react";
-import type { ReactNode } from "react";
+import { AlertOctagon, AlertTriangle, CheckCircle2, CircleDashed, ImageOff, Loader2, PackageOpen, PackageX, Warehouse } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 // Thành phần giao diện dùng chung của Kênh người bán – giữ nguyên kiểu TrustMart (class card / btn-* / chip / input trong .tm).
 
@@ -102,6 +102,23 @@ export function StockBadge({ status, label }: { status: string; label: string })
   return (
     <span className={`chip border whitespace-nowrap ${TONE[m.tone]}`}>
       <m.Icon size={13} aria-hidden /> {label}
+    </span>
+  );
+}
+
+/** Ảnh nhỏ cạnh tên sản phẩm trong bảng / danh sách; chưa có ảnh (hoặc ảnh lỗi) thì hiện ô trống có biểu tượng. */
+export function ProductThumb({ src, size = 40 }: { src?: string | null; size?: number }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  const ok = src && broken !== src;
+  return (
+    <span className="grid shrink-0 place-items-center overflow-hidden rounded-lg bg-cream text-ink-mute ring-1 ring-line" style={{ width: size, height: size }} aria-hidden>
+      {ok ? (
+        // Ảnh qua API riêng (cache theo ?v=), không cần next/image.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" loading="lazy" decoding="async" onError={() => setBroken(src)} className="h-full w-full object-cover" />
+      ) : (
+        <ImageOff size={Math.round(size * 0.4)} />
+      )}
     </span>
   );
 }
