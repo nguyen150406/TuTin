@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { TEXT_SIZE_BOOT } from "@/lib/ui/text-size-boot";
 import "./globals.css";
 
 // Xanh tin cậy: Plus Jakarta Sans cho tiêu đề, thân bài và số giá; JetBrains Mono cho số liệu kỹ thuật (STK đã che, mã nguồn).
@@ -31,7 +32,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="vi" className={`${pjs.variable} ${jbMono.variable} h-full antialiased`}>
+    // suppressHydrationWarning: script dưới đây đặt style="font-size:125%" lên <html> trước khi React nạp.
+    <html lang="vi" className={`${pjs.variable} ${jbMono.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        {/* Chữ lớn áp dụng trước khi vẽ trang, không nhảy cỡ chữ lúc tải (lib/ui/text-size-boot.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: TEXT_SIZE_BOOT }} />
+      </head>
       <body className="flex min-h-full flex-col font-sans">{children}</body>
     </html>
   );

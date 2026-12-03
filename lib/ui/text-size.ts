@@ -1,11 +1,11 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { TEXT_SIZE_KEY as KEY } from "./text-size-boot";
 
 // Chữ lớn 125% dùng chung cho mọi trang và cả hai chế độ (spec khung chung, mục 1): một lựa chọn trong localStorage,
 // phóng cỡ chữ gốc của trang nên mọi cỡ chữ theo rem (Tailwind) cùng to lên.
 
-const KEY = "tutin:chu-lon";
 let large: boolean | undefined;
 const subs = new Set<() => void>();
 
