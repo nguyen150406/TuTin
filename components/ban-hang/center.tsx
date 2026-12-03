@@ -269,7 +269,7 @@ function Overview({ ask, goImport }: { ask: (q: string) => void; goImport: () =>
           <button type="button" className="btn-primary" onClick={goImport}>
             <FileUp size={16} aria-hidden /> Nhập dữ liệu ngay
           </button>
-          <p className="self-center text-sm text-ink-mute">Muốn xem thử trước? Đăng xuất rồi bấm “Dùng thử ngay với shop mẫu”.</p>
+          <p className="self-center text-sm text-ink-mute">Muốn xem thử trước? Đăng xuất rồi bấm “Dùng thử với shop mẫu”.</p>
         </div>
       </section>
     );

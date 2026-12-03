@@ -24,10 +24,11 @@ export function SellerApp() {
           <AppHeader mode="ban" tone="dark" />
         </div>
       </div>
-      <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-28 sm:px-6 lg:pb-10">
+      {/* Thanh điều hướng dưới (điện thoại) chỉ có khi đã vào shop → chỉ khi đó mới chừa chỗ cho nó ở cuối trang. */}
+      <main id="main" className={`mx-auto w-full max-w-7xl flex-1 px-4 pt-6 sm:px-6 lg:pb-10 ${account ? "pb-28" : "pb-10"}`}>
         {account === undefined ? <Spinner /> : account ? <SellerCenter account={account} /> : <Welcome />}
       </main>
-      <footer className="border-t border-line bg-white pb-20 lg:pb-0">
+      <footer className={`border-t border-line bg-white lg:pb-0 ${account ? "pb-20" : ""}`}>
         <p className="mx-auto max-w-7xl px-4 py-4 text-base text-ink-mute sm:px-6">
           TuTin Kênh người bán · Tên sàn (Shopee, TikTok Shop, Lazada, Tiki) chỉ dùng để bạn gắn nhãn dữ liệu của chính mình; TuTin không liên kết với các sàn này.
         </p>
