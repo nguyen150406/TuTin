@@ -95,6 +95,9 @@ export function defaultServices(): AgentServices {
   };
 }
 
+const RESUME_LOADS = 4;
+const RESUME_RETRY_MS = 400;
+
 export type Started = { record: CheckRecord; done: Promise<void> } | { error: { status: number; code: string; message: string } };
 
 export { defaultRepo };
@@ -130,8 +133,13 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
   } else {
     record = store.resume(req.check_id, req.answer);
     if (!record && repo) {
-      // Server đã khởi động lại giữa lúc hỏi và lúc trả lời: lấy từ DB.
-      const saved = await repo.load(req.check_id).catch(() => undefined);
+      // Server đã khởi động lại, hoặc (Vercel) câu trả lời rơi vào máy chủ khác: lấy từ DB. Máy chủ hỏi lưu bản ghi ngay sau
+      // khi gửi câu hỏi, nên người bấm nhanh có thể tới trước bản lưu → đọc lại vài lần trước khi báo không tìm thấy.
+      let saved: CheckRecord | undefined;
+      for (let i = 0; i < RESUME_LOADS && !saved; i++) {
+        if (i) await new Promise((ok) => setTimeout(ok, RESUME_RETRY_MS));
+        saved = await repo.load(req.check_id).catch(() => undefined);
+      }
       if (saved?.status === "ask") {
         store.hydrate(saved);
         record = store.resume(req.check_id, req.answer);

@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { CheckRequest, startCheck } from "@/lib/check/service";
 import { checkStream, SSE_HEADERS } from "@/lib/check/sse";
 import { clientOf } from "@/lib/check/client";
@@ -26,7 +26,10 @@ export async function POST(req: NextRequest) {
   }
   // Đã đăng nhập tài khoản TuTin → gắn lượt vào "Món đã kiểm". Không chặn luồng; lỗi chỉ ghi log (không có chữ người dùng).
   const token = await sessionToken();
-  if (token) void linkToAccount(token, started.record.id);
+  if (token) after(() => linkToAccount(token, started.record.id));
+  // Luồng đóng ở "done", việc lưu DB / ghi hạn mức chạy sau đó. Trên Vercel máy chủ có thể bị đóng băng ngay khi trả xong
+  // → bản ghi chờ trả lời chưa lưu, người dùng bấm trả lời bị "không tìm thấy" (thấy 03/12). after() giữ máy chủ tới khi lưu xong.
+  after(() => started.done);
   return new Response(checkStream(checkStore, started.record.id, { signal: req.signal }), { headers: SSE_HEADERS });
 }
 
