@@ -492,6 +492,23 @@ describe("LLM chỉ được thêm tín hiệu có trích dẫn thật", () => {
     expect(llm.calls).toContain("report_payment_signals");
   });
 
+  it("shop nhờ chuyển khoản theo mã QR đúng số tiền: Gemini gắn \"giao dịch ngoài sàn\" mà tin không nhắc sàn / Zalo thì bỏ", async () => {
+    const quote = "chuyển khoản 350k tiền áo theo mã QR này giúp shop nha";
+    const llm = scripted({ report_payment_signals: { signals: [{ code: "off_platform_transfer", quote }], claimed_role: "nguoi_ban", asks_money: true } });
+    const qr = buildVietQr({ bin: "970436", account: "0011223344", amount: 350_000 });
+    const { result, out } = await run(`Dạ chị ${quote}, shop gửi hàng trong ngày ạ`, { qrs: [qr], llm, hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).not.toContain("off_platform_transfer");
+    expect(result.verdict).not.toBe("rui_ro_cao");
+    expect(out.trace.join("\n")).toMatch(/off_platform_transfer/);
+
+    const kept = await run("Chị hủy đơn trên Shopee rồi chuyển khoản 350k cho em theo mã này nhé", {
+      qrs: [qr],
+      llm: scripted({ report_payment_signals: { signals: [{ code: "off_platform_transfer", quote: "hủy đơn trên Shopee rồi chuyển khoản" }], claimed_role: "nguoi_ban", asks_money: true } }),
+      hints: { task: "thanh_toan" },
+    });
+    expect(kept.result.findings.map((f) => f.code)).toContain("off_platform_transfer");
+  });
+
   it("LLM lỗi → vẫn có kết quả bằng luật (fail safely)", async () => {
     const { result } = await run("Chuyển khoản trước 1tr5 cho shop qua Zalo nhé");
     expect(result.verdict).toBe("rui_ro_cao");

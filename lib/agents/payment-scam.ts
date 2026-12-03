@@ -50,6 +50,14 @@ const AssessInput = z.object({
   asks_money: z.boolean().default(false),
 });
 
+/** Mô tả riêng cho model, chặt hơn chữ hiển thị: "chuyển khoản" thường (trả tiền hàng theo mã QR / STK) không phải dấu hiệu. */
+const LLM_HINT: Partial<Record<(typeof LLM_CODES)[number], string>> = {
+  off_platform_transfer: "kéo giao dịch ra ngoài sàn (bảo hủy đơn trên sàn, đặt / trả tiền qua Zalo, Facebook thay vì trong app sàn). Chỉ nhờ chuyển khoản hay quét mã QR để trả tiền hàng thì KHÔNG phải",
+  discount_for_transfer: "hứa giảm giá / tặng thêm nếu chuyển khoản riêng hoặc mua ngoài sàn",
+};
+/** Tin có nhắc sàn / kênh ngoài sàn: điều kiện để giữ tín hiệu "giao dịch ngoài sàn" do model thêm. */
+const PLATFORM_CUE = /(?<![\p{L}])(?:sàn|shopee|lazada|tiki|tiktok|zalo|facebook|fb|messenger|telegram|app|ứng dụng|ung dung|hủy đơn|huỷ đơn|huy don|ngoai san)(?![\p{L}])/iu;
+
 const PREPAID_RE = /(?<![\p{L}])(đã (?:thanh toán|trả tiền|chuyển khoản|ck|trả trước)|thanh toán (?:online|qua ví|bằng thẻ|trước)|da thanh toan|da tra tien)/iu;
 const SEVERITY_ORDER: Record<Severity, number> = { nhe: 0, vua: 1, nang: 2 };
 
@@ -254,7 +262,8 @@ export async function runPaymentScam(ctx: AgentContext): Promise<AgentReport> {
       prompt: [
         `Nội dung người dùng gửi (đã che thông tin cá nhân):\n"""${text.slice(0, 2500)}"""`,
         "",
-        `Các mã dấu hiệu được dùng: ${LLM_CODES.map((c) => `${c} = ${SIGNAL_TEXT[c].text}`).join("; ")}.`,
+        `Các mã dấu hiệu được dùng: ${LLM_CODES.map((c) => `${c} = ${LLM_HINT[c] ?? SIGNAL_TEXT[c].text}`).join("; ")}.`,
+        "Nhờ chuyển khoản / quét mã QR để trả tiền hàng là việc bình thường, tự nó không phải dấu hiệu lừa đảo.",
         found.size ? `Hệ thống đã bắt bằng luật: ${[...found].join(", ")}. Chỉ thêm dấu hiệu KHÁC nếu thật sự có.` : "",
         "quote: chép NGUYÊN VĂN 1 câu/cụm trong nội dung (không sửa chữ). Không có dấu hiệu thì signals = [].",
         "claimed_role: người gửi tin nhắn tự xưng là ai. asks_money: có yêu cầu chuyển tiền / nạp tiền không.",
@@ -268,6 +277,10 @@ export async function runPaymentScam(ctx: AgentContext): Promise<AgentReport> {
       claimedRole = res.data.claimed_role;
       for (const s of res.data.signals) {
         if (found.has(s.code)) continue;
+        if (s.code === "off_platform_transfer" && !PLATFORM_CUE.test(text)) {
+          trace.push("LLM: bỏ off_platform_transfer – tin không nhắc sàn / kênh ngoài sàn");
+          continue;
+        }
         const ev = ctx.evidence.quote(s.quote);
         if (!ev) {
           trace.push(`LLM: bỏ ${s.code} – trích dẫn không có trong nội dung`);
