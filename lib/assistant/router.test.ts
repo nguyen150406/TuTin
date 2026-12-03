@@ -56,7 +56,7 @@ describe("TuTin – nhận diện ý định bằng luật (0 lượt model)", (
     ["mở giỏ hàng", "hanh_dong:mo_trang", "do"],
     ["mua ngay tai nghe rẻ nhất dưới 300k", "hanh_dong:mua_ngay", "checkout"],
     ["so sánh tai nghe dưới 500k", "luat:so_sanh", "compare"],
-    ["thời tiết hôm nay thế nào", "luat:chua_hieu"],
+    ["thời tiết hôm nay thế nào", "luat:ngoai_pham_vi"],
     ["kem chống nắng cho da dầu", "luat:tim_hang", "products"],
     // Gọi tên một loại hàng cụ thể thì tìm hàng, không soạn cả giỏ theo mẫu ("mèo", "đi học").
     ["đồ chơi cho mèo", "luat:tim_hang"],
@@ -890,5 +890,44 @@ describe("TuTin – lệnh làm trọn từ một câu", () => {
   it("“trả hàng đơn mới nhất vì bị lỗi” → chọn đơn gần nhất còn hạn, không hỏi lại", async () => {
     const r = await ask("trả hàng đơn mới nhất vì bị lỗi");
     expect(textOf(r)).toMatch(/đơn CM100002/);
+  });
+});
+
+describe("TuTin – trò chuyện ngoài lề bằng luật", () => {
+  it("chỉ gửi 👍, chửi (“mày ngu quá”), hỏi nhân viên / mật khẩu, chỉ nói số tiền → đáp đúng, không gọi model", async () => {
+    expect((await ask("👍")).usage.route).toBe("luat:tro_chuyen");
+    expect(textOf(await ask("mày ngu quá"))).toMatch(/^Xin lỗi/);
+    expect(textOf(await ask("tôi muốn nói chuyện với nhân viên"))).toMatch(/không có tổng đài/);
+    expect(textOf(await ask("đổi mật khẩu thế nào"))).toMatch(/không cần tài khoản/);
+    expect(textOf(await ask("500k"))).toMatch(/mua gì trong tầm 500k/);
+  });
+  it("“đèn ngủ”, “buồn ngủ quá” không bị hiểu là chửi", async () => {
+    expect(textOf(await ask("đèn ngủ"))).not.toMatch(/Xin lỗi/);
+    expect(textOf(await ask("buồn ngủ quá"))).not.toMatch(/Xin lỗi/);
+  });
+  it("“giao hàng có mất phí không” → phí giao của sàn", async () => {
+    expect(textOf(await ask("giao hàng có mất phí không"))).toMatch(/^Phí giao: tiêu chuẩn/);
+  });
+  it("“đồ nhà bếp 500k” → giỏ nhà bếp, không lẫn dao cạo hay sữa rửa mặt bí đao", async () => {
+    const c = block(await ask("đồ nhà bếp 500k"), "cart")!.cart;
+    expect(c.need).toBe("Đồ dùng nhà bếp");
+    expect(c.items.every((i) => i.product.cat === "nha-bep" || i.product.cat === "an-vat" || i.product.cat === "gia-dung")).toBe(true);
+    expect(c.total).toBeLessThanOrEqual(500_000);
+  });
+});
+
+describe("TuTin – giỏ đúng người, đúng xe", () => {
+  it("“quà cho bé trai 5 tuổi 300k” → quà / đồ chơi, không phải đồ chăm sóc sơ sinh", async () => {
+    const c = block(await ask("quà cho bé trai 5 tuổi 300k"), "cart")!.cart;
+    expect(c.need).toBe("Quà cho bé trai");
+    expect(c.items.every((i) => i.product.cat === "do-choi")).toBe(true);
+  });
+  it("“quà cho bé 2 tuổi” → không có đồ chơi chi tiết nhỏ", async () => {
+    const c = block(await ask("quà cho bé 2 tuổi 300k"), "cart")!.cart;
+    expect(c.items.some((i) => /xếp hình|lắp ráp|robot|nam châm/i.test(i.product.name))).toBe(false);
+  });
+  it("“đồ cho xe máy 500k” → không lấy mũ / bơm xe đạp, không lấy găng tay tập gym", async () => {
+    const c = block(await ask("đồ cho xe máy 500k"), "cart")!.cart;
+    expect(c.items.some((i) => /xe đạp|tập gym|tập xà/i.test(i.product.name))).toBe(false);
   });
 });

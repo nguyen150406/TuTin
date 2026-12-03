@@ -55,7 +55,7 @@ const RE = {
   // Nhờ gợi ý chung, không gọi tên món: "gợi ý cho mình vài món", "có gì hot", "món nào bán chạy nhất", "deal hôm nay".
   recommend: /^(goi y|de xuat|recommend)( cho (minh|toi|em|tui|to))?( (vai|mot so|it|may|vai ba))?( (mon|san pham|thu|do|mon do|mon hang))?( (hay|tot|dep|hot|di|nhe|voi|gi|nao|duoc|khong))*\W*$|co (gi|mon gi|san pham gi|hang gi) (hot|moi|hay|dang giam|giam gia|re)|(mon|san pham|hang|cai|thu) (nao|gi) (dang )?(hot|ban chay|duoc mua nhieu|pho bien|dang giam)|ban chay nhat|hot nhat|dang hot|\bdeal\b|flash ?sale|(giam gia|khuyen mai|sale) (sau|nhieu|manh|soc|lon)|nen mua gi\W*$|mua gi (bay gio|bgio|hom nay|di)\W*$/,
   // Hỏi chính sách sàn: mã giảm, phí giao, thời gian giao, trả hàng, cách thanh toán (0 token).
-  policy: /ma giam|voucher|coupon|(dung|ap|chon|nhap) ma (nao|gi)|\bma nao (loi|tot|re)|ma (khuyen mai|uu dai)|(chuong trinh|dang co|co gi) khuyen mai|khuyen mai (gi|nao)|phi (giao|ship|van chuyen)|tien (ship|giao hang)|mien phi (giao|ship|van chuyen)|free ?ship|giao (hang )?(mat |trong )?(bao lau|may ngay|nhanh khong)|bao lau (thi |moi )?(giao|nhan|toi|den|co hang)|giao (hang )?(toi|den|ve|ra) .{1,30}(mat |trong )?(bao lau|may ngay|may hom)|(doi|sua|thay) dia chi( giao| nhan)?|giao hoa toc|(cach|hinh thuc|phuong thuc) thanh toan|thanh toan (bang (gi|cach nao)|the nao|kieu gi|cach nao|qua (gi|dau))|tra gop|\bcod\b|chinh sach (san|doi|tra|hoan|giao|cua san|cho mau|khac)|chinh sach\W*$/,
+  policy: /(giao|ship|van chuyen)( hang)? (co )?(mat|ton|tinh|lay) (phi|tien)|(mat|ton) phi (giao|ship)|(giao|ship)( hang)? (co )?(mien phi|free)|ma giam|voucher|coupon|(dung|ap|chon|nhap) ma (nao|gi)|\bma nao (loi|tot|re)|ma (khuyen mai|uu dai)|(chuong trinh|dang co|co gi) khuyen mai|khuyen mai (gi|nao)|phi (giao|ship|van chuyen)|tien (ship|giao hang)|mien phi (giao|ship|van chuyen)|free ?ship|giao (hang )?(mat |trong )?(bao lau|may ngay|nhanh khong)|bao lau (thi |moi )?(giao|nhan|toi|den|co hang)|giao (hang )?(toi|den|ve|ra) .{1,30}(mat |trong )?(bao lau|may ngay|may hom)|(doi|sua|thay) dia chi( giao| nhan)?|giao hoa toc|(cach|hinh thuc|phuong thuc) thanh toan|thanh toan (bang (gi|cach nao)|the nao|kieu gi|cach nao|qua (gi|dau))|tra gop|\bcod\b|chinh sach (san|doi|tra|hoan|giao|cua san|cho mau|khac)|chinh sach\W*$/,
   retPolicy: /(doi|tra)( hang)?( duoc)? (trong )?(bao lau|may ngay|bao nhieu ngay)|chinh sach (doi|tra|hoan)|(duoc|co duoc|cho) (doi|tra)( hang)? khong|tra hang (the nao|nhu the nao|ra sao)|muon tra hang thi (lam sao|sao)/,
   cart: /ma giam|voucher|ma khuyen mai|thieu gi|toi uu|giam (gia|tien|bot)|mien phi (giao|ship)|freeship|phi (giao|ship)/,
   compose: /(can|nen) (mang|chuan bi|mua|sam|co) (theo )?(nhung )?gi\b|mang (theo )?nhung gi|soan (ca |lai |mot |1 )?gio|soan (giup|giup minh|cho minh)|len (gio|danh sach|list)|combo|tron bo|tron goi|bo do (de|cho)|chuan bi (do|cho|di)|sam (do|sua|tet|cho)|can (nhung )?gi (de|khi|cho)|mua (gi|nhung gi) (de|khi|cho)|qua (tang|sinh nhat|cho|tet|noel|8\/3|20\/10)|\btang (me|bo|ba|ban|vo|chong|con|ong|sep|dong nghiep|nguoi yeu|em|chi|anh)|nen mua gi|goi y (vai|mot so|nhieu) mon|setup/,
@@ -674,7 +674,7 @@ async function productQA(req: AssistantRequest, deps: Deps, p: Product, meter: M
 function policy(req: AssistantRequest, t: string, p?: Product): Out {
   const asked = {
     voucher: /ma giam|voucher|coupon|khuyen mai|uu dai/.test(t),
-    ship: /phi (giao|ship|van chuyen)|tien (ship|giao)|mien phi|free ?ship/.test(t),
+    ship: /phi (giao|ship|van chuyen)|tien (ship|giao)|mien phi|free ?ship|(giao|ship|van chuyen)( hang)? (co )?(mat|ton|tinh|lay) (phi|tien)|(mat|ton) phi (giao|ship)|(giao|ship)( hang)? (co )?(mien phi|free)/.test(t),
     time: /bao lau|may (ngay|hom)|nhanh khong|hoa toc/.test(t) && !/(doi|tra)( hang)?( duoc)? (trong )?(bao lau|may ngay)/.test(t),
     ret: has(RE.retPolicy, t) || /chinh sach (doi|tra|hoan)/.test(t),
     pay: /thanh toan|tra gop|\bcod\b/.test(t),
@@ -1412,13 +1412,33 @@ function faq(t: string): Out | undefined {
   return undefined;
 }
 
-function smallTalk(t: string): Out | undefined {
+function smallTalk(t: string, msg = t): Out | undefined {
   if (has(/^thoi giu don/, t)) return { route: "luat:tro_chuyen", blocks: [text("Ok, đơn vẫn giữ nguyên nhé.")] };
   if (has(RE.thanks, t)) return { route: "luat:tro_chuyen", blocks: [text("Không có gì! Cần tìm hay kiểm gì nữa cứ nhắn mình nhé.")] };
   if (has(/^(ok|oke|okela|okay|okie|duoc|duoc roi|uh|uhm|u|vang|da|ok roi|hieu roi|bat dau|thoi|thoi khong can|khong can nua|de sau|de minh nghi them|de toi nghi them|khong mua nua)\W*$/, t))
     return { route: "luat:tro_chuyen", blocks: [text(/^(thoi|khong|de)/.test(t) ? "Vâng, khi nào cần cứ nhắn mình nhé. Giỏ và danh sách vừa xem vẫn còn đó." : "Ok! Bạn cần mình làm gì tiếp?"), suggest("Mở giỏ hàng", "Đơn của tôi tới đâu rồi", "Soạn giỏ theo nhu cầu")] };
+  // Chỉ gửi biểu tượng (👍, ❤️) hoặc dấu câu.
+  if (/^[^\p{L}\p{N}]+$/u.test(t.trim()) && t.trim()) return { route: "luat:tro_chuyen", blocks: [text("Ok! Bạn cần mình làm gì tiếp?"), suggest("Mở giỏ hàng", "Đơn của tôi tới đâu rồi", "Soạn giỏ theo nhu cầu")] };
+  // Bực vì trả lời chưa đúng: xin lỗi, mời nói lại cụ thể – không cãi, không bán hàng.
+  // "ngủ" bỏ dấu cũng là "ngu" ("đèn ngủ", "buồn ngủ quá"): gõ có dấu thì xét đúng chữ; không dấu thì phải có lời nói thẳng.
+  const rawMsg = msg.normalize("NFC").toLowerCase();
+  const typedAccent = fold(rawMsg) !== rawMsg;
+  const insult = typedAccent
+    ? /(?<![\p{L}])(ngu|ngốc|dốt|dở hơi|vô dụng|vô tích sự|tệ quá|kém quá)(?![\p{L}])/u.test(rawMsg)
+    : has(/\b(may|ban|bot|tutin|mi|tro ly) (ngu|ngoc|dot|te|kem|vo dung)\b|\b(ngu|ngoc|dot) (vl|vcl|nhu bo|the nhi)\b|\bvo dung\b|\bvo tich su\b/, t);
+  if (insult && t.split(" ").length <= 8)
+    return { route: "luat:tro_chuyen", blocks: [text("Xin lỗi vì mình chưa giúp được như bạn muốn. Bạn nói lại món cần tìm hoặc việc cần làm (vd “tìm tai nghe dưới 500k”, “đơn CM24051 giao sai màu”), mình làm ngay.")] };
+  // Gặp nhân viên / tổng đài: sàn mô phỏng không có – nói rõ và chỉ việc mình làm được.
+  if (has(/\b(gap|noi chuyen voi|goi|lien he|ket noi) (nhan vien|nguoi that|tong dai|cham soc khach hang|cskh|admin|quan ly)\b|\b(so )?hotline\b|\btong dai\b/, t))
+    return { route: "luat:tro_chuyen", blocks: [text("Chợ Mẫu là sàn mô phỏng nên không có tổng đài hay nhân viên thật. Việc về đơn hàng, trả hàng, hủy đơn, mã giảm mình làm được ngay trong khung chat này – bạn cứ nói việc cần làm."), suggest("Đơn của tôi tới đâu rồi", "Trả hàng", "Mã giảm giá nào đang có?")] };
+  // Tài khoản / mật khẩu: Chợ Mẫu không cần đăng nhập.
+  if (has(/\b(mat khau|dang nhap|dang ky|tao tai khoan|quen mat khau|doi mat khau|password)\b/, t))
+    return { route: "luat:tro_chuyen", blocks: [text("Chợ Mẫu không cần tài khoản hay mật khẩu: giỏ hàng, đơn mua, hồ sơ và ngân sách gắn với trình duyệt trên máy này. Muốn xóa hết thì vào Tôi → “Xóa dữ liệu trên máy”."), suggest("Mở hồ sơ")] };
+  // Ngoài phạm vi rõ ràng (thời tiết, tính toán, tin tức…): nói thẳng mình chỉ lo mua sắm.
+  if (has(/\b(thoi tiet|du bao|bong da|ty so|tin tuc|gia vang|chung khoan|xo so|ke chuyen|lam tho|viet code|lap trinh|giai (bai|toan)|dich (cau|giup|sang))\b|^\s*\d+\s*[-+*/x:]\s*\d+\s*(bang|=|la)?\s*(may|bao nhieu|\?)?\W*$/, t))
+    return { route: "luat:ngoai_pham_vi", blocks: [text("Câu này nằm ngoài việc của mình – TuTin chỉ lo mua sắm trên Chợ Mẫu: tìm hàng, soạn giỏ theo ngân sách, chọn size, đặt hàng, theo dõi đơn, đổi trả và soi tin nhắn đòi chuyển tiền."), suggest("Soạn giỏ đi cắm trại dưới 1,5 triệu", "Tai nghe bluetooth dưới 500k")] };
   // Tâm sự ngắn ("buồn quá", "mệt ghê"): đáp lời tử tế, không cố bán hàng, không cần model.
-  if (has(/^(toi |minh |em |tui )?(dang |thay )?(buon|chan|met|stress|co don|cang thang|ap luc|that tinh|nan|bun)( qua| that| ghe| vai| lam| the| nhi)*\W*$/, t))
+  if (has(/^(toi |minh |em |tui )?(dang |thay )?(buon ngu|buon|chan|met|stress|co don|cang thang|ap luc|that tinh|nan|bun)( qua| that| ghe| vai| lam| the| nhi)*\W*$/, t))
     return { route: "luat:tro_chuyen", blocks: [text("Nghe bạn có vẻ mệt. Nghỉ một chút, uống cốc nước rồi tính tiếp nhé. Nếu muốn tự thưởng một món nhỏ thì mình tìm giúp – còn không thì cứ nhắn khi cần, mình ở đây."), suggest("Gợi ý quà nhỏ tự thưởng dưới 200k", "Đồ ăn vặt dưới 100k")] };
   return undefined;
 }
@@ -1453,7 +1473,7 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
   const t = fold(msg);
   const ctxProduct = req.context.product_id ? productById(req.context.product_id) : undefined;
 
-  const st = smallTalk(t);
+  const st = smallTalk(t, msg);
   if (st) return st;
   if (has(RE.hello, t)) return help(req, ctxProduct);
   const fq = faq(t);
@@ -1629,6 +1649,12 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
   const kw0 = keywords(q);
   if (!hits.length && kw0.length && kw0.length <= 6 && !has(RE.qa, t) && (isTypeWord(q) || variantsOf(kw0.join(" ")).length > 1)) return doSearch(req, t);
 
+  // Chỉ nói số tiền ("500k") mà chưa nói mua gì: hỏi lại, gợi ý sẵn câu có số tiền đó.
+  const onlyMoney = budgetOf(msg);
+  if (onlyMoney && !kw0.length) {
+    const m = vndShort(onlyMoney);
+    return { route: "luat:hoi_them", blocks: [text(`Bạn muốn mua gì trong tầm ${m}? Nói tên món hoặc nhu cầu, mình tìm hay soạn cả giỏ vừa số tiền đó.`), suggest(`Quà cho mẹ tầm ${m}`, `Tai nghe bluetooth dưới ${m}`, `Soạn giỏ đồ dùng nhà bếp ${m}`)] };
+  }
   // Gõ sai chính tả tên hàng ("taii nghe bluetoth"): sửa được thì tìm luôn, khỏi gọi model.
   if (!hits.length && kw0.length && kw0.length <= 5 && !has(RE.qa, t)) {
     const fixed = autocorrect(q);

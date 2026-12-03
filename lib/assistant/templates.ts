@@ -128,6 +128,19 @@ const RAW: Template[] = [
     ],
   },
   {
+    id: "nha_bep",
+    match: /(do|dung cu|vat dung|do dung|set|bo do) (nha bep|lam bep|nau an|vao bep|bep)\b|tap nau an|moi vao bep|bep moi|sam do bep/,
+    need: "Đồ dùng nhà bếp",
+    slots: [
+      { slot: "Chảo chống dính", heads: ["chao chong dinh", "chao"], cats: ["nha-bep"], priority: 1 },
+      { slot: "Nồi", heads: ["bo noi", "noi phu", "quanh inox", "noi"], avoid: ["noi com", "noi ap suat", "noi chien", "noi xong"], cats: ["nha-bep"], priority: 1 },
+      { slot: "Bộ dao", heads: ["bo dao", "dao bep", "dao chat", "dao thai"], cats: ["nha-bep"], priority: 2 },
+      { slot: "Ấm siêu tốc", heads: ["am sieu toc", "am dun nuoc"], cats: ["nha-bep"], priority: 2 },
+      { slot: "Dụng cụ xay tỏi ớt", heads: ["dung cu xay toi", "dung cu xay thuc pham", "dung cu xay"], cats: ["nha-bep", "an-vat"], priority: 3 },
+      { slot: "Máy xay", heads: ["may xay"], cats: ["nha-bep", "gia-dung"], priority: 3 },
+    ],
+  },
+  {
     id: "nha_moi",
     match: /nha moi|phong tro|chuyen nha|don nha|ra o rieng|(o )?ky tuc( xa)?|ktx|thue tro|can ho moi/,
     need: "Đồ cơ bản cho nhà mới / phòng trọ",
@@ -223,10 +236,11 @@ const RAW: Template[] = [
     match: /xe may|di xe|chay grab|phuot/,
     need: "Phụ kiện đi xe",
     slots: [
-      { slot: "Mũ bảo hiểm", heads: ["mu bao hiem", "non bao hiem"], cats: ["phu-kien-xe"], priority: 1 },
+      // Đi xe máy: không lấy mũ / bơm của xe đạp.
+      { slot: "Mũ bảo hiểm", heads: ["non bao hiem", "mu bao hiem"], avoid: ["xe dap"], cats: ["phu-kien-xe"], priority: 1 },
       { slot: "Áo mưa", heads: ["ao mua"], priority: 1 },
-      { slot: "Bơm lốp mini", heads: ["may bom lop", "bom"], cats: ["phu-kien-xe"], priority: 2 },
-      { slot: "Khăn / găng tay chống nắng", heads: ["gang tay", "khan chong nang", "khan trum"], priority: 3 },
+      { slot: "Bơm lốp mini", heads: ["may bom lop", "bom lop", "bom"], avoid: ["xe dap", "be ca"], cats: ["phu-kien-xe"], priority: 2 },
+      { slot: "Khăn / găng tay chống nắng", heads: ["khan trum", "khan che", "ong gang", "khau trang chong nang", "khan chong nang"], avoid: ["tap", "gym", "joker"], cats: ["the-thao", "phu-kien-xe", "phu-kien-thoi-trang"], priority: 3 },
       { slot: "Túi chống nước", heads: ["tui chong nuoc", "tui kho"], cats: ["da-ngoai"], priority: 3, why: "giữ điện thoại, giấy tờ khô ráo khi mưa" },
       { slot: "Sạc dự phòng", heads: ["sac du phong", "pin sac du phong"], cats: ["phu-kien-so"], priority: 3, why: "dùng bản đồ cả ngày" },
     ],
@@ -240,6 +254,13 @@ const T: Template[] = RAW.map((x) => ({ ...x, match: new RegExp(`(?<![a-z0-9])(?
 function giftSlots(r: Recipient | undefined): Slot[] {
   const g = r?.gender;
   const grp = r?.group;
+  // Bé dưới 4 tuổi: không lấy đồ chơi có chi tiết nhỏ, nam châm (dễ nuốt).
+  const small = r?.age !== undefined && r.age < 4 ? ["robot", "bien hinh", "xep hinh", "lap rap", "lap ghep", "chi tiet", "nam cham", "dieu khien", "co vua", "may bay", "sung"] : undefined;
+  if (grp === "tre_em" && small)
+    return [
+      { slot: "Đồ chơi", heads: ["luc lac", "xuc xac", "kich thich thi giac", "bo do choi", "do choi"], avoid: small, cats: ["do-choi"], priority: 1 },
+      { slot: "Gấu bông", heads: ["gau bong"], cats: ["do-choi"], priority: 2 },
+    ];
   if (grp === "tre_em")
     return [
       { slot: "Đồ chơi", heads: ["do choi lap", "bo do choi", "do choi", "lego"], cats: ["do-choi"], priority: 1 },
@@ -297,15 +318,17 @@ function giftLike(text: string, t: string): boolean {
 /** Kế hoạch có sẵn khớp với câu, không có thì undefined (để model lập). */
 export function templatePlan(text: string, recipient?: Recipient): Plan | undefined {
   const t = fold(text);
-  const tpl = T.find((x) => x.match.test(t));
+  let tpl = T.find((x) => x.match.test(t));
+  // "quà cho bé trai 5 tuổi", "đồ cho bé 6 tuổi": bé đã lớn → quà / đồ chơi, không phải đồ chăm sóc sơ sinh.
+  if (tpl?.id === "em_be" && !/so sinh|me bau|bim sua|chao don be|cham be/.test(t) && ((recipient?.age ?? 0) >= 3 || giftLike(text, t))) tpl = undefined;
   if (tpl) return { need: tpl.need, slots: tpl.slots, source: "mau", recipient: recipient && (recipient.age !== undefined && recipient.age > 0 ? `${recipient.relation} ${recipient.age} tuổi` : recipient.relation) };
-  if (giftLike(text, t))
+  if (giftLike(text, t) || (recipient?.group === "tre_em" && (recipient.age ?? 0) >= 3))
     return { need: recipient ? `Quà cho ${recipient.relation}` : "Quà tặng", slots: giftSlots(recipient), source: "mau", recipient: recipient && (recipient.age !== undefined && recipient.age > 0 ? `${recipient.relation} ${recipient.age} tuổi` : recipient.relation) };
   return undefined;
 }
 
 // Mẫu mà phần khớp chỉ là hoàn cảnh dùng ("đi học", "cắm trại"), không phải đối tượng / đặc tính của món ("cho mèo", "da dầu").
-const CONTEXT_ONLY = new Set(["cam_trai", "gym", "tieu_hoc", "di_hoc", "lam_viec", "nha_moi", "di_bien", "di_lanh", "du_lich", "xe"]);
+const CONTEXT_ONLY = new Set(["nha_bep", "cam_trai", "gym", "tieu_hoc", "di_hoc", "lam_viec", "nha_moi", "di_bien", "di_lanh", "du_lich", "xe"]);
 
 /**
  * Các chữ còn lại của câu sau khi bỏ phần khớp mẫu giỏ, giữ nguyên dấu ("đồ chơi cho mèo" → ["đồ", "chơi"]).

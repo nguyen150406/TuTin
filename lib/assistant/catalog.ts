@@ -133,6 +133,8 @@ export function findProducts(f: Find, limit = 30): Scored[] {
       hit ??= loose;
       if (!hit) continue;
       const pos = loose ? looseIndex(name, hit.v) : phraseWordIndex(name, hit.v);
+      // Khác danh mục mà tên loại lại nằm sâu trong tên ("sữa rửa mặt … bí đao" cho chỗ "dao", "đậu nành đen" cho "đèn") → không phải món đó.
+      if (f.cats?.length && !f.cats.includes(p.cat) && pos > 1) continue;
       // Tên bắt đầu bằng cụm cần tìm = đúng món chính; bắt đầu bằng "dây / ốp / giá đỡ…" = phụ kiện của món đó.
       rel = 3 - hit.i * 0.3 - (loose ? 0.8 : 0) + (f.cats?.length ? (f.cats.includes(p.cat) ? 1 : -1.5) : 0) + (pos >= 0 && pos <= 1 ? 0.8 : 0) - (accessoryOf(name, hit.v) ? 1.6 : 0);
       if (f.query) rel += Math.min(2, matchScore(p, f.query, catName(p.cat)) / 5);
