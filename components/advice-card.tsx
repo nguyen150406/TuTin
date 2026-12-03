@@ -4,6 +4,7 @@ import type { AdviceResult } from "@/lib/schema/check";
 import { vnd } from "@/lib/ui/check-state";
 import { IconAlert, IconCheckCircle, IconExternal, IconHelp, IconStop, IconUser } from "./icons";
 import { BudgetChip } from "./personal/for-you";
+import { ProductImage } from "./product-image";
 import { btn, card, cardFlat, refChip } from "./ui";
 
 // Kết quả chế độ tư vấn (SAA-33): tờ gợi ý tối đa 3 lựa chọn theo phong cách Báo Tiêu Dùng.
@@ -46,12 +47,17 @@ export function AdviceCard({ advice, onCheck, onNew, personalized = false }: { a
                   </span>
                   <span className="text-base font-semibold text-ink-3">Lựa chọn {i + 1}</span>
                 </div>
-                <h2 className="line-clamp-2 text-[1.375rem] font-extrabold tracking-[-0.03em] leading-snug text-ink">{o.product.name}</h2>
-                <p className="flex flex-wrap items-baseline gap-x-3 text-lg text-ink-2">
-                  {o.product.price && <span className="text-xl font-bold tabular-nums text-ink">{vnd(o.product.price.vnd)}</span>}
-                  {o.product.price && <BudgetChip price={Math.min(o.product.price.vnd, best?.price.vnd ?? Infinity)} />}
-                  {o.product.seller_name && <span>{o.product.seller_name} trên Tiki</span>}
-                </p>
+                <div className="flex items-start gap-4">
+                  <ProductImage src={o.product.image_urls?.[0]} alt={o.product.name} className="size-24 sm:size-32" />
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <h2 className="line-clamp-2 text-[1.375rem] font-extrabold tracking-[-0.03em] leading-snug text-ink">{o.product.name}</h2>
+                    <p className="flex flex-wrap items-baseline gap-x-3 text-lg text-ink-2">
+                      {o.product.price && <span className="text-xl font-bold tabular-nums text-ink">{vnd(o.product.price.vnd)}</span>}
+                      {o.product.price && <BudgetChip price={Math.min(o.product.price.vnd, best?.price.vnd ?? Infinity)} />}
+                      {o.product.seller_name && <span>{o.product.seller_name} trên Tiki</span>}
+                    </p>
+                  </div>
+                </div>
                 <p className="text-lg font-semibold leading-relaxed text-ink">{o.headline}</p>
               </div>
               <div className="perforation flex flex-col gap-4 px-5 pb-5 pt-5">

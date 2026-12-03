@@ -11,6 +11,7 @@ import { ReportDraft } from "./report-draft";
 import { shouldOfferReport } from "@/lib/ui/report";
 import { IconAlert, IconCheckCircle, IconChevron, IconCopy, IconExternal, IconHelp, IconMinus, IconPlus, IconShare, IconStar, IconStop, IconTag } from "./icons";
 import { Followup } from "./followup";
+import { ProductImage } from "./product-image";
 import { btn, cardFlat, refChip } from "./ui";
 
 // Thẻ kết quả thẩm định món hàng ("Xanh tin cậy"):
@@ -215,9 +216,16 @@ export function ResultCard({
     <article className="flex flex-col gap-6">
       {/* Sản phẩm */}
       <header className="flex items-center gap-3.5">
-        <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-          <IconTag className="size-6" />
-        </span>
+        <ProductImage
+          src={p.image_urls?.[0]}
+          alt={p.name}
+          className="size-20"
+          fallback={
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+              <IconTag className="size-6" />
+            </span>
+          }
+        />
         <div className="min-w-0">
           <h1 className="line-clamp-2 text-[1.25rem] font-extrabold leading-snug tracking-[-0.02em] text-ink">{p.name}</h1>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-base font-medium text-ink-3">
