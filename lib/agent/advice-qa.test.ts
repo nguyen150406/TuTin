@@ -248,6 +248,16 @@ describe("model trả hơi sai mẫu (dài quá, chọn 4 món) vẫn dùng đư
     expect(out.advice!.options.map((o) => o.product.name).sort()).toEqual([PHONES[0].name, PHONES[2].name, PHONES[3].name].sort());
   });
 
+  it("Gemini ghi \"clarify\": null (thấy trên server local 03/12) → vẫn dùng câu trả lời, không tự đọc câu không dấu", async () => {
+    const queries: string[] = [];
+    const tools = { ...toolsFor(PHONES), tikiSearch: async (q: string) => (queries.push(q), PHONES) };
+    const llm = fakeLlm({ understand_need: { search_query: "tai nghe bluetooth", need_summary: "Cần mua tai nghe bluetooth dưới 1 triệu.", assumptions: null, clarify: null }, pick_options: { picks: [0] } });
+    const out = await runAdvice("can mua tai nghe bluetooth duoi 1 trieu", () => {}, { llm, tools });
+    expect(out.trace.join("\n")).not.toContain("code tự đọc");
+    expect(queries[0]).toBe("tai nghe bluetooth");
+    expect(out.advice!.need_summary).toBe("Cần mua tai nghe bluetooth dưới 1 triệu.");
+  });
+
   it("câu hỏi lại có lựa chọn dài hơn 60 ký tự vẫn hỏi được", async () => {
     const events: CheckEvent[] = [];
     const clarify = { question: "Bạn dùng tai nghe chủ yếu để làm gì?", options: ["Chạy bộ, tập thể thao ngoài trời mỗi sáng sớm và cuối tuần cùng bạn bè", "Nghe gọi"] };

@@ -10,7 +10,7 @@ import { Ledger } from "./ledger";
 import { matchProduct, normalize } from "./match";
 import { pickRetailers, type RunDeps, type RunOutcome } from "./runner";
 import { scamRules } from "./scam-rules";
-import { allowNullOptional, dropFormats, readPageTool, type ToolDeps } from "./tools";
+import { allowNullOptional, dropFormats, readPageTool, stripNulls, type ToolDeps } from "./tools";
 import { claimsMall, verify, type SubmitInput } from "./verify";
 
 // Chế độ tư vấn (SAA-33, PRD mục 6B): "cần mua X, khoảng Y tiền" → tối đa 3 lựa chọn đã thẩm định.
@@ -181,7 +181,9 @@ async function callTool<T>(llm: LlmClient, name: string, description: string, sc
     usage.input_tokens += res.usage.input_tokens;
     usage.output_tokens += res.usage.output_tokens;
     const call = res.message.tool_calls?.find((c) => c.name === name);
-    const parsed = call ? schema.safeParse(JSON.parse(call.arguments || "{}")) : undefined;
+    // JSON schema cho phép null ở trường không bắt buộc (allowNullOptional) và Gemini hay ghi "clarify": null: bỏ null
+    // trước khi kiểm như runner làm, không thì cả câu trả lời bị bỏ và code phải tự đoán câu tìm.
+    const parsed = call ? schema.safeParse(stripNulls(JSON.parse(call.arguments || "{}"))) : undefined;
     return parsed?.success ? parsed.data : undefined;
   } catch {
     return undefined;
