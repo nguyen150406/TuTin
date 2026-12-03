@@ -85,12 +85,16 @@ export function summarizeReviews(items: ReviewItem[], labels?: ReviewLabel[]): R
   };
 }
 
-/** "Đọc 20 đánh giá trên Tiki · 4 đáng ngờ · còn 4,2★ (gốc 4,6★)". */
+/**
+ * "Đọc 20 đánh giá trên Tiki · 4 đáng ngờ · bỏ ra thì 20 đánh giá này từ 4,6★ còn 4,2★".
+ * Điểm ở đây là của mẫu đã đọc, có thể khác điểm sàn (vd 4,3★ so với 4,8★), nên luôn nói rõ "N đánh giá này"
+ * và không in điểm của mẫu khi không có gì đáng ngờ.
+ */
 export function reviewSummaryText(s: ReviewSummary): string {
   const head = `Đọc ${s.read} đánh giá trên Tiki`;
-  if (!s.suspicious) return `${head} · chưa thấy đánh giá đáng ngờ (${star(s.avg_all)})`;
+  if (!s.suspicious) return `${head} · chưa thấy đánh giá đáng ngờ`;
   const base = `${head} · ${s.suspicious} đáng ngờ`;
-  return s.adjusted_rating !== undefined ? `${base} · còn ${star(s.adjusted_rating)} (gốc ${star(s.avg_all)})` : base;
+  return s.adjusted_rating !== undefined ? `${base} · bỏ ra thì ${s.read} đánh giá này từ ${star(s.avg_all)} còn ${star(s.adjusted_rating)}` : base;
 }
 
 const FEW = (n: number) => `Mới đọc được ${n} đánh giá trên Tiki, chưa đủ để lọc đánh giá ảo.`;

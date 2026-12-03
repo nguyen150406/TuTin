@@ -92,10 +92,12 @@ describe("summarizeReviews (F1): điểm sau lọc tính từ nhãn của agent"
 
 describe("reviewSummaryText", () => {
   it("có đánh giá đáng ngờ", () => {
-    expect(reviewSummaryText({ read: 5, suspicious: 2, avg_all: 4.6, adjusted_rating: 4.3, flagged: [], by: "agent" })).toBe("Đọc 5 đánh giá trên Tiki · 2 đáng ngờ · còn 4,3★ (gốc 4,6★)");
+    expect(reviewSummaryText({ read: 5, suspicious: 2, avg_all: 4.6, adjusted_rating: 4.3, flagged: [], by: "agent" })).toBe("Đọc 5 đánh giá trên Tiki · 2 đáng ngờ · bỏ ra thì 5 đánh giá này từ 4,6★ còn 4,3★");
   });
-  it("không có đánh giá đáng ngờ", () => {
-    expect(reviewSummaryText({ read: 5, suspicious: 0, avg_all: 4.6, adjusted_rating: 4.6, flagged: [], by: "agent" })).toBe("Đọc 5 đánh giá trên Tiki · chưa thấy đánh giá đáng ngờ (4,6★)");
+  // Điểm trung bình của mẫu đã đọc (tối đa 20 đánh giá nổi bật) khác điểm sàn (vd 4,3★ so với 4,8★ – bản thật 03/12).
+  // Không đặt số của mẫu cạnh điểm sàn mà không nói rõ, kẻo người dùng tưởng lọc làm tụt điểm.
+  it("không có đánh giá đáng ngờ: không in điểm của mẫu", () => {
+    expect(reviewSummaryText({ read: 5, suspicious: 0, avg_all: 4.6, adjusted_rating: 4.6, flagged: [], by: "agent" })).toBe("Đọc 5 đánh giá trên Tiki · chưa thấy đánh giá đáng ngờ");
   });
   it("không đủ đánh giá sạch để tính điểm mới", () => {
     expect(reviewSummaryText({ read: 5, suspicious: 4, avg_all: 4.6, flagged: [], by: "agent" })).toBe("Đọc 5 đánh giá trên Tiki · 4 đáng ngờ");
@@ -127,7 +129,7 @@ describe("attachReviewCheck", () => {
   it("≥ 5 đánh giá: số liệu + câu tóm tắt, nguồn là trang Tiki, giữ tóm tắt review độc lập", () => {
     const r = base();
     attachReviewCheck(r, reviewItems(CLEAN5), [], TIKI, ledger());
-    expect(r.review_insight).toMatchObject({ read: 5, suspicious: 0, avg_all: 4.2, adjusted_rating: 4.2, independent_summary: "Khen: pin lâu.", checked: "Đọc 5 đánh giá trên Tiki · chưa thấy đánh giá đáng ngờ (4,2★)" });
+    expect(r.review_insight).toMatchObject({ read: 5, suspicious: 0, avg_all: 4.2, adjusted_rating: 4.2, independent_summary: "Khen: pin lâu.", checked: "Đọc 5 đánh giá trên Tiki · chưa thấy đánh giá đáng ngờ" });
     const tiki = r.sources.find((s) => s.url === TIKI)!;
     expect(r.review_insight?.source_ids).toEqual(["s1", tiki.id]);
   });

@@ -165,7 +165,7 @@ interface CheckResult {
     on_platform?: string;              // "4,9★ / 2.300 đánh giá" – code viết từ sổ bằng chứng
     adjusted_rating?: number;          // F1: điểm sau khi bỏ đánh giá agent gắn nhãn đáng ngờ (code tính, ≥ 5 đánh giá)
     independent_summary?: string;      // review ngoài sàn nói gì (agent tóm tắt, có nguồn)
-    checked?: string;                  // "Đọc 20 đánh giá trên Tiki · 4 đáng ngờ · còn 4,2★ (gốc 4,6★)" – code viết
+    checked?: string;                  // "Đọc 20 đánh giá trên Tiki · 4 đáng ngờ · bỏ ra thì 20 đánh giá này từ 4,6★ còn 4,2★" – code viết
     read?: number; suspicious?: number; avg_all?: number;
     flagged?: { quote: string; why: string }[];   // ≤ 3 ví dụ: quote do code chép từ đánh giá, why là lý do của agent
     source_ids: string[];

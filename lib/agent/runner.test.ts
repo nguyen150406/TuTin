@@ -168,7 +168,7 @@ describe("runCheck (SAA-22)", () => {
     expect(first).toContain("reviews_to_label");
     expect(first).toContain('"id":"r1"');
     const r = resultOf(events);
-    expect(r.review_insight?.checked).toBe("Đọc 5 đánh giá trên Tiki · 2 đáng ngờ · còn 4,3★ (gốc 4,6★)");
+    expect(r.review_insight?.checked).toBe("Đọc 5 đánh giá trên Tiki · 2 đáng ngờ · bỏ ra thì 5 đánh giá này từ 4,6★ còn 4,3★");
     expect(r.review_insight?.adjusted_rating).toBe(4.3);
     expect(r.review_insight?.flagged?.[0]).toEqual({ quote: "Tuyệt vời, rất đáng tiền nhé mọi người", why: "Lặp nguyên văn" });
     const src = r.sources.find((s) => r.review_insight?.source_ids.includes(s.id));

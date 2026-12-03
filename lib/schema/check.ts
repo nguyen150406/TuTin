@@ -80,7 +80,7 @@ export const ReviewInsight = z.object({
   on_platform: z.string().optional(), // "4,9★ / 2.300 đánh giá" – code viết từ sổ bằng chứng (verify.ts)
   adjusted_rating: z.number().min(0).max(5).optional(), // điểm sau khi bỏ đánh giá đáng ngờ, code tính từ nhãn của agent (review-check.ts)
   independent_summary: z.string().optional(),
-  checked: z.string().optional(), // "Đọc 20 đánh giá trên Tiki · 4 đáng ngờ · còn 4,2★ (gốc 4,6★)" – code viết
+  checked: z.string().optional(), // "Đọc 20 đánh giá trên Tiki · 4 đáng ngờ · bỏ ra thì 20 đánh giá này từ 4,6★ còn 4,2★" – code viết
   // F1 (03/12): số đánh giá đã đọc, số đáng ngờ, điểm trung bình của các đánh giá đã đọc, tối đa 3 ví dụ đáng ngờ.
   read: z.number().int().nonnegative().optional(),
   suspicious: z.number().int().nonnegative().optional(),

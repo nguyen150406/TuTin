@@ -48,6 +48,7 @@ const SEVERITY_UI = {
   nhe: { label: "Nhẹ", cls: "bg-unknown-soft text-unknown" },
 } as const;
 
+const star1 = (n: number) => `${n.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}★`;
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" });
 
 function Refs({ ids, order, onJump }: { ids: string[]; order: Map<string, number>; onJump?: () => void }) {
@@ -258,8 +259,11 @@ export function ResultCard({
                   <IconStar className="size-5 text-[#f5a623]" />
                 </p>
                 {p.rating_count ? <p className="mt-1.5 text-base text-ink-3">{p.rating_count.toLocaleString("de-DE")} lượt</p> : null}
-                {ri?.adjusted_rating !== undefined && ri.suspicious ? (
-                  <p className="mt-1 text-base font-semibold text-ink-2">Sau lọc: {ri.adjusted_rating.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}★</p>
+                {/* Điểm của mẫu đã đọc có thể khác điểm sàn: luôn in cả hai số của mẫu để không tưởng lọc làm tụt điểm sàn */}
+                {ri?.adjusted_rating !== undefined && ri.avg_all !== undefined && ri.read && ri.suspicious ? (
+                  <p className="mt-1 text-base font-semibold text-ink-2">
+                    {ri.read} đánh giá đã đọc: {star1(ri.avg_all)} → {star1(ri.adjusted_rating)} sau lọc
+                  </p>
                 ) : null}
               </div>
             ) : null}

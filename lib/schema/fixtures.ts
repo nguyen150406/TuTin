@@ -31,7 +31,7 @@ export const SAMPLE_NEN_MUA: CheckResult = {
   scam_signals: [],
   review_insight: {
     on_platform: "4,8★ / 5 đánh giá",
-    checked: "Đọc 5 đánh giá trên Tiki · chưa thấy đánh giá đáng ngờ (4,8★)",
+    checked: "Đọc 5 đánh giá trên Tiki · chưa thấy đánh giá đáng ngờ",
     read: 5,
     suspicious: 0,
     avg_all: 4.8,
