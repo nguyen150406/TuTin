@@ -40,6 +40,12 @@ export class EvidenceBook {
     return this.add({ source_type: "user_text", label, excerpt: ex, verification_status: "observed_not_independently_verified" });
   }
 
+  /** Bỏ bằng chứng của phần không đưa vào phiếu (vd After-Sales bị bỏ) – số thứ tự [n] trên phiếu tính lại theo mảng. */
+  remove(ids: Iterable<string>): void {
+    const drop = new Set(ids);
+    this.items.splice(0, this.items.length, ...this.items.filter((x) => !drop.has(x.id)));
+  }
+
   has(id: string): boolean {
     return this.items.some((x) => x.id === id);
   }

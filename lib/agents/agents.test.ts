@@ -139,6 +139,8 @@ describe("tin bình thường không báo động giả, tin lừa không kèm p
     expect(result.task).toBe("thanh_toan");
     expect(result.agents).not.toContain("after_sales");
     expect(result.after_sales).toBeUndefined();
+    // Bằng chứng của phần đổi trả đã bỏ (chính sách đổi trả, luật người tiêu dùng) không còn sót trong phiếu.
+    expect(result.evidence.filter((e) => e.source_type === "knowledge_base")).toEqual([]);
   });
 
   it("vẫn bắt shipper đòi chuyển khoản / đòi thêm phí", () => {
@@ -162,6 +164,7 @@ describe("tin bình thường không báo động giả, tin lừa không kèm p
     expect(result.verdict).toBe("rui_ro_cao");
     expect(result.after_sales).toBeUndefined();
     expect(result.actions.some((a) => a.type === "copy_complaint")).toBe(false);
+    expect(result.evidence.some((e) => /người tiêu dùng|đổi trả|trả hàng/i.test(e.label))).toBe(false);
   });
 
   it("nhận hàng lỗi thật kèm đòi phí: vẫn đủ cả hai phần", async () => {

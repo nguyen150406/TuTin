@@ -222,10 +222,15 @@ export async function runCase(req: CaseRequest, emit: (e: CheckEvent) => void, d
   // không đưa vào phiếu, tránh bảng bằng chứng mở hộp và bản nháp khiếu nại đổi trả vô cớ. Chỉ model đoán (không có câu
   // trích) cũng không tính. Người dùng chọn mục Đổi trả (task sau_mua) thì luôn giữ.
   const noProductProblem = (r: AgentReport) => r.agent === "after_sales" && route.task !== "sau_mua" && !r.after_sales?.differences.length && !r.findings.some((f) => f.code.startsWith("issue_"));
+  // Bằng chứng của agent bị bỏ (chính sách đổi trả, luật người tiêu dùng…) cũng bỏ, trừ khi agent khác dùng chung.
+  const evidenceIds = (r: AgentReport) => [...r.findings.flatMap((f) => f.evidence_ids), ...(r.after_sales?.policy_notes.flatMap((p) => p.evidence_ids) ?? []), ...(r.after_sales?.differences.flatMap((d) => d.evidence_ids) ?? [])];
+  const droppedEvidence = new Set<string>();
+  const dropReport = (r: AgentReport) => evidenceIds(r).forEach((id) => droppedEvidence.add(id));
   const wave1 = route.agents.filter((a) => a !== "family_guardian");
   for (const r of await Promise.all(wave1.map(runAgent))) {
     if (noProductProblem(r) && wave1.includes("payment_scam")) {
       trace.push("after_sales: không thấy món hàng bị sai / lỗi, bỏ khỏi phiếu kiểm thanh toán");
+      dropReport(r);
       continue;
     }
     reports.push(r);
@@ -238,10 +243,15 @@ export async function runCase(req: CaseRequest, emit: (e: CheckEvent) => void, d
     for (const r of await Promise.all(requested.map(runAgent))) {
       if (noProductProblem(r)) {
         trace.push("after_sales (gọi thêm): không thấy món hàng bị sai / lỗi, bỏ khỏi phiếu");
+        dropReport(r);
         continue;
       }
       reports.push(r);
     }
+  }
+  if (droppedEvidence.size) {
+    for (const r of reports) evidenceIds(r).forEach((id) => droppedEvidence.delete(id));
+    evidence.remove(droppedEvidence);
   }
 
   // 4. Vòng xác minh bổ sung (có ngân sách) – tìm cảnh báo / chính sách ở nguồn chính thức được phép.
