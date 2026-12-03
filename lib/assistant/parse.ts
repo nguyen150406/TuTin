@@ -21,13 +21,16 @@ function moneyAt(numRaw: string, unitRaw: string | undefined, tail: string | und
   return Math.round(n);
 }
 
-const MONEY_RE = /(\d+(?:[.,]\d+)*)\s*(k|ngan|nghin|ng|tr|trieu|cu|m|ty|ti|d|dong|vnd)?(?:\s*(\d{1,3})(?![\d.,]))?(?![a-z])/g;
+// Số phải đứng trọn ("20000mah" không bị cắt thành "2000" đồng).
+const MONEY_RE = /(?<![\d.,])(\d+(?:[.,]\d+)*)(?!\d)\s*(k|ngan|nghin|ng|tr|trieu|cu|m|ty|ti|d|dong|vnd)?(?:\s*(\d{1,3})(?![\d.,]))?(?![a-z])/g;
 
 const NUM_WORDS: Record<string, number> = { mot: 1, hai: 2, ba: 3, bon: 4, nam: 5, sau: 6, bay: 7, tam: 8, chin: 9, muoi: 10 };
 
 /** Cách nói tiền bằng chữ → số: "hai triệu" → "2 trieu", "1 triệu rưỡi" → "1,5 trieu", "5 trăm" → "500k". */
 function spellMoney(t: string): string {
   return t
+    .replace(/(\d+(?:[.,]\d+)?)\s*(million|mil)\b/g, "$1 trieu")
+    .replace(/(\d+)\s*thousand\b/g, "$1k")
     .replace(/\b(mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)\s+(trieu|tram|chuc|cu)\b/g, (_, w: string, u: string) => `${NUM_WORDS[w]} ${u}`)
     .replace(/(\d+)\s*(trieu|tr|cu)\s*ruoi\b/g, (_, n: string, u: string) => `${n},5 ${u}`)
     .replace(/(\d+)\s*tram\s*ruoi\b/g, (_, n: string) => `${Number(n) * 100 + 50}k`)
@@ -55,8 +58,8 @@ export function parseMoney(text: string): MoneyRange | undefined {
   }
   const v = found[0].v;
   const before = t.slice(0, found[0].i).slice(-24).trim();
-  if (/(duoi|toi da|khong qua|it hon|re hon|ngan sach|budget|chi co|\bco|trong vong|gioi han|<)\s*$/.test(before) || /(ngan sach|toi da|duoi|khong qua)/.test(before)) return { max: v };
-  if (/(tren|it nhat|toi thieu|>)\s*$/.test(before)) return { min: v };
+  if (/(duoi|toi da|khong qua|it hon|re hon|ngan sach|budget|chi co|\bco|trong vong|gioi han|under|below|less than|up to|max|<)\s*$/.test(before) || /(ngan sach|toi da|duoi|khong qua)/.test(before)) return { max: v };
+  if (/(tren|it nhat|toi thieu|over|above|at least|>)\s*$/.test(before)) return { min: v };
   return { approx: v, max: Math.round(v * 1.1) };
 }
 
@@ -69,6 +72,9 @@ export function budgetOf(text: string): number | undefined {
 export type Recipient = { relation: string; gender?: "nam" | "nu"; age?: number; group?: AgeGroup };
 
 const RELATIONS: [RegExp, Omit<Recipient, "relation"> & { label: string }][] = [
+  [/\b(ong ba|ông bà|ong ba noi|ong ba ngoai)\b/, { label: "ông bà", group: "lon_tuoi" }],
+  [/\b(nguoi gia|người già|nguoi lon tuoi|người lớn tuổi|nguoi cao tuoi|người cao tuổi)\b/, { label: "người lớn tuổi", group: "lon_tuoi" }],
+  [/\b(bo me|ba me|ba ma|bố mẹ|cha me)\b/, { label: "bố mẹ", group: "trung_nien" }],
   [/\b(me|ma|mẹ|má|mami)\b/, { label: "mẹ", gender: "nu", group: "trung_nien" }],
   [/\b(bo|ba|bố|cha|papa)\b/, { label: "bố", gender: "nam", group: "trung_nien" }],
   [/\b(ong|ông|ong noi|ong ngoai)\b/, { label: "ông", gender: "nam", group: "lon_tuoi" }],
@@ -81,17 +87,27 @@ const RELATIONS: [RegExp, Omit<Recipient, "relation"> & { label: string }][] = [
   [/\b(em trai|anh trai)\b/, { label: "anh / em trai", gender: "nam" }],
   [/\b(be|con|em be|so sinh|tre em|tre nho)\b/, { label: "bé", group: "tre_em" }],
   [/\b(sep|sếp|giam doc|truong phong|dong nghiep|đồng nghiệp|doi tac|khach hang)\b/, { label: "sếp / đồng nghiệp" }],
+  [/\b(nguoi yeu|người yêu|ny|crush|nguoi thuong|người thương)\b/, { label: "người yêu", group: "thanh_nien" }],
   [/\b(ban than|ban)\b/, { label: "bạn" }],
 ];
 
 /** Người nhận khi mua cho người khác: "quà cho mẹ 50 tuổi", "đồ cho bé trai 5 tuổi". */
 export function parseRecipient(text: string): Recipient | undefined {
   const t = fold(text);
-  if (!/\b(cho|tang|tặng|qua|biếu|bieu|mua giup|mua ho)\b/.test(t)) return undefined;
-  const after = t.split(/\b(cho|tang|qua|bieu)\b/).slice(1).join(" ");
+  // "con trai 5 tuổi sinh nhật nên mua gì": không có chữ "cho / tặng" nhưng nói sinh nhật ai → xét cả câu.
+  if (!/\b(cho|tang|tặng|qua|biếu|bieu|mua giup|mua ho|sinh nhat|thich gi|nen mua gi|mua gi)\b/.test(t)) return undefined;
+  const parts = t.split(/\b(cho|tang|qua|bieu)\b/);
+  const after = parts.length > 1 ? parts.slice(1).join(" ") : t;
+  const rawAll = text.toLowerCase().normalize("NFC");
+  const typedAccents = fold(rawAll) !== rawAll;
   for (const [re, r] of RELATIONS) {
     const reF = new RegExp(fold(re.source));
     if (reF.test(after)) {
+      // Gõ có dấu: "bà" là bà, không phải "ba" (bố); "bố"/"ba" không phải "bà".
+      if (typedAccents && r.label === "bố" && !/(?<![\p{L}])(bố|ba|cha|papa)(?![\p{L}])/u.test(rawAll)) continue;
+      if (typedAccents && r.label === "mẹ" && !/(?<![\p{L}])(mẹ|má|mami)(?![\p{L}])/u.test(rawAll)) continue;
+      // "sinh nhật mình còn 3 ngày": "còn" không phải "con".
+      if (typedAccents && r.label === "bé" && !/(?<![\p{L}])(bé|con|em bé|sơ sinh|trẻ em|trẻ nhỏ)(?![\p{L}])/u.test(rawAll)) continue;
       const ageM = after.match(/(\d{1,2})\s*(tuoi|t\b)/) ?? after.match(/(\d{1,2})\s*thang/);
       const age = ageM ? (/thang/.test(ageM[0]) ? 0 : Number(ageM[1])) : undefined;
       const group: AgeGroup | undefined = age !== undefined ? (age < 14 ? "tre_em" : age < 35 ? "thanh_nien" : age < 55 ? "trung_nien" : "lon_tuoi") : r.group;
@@ -102,6 +118,12 @@ export function parseRecipient(text: string): Recipient | undefined {
       const gender = r.gender ?? (said("nam") ? "nam" : said("nữ") ? "nu" : undefined);
       return { relation: r.label, gender, age, group };
     }
+  }
+  // "con mình 8 tuổi thích lego, tặng gì": người nhận nói trước chữ "tặng" → đọc cả câu, chỉ khi có tuổi rõ.
+  const kid = t.match(/\b(con|be|chau)( trai| gai)?( (minh|toi|em|nha minh|nha toi))? (\d{1,2}) tuoi\b/);
+  if (kid && Number(kid[5]) < 14) {
+    const gender = kid[2]?.trim() === "trai" ? "nam" : kid[2]?.trim() === "gai" ? "nu" : undefined;
+    return { relation: gender === "nam" ? "bé trai" : gender === "nu" ? "bé gái" : "bé", gender, age: Number(kid[5]), group: "tre_em" };
   }
   return undefined;
 }

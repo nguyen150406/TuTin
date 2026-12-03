@@ -23,11 +23,17 @@ export const Memory = z.object({
   max: z.number().int().optional(),
   cat: z.string().max(40).optional(),
   gender: z.enum(["nam", "nu"]).optional(),
+  /** Phần câu tìm không nằm trong `query` nhưng phải giữ cho lượt sau: người nhận, size ("cho mẹ", "cho bé 2 tuổi size 37"). */
+  ctx: z.string().max(60).optional(),
   /** Món vừa đưa ra (để "món thứ 2", "so sánh 2 món đầu"). */
   shown: z.array(z.string().max(14)).max(12).optional(),
+  /** Giỏ soạn: tên vị trí của từng món trong `shown` (để "đổi món 2", "bỏ món 3"). */
+  slots: z.array(z.string().max(60)).max(12).optional(),
   /** Kế hoạch giỏ gần nhất (đổi ngân sách không cần gọi model lại). */
   plan: z.unknown().optional(),
   budget: z.number().int().optional(),
+  /** Món người dùng đã bảo đổi đi trong giỏ soạn (không đưa lại khi soạn lại). */
+  skip: z.array(z.string().max(14)).max(20).optional(),
   /** Đơn đang nói tới. */
   order_id: z.string().max(10).optional(),
   /** Các dòng hàng vừa đề xuất (giỏ soạn / món gợi ý) – để "đặt luôn", "thêm hết vào giỏ". */
@@ -119,9 +125,15 @@ export type ClientAction =
   | { kind: "ask"; text: string }
   | { kind: "cancel_order"; order_id: string; reason: string }
   | { kind: "confirm_received"; order_id: string }
+  | { kind: "cancel_return"; return_id: string }
   | { kind: "set_budget"; monthly: number }
+  | { kind: "set_warn"; pct: number }
+  | { kind: "set_cat_budget"; cat: string; limit: number }
+  | { kind: "clear_budget"; cat?: string }
   | { kind: "save_profile"; patch: Record<string, unknown> }
-  | { kind: "use_voucher"; code: string };
+  | { kind: "use_voucher"; code: string }
+  /** Sửa giỏ thật: bỏ các món (theo mã món) và thêm món thay thế. `done` là câu báo sau khi làm. */
+  | { kind: "edit_cart"; remove: string[]; add: { product_id: string; options: Record<string, string>; quantity: number }[]; done: string };
 
 export type CheckoutLine = { product: Mini; options: Record<string, string>; quantity: number; option_values: Record<string, string[]> };
 

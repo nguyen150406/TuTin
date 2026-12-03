@@ -199,7 +199,11 @@ export function Assistant({ raised = false }: { raised?: boolean }) {
               </span>
               <div className="min-w-0 flex-1">
                 <h2 className="text-lg font-extrabold leading-tight">Trợ lý TuTin</h2>
-                <p className="truncate text-sm text-white/75">Đứng về phía người mua · {stats.turns ? `${stats.free}/${stats.turns} câu không tốn lượt AI` : "luật trước, AI khi cần"}</p>
+                <p className="truncate text-sm text-white/75">
+                  {/* Điện thoại hẹp: có số liệu thì chỉ hiện số liệu, để không bị cắt thành "8/8 …". */}
+                  <span className={stats.turns ? "hidden sm:inline" : ""}>Đứng về phía người mua · </span>
+                  {stats.turns ? `${stats.free}/${stats.turns} câu không tốn lượt AI` : "luật trước, AI khi cần"}
+                </p>
               </div>
               {msgs.length > 0 && (
                 <button type="button" onClick={clearChat} aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới" className="flex size-11 items-center justify-center rounded-lg text-white/85 hover:bg-white/10">

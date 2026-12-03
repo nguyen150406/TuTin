@@ -26,7 +26,7 @@ Thời lượng demo ở chung kết chưa rõ: bản chính 3 phút, có phần
 | 1:00–1:25 | Mở một áo thun → hỏi "mình nên lấy size nào" | "TuTin đọc bảng size của shop, so với số đo tôi lưu trên máy, chọn sẵn và nói vì sao." |
 | 1:25–1:55 | Gõ "mua ngay tai nghe rẻ nhất dưới 300k" → phiếu đặt hàng, dòng báo ngân sách | "Lệnh mua cũng làm trọn: chọn món, áp mã giảm tốt nhất, và báo trước đơn này ảnh hưởng ngân sách tháng thế nào." |
 | 1:55–2:35 | Gõ "CM24051 giao sai màu" → phiếu trả hàng điền sẵn → bấm Gửi → trang đơn có "Gửi qua TuTin" | "Sau khi mua, TuTin kiểm hạn trả, soạn sẵn yêu cầu có căn cứ. Gửi hay không vẫn là tôi quyết." |
-| 2:35–3:00 | Gõ "shop bảo chuyển khoản trước mới giữ hàng, có sao không?" → cảnh báo | "Bị dụ chuyển khoản thì TuTin cảnh báo ngay, không cần AI. 81% câu hỏi xử lý bằng luật, không tốn token. TuTin làm hộ mọi việc, trừ quyết định trả tiền." |
+| 2:35–3:00 | Gõ "shop bảo chuyển khoản trước mới giữ hàng, có sao không?" → cảnh báo | "Bị dụ chuyển khoản thì TuTin cảnh báo ngay, không cần AI. 98% câu hỏi xử lý bằng luật, không tốn token. TuTin làm hộ mọi việc, trừ quyết định trả tiền." |
 
 ## 3. Phần mở rộng – thêm 2 phút (nếu được)
 

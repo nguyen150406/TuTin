@@ -6,9 +6,9 @@ import { useState } from "react";
 import type { Block, CartItem, ClientAction, ComposedCart, Pick, Usage } from "@/lib/assistant/types";
 import type { Profile } from "@/lib/personal/profile";
 import { readBudget, saveBudget } from "@/lib/ui/budget";
-import { addToCart, readFavorites, toggleFavorite } from "@/lib/ui/cart";
+import { addToCart, readCart, readFavorites, removeLines, toggleFavorite } from "@/lib/ui/cart";
 import { newId, pushMsg, setOpen } from "@/lib/ui/chat";
-import { cancelOrder, confirmReceived } from "@/lib/ui/cho-mau";
+import { cancelOrder, cancelReturn, confirmReceived } from "@/lib/ui/cho-mau";
 import { vnd } from "@/lib/ui/check-state";
 import { ordersChanged } from "@/lib/ui/orders";
 import { readProfile, saveProfile } from "@/lib/ui/profile";
@@ -39,6 +39,12 @@ export function useRunAction(send: (t: string) => void) {
       case "favorite":
         if (!readFavorites().includes(a.product_id)) toggleFavorite(a.product_id);
         return;
+      case "edit_cart": {
+        removeLines(readCart().filter((l) => a.remove.includes(l.product_id)).map((l) => l.key));
+        if (a.add.length) addToCart(a.add.map((l) => ({ ...l, from: "tutin" as const })));
+        pushMsg({ id: newId(), role: "assistant", blocks: [{ type: "text", text: a.done }, { type: "actions", items: [{ label: "Xem giỏ hàng", action: { kind: "go", href: "/gio-hang" }, tone: "primary" }, { label: "Thanh toán", action: { kind: "go", href: "/thanh-toan" }, tone: "quiet" }] }], at: Date.now() });
+        return;
+      }
       case "go":
         if (isMobile()) setOpen(false);
         router.push(a.href);
@@ -55,6 +61,15 @@ export function useRunAction(send: (t: string) => void) {
           say(e instanceof Error ? e.message : "Chưa hủy được, bạn thử lại nhé");
         }
         return;
+      case "cancel_return":
+        try {
+          const r = await cancelReturn(a.return_id);
+          ordersChanged();
+          say(`Đã hủy yêu cầu trả hàng ${r.code}. Còn hạn trả thì bạn vẫn gửi lại được.`);
+        } catch (e) {
+          say(e instanceof Error ? e.message : "Chưa hủy được yêu cầu, bạn thử lại nhé");
+        }
+        return;
       case "confirm_received":
         try {
           const o = await confirmReceived(a.order_id);
@@ -68,6 +83,31 @@ export function useRunAction(send: (t: string) => void) {
         saveBudget({ ...(readBudget() ?? {}), monthly: a.monthly });
         pushMsg({ id: newId(), role: "assistant", blocks: [{ type: "text", text: `Đã đặt ngân sách ${vnd(a.monthly)} mỗi tháng (lưu trên máy này). Mình sẽ nhắc khi giỏ hoặc đơn sắp vượt.` }, { type: "suggest", items: ["Tháng này tôi tiêu bao nhiêu?", "Soạn giỏ trong ngân sách còn lại"] }], at: Date.now() });
         return;
+      case "set_warn": {
+        const b = readBudget();
+        // Chưa có ngân sách thì mức nhắc không có gì để so: nói rõ, không báo "đã đổi".
+        if (!b) {
+          say("Bạn chưa đặt ngân sách nên chưa lưu mức nhắc. Đặt ngân sách tháng trước (vd “đặt ngân sách 3 triệu mỗi tháng”) rồi đổi mức nhắc nhé.");
+          return;
+        }
+        saveBudget({ ...b, warn_pct: a.pct });
+        say(`Đã đổi mức nhắc thành ${a.pct}% ngân sách tháng (lưu trên máy này).`);
+        return;
+      }
+      case "set_cat_budget": {
+        const b = readBudget() ?? {};
+        saveBudget({ ...b, cats: { ...(b.cats ?? {}), [a.cat]: a.limit } });
+        pushMsg({ id: newId(), role: "assistant", blocks: [{ type: "text", text: `Đã đặt hạn mức ${vnd(a.limit)} mỗi tháng cho mục này (lưu trên máy này). Giỏ và trang thanh toán sẽ báo trước nếu đơn làm vượt.` }, { type: "suggest", items: ["Tháng này tôi tiêu bao nhiêu?"] }], at: Date.now() });
+        return;
+      }
+      case "clear_budget": {
+        const b = readBudget() ?? {};
+        const cats = { ...(b.cats ?? {}) };
+        if (a.cat) delete cats[a.cat];
+        saveBudget(a.cat ? { ...b, cats } : { ...b, monthly: undefined });
+        pushMsg({ id: newId(), role: "assistant", blocks: [{ type: "text", text: a.cat ? "Đã bỏ hạn mức của mục này." : "Đã tắt ngân sách tháng. Hạn mức theo danh mục (nếu có) vẫn giữ." }, { type: "suggest", items: ["Đặt ngân sách 3 triệu mỗi tháng", "Tháng này tôi tiêu bao nhiêu?"] }], at: Date.now() });
+        return;
+      }
       case "save_profile":
         saveProfile({ ...(readProfile() ?? {}), ...(a.patch as Partial<Profile>) });
         say("Đã lưu số đo vào hồ sơ trên máy này.");
@@ -571,7 +611,7 @@ function Actions({ items, run }: { items: Extract<Block, { type: "actions" }>["i
   return (
     <div className="flex flex-wrap gap-2">
       {items.map((it, i) => {
-        const once = it.action.kind === "cancel_order" || it.action.kind === "confirm_received" || it.action.kind === "set_budget" || it.action.kind === "save_profile";
+        const once = it.action.kind === "cancel_order" || it.action.kind === "cancel_return" || it.action.kind === "confirm_received" || it.action.kind === "edit_cart" || it.action.kind === "set_budget" || it.action.kind === "set_warn" || it.action.kind === "set_cat_budget" || it.action.kind === "clear_budget" || it.action.kind === "save_profile";
         return (
           <button
             key={i}

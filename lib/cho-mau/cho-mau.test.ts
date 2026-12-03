@@ -23,6 +23,9 @@ const base = { buyer_key: KEY, order_id: "cm24051", reason: "giao_sai" as const,
 const sample = (id: string) => sampleOrderAt(SAMPLE_ORDERS.find((s) => s.id === id)!, T0);
 
 describe("Chợ Mẫu – hàng và đơn mẫu", () => {
+  it("chữ trong dữ liệu ở dạng NFC (dấu dựng sẵn) để luật đọc đúng “nữ”, “bé”", () => {
+    for (const p of PRODUCTS) expect(p.name).toBe(p.name.normalize("NFC"));
+  });
   it("dữ liệu hàng hợp lệ: đủ danh mục, có ảnh, phân loại không rỗng; đơn mẫu trỏ đúng hàng và phân loại có thật", () => {
     expect(PRODUCTS.length).toBeGreaterThan(200);
     for (const c of CATEGORIES) expect(PRODUCTS.some((p) => p.cat === c.key)).toBe(true);

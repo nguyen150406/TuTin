@@ -54,7 +54,7 @@ export function ChoMauFrame({
                 Tìm sản phẩm trên Chợ Mẫu
               </label>
               <IconSearch className="ml-3 size-5 shrink-0 text-[#55625f]" />
-              <input id="cm-q" name="q" type="search" defaultValue={query ?? ""} placeholder="Tìm áo thun, tai nghe, nồi cơm điện…" className="min-h-11 w-full min-w-0 bg-transparent px-2.5 text-base outline-none placeholder:text-[#7b8986]" />
+              <input id="cm-q" name="q" type="search" defaultValue={query ?? ""} placeholder="Tìm áo thun, tai nghe…" className="min-h-11 w-full min-w-0 bg-transparent px-2.5 text-base outline-none placeholder:text-[#7b8986]" />
             </form>
           )}
           <nav aria-label="Tài khoản" className="ml-auto flex items-center gap-0.5">

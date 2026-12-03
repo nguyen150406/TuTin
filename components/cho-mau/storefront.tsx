@@ -228,7 +228,7 @@ export function Storefront({ products, categories }: { products: ProductCard[]; 
             setQ(e.target.value);
             setShown(PAGE);
           }}
-          placeholder="Tìm áo thun, tai nghe, nồi cơm điện…"
+          placeholder="Tìm áo thun, tai nghe…"
           className="min-h-12 w-full min-w-0 bg-transparent px-3 text-base outline-none placeholder:text-[#7b8986]"
         />
         <button type="submit" className="m-1 min-h-10 shrink-0 rounded-lg bg-[#0f766e] px-4 text-base font-bold text-white hover:bg-[#0b5f56]">

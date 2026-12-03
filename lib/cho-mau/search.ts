@@ -14,9 +14,11 @@ export function fold(s: string): string {
 /** Từ đồng nghĩa (đã bỏ dấu): gõ bên trái thì tìm cả bên phải. */
 const SYNONYMS: Record<string, string[]> = {
   "tai nghe": ["headphone", "earbuds", "earphone", "airpods", "buds", "tws"],
+  "ao am": ["ao sweater", "ao ni", "ao len", "ao khoac", "hoodie", "ao gio", "ao giu nhiet", "ao thu dong"],
+  "tat giu am": ["tat cao co", "vo cao co", "tat"],
   "dien thoai": ["smartphone", "iphone", "galaxy", "phone"],
   "may tinh xach tay": ["laptop", "notebook", "macbook"],
-  laptop: ["notebook", "macbook"],
+  laptop: ["notebook", "macbook", "may tinh xach tay"],
   "sac du phong": ["pin du phong", "power bank", "powerbank"],
   "pin du phong": ["sac du phong", "power bank", "powerbank"],
   "dong ho thong minh": ["smartwatch", "smart watch", "dong ho dinh vi"],
@@ -29,9 +31,9 @@ const SYNONYMS: Record<string, string[]> = {
   "chong on": ["anc", "khu on", "noise cancelling"],
   "ba lo": ["balo", "backpack"],
   "noi chien": ["noi chien khong dau", "air fryer"],
-  "kem chong nang": ["chong nang", "sunscreen"],
+  "kem chong nang": ["sua chong nang", "gel chong nang", "xit chong nang", "sunscreen"],
   "sua rua mat": ["cleanser", "rua mat"],
-  "binh nuoc": ["binh giu nhiet", "chai nuoc", "binh dung nuoc"],
+  "binh nuoc": ["binh giu nhiet", "binh dung nuoc", "binh nuoc the thao"],
   "binh giu nhiet": ["binh nuoc", "ly giu nhiet", "coc giu nhiet"],
   "loa": ["speaker", "loa bluetooth"],
   "chuot": ["mouse"],
@@ -53,6 +55,42 @@ const SYNONYMS: Record<string, string[]> = {
   "goi": ["goi ngu", "pillow"],
   "chan": ["chan ga", "chan mong", "men"],
   "ky": ["keo"],
+  // Người dùng gõ tiếng Anh.
+  headphone: ["tai nghe"],
+  headphones: ["tai nghe"],
+  earphone: ["tai nghe"],
+  earbuds: ["tai nghe"],
+  airpods: ["tai nghe"],
+  speaker: ["loa"],
+  backpack: ["balo", "ba lo"],
+  "power bank": ["sac du phong"],
+  powerbank: ["sac du phong"],
+  charger: ["sac", "cu sac"],
+  shoes: ["giay"],
+  sneakers: ["giay sneaker", "giay the thao"],
+  watch: ["dong ho"],
+  phone: ["dien thoai"],
+  "t-shirt": ["ao thun"],
+  tshirt: ["ao thun"],
+  "running shoes": ["giay chay bo", "giay chay"],
+  running: ["chay bo"],
+  mouse: ["chuot"],
+  keyboard: ["ban phim"],
+  jacket: ["ao khoac"],
+  dress: ["vay", "dam"],
+  lipstick: ["son"],
+  perfume: ["nuoc hoa"],
+  tent: ["leu"],
+  "rice cooker": ["noi com dien"],
+  "air fryer": ["noi chien khong dau"],
+  toy: ["do choi"],
+  toys: ["do choi"],
+  "coc giu nhiet": ["ly giu nhiet", "binh giu nhiet"],
+  "ly giu nhiet": ["coc giu nhiet", "binh giu nhiet"],
+  "ghe xep": ["ghe cam trai", "ghe da ngoai", "ghe ngoai troi", "ghe gap"],
+  "ghe cam trai": ["ghe da ngoai", "ghe ngoai troi", "ghe xep"],
+  "chan ga": ["bo ga", "ga thun", "drap", "ga nem"],
+  "ga giuong": ["bo ga", "ga thun", "drap", "ga nem"],
 };
 
 const STOP = new Set(["cho", "toi", "minh", "em", "anh", "chi", "can", "mua", "tim", "giup", "voi", "co", "khong", "nao", "cai", "chiec", "mot", "nhung", "cac", "loai", "hang", "san", "pham", "de", "la", "va", "hay", "thi", "o", "nhe", "a", "ah", "duoc", "muon", "dang", "nen", "gi", "tot", "re", "dep", "xin", "y"]);
@@ -60,23 +98,26 @@ const STOP = new Set(["cho", "toi", "minh", "em", "anh", "chi", "can", "mua", "t
 /** "không dầu", "không dây"… là đặc tính của hàng, không phải từ hỏi: giữ nguyên thành một cụm. */
 const KHONG_ATTR = /\bkhong (dau|day|duong|gian|khoi|chi|vien|tham nuoc|tham|bpa|mui|on|ro ri|gay|loi|xuong|quai|nap|co day)\b/g;
 
-// Chữ có dấu mà bỏ dấu thì trùng chữ đệm: "chó" ≠ "cho" – gõ đúng "chó" thì giữ làm từ khóa.
-const KEEP_ACCENTED = new Set(["chó"]);
+// Chữ có dấu mà bỏ dấu thì trùng chữ đệm: "chó" ≠ "cho", "mưa" ≠ "mua" – gõ đúng dấu thì giữ làm từ khóa.
+const KEEP_ACCENTED = new Set(["chó", "mưa"]);
+
+/** "ô" (cái ô, ô che mưa) là tên hàng, không phải chữ "ở" bị bỏ – nhưng "ô tô" là xe. Đổi thành một từ riêng để không khớp nhầm "ô tô". */
+const umbrella = (q: string) => q.toLowerCase().normalize("NFC").replace(/(?<![\p{L}])ô(?!\s*tô)(?![\p{L}])/gu, " oqdu ");
 
 /** Tách từ khóa có nghĩa (đã bỏ dấu). */
 export function keywords(q: string): string[] {
   const keep = new Set(q.toLowerCase().normalize("NFC").split(/[^\p{L}\p{N}]+/u).filter((w) => KEEP_ACCENTED.has(w)).map(fold));
-  return fold(q)
+  return fold(umbrella(q))
     .replace(/[^a-z0-9\s-]/g, " ")
     .replace(/\bgoi y\b/g, " ")
     .replace(KHONG_ATTR, (m) => m.replace(/ /g, "_"))
     .split(/\s+/)
     .filter((w) => w && (!STOP.has(w) || keep.has(w)))
-    .map((w) => w.replace(/_/g, " "));
+    .map((w) => (w === "oqdu" ? "o du" : w.replace(/_/g, " ")));
 }
 
 /** Chữ đầu tên hàng là phụ kiện / đồ đi kèm ("Dây sạc đồng hồ…", "Ốp lưng iPhone…"). */
-const ACCESSORY_LEAD = /^(tui chong soc|tui|balo|ba lo|ban phim|chuot|lot|day|cap|op|op lung|bao da|bao|tui dung|hop dung|mieng dan|kinh cuong luc|cuong luc|gia do|gia treo|de|chan de|bo chuyen doi|cu sac|cuc sac|sac|phu kien|nap|vo boc|mieng|khay|bo dung cu|dung cu|bo ve sinh|nuoc ve sinh|nut|dem|dan|tem|mut|loi|cuon|thay the|linh kien|ke|moc|kep|bom|khoa|chuong)\b/;
+const ACCESSORY_LEAD = /^(tui chong soc|tui|balo|ba lo|ban phim|chuot|lot|day|cap|op|op lung|bao da|bao|tui dung|hop dung|mieng dan|kinh cuong luc|cuong luc|gia do|gia treo|de|chan de|chan ke|bo chuyen doi|cu sac|cuc sac|sac|phu kien|nap|vo boc|mieng|khay|bo dung cu|dung cu|bo ve sinh|nuoc ve sinh|nut|dem|dan|tem|mut|loi|cuon|thay the|linh kien|ke|moc|kep|bom|khoa|chuong|ao boc|ao goi|ao nem|ao trum|ao ghe|ao xe|dau thay|dau|bat phu|bat che|bat trum)\b/;
 
 /** Bỏ phần đầu tên kiểu "[Hàng chính hãng]", "Combo 2", "Set" để biết món chính là gì. */
 const leadOf = (foldedName: string) =>
@@ -123,7 +164,9 @@ export function looseIndex(foldedName: string, phrase: string, gap = 2): number 
 export function accessoryOf(foldedName: string, foldedQuery: string): boolean {
   const m = leadOf(foldedName).match(ACCESSORY_LEAD);
   // Câu tìm có chính món đó (kể cả cách viết khác: "balo" ↔ "ba lô") thì không phải phụ kiện.
-  return Boolean(m && ![m[1], ...(SYNONYMS[m[1]] ?? [])].some((v) => hasPhrase(foldedQuery, v)));
+  // "củ sạc" khi tìm "sạc nhanh": chữ chính ("sạc") của phần đầu tên có trong câu tìm → đúng món.
+  const lastWord = m?.[1].split(" ").pop() ?? "";
+  return Boolean(m && ![m[1], ...(SYNONYMS[m[1]] ?? [])].some((v) => hasPhrase(foldedQuery, v)) && !(m[1].includes(" ") && /^(sac|cap|op)$/.test(lastWord) && hasPhrase(foldedQuery, lastWord)));
 }
 
 const wordRe = (w: string) => new RegExp(`(^|[^a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`);
@@ -171,10 +214,18 @@ export function strictHas(name: string, phrase: string): boolean {
   return wordsOf(phrase).every((w) => fold(w) === w.toLowerCase() || keys.has(vkey(w)));
 }
 
+/** Chữ bỏ dấu trùng nhau nhưng khác hẳn loại hàng: tìm "balo" không ra "áo ba lỗ". */
+const FALSE_FRIENDS: [RegExp, RegExp][] = [
+  [/\b(balo|ba lo)\b/, /(?<![\p{L}])ba lỗ(?![\p{L}])/iu],
+  // "sữa cho bé" là sữa uống, không phải sữa tắm / sữa rửa mặt / balo bỉm sữa.
+  [/\bsua\b(?! (tam|rua|duong|chong nang))/, /(?<![\p{L}])(sữa (tắm|rửa|dưỡng|chống nắng)|bỉm sữa|keo sữa)(?![\p{L}])/iu],
+];
+
 export function matchScore(p: Searchable, q: string, catName = ""): number {
+  for (const [fq, fn] of FALSE_FRIENDS) if (fq.test(fold(q)) && !fn.test(q.normalize("NFC")) && fn.test(p.name.normalize("NFC"))) return 0;
   const name = fold(p.name);
   const hay = `${name} ${fold(p.brand ?? "")} ${fold(catName)}`;
-  const full = fold(q).trim();
+  const full = fold(umbrella(q)).trim();
   if (!full) return 1;
   const words = keywords(q);
   // Người dùng gõ có dấu thì chữ có dấu phải khớp đúng dấu (gõ "đồng hồ" không ra "đồng thau… hố ga").
@@ -195,6 +246,9 @@ export function matchScore(p: Searchable, q: string, catName = ""): number {
   const variants = variantsOf(words.join(" ") || full).concat(full);
   const pos = Math.min(...variants.map((v) => phraseWordIndex(name, v)).map((i) => (i < 0 ? 99 : i)));
   if (pos < 99 && (words.length ? words.every(strictOk) : strictOk(full))) return 10 + (pos <= 1 ? 3 : pos === 2 ? 1 : -3) - acc;
+  // Khớp qua từ đồng nghĩa đã soạn sẵn ("ghế xếp" → "ghế cắm trại"): không đòi đúng dấu chữ không có trong từ đồng nghĩa.
+  // Chỉ tính khi tên bắt đầu bằng từ đồng nghĩa (đúng loại hàng), không phải nhắc qua ở giữa tên.
+  if ((SYNONYMS[fold(words.join(" ") || full).trim()] ?? []).some((v) => { const i = phraseWordIndex(name, v); return i >= 0 && i <= 1; })) return 12.5 - acc;
   if (!words.length) return 0;
   let s = 0;
   let miss = 0;
@@ -216,7 +270,11 @@ export function matchScore(p: Searchable, q: string, catName = ""): number {
   // Câu dài (≥ 3 từ) được thiếu một từ (vd "nồi cơm điện mini" vẫn ra nồi cơm điện), bị trừ điểm.
   if (miss > (words.length >= 3 ? 1 : 0) || inName < Math.ceil(words.length / 2)) return 0;
   // Đủ mọi từ trong tên (chỉ không liền nhau: "áo thun cổ tròn nam") gần bằng khớp cả cụm.
-  if (!miss && inName === words.length) return 8 + (phraseWordIndex(name, words[0]) <= 1 ? 1 : 0) - acc;
+  // Tên món nằm tận cuối tên ("túi bọc quần áo treo tủ" khi tìm "tủ quần áo"): món khác loại, chỉ tính là gần đúng.
+  if (!miss && inName === words.length) {
+    const at = phraseWordIndex(name, words[0]);
+    return (at > 4 ? 6.5 : 8 + (at <= 1 ? 1 : 0)) - acc;
+  }
   return Math.max(0.1, (s - miss) / words.length + (variants.some((v) => hay.includes(v)) ? 2 : 0) - acc / 2.5);
 }
 
