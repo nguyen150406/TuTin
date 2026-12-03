@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AdviceCard } from "@/components/advice-card";
+import { imageBroken } from "@/components/product-image";
 import { ResultCard } from "@/components/result-card";
 import type { AdviceResult, CheckResult } from "@/lib/schema/check";
 
@@ -64,5 +65,13 @@ describe("ảnh sản phẩm", () => {
     const h = checkHtml(check(["https://salt.tikicdn.com/ts/b.jpg"]));
     expect(h).toContain("<img");
     expect(h).toContain(`alt="${NAME}"`);
+  });
+});
+
+describe("ảnh hỏng trước khi trang chạy JS (/r/[id] dựng sẵn trên máy chủ)", () => {
+  it("ảnh đã tải xong mà không có điểm ảnh là hỏng; đang tải hoặc tải được thì không", () => {
+    expect(imageBroken({ complete: true, naturalWidth: 0 })).toBe(true);
+    expect(imageBroken({ complete: false, naturalWidth: 0 })).toBe(false);
+    expect(imageBroken({ complete: true, naturalWidth: 800 })).toBe(false);
   });
 });
