@@ -1438,6 +1438,30 @@ function refine(req: AssistantRequest, t: string, mem: Memory): Out | undefined 
 /** Đặc tính hay được gọi bằng tên khác trong tên hàng. */
 const SYN_ATTR: Record<string, string[]> = { "chong on": ["anc", "khu tieng on", "khu on"], "khong day": ["bluetooth", "wireless"], "chong nuoc": ["ipx4", "ipx5", "ipx6", "ipx7", "ip67", "ip68", "khang nuoc"] };
 
+/**
+ * Câu chỉ chỉnh giỏ vừa soạn ("tăng lên 1,5 triệu", "1 triệu 2 thôi", "rẻ hơn nữa", "chọn loại tốt hơn"):
+ * bỏ tiền và lời chỉnh đi thì không còn gì. Còn chữ khác (tên hàng, người nhận, dịp) là yêu cầu mới.
+ */
+function adjustOnly(t: string): boolean {
+  const rest = t
+    .replace(new RegExp(RE.cheaper.source, "g"), " ")
+    .replace(new RegExp(RE.better.source, "g"), " ")
+    .replace(/\d+(?:[.,]\d+)*/g, " ")
+    .replace(/\b(k|nghin|ngan|tr|trieu|cu|lit|xi|d|dong|vnd|ty|ruoi|mot|hai|bon|tu|sau|bay|chin|muoi|tram)\b/g, " ")
+    .replace(/\b(tang|giam|nang|ha|len|xuong|con|thoi|duoi|tren|tam|khoang|tro xuong|tro lai|do lai|toi da|ngan sach|budget|gio( hang)?|ca gio|nay|doi|thanh|sang|muc|nua|them|bot|it|nhieu|loai|cai|mon|chon|khong gioi han|thoai mai|bao nhieu cung duoc|gia|tien|chi|co|thi|di|nhe|nha|a|oi|vay|the|duoc|khong|ko|minh|lai|voi|giup|thu|xem|nhi|ok|oke|vang)\b/g, " ")
+    .replace(/[^a-z]+/g, " ")
+    .trim();
+  return !rest;
+}
+
+/** Câu hỏi tiếp gọi tên một loại hàng khác danh sách đang xem ("tai nghe rẻ hơn 500k" khi đang xem áo thun): là tìm mới, không lọc lại. */
+function namesOtherType(msg: string, query?: string): boolean {
+  const kw = keywords(cleanQuery(msg));
+  if (!kw.length || !namesType(kw)) return false;
+  const q = new Set(keywords(query ?? ""));
+  return !kw.some((w) => q.has(w));
+}
+
 function followUp(req: AssistantRequest, deps: Deps, t: string, meter: Meter): Promise<Out> | Out | undefined {
   const mem = req.memory;
   if (!mem?.intent) return undefined;
@@ -1459,11 +1483,13 @@ function followUp(req: AssistantRequest, deps: Deps, t: string, meter: Meter): P
   if (mem.intent === "soan_gio" && mem.plan) {
     const plan = mem.plan as Plan;
     const b = budgetOf(req.message);
-    if (b && short) return doCompose(req, deps, t, meter, { plan, budget: b });
-    if (has(RE.cheaper, t) && mem.budget) return doCompose(req, deps, t, meter, { plan, budget: Math.round((mem.budget * 0.7) / 10_000) * 10_000 });
-    if (has(RE.better, t) && mem.budget) return doCompose(req, deps, t, meter, { plan, budget: Math.round((mem.budget * 1.5) / 10_000) * 10_000 });
-    if (has(/khong gioi han|loai tot(?! hon)|thoai mai|bao nhieu cung duoc/, t)) return doCompose(req, deps, t, meter, { plan, budget: 50_000_000 });
-    if (has(/^(tang|giam|nang|ha)\b/, t) && b) return doCompose(req, deps, t, meter, { plan, budget: b });
+    // Chỉ đổi ngân sách / độ sang của giỏ vừa soạn khi câu không nêu nhu cầu mới: "quà cho em gái dưới 1 triệu",
+    // "soạn giỏ cắm trại 2 triệu", "tìm tai nghe rẻ hơn 500k" là yêu cầu mới, để các bước sau hiểu.
+    const bare = short && adjustOnly(t);
+    if (b && bare) return doCompose(req, deps, t, meter, { plan, budget: b });
+    if (bare && has(RE.cheaper, t) && mem.budget) return doCompose(req, deps, t, meter, { plan, budget: Math.round((mem.budget * 0.7) / 10_000) * 10_000 });
+    if (bare && has(RE.better, t) && mem.budget) return doCompose(req, deps, t, meter, { plan, budget: Math.round((mem.budget * 1.5) / 10_000) * 10_000 });
+    if (bare && has(/khong gioi han|loai tot(?! hon)|thoai mai|bao nhieu cung duoc/, t)) return doCompose(req, deps, t, meter, { plan, budget: 50_000_000 });
 
     // Sửa giỏ vừa soạn bằng lời: "bỏ ghế", "đổi lều khác", "thêm đèn pin".
     // Gõ có dấu thì xét đúng dấu: "bộ nồi" không phải "bỏ nồi", "đôi giày" không phải "đổi giày".
@@ -1528,9 +1554,9 @@ function followUp(req: AssistantRequest, deps: Deps, t: string, meter: Meter): P
   // Giỏ quà: nói thêm về người nhận ("mẹ mình 60 tuổi", "cho bạn trai") → soạn lại theo người nhận mới, giữ ngân sách.
   if (mem.intent === "soan_gio" && mem.plan && mem.budget && mem.query && (mem.plan as Plan).recipient && short && /\b\d{1,2}\s*tuoi\b|^(cho|tang|qua cho|doi sang|doi thanh)\b/.test(t)) {
     const rcp = parseRecipient(/^(cho|tang)\b/.test(t) ? req.message : `cho ${req.message}`);
-    if (rcp) return doCompose({ ...req, message: `${mem.query.replace(/(?<![\p{L}])(\d{1,2}\s*tuổi)(?![\p{L}])/giu, " ").replace(/(?<![\p{L}])(cho|tặng)\s+\p{L}+(\s+(trai|gái))?/giu, " ")} cho ${req.message.replace(/^\s*(cho|tặng)\s+/iu, "")}`, memory: undefined }, deps, t, meter, { budget: mem.budget });
+    if (rcp) return doCompose({ ...req, message: `${mem.query.replace(/(?<![\p{L}])(\d{1,2}\s*tuổi)(?![\p{L}])/giu, " ").replace(/(?<![\p{L}])(cho|tặng)\s+\p{L}+(\s+(trai|gái))?/giu, " ")} cho ${req.message.replace(/^\s*(cho|tặng)\s+/iu, "")}`, memory: undefined }, deps, t, meter, { budget: budgetOf(req.message) ?? mem.budget });
   }
-  if (mem.intent === "danh_muc" && mem.cat && short) {
+  if (mem.intent === "danh_muc" && mem.cat && short && !namesOtherType(req.message)) {
     const c = CATEGORIES.find((x) => x.key === mem.cat);
     const shown = new Set(mem.shown ?? []);
     if (c && has(RE.cheaper, t)) {
@@ -1540,7 +1566,7 @@ function followUp(req: AssistantRequest, deps: Deps, t: string, meter: Meter): P
     if (c && has(RE.other, t)) return catBrowse(req, t, c, { exclude: new Set([...shown, ...(mem.skip ?? [])]) });
     if (c && has(/bo gioi han( gia)?|khong gioi han|gia nao cung duoc/, t)) return catBrowse({ ...req, memory: { ...mem, max: undefined } }, t, c);
   }
-  if (mem.intent === "tim_hang" && mem.query && short) {
+  if (mem.intent === "tim_hang" && mem.query && short && !namesOtherType(req.message, mem.query)) {
     const shown = new Set(mem.shown ?? []);
     const base: Partial<Find> = { query: mem.query, min: mem.min, max: mem.max };
     // Câu gốc rút gọn (tên hàng + người nhận + size) để lượt sau vẫn lọc đúng ("loại khác" vẫn là đồ chơi cho bé 2 tuổi).

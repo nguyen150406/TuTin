@@ -1236,3 +1236,46 @@ describe("TuTin – câu đời thường ngoài bộ thử", () => {
     expect((await ask("mùi nồng quá")).usage.route).not.toBe("luat:soan_gio");
   });
 });
+
+describe("hỏi câu mới sau một lượt: không bị kéo về giỏ / danh sách cũ", () => {
+  const cartOf = (r: AssistantResponse) => block(r, "cart")?.cart;
+
+  it("sau giỏ đi biển: câu có nhu cầu mới thì soạn / tìm mới, câu chỉ nói tiền thì đổi ngân sách giỏ cũ", async () => {
+    const beach = await ask("Soạn giỏ đi biển 3 ngày dưới 1 triệu");
+    expect(cartOf(beach)?.need).toBe("Đồ đi biển");
+    const next = (m: string) => ask(m, { memory: beach.memory });
+
+    const gift = cartOf(await next("quà cho em gái dưới 1 triệu"));
+    expect(gift?.need).toMatch(/Quà/);
+    expect(gift?.budget).toBe(1_000_000);
+    expect(cartOf(await next("soạn giỏ đi cắm trại 2 triệu"))?.need).toMatch(/cắm trại/);
+    expect(cartOf(await next("tặng mẹ 500k"))?.need).toMatch(/mẹ/);
+    const search = await next("tìm tai nghe dưới 500k");
+    expect(types(search)).toContain("products");
+    expect(cartOf(search)).toBeUndefined();
+
+    for (const [m, budget] of [["tăng lên 1,5 triệu", 1_500_000], ["1tr5", 1_500_000], ["giỏ này 800k thôi", 800_000], ["Rẻ hơn nữa", 700_000], ["Chọn loại tốt hơn", 1_500_000]] as const) {
+      const c = cartOf(await next(m));
+      expect(c?.need, m).toBe("Đồ đi biển");
+      expect(c?.budget, m).toBe(budget);
+    }
+  });
+
+  it("đổi người nhận giỏ quà kèm ngân sách mới: lấy ngân sách mới", async () => {
+    const mom = await ask("quà sinh nhật cho mẹ 500k");
+    const dad = cartOf(await ask("cho bố 800k", { memory: mom.memory }));
+    expect(dad?.need).toMatch(/bố/);
+    expect(dad?.budget).toBe(800_000);
+  });
+
+  it("đang xem áo thun mà hỏi loại hàng khác (“tai nghe rẻ hơn 500k”): tìm loại mới, không lọc lại áo", async () => {
+    const shirts = await ask("tìm áo thun nam");
+    const r = await ask("tai nghe rẻ hơn 500k", { memory: shirts.memory });
+    const items = block(r, "products")?.items ?? [];
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.some((it) => /tai nghe/i.test(it.product.name))).toBe(true);
+    expect(items.some((it) => /áo/i.test(it.product.name))).toBe(false);
+    const black = await ask("màu đen", { memory: shirts.memory });
+    expect(textOf(black)).toMatch(/áo thun nam/);
+  });
+});
