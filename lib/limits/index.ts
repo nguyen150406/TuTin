@@ -3,6 +3,7 @@ import { eq, sql, type Column } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import { rate_limits, usage_daily } from "@/lib/db/schema";
 import type { ErrorCode } from "@/lib/schema/events";
+import { errorText } from "@/lib/log";
 
 // Giới hạn lượt và hạn mức chi mỗi ngày (SAA-46, docs/02 mục 11).
 // - Mỗi IP 15 lượt / ngày; giám khảo (cookie mã mời) có hạn riêng theo mã, không chung với IP (nhiều giám khảo chung một mạng).
@@ -69,7 +70,7 @@ export async function gate(store: LimitStore, client: Client, cfg: LimitConfig, 
     try {
       return await p;
     } catch (e) {
-      console.error(JSON.stringify({ msg: "limit_store_failed", what, error: e instanceof Error ? e.message : String(e) }));
+      console.error(JSON.stringify({ msg: "limit_store_failed", what, error: errorText(e) }));
       return fallback;
     }
   };

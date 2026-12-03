@@ -6,6 +6,7 @@ import { checkStore } from "@/lib/check/store";
 import { linkForSession } from "@/lib/account/checks";
 import { sellerDb } from "@/lib/ban-hang/db";
 import { sessionToken } from "@/lib/ban-hang/http";
+import { errorText } from "@/lib/log";
 
 // POST /api/check (SAA-26, docs/02 mục 8): {input} hoặc {check_id, answer} → luồng text/event-stream.
 // Handler POST luôn chạy theo request (không cần connection()); không dùng `export const dynamic` (cacheComponents).
@@ -38,6 +39,6 @@ async function linkToAccount(token: string, checkId: string) {
   try {
     await linkForSession(await sellerDb(), token, checkId);
   } catch (e) {
-    console.error(JSON.stringify({ msg: "account_link_failed", check_id: checkId, error: e instanceof Error ? e.message.slice(0, 200) : String(e) }));
+    console.error(JSON.stringify({ msg: "account_link_failed", check_id: checkId, error: errorText(e, 200) }));
   }
 }

@@ -18,6 +18,7 @@ import type { CheckEvent } from "@/lib/schema/events";
 import { getCheckEvidence, rememberEvidence } from "./evidence";
 import { defaultRepo, latestRecord, type CheckRepo, type SaveExtra } from "./repo";
 import { checkStore, type CheckRecord, type CheckStore } from "./store";
+import { errorText, traceForLog } from "@/lib/log";
 
 // Điểm vào một lượt kiểm (SAA-26, SAA-13): tạo / mở lại bản ghi, chạy runner ở nền, phát sự kiện vào kho,
 // lưu vào Postgres khi lượt dừng (nếu có DATABASE_URL).
@@ -172,7 +173,7 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
   const persist = (extra?: SaveExtra) => {
     if (repo) {
       saving = saving.then(() =>
-        repo.save(r, extra).catch((e) => console.error(JSON.stringify({ msg: "check_save_failed", check_id: r.id, error: e instanceof Error ? e.message : String(e) }))),
+        repo.save(r, extra).catch((e) => console.error(JSON.stringify({ msg: "check_save_failed", check_id: r.id, error: errorText(e) }))),
       );
     }
     return saving;
@@ -261,7 +262,7 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
       if (out?.cached && !out.evidence && cachedFrom) out.evidence = (await getCheckEvidence(cachedFrom, { repo: repo ?? null })) ?? undefined;
       if (out) log(r.id, out, gated?.cacheOnly?.code, adviceRan);
     } catch (e) {
-      console.error(JSON.stringify({ msg: "check_failed", check_id: r.id, error: e instanceof Error ? e.message : String(e) }));
+      console.error(JSON.stringify({ msg: "check_failed", check_id: r.id, error: errorText(e) }));
       emit({ event: "error", data: { code: "loi_he_thong", message: "Có lỗi hệ thống, bạn thử lại sau nhé" } });
       emit({ event: "done", data: {} });
     }
@@ -293,7 +294,7 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
             searches: out.searches,
             costUsd: estimateCost(out.usageByModel, out.searches),
           })
-          .catch((e) => console.error(JSON.stringify({ msg: "usage_record_failed", error: e instanceof Error ? e.message : String(e) })));
+          .catch((e) => console.error(JSON.stringify({ msg: "usage_record_failed", error: errorText(e) })));
       }
     }
     // Chờ luôn việc dọn bằng chứng (after() giữ máy chủ tới khi done xong; không chờ thì Vercel có thể đóng băng giữa chừng).
@@ -310,7 +311,7 @@ async function maybePurgeEvidence(repo: CheckRepo, now = Date.now()): Promise<vo
   await repo
     .purgeEvidence()
     .then((n) => n && console.log(JSON.stringify({ msg: "evidence_purged", rows: n })))
-    .catch((e) => console.error(JSON.stringify({ msg: "evidence_purge_failed", error: e instanceof Error ? e.message : String(e) })));
+    .catch((e) => console.error(JSON.stringify({ msg: "evidence_purge_failed", error: errorText(e) })));
 }
 
 function log(id: string, out: RunOutcome, limited?: string, advice = false): void {
@@ -336,7 +337,8 @@ function log(id: string, out: RunOutcome, limited?: string, advice = false): voi
       limited,
       notes: out.notes.length,
       error: out.error,
-      trace: out.trace,
+      // Trace đầy đủ nằm trong bảng checks (trang /quan-tri); log bỏ phần trong ngoặc kép (nhu cầu người dùng gõ).
+      trace: traceForLog(out.trace),
     }),
   );
 }
