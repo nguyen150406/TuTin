@@ -231,6 +231,17 @@ describe("runCheck (SAA-22)", () => {
     expect(types).not.toContain("plan");
   });
 
+  it("kết quả cache không đúng mẫu hiện tại (bản cũ lưu trước khi sửa) → coi như không có cache, kiểm lại (bản thật 03/12)", async () => {
+    const old = (await run(fakeLlm([[SUBMIT]]))).out.result!;
+    // Bản 03/12 trước bff8fbf lưu câu trích rỗng; giao diện kiểm mẫu, thấy sai thì hiện "Có lỗi phía TuTin".
+    const bad = { ...old, review_insight: { checked: "Đọc 5 đánh giá trên Tiki · 2 đáng ngờ", flagged: [{ quote: "", why: "Không có nội dung" }], source_ids: [] } };
+    const llm = fakeLlm([[SUBMIT]]);
+    const { out } = await run(llm, TIKI, { cache: async () => bad });
+    expect(out.cached).toBeFalsy();
+    expect(llm.requests.length).toBeGreaterThan(0);
+    expect(out.status).toBe("result");
+  });
+
   it("chỉ trả cache (hết lượt / hạn mức): có cache vẫn trả; không có thì báo lỗi, không gọi model", async () => {
     const cacheOnly = { code: "het_luot" as const, message: "Hết lượt" };
     const cached = { ...(await run(fakeLlm([[SUBMIT]]))).out.result! };

@@ -1,4 +1,4 @@
-import type { AdviceResult, CaseResult, CheckResult } from "@/lib/schema/check";
+import { CheckResult, type AdviceResult, type CaseResult } from "@/lib/schema/check";
 import type { CheckEvent, ErrorCode, PlanStep, StepStatus } from "@/lib/schema/events";
 import { LlmError, type LlmClient, type Message, type ToolCall, type ToolChoice, type Usage } from "@/lib/llm";
 import { LinkError, nameOnlyLink, needsName, parseLink, type ParsedLink } from "@/lib/tools/parse-link";
@@ -240,7 +240,11 @@ export async function runCheck(input: RunInput, emitRaw: Emit, deps: RunDeps): P
 
   // Đã kiểm món này trong 24h → trả luôn (nhanh, không tốn lượt model). Giờ đọc nguồn giữ nguyên để người dùng biết.
   if (deps.cache) {
-    const hit = await deps.cache(cacheKey).catch(() => undefined);
+    // Bản lưu bằng code cũ có thể sai mẫu hiện tại (vd câu trích rỗng): giao diện sẽ từ chối và hiện lỗi → coi như không có cache.
+    const hit = await deps
+      .cache(cacheKey)
+      .then((r) => (r && CheckResult.safeParse(r).success ? r : undefined))
+      .catch(() => undefined);
     if (hit) {
       const at = hit.sources[0]?.fetched_at;
       step("Dùng kết quả TuTin đã kiểm tra gần đây", "p1")("done", at ? `lúc ${new Date(at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}` : undefined);
