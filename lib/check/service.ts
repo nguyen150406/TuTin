@@ -233,8 +233,17 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
       const adviceAsk = lastAsk?.event === "ask" && (lastAsk.data.kind === "ngan_sach" || lastAsk.data.kind === "nhu_cau");
       const advice = !image && (isAdviceRequest(r.input) || (Boolean(r.answer) && adviceAsk));
       const answers = r.answer ? r.answer.split("\n") : [];
-      // Bước của tư vấn mang tiền tố "a" để không đè bước cùng id của lượt kiểm một món (khi chuyển sang tư vấn giữa chừng).
-      const adviceEmit = (e: CheckEvent) => emit(e.event === "step" ? { ...e, data: { ...e.data, id: `a${e.data.id}` } } : e);
+      // Bước và mục kế hoạch của tư vấn mang tiền tố "a" để không đè / không gộp với bước cùng mã của lượt kiểm một món
+      // (khi chuyển sang tư vấn giữa chừng): màn tiến trình gộp bước theo plan_step_id, cùng "p1…p4" thì tư vấn hiện "xong" sẵn.
+      const pre = (id: string) => `a${id}`;
+      const adviceEmit = (e: CheckEvent) =>
+        emit(
+          e.event === "step"
+            ? { ...e, data: { ...e.data, id: pre(e.data.id), plan_step_id: e.data.plan_step_id && pre(e.data.plan_step_id) } }
+            : e.event === "plan"
+              ? { ...e, data: { steps: e.data.steps.map((x) => ({ ...x, id: pre(x.id) })) } }
+              : e,
+        );
       const advise = (a: string[]) => {
         adviceRan = true;
         return (deps.advise ?? runAdvice)(r.input, adviceEmit, { ...deps.runDeps, llm }, { answers: a, profile: req.profile });

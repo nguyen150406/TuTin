@@ -70,6 +70,15 @@ export function profileForRequest(input: string): Profile | undefined {
   return readProfile();
 }
 
+/**
+ * Hồ sơ gửi kèm câu trả lời cho câu tư vấn hỏi lại (ngân sách / nhu cầu). Câu gốc có thể không giống câu tư vấn ("áo khoác
+ * nữ") nhưng máy chủ đã chuyển sang tư vấn: lúc đó mới biết là tư vấn, nên gửi hồ sơ ở lượt trả lời (nếu công tắc bật).
+ */
+export function profileForAnswer(kind: string | undefined): Profile | undefined {
+  if ((kind !== "ngan_sach" && kind !== "nhu_cau") || !readPersonalize()) return undefined;
+  return readProfile();
+}
+
 /** Xóa hồ sơ trên máy (giữ lựa chọn công tắc). */
 export function clearProfile(): void {
   saveProfile(undefined);

@@ -6,7 +6,7 @@ import type { Profile } from "@/lib/personal/profile";
 import { useBudget, usePurchases } from "@/lib/ui/budget";
 import { errorView } from "@/lib/ui/check-state";
 import { IMAGE_ONLY_INPUT } from "@/lib/ui/image";
-import { profileForRequest } from "@/lib/ui/profile";
+import { profileForAnswer, profileForRequest } from "@/lib/ui/profile";
 import { useCheck, type CaseExtra } from "@/lib/ui/use-check";
 import { AdviceCard } from "./advice-card";
 import { CaseCard } from "./case-card";
@@ -27,7 +27,7 @@ type AskKind = "ten" | "ngan_sach" | "nhu_cau";
 const ASK_COPY: Record<AskKind, { title: string; label: string; withReplies: string; placeholder: string; submit: string; skip: string }> = {
   ten: { title: "TuTin cần bạn giúp một chút", label: "Tên sản phẩm", withReplies: "Hoặc gõ tên hãng và mẫu", placeholder: "Ví dụ: Tai nghe Redmi Buds 6 Play", submit: "Tiếp tục kiểm tra", skip: "Bỏ qua" },
   ngan_sach: { title: "Cho TuTin hỏi thêm một chút", label: "Số tiền bạn định chi", withReplies: "Hoặc gõ số tiền, ví dụ 700k", placeholder: "Ví dụ: dưới 700k", submit: "Tiếp tục tư vấn", skip: "Chưa nghĩ ra, chọn giúp mình" },
-  nhu_cau: { title: "Cho TuTin hỏi thêm một chút", label: "Nhu cầu của bạn", withReplies: "Hoặc gõ ngắn: dùng để làm gì, cho ai", placeholder: "Ví dụ: chạy bộ buổi sáng", submit: "Tiếp tục tư vấn", skip: "Bỏ qua câu này" },
+  nhu_cau: { title: "Cho TuTin hỏi thêm một chút", label: "Nhu cầu của bạn", withReplies: "Hoặc gõ: dùng làm gì, cho ai", placeholder: "Ví dụ: chạy bộ buổi sáng", submit: "Tiếp tục tư vấn", skip: "Bỏ qua câu này" },
 };
 
 /** Câu TuTin hỏi lại: tên mẫu (lọc tên), hoặc ngân sách / nhu cầu khi tư vấn (F6). */
@@ -97,8 +97,9 @@ export function Ask({
   );
 }
 
-function ErrorView({
+export function ErrorView({
   code,
+  message,
   input,
   isCase,
   image = false,
@@ -107,6 +108,8 @@ function ErrorView({
   onPick,
 }: {
   code?: string;
+  /** Lời máy chủ gửi kèm lỗi: chỉ hiện với lỗi tư vấn không có lựa chọn (lý do cụ thể, vd mức giá quá thấp). */
+  message?: string;
   input?: string;
   isCase: boolean;
   /** Lượt gửi ảnh chụp màn hình (F4): lời nhắn lỗi nói về ảnh. */
@@ -117,6 +120,7 @@ function ErrorView({
 }) {
   // Với lượt bảo vệ chỉ gửi mã QR (input rỗng), truyền ký tự giữ chỗ để nút Thử lại vẫn hiện đúng.
   const t = errorView(code, input === IMAGE_ONLY_INPUT ? "" : input || (isCase ? "(qr)" : undefined), image);
+  const advice = t.key === "khong_co_lua_chon";
   return (
     <section className="flex flex-col gap-5 rounded-lg bg-surface p-5 shadow-card sm:p-6">
       <div role="alert" className="flex flex-col gap-3">
@@ -124,7 +128,7 @@ function ErrorView({
           <IconAlert className="size-6" />
         </span>
         <p className="text-[1.625rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">{t.title}</p>
-        <p className="text-lg leading-relaxed text-ink-2">{t.next}</p>
+        <p className="text-lg leading-relaxed text-ink-2">{advice && message ? message : t.next}</p>
       </div>
       {t.retry && (
         <button type="button" onClick={onRetry} className={btn.primary}>
@@ -132,7 +136,7 @@ function ErrorView({
         </button>
       )}
       <button type="button" onClick={() => onNew(t.clearInput || isCase || input === IMAGE_ONLY_INPUT ? "" : (input ?? ""))} className={btn.secondary}>
-        {isCase ? "Kiểm tra việc khác" : "Nhập link khác"}
+        {isCase ? "Kiểm tra việc khác" : advice ? "Sửa câu hỏi" : "Nhập link khác"}
       </button>
       {t.examples && !isCase && (
         <div className="mt-2">
@@ -166,6 +170,13 @@ export function CheckApp({ tryOn = false, watch = false, imageInput = false, fam
     const p = image ? undefined : profileForRequest(input);
     setProfile(p);
     start(input, undefined, image, p);
+  };
+  /** Trả lời câu TuTin hỏi lại. Câu tư vấn hỏi lại mà câu gốc không gửi hồ sơ ("áo khoác nữ" máy chủ mới chuyển sang tư vấn)
+   * thì gửi hồ sơ từ lượt này, và kết quả ghi "đã chọn theo hồ sơ". */
+  const reply = (t: string) => {
+    const p = profile ?? profileForAnswer(state.question?.kind);
+    if (p !== profile) setProfile(p);
+    answer(t, p);
   };
   /** Chạy lại lượt thẩm định gần nhất: kèm ảnh nếu còn; lượt chỉ có ảnh mà ảnh đã mất (tải lại trang) thì về trang chủ. */
   const again = () => {
@@ -229,12 +240,12 @@ export function CheckApp({ tryOn = false, watch = false, imageInput = false, fam
             quickReplies={state.question.quick_replies}
             kind={state.question.kind}
             remaining={state.question.kind === "ngan_sach" ? priceFit(budget, purchases, 0, new Date()).remaining : undefined}
-            onAnswer={(t) => answer(t, profile)}
+            onAnswer={(t) => reply(t)}
             onSkip={() =>
               state.question?.kind === "ngan_sach"
-                ? answer("Chưa có ngân sách", profile)
+                ? reply("Chưa có ngân sách")
                 : state.question?.kind === "nhu_cau"
-                  ? answer("Bỏ qua", profile)
+                  ? reply("Bỏ qua")
                   : state.input && !looksLikeLink(state.input)
                     ? answer(state.input)
                     : goHome()
@@ -273,6 +284,7 @@ export function CheckApp({ tryOn = false, watch = false, imageInput = false, fam
         {state.phase === "error" && (
           <ErrorView
             code={state.error?.code}
+            message={state.error?.message}
             input={state.input}
             isCase={Boolean(lastCase)}
             image={Boolean(lastImage)}

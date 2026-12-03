@@ -9,7 +9,8 @@ export type PlanStep = z.infer<typeof PlanStep>;
 export const StepStatus = z.enum(["running", "done", "skipped", "error"]);
 export type StepStatus = z.infer<typeof StepStatus>;
 
-export const ErrorCode = z.enum(["link_khong_ho_tro", "khong_tim_thay", "het_luot", "qua_tai", "loi_he_thong"]);
+// khong_co_lua_chon: tư vấn không có món nào hợp nhu cầu / ngân sách (khác "không tìm thấy món này" của lượt kiểm một món).
+export const ErrorCode = z.enum(["link_khong_ho_tro", "khong_tim_thay", "het_luot", "qua_tai", "loi_he_thong", "khong_co_lua_chon"]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
 export const CheckEvent = z.discriminatedUnion("event", [

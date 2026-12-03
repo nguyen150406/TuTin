@@ -132,6 +132,8 @@ export type ErrorText = {
 export const ERROR_TEXT: Record<string, ErrorText> = {
   link_khong_ho_tro: { title: "TuTin chưa đọc được link này.", next: "Bạn thử dán link trang sản phẩm (Shopee, Lazada, Tiki, TikTok Shop) hoặc link nhà bán lẻ.", clearInput: true },
   khong_tim_thay: { title: "Không tìm thấy món này ở đâu khác.", next: "Bạn thử tên ngắn hơn nhé.", retry: true },
+  // Tư vấn "cần mua X dưới Y" không có món hợp (máy chủ gửi kèm lý do cụ thể, vd mức giá quá thấp – check-app hiện lý do đó).
+  khong_co_lua_chon: { title: "TuTin chưa tìm được món hợp nhu cầu này.", next: "Bạn thử ghi rõ loại hàng hơn, hoặc nới ngân sách nhé." },
   het_luot: { title: "Bạn đã dùng hết lượt kiểm hôm nay.", next: "Món đã có người kiểm trong 24 giờ qua vẫn xem được ngay, như các ví dụ dưới đây. Món mới thì bạn quay lại vào ngày mai nhé.", examples: true },
   qua_tai: { title: "TuTin đang quá tải.", next: "Bạn thử lại sau ít phút. Trong lúc chờ, các món đã kiểm tra vẫn xem được ngay.", retry: true, examples: true },
   loi_he_thong: { title: "Có lỗi phía TuTin, không phải do bạn.", next: "Bạn thử lại nhé.", retry: true },
