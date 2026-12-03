@@ -11,7 +11,7 @@ import { matchProduct, normalize } from "./match";
 import { pickRetailers, type RunDeps, type RunOutcome } from "./runner";
 import { scamRules } from "./scam-rules";
 import { allowNullOptional, dropFormats, readPageTool, type ToolDeps } from "./tools";
-import { verify, type SubmitInput } from "./verify";
+import { claimsMall, verify, type SubmitInput } from "./verify";
 
 // Chế độ tư vấn (SAA-33, PRD mục 6B): "cần mua X, khoảng Y tiền" → tối đa 3 lựa chọn đã thẩm định.
 // Model chỉ làm 2 việc nhỏ: hiểu nhu cầu (câu tìm kiếm + tóm tắt) và chọn món hợp nhu cầu trong danh sách code đưa.
@@ -434,6 +434,18 @@ export function wearCategory(name: string): "quan_ao" | "giay" | "khac" {
   return "khac";
 }
 
+const MALL_IN_NAME = /official store|shopee mall|lazmall|mall|gian hàng chính hãng|nhà phân phối chính thức|đại lý ủy quyền/iu;
+
+/** Lý do "ai bán" cho shop thường. Tên shop tự ghi "Official Store" / "Mall" thì nói rõ là tự ghi: không thì verify() bỏ
+ * cả câu (tưởng TuTin nhận Mall) và thẻ chỉ còn tên "… Official Store" mà không có lời nhắc chưa có nhãn chính hãng. */
+function shopReason(name: string | undefined): string {
+  if (!name || !claimsMall(name)) return `Shop ${name ?? "thường"} bán trên Tiki, chưa có nhãn gian hàng chính hãng`;
+  const term = name.normalize("NFC").match(MALL_IN_NAME)?.[0];
+  return term
+    ? `Shop thường trên Tiki, tự ghi “${term}” trong tên nhưng chưa có nhãn gian hàng chính hãng`
+    : "Shop thường trên Tiki, tên shop tự ghi là chính hãng nhưng chưa có nhãn gian hàng chính hãng";
+}
+
 /** Một lựa chọn dựng bằng code từ dữ liệu Tiki (+ nhà bán lẻ lớn nếu có cùng món). */
 function buildOption(
   p: Awaited<ReturnType<typeof tikiProduct>>,
@@ -444,10 +456,7 @@ function buildOption(
   const signals = scamRules({ name: p.name, text: p.description, tier: official ? 1 : 4, price: p.price_vnd, reviewCount: p.review_count, reviews: p.reviews.map((r) => r.content) });
   const sources: SubmitInput["sources"] = [{ id: "s1", title: `Tiki – ${p.seller?.name ?? "Tiki"}`, url: p.url, kind: "san" }];
   const reasons: SubmitInput["reasons"] = [];
-  reasons.push({
-    text: official ? `${p.seller?.name ?? "Tiki Trading"} bán${p.authentic ? ", có nhãn chính hãng" : ""}` : `Shop ${p.seller?.name ?? "thường"} bán trên Tiki, chưa có nhãn gian hàng chính hãng`,
-    source_ids: ["s1"],
-  });
+  reasons.push({ text: official ? `${p.seller?.name ?? "Tiki Trading"} bán${p.authentic ? ", có nhãn chính hãng" : ""}` : shopReason(p.seller?.name), source_ids: ["s1"] });
   if (p.rating && p.review_count)
     reasons.push({ text: `${p.rating.toLocaleString("vi-VN")}★ từ ${p.review_count.toLocaleString("de-DE")} đánh giá${p.sold ? ` · đã bán ${p.sold.toLocaleString("de-DE")}` : ""}`, source_ids: ["s1"] });
   else reasons.push({ text: "Chưa có đánh giá trên Tiki", source_ids: ["s1"] });

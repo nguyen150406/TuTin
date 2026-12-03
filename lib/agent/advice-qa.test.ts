@@ -156,3 +156,13 @@ describe("trả lời câu hỏi ngân sách bằng số trần", () => {
     expect(out.advice!.options.length).toBeGreaterThan(1);
   });
 });
+
+describe("shop thường có chữ 'Official Store' / 'Mall' trong tên", () => {
+  it.each(["BG Việt Nam Official Store", "Thế Giới Đồ Chơi Trẻ Em Chính Hãng Official Store", "Gia Dụng Mall"])("'%s': thẻ vẫn nói rõ chưa có nhãn chính hãng", async (name) => {
+    const tools = toolsFor([item("1", "Máy chạy bộ KM607", 1_699_000, 4.6, 80)], { name, official: false });
+    const out = await runAdvice("cần mua máy chạy bộ dưới 2 triệu", () => {}, { llm: fakeLlm({}), tools });
+    const o = out.advice!.options[0];
+    expect(o.reasons[0].text).toContain("chưa có nhãn gian hàng chính hãng");
+    expect(o.headline).toMatch(/Shop thường/);
+  });
+});
