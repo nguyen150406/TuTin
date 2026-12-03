@@ -132,7 +132,11 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
     record = store.create(isCase ? scanPii(req.input).masked || "(mã QR)" : req.input);
   } else {
     record = store.resume(req.check_id, req.answer);
-    if (!record && repo) {
+    const live = record ? undefined : store.get(req.check_id);
+    // Bấm trả lời hai lần liền (người lớn tuổi hay chạm hai lần): lượt trả lời đầu đang chạy trên máy này, DB vẫn ghi
+    // "chờ trả lời" vì chỉ lưu khi lượt dừng → không nạp lại từ DB để chạy lượt thứ hai, chỉ theo dõi lượt đang chạy.
+    if (live?.status === "running") return { record: live, done: Promise.resolve() };
+    if (!record && !live && repo) {
       // Server đã khởi động lại, hoặc (Vercel) câu trả lời rơi vào máy chủ khác: lấy từ DB. Máy chủ hỏi lưu bản ghi ngay sau
       // khi gửi câu hỏi, nên người bấm nhanh có thể tới trước bản lưu → đọc lại vài lần trước khi báo không tìm thấy.
       let saved: CheckRecord | undefined;
