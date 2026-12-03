@@ -195,8 +195,17 @@ export async function act(req: AssistantRequest, t: string, who: Who, deps: { or
     const o = (code ? orders.find((x) => x.id === `cm${code}`) : undefined) ?? (req.context.order_id ? orders.find((x) => x.id === req.context.order_id) : undefined) ?? orders.find((x) => x.status === "da_giao");
     if (!o) return { route: "hanh_dong:mua_lai", blocks: [{ type: "text", text: "Mình chưa thấy đơn nào để mua lại." }] };
     if (!productById(o.product_id)) return { route: "hanh_dong:mua_lai", blocks: [{ type: "text", text: `Món trong đơn ${o.code} đã ngừng bán trên Chợ Mẫu.` }] };
-    const b = await checkoutBlock(req, t, [{ product_id: o.product_id, options: Object.fromEntries(o.variant), quantity: qtyOf(t) ?? o.quantity }], `Mua lại đơn ${o.code}`, deps);
-    return b ? { route: "hanh_dong:mua_lai", blocks: [{ type: "text", text: `Mua lại đúng món và phân loại như đơn ${o.code}. Giá hiện tại có thể khác lần trước.` }, b] } : undefined;
+    // "mua lại đơn này size XL": đổi đúng phân loại size người dùng nói, phần còn lại giữ như đơn cũ.
+    const options: Record<string, string> = Object.fromEntries(o.variant);
+    const sz = t.match(/\b(?:size|sz|co|so)\s*(\d{2}(?:[.,]5)?|[1-5]?x{0,3}l|x{1,3}s|s|m|l)\b/)?.[1];
+    const nz = (x: string) => fold(x).replace(/\b(x{2,5})(l|s)\b/g, (_m, xs: string, e: string) => `${xs.length}x${e}`);
+    const prod = productById(o.product_id)!;
+    const sizeOpt = sz ? prod.options.find((op) => /size|cỡ|kích/iu.test(op.name)) : undefined;
+    const sizeVal = sizeOpt?.values.find((x) => nz(x.label) === nz(sz!));
+    if (sizeOpt && sizeVal) options[sizeOpt.name] = sizeVal.label;
+    const b = await checkoutBlock(req, t, [{ product_id: o.product_id, options, quantity: qtyOf(t) ?? o.quantity }], `Mua lại đơn ${o.code}`, deps);
+    const changed = sizeOpt && sizeVal ? `, đổi sang size ${sizeVal.label}` : sizeOpt && sz ? ` (món này không có size ${sz.toUpperCase()}, mình giữ size cũ – đổi trong phiếu nếu cần)` : "";
+    return b ? { route: "hanh_dong:mua_lai", blocks: [{ type: "text", text: `Mua lại đúng món như đơn ${o.code}${changed || " và giữ phân loại cũ"}. Giá hiện tại có thể khác lần trước.` }, b] } : undefined;
   }
 
   const wantsAdd = ACT.addCart.test(t);

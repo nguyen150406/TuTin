@@ -955,3 +955,20 @@ describe("TuTin – đang xem món khác danh sách vừa tìm", () => {
     expect((await ask("có cái nào rẻ hơn không", cooker)).usage.route).toBe("luat:re_hon");
   });
 });
+
+describe("TuTin – trang đơn: giao lúc nào, mua lại đổi size, hủy yêu cầu trả hàng", () => {
+  const ord = { context: { page: "order" as const, order_id: "cm24051" } };
+  it("“đơn này giao lúc nào” → trạng thái đơn", async () => {
+    expect((await ask("đơn này giao lúc nào", ord)).usage.route).toBe("luat:don");
+  });
+  it("“viết đánh giá ở đâu” → nói rõ sàn mô phỏng chưa có mục đánh giá", async () => {
+    expect(textOf(await ask("viết đánh giá ở đâu", ord))).toMatch(/chưa có mục viết đánh giá/);
+  });
+  it("“hủy yêu cầu trả hàng” → nút hủy yêu cầu khi shop chưa đồng ý", async () => {
+    const o = ORDERS.find((x) => x.id === "cm24051")!;
+    const withRet = { ...o, return: { id: "r1", code: "TH1001", status: "da_gui", status_label: "Đã gửi", reason_label: "Giao sai màu" } } as unknown as OrderView;
+    const r = await respond(AssistantRequest.parse({ message: "hủy yêu cầu trả hàng", buyer_key: "a".repeat(64), ...ord }), { ...deps, orders: async () => [withRet] });
+    const a = r.blocks.flatMap((b) => (b.type === "actions" ? b.items : [])).find((x) => x.action.kind === "cancel_return");
+    expect(a?.action).toEqual({ kind: "cancel_return", return_id: "r1" });
+  });
+});

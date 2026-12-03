@@ -43,10 +43,10 @@ const RE = {
   thanks: /^(cam on|thank|thanks|tuyet|hay qua|good)\b.{0,20}$|^(ok|oke|okela|duoc)\b.{0,8}\b(cam on|thank|thanks)\b/,
   budget: /ngan sach|chi tieu|tieu (bao nhieu|het|nhieu|qua)|da tieu|da mua (bao nhieu|het)|con (bao nhieu|lai bao nhieu)( tien)?|han muc|tiet kiem|qua tay|vuot (ngan sach|muc)|thang nay (mua|tieu|het)/,
   setBudget: /(dat|dat lai|set|dieu chinh|doi|gioi han|dat muc|tang|giam).{0,24}(ngan sach|han muc)|(ngan sach|han muc).{0,16}(la|moi thang|mot thang|thang nay|thanh|xuong|len)\s*\d/,
-  ret: /tra hang|tra lai|doi hang|doi size|doi mau|doi sang|hoan tien|giao sai|sai (mau|size|co|mau ma|hang|phan loai)|bi loi|hang loi|hu hong|bi hu|bi vo|bi rach|bi moc|bi bung|thieu (hang|phu kien|mon|do)|khong giong (hinh|mo ta|anh)|khac mo ta|khieu nai|(muon|can|cho|duoc) tra( lai)?( hang| ve| shop)?$|(muon|can|xin) tra\b(?! (tien|gop|truoc|sau|bao nhieu|phi))|khong dung (hang|mau|size)/,
+  ret: /khong (tra|doi)( hang)? nua|huy yeu cau|tra hang|tra lai|doi hang|doi size|doi mau|doi sang|hoan tien|giao sai|sai (mau|size|co|mau ma|hang|phan loai)|bi loi|hang loi|hu hong|bi hu|bi vo|bi rach|bi moc|bi bung|thieu (hang|phu kien|mon|do)|khong giong (hinh|mo ta|anh)|khac mo ta|khieu nai|(muon|can|cho|duoc) tra( lai)?( hang| ve| shop)?$|(muon|can|xin) tra\b(?! (tien|gop|truoc|sau|bao nhieu|phi))|khong dung (hang|mau|size)/,
   cancel: /huy don|huy dat|huy mon|khong muon mua nua|dat nham|bo don|khong mua nua/,
   received: /(da|vua|moi) nhan (duoc )?hang|xac nhan (da )?nhan|nhan duoc roi|hang (da )?(toi|den|ve) roi/,
-  orders: /don (hang|cua toi|cua minh|cua em|vua dat|moi dat|gan nhat|dang giao|nao)|toi dau( roi)?|giao chua|hang (van |sao )?(chua|chang) (toi|den|ve|giao|thay)|chua (nhan duoc|thay) hang|sao (giao )?lau (the|vay|qua)|giao lau (qua|the|vay)|bao gio (toi|giao|nhan|den)|khi nao (toi|giao|nhan|den)|theo doi don|trang thai|kiem tra don|xem don|lich su mua/,
+  orders: /don (hang|cua toi|cua minh|cua em|vua dat|moi dat|gan nhat|dang giao|nao)|toi dau( roi)?|giao chua|hang (van |sao )?(chua|chang) (toi|den|ve|giao|thay)|chua (nhan duoc|thay) hang|sao (giao )?lau (the|vay|qua)|giao lau (qua|the|vay)|bao gio (toi|giao|nhan|den)|khi nao (toi|giao|nhan|den)|giao (luc|khi|hom) nao|(toi|den|giao) chua\b|theo doi don|trang thai|kiem tra don|xem don|lich su mua/,
   pay: /chuyen khoan|chuyen tien|chuyen (coc|truoc)\b|\bck\b|\bstk\b|so tai khoan|dat coc|coc truoc|tien coc|\botp\b|ma xac (nhan|thuc)|nap tien|quet ma|ma qr|link thanh toan|trung thuong|nhan qua mien phi|phi (giu hang|kich hoat|mo khoa)|tai khoan ngan hang|thanh toan truoc|lua dao|scam/,
   size: /\bsize\b|\bsai?z\b|\bco nao\b|mac (vua|size|co|so|duoc)|so (may|bao nhieu)|vua khong|chon size|giay so|\bcỡ\b|\bco (s|m|l|xl)\b/,
   compare: /so sanh|khac (gi|nhau)|cai nao (tot|hon|ngon|ben|dang)|nen chon (cai|mon|loai) nao|\bvs\b|hay hon|so voi (cac )?(loai|mon|cai|hang|noi|may) (khac|tuong tu|cung loai)|(loai|mon|cai) (nao|khac) tot hon|\bcompare\b|\b(hay|hoac)\b.{2,40}\b(tot|ngon|ben|xin|on|dang tien|dang mua|manh|em) hon\b/,
@@ -295,6 +295,20 @@ async function doOrders(req: AssistantRequest, deps: Deps, t: string, kind: "sta
   }
 
   if (kind === "return") {
+    // "hủy yêu cầu trả hàng", "thôi không trả nữa": hủy được khi shop chưa đồng ý.
+    if (has(/\b(huy|rut lai|bo) (yeu cau )?(tra hang|doi hang|yeu cau)|thoi khong (tra|doi)( hang)? nua|khong (tra|doi) (hang )?nua/, t)) {
+      const withRet = target?.return && target.return.status !== "da_huy" ? [target] : orders.filter((x) => x.return && x.return.status !== "da_huy");
+      const r0 = withRet[0];
+      if (!r0?.return) return { route: "luat:tra_hang", blocks: [text("Bạn chưa có yêu cầu trả hàng nào đang chờ xử lý.")] };
+      if (withRet.length > 1 && !target) return { route: "luat:tra_hang", blocks: [text("Bạn muốn hủy yêu cầu trả hàng của đơn nào? Mở đơn đó rồi nhắn “hủy yêu cầu trả hàng”."), { type: "orders", orders: withRet.slice(0, 5).map(orderLite) }] };
+      const rv = r0.return;
+      if (rv.status === "dong_y") return { route: "luat:tra_hang", memory: { order_id: r0.id }, blocks: [text(`Yêu cầu ${rv.code} của đơn ${r0.code} đã được shop đồng ý nên không hủy được nữa. Nếu không gửi hàng trả, yêu cầu sẽ tự đóng sau hạn gửi.`)] };
+      return {
+        route: "luat:tra_hang",
+        memory: { order_id: r0.id },
+        blocks: [text(`Hủy yêu cầu ${rv.code} (${rv.reason_label.toLowerCase()}) của đơn ${r0.code}? Shop chưa đồng ý nên vẫn hủy được; hủy rồi bạn vẫn gửi lại yêu cầu được nếu còn hạn trả.`), { type: "actions", items: [{ label: "Hủy yêu cầu trả hàng", action: { kind: "cancel_return", return_id: rv.id }, tone: "danger" }, { label: "Giữ yêu cầu", action: { kind: "ask", text: "Thôi giữ yêu cầu" }, tone: "quiet" }] }],
+      };
+    }
     const returnable = newest(orders.filter((o) => o.status === "da_giao" && o.returnable && !(o.return && o.return.status !== "da_huy")));
     const o = target ?? (returnable.length === 1 || (latest && returnable.length) ? returnable[0] : undefined);
     if (!o) {
@@ -1388,6 +1402,9 @@ function followUp(req: AssistantRequest, deps: Deps, t: string, meter: Meter): P
 /** Câu ngắn trùng câu gợi ý cũ: "Thôi giữ đơn". */
 /** Câu hỏi về chính sàn / TuTin (sàn thật không, dữ liệu lưu đâu, đặt hàng thế nào): trả lời bằng luật, 0 token. */
 function faq(t: string): Out | undefined {
+  // "viết đánh giá ở đâu": sàn mô phỏng chưa có mục đánh giá; số sao trên trang lấy từ Tiki.
+  if (/(viet|gui|de lai|cho|chấm|cham) (danh gia|review|sao)\b|danh gia (san pham|shop|don hang|don)( nay)? (the nao|o dau|sao|bang cach nao|kieu gi)|lam sao (de )?danh gia/.test(t))
+    return { route: "luat:hoi_san", blocks: [text("Chợ Mẫu là sàn mô phỏng nên chưa có mục viết đánh giá. Số sao và lượt đánh giá trên trang sản phẩm lấy từ Tiki ngày 03/12/2026. Hàng có vấn đề thì nói mã đơn và lỗi – mình soạn sẵn yêu cầu trả hàng cho bạn."), suggest("Đơn của tôi tới đâu rồi")] };
   if (/(san|cho mau|trang|web)( nay)? (co )?(that|lua dao|uy tin)( khong)?|(tien|thanh toan) (co )?(bi )?tru (tien )?that|co tru tien (that )?khong|co giao (hang )?that khong|mo phong la (gi|sao)/.test(t))
     return { route: "luat:hoi_san", blocks: [text("Chợ Mẫu là sàn mô phỏng để thử TuTin: không trừ tiền, không giao hàng thật. Ảnh, giá, đánh giá sản phẩm lấy từ Tiki ngày 03/12/2026; tên shop là hư cấu. Đơn đặt thử vẫn chạy đủ bước (chờ xác nhận → đang giao → giao thành công) để bạn thử theo dõi, hủy, trả hàng."), suggest("Soạn giỏ đi cắm trại dưới 1,5 triệu", "Chính sách của sàn")] };
   if (/(du lieu|thong tin|so do|ho so|lich su( chat)?|tin nhan)( cua (toi|minh|em))? (co )?(an toan|bi lo|luu (o )?dau|duoc luu)|(ban|tutin|san) (co )?(luu|giu|doc|ban) (thong tin|du lieu|tin nhan)|bao mat|rieng tu/.test(t))
@@ -1414,6 +1431,7 @@ function faq(t: string): Out | undefined {
 
 function smallTalk(t: string, msg = t): Out | undefined {
   if (has(/^thoi giu don/, t)) return { route: "luat:tro_chuyen", blocks: [text("Ok, đơn vẫn giữ nguyên nhé.")] };
+  if (has(/^thoi giu yeu cau/, t)) return { route: "luat:tro_chuyen", blocks: [text("Ok, yêu cầu trả hàng vẫn giữ nguyên nhé.")] };
   if (has(RE.thanks, t)) return { route: "luat:tro_chuyen", blocks: [text("Không có gì! Cần tìm hay kiểm gì nữa cứ nhắn mình nhé.")] };
   if (has(/^(ok|oke|okela|okay|okie|duoc|duoc roi|uh|uhm|u|vang|da|ok roi|hieu roi|bat dau|thoi|thoi khong can|khong can nua|de sau|de minh nghi them|de toi nghi them|khong mua nua)\W*$/, t))
     return { route: "luat:tro_chuyen", blocks: [text(/^(thoi|khong|de)/.test(t) ? "Vâng, khi nào cần cứ nhắn mình nhé. Giỏ và danh sách vừa xem vẫn còn đó." : "Ok! Bạn cần mình làm gì tiếp?"), suggest("Mở giỏ hàng", "Đơn của tôi tới đâu rồi", "Soạn giỏ theo nhu cầu")] };

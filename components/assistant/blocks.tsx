@@ -8,7 +8,7 @@ import type { Profile } from "@/lib/personal/profile";
 import { readBudget, saveBudget } from "@/lib/ui/budget";
 import { addToCart, readCart, readFavorites, removeLines, toggleFavorite } from "@/lib/ui/cart";
 import { newId, pushMsg, setOpen } from "@/lib/ui/chat";
-import { cancelOrder, confirmReceived } from "@/lib/ui/cho-mau";
+import { cancelOrder, cancelReturn, confirmReceived } from "@/lib/ui/cho-mau";
 import { vnd } from "@/lib/ui/check-state";
 import { ordersChanged } from "@/lib/ui/orders";
 import { readProfile, saveProfile } from "@/lib/ui/profile";
@@ -59,6 +59,15 @@ export function useRunAction(send: (t: string) => void) {
           say(`Đã hủy đơn ${o.code}. Đơn đã hủy không tính vào chi tiêu tháng này.`);
         } catch (e) {
           say(e instanceof Error ? e.message : "Chưa hủy được, bạn thử lại nhé");
+        }
+        return;
+      case "cancel_return":
+        try {
+          const r = await cancelReturn(a.return_id);
+          ordersChanged();
+          say(`Đã hủy yêu cầu trả hàng ${r.code}. Còn hạn trả thì bạn vẫn gửi lại được.`);
+        } catch (e) {
+          say(e instanceof Error ? e.message : "Chưa hủy được yêu cầu, bạn thử lại nhé");
         }
         return;
       case "confirm_received":
@@ -591,7 +600,7 @@ function Actions({ items, run }: { items: Extract<Block, { type: "actions" }>["i
   return (
     <div className="flex flex-wrap gap-2">
       {items.map((it, i) => {
-        const once = it.action.kind === "cancel_order" || it.action.kind === "confirm_received" || it.action.kind === "edit_cart" || it.action.kind === "set_budget" || it.action.kind === "set_cat_budget" || it.action.kind === "clear_budget" || it.action.kind === "save_profile";
+        const once = it.action.kind === "cancel_order" || it.action.kind === "cancel_return" || it.action.kind === "confirm_received" || it.action.kind === "edit_cart" || it.action.kind === "set_budget" || it.action.kind === "set_cat_budget" || it.action.kind === "clear_budget" || it.action.kind === "save_profile";
         return (
           <button
             key={i}

@@ -125,6 +125,7 @@ export type ClientAction =
   | { kind: "ask"; text: string }
   | { kind: "cancel_order"; order_id: string; reason: string }
   | { kind: "confirm_received"; order_id: string }
+  | { kind: "cancel_return"; return_id: string }
   | { kind: "set_budget"; monthly: number }
   | { kind: "set_cat_budget"; cat: string; limit: number }
   | { kind: "clear_budget"; cat?: string }
