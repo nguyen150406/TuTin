@@ -169,8 +169,14 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
         : undefined;
       // Câu tư vấn ("cần mua X khoảng Y tiền", SAA-33) và lượt bảo vệ: không có cache, nên hết lượt thì báo luôn.
       // Câu tư vấn chỉ đi qua runAdvice, nên câu trả lời của lượt tư vấn luôn là trả lời câu TuTin hỏi lại (F6).
-      const advice = !image && isAdviceRequest(r.input);
+      // Lượt gõ loại hàng chung đã được chuyển sang tư vấn rồi hỏi ngân sách / mục đích: câu trả lời vẫn đi tư vấn.
+      const lastAsk = r.events.findLast((e) => e.event === "ask");
+      const adviceAsk = lastAsk?.event === "ask" && (lastAsk.data.kind === "ngan_sach" || lastAsk.data.kind === "nhu_cau");
+      const advice = !image && (isAdviceRequest(r.input) || (Boolean(r.answer) && adviceAsk));
       const answers = r.answer ? r.answer.split("\n") : [];
+      // Bước của tư vấn mang tiền tố "a" để không đè bước cùng id của lượt kiểm một món (khi chuyển sang tư vấn giữa chừng).
+      const adviceEmit = (e: CheckEvent) => emit(e.event === "step" ? { ...e, data: { ...e.data, id: `a${e.data.id}` } } : e);
+      const advise = (a: string[]) => (deps.advise ?? runAdvice)(r.input, adviceEmit, { ...deps.runDeps, llm }, { answers: a, profile: req.profile });
       const caseRoute = route?.kind === "case" || route?.kind === "ambiguous" ? route : undefined;
       if ((advice || caseRoute) && gated?.cacheOnly) {
         emit({ event: "error", data: gated.cacheOnly });
@@ -182,11 +188,24 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
           emit,
           { ...deps.runDeps, llm, cache, services: deps.services ?? defaultServices() },
         );
-      } else if (advice) out = await (deps.advise ?? runAdvice)(r.input, emit, { ...deps.runDeps, llm }, { answers, profile: req.profile });
+      } else if (advice) out = await advise(answers);
       else {
         // Có ảnh: runner nhận chữ người dùng gõ (có thể rỗng) và ảnh; ảnh hết tồn tại khi lượt chạy xong.
         const text = image && "input" in req ? req.input : r.input;
         out = await (deps.run ?? runCheck)({ text, nameHint: answers.at(-1), image }, emit, { cache, cacheOnly: gated?.cacheOnly, ...deps.runDeps, llm });
+        // Lượt "lọc tên" thấy người dùng chỉ gõ một loại hàng ("áo nam") → tư vấn vài lựa chọn thay vì kiểm một món ngẫu nhiên.
+        if (out.status === "advise") {
+          const first = out;
+          const next = await advise([]);
+          out = {
+            ...next,
+            usage: { input_tokens: first.usage.input_tokens + next.usage.input_tokens, output_tokens: first.usage.output_tokens + next.usage.output_tokens },
+            rounds: first.rounds + next.rounds,
+            searches: first.searches + next.searches,
+            ms: first.ms + next.ms,
+            trace: [...first.trace, ...next.trace],
+          };
+        }
       }
       if (out?.cached && !out.evidence && cachedFrom) out.evidence = (await getCheckEvidence(cachedFrom, { repo: repo ?? null })) ?? undefined;
       if (out) log(r.id, out, gated?.cacheOnly?.code);

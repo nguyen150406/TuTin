@@ -46,6 +46,16 @@ export function stripMoney(q: string): string {
     .trim();
 }
 
+/** Người dùng món (nam / nữ / trẻ em…) người hỏi đã nói. "Việt Nam" không tính. */
+const WHO = /(?<![\p{L}])(?<!việt\s)(nam|nữ|bé trai|bé gái|trẻ em|em bé|trẻ sơ sinh|người già|người lớn tuổi|unisex)(?![\p{L}])/iu;
+
+/** Model hay rút "áo nam" thành "áo thời trang" làm Tiki trả đồ nữ → thêm lại người dùng món vào câu tìm. */
+export function keepWho(text: string, query: string): string {
+  const who = text.match(WHO)?.[1]?.toLowerCase();
+  if (!who || new RegExp(`(?<![\\p{L}])${who}(?![\\p{L}])`, "iu").test(query)) return query;
+  return `${query} ${who}`;
+}
+
 // ---------- Lọc + xếp ứng viên (code) ----------
 
 const ACCESSORY = /(?<![\p{L}\d])(màng lọc|lõi lọc|bộ lọc thay thế|phụ kiện|ốp|bao da|miếng dán|cường lực|dây đeo|cáp|sạc|giá đỡ|chân đế|túi đựng|hộp đựng|thay thế|linh kiện|remote|điều khiển)(?![\p{L}\d])/iu;
@@ -127,10 +137,13 @@ export function niceRound(n: number): number {
 export function budgetTiers(prices: number[]): string[] | undefined {
   const sorted = prices.filter((p) => p > 0).sort((a, b) => a - b);
   if (sorted.length < 3) return undefined;
-  const a = niceRound(sorted[Math.floor(sorted.length / 3)]);
-  const b = niceRound(sorted[Math.floor((2 * sorted.length) / 3)]);
-  if (a >= b) return undefined;
-  return [`Dưới ${vnd(a)}`, `${vnd(a)} – ${vnd(b)}`, `Trên ${vnd(b)}`];
+  // Giá hay dồn vào một mức (nhiều món ~300.000 đ): 1/3–2/3 trùng nhau thì nới dần ra 1/4–3/4, 1/10–9/10.
+  for (const [lo, hi] of [[1 / 3, 2 / 3], [1 / 4, 3 / 4], [1 / 10, 9 / 10]]) {
+    const a = niceRound(sorted[Math.floor(sorted.length * lo)]);
+    const b = niceRound(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * hi))]);
+    if (a < b) return [`Dưới ${vnd(a)}`, `${vnd(a)} – ${vnd(b)}`, `Trên ${vnd(b)}`];
+  }
+  return undefined;
 }
 
 /** F6: câu trả lời cho các câu TuTin hỏi lại (theo thứ tự) và hồ sơ trên máy (chỉ dùng ở bước chọn món, không lưu). */
@@ -186,7 +199,7 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
     [
       `Người dùng viết: """${text.slice(0, 300)}"""`,
       ...(answers.length ? [`Người dùng trả lời thêm khi TuTin hỏi lại: """${answers.join(" · ").slice(0, 300)}"""`] : []),
-      "search_query: 2–6 từ để tìm trên sàn: LOẠI SẢN PHẨM + 1 thông số quan trọng nếu có (vd \"máy lọc không khí\", \"tai nghe chống ồn\"). Không ghi giá, không ghi hãng nếu người dùng không nhắc.",
+      "search_query: 2–6 từ để tìm trên sàn: LOẠI SẢN PHẨM + 1 thông số quan trọng nếu có (vd \"máy lọc không khí\", \"tai nghe chống ồn\", \"áo thun nam\"). Giữ người dùng món nếu người dùng nói (nam, nữ, trẻ em). Không ghi giá, không ghi hãng nếu người dùng không nhắc.",
       "need_summary: 1 câu tóm tắt nhu cầu, gồm cả điều người dùng trả lời thêm (vd \"Máy lọc không khí cho phòng 20m², khoảng 3 triệu\").",
       "assumptions: tối đa 2 giả định bạn phải tự đặt vì người dùng chưa nói (vd \"Chưa nói ngân sách: chọn món bán chạy, đánh giá cao\"). Không có thì [].",
       answers.length < maxAsk
@@ -198,7 +211,7 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
   );
   rounds++;
   // Model hay ghi cả giá vào câu tìm ("máy lọc không khí 3 triệu") làm Tiki trả sai món → bỏ phần tiền bằng code.
-  const query = stripMoney(understood?.search_query ?? "") || fallbackQuery(text, budget);
+  const query = keepWho([text, ...answers].join(" "), stripMoney(understood?.search_query ?? "") || fallbackQuery(text, budget));
   const summary = understood?.need_summary?.trim() || [query, budget && budgetText(budget)].filter(Boolean).join(", ");
   trace.push(`nhu cầu: "${query}"${budget ? ` · ngân sách ${budget.min ?? 0}–${budget.max ?? "?"}` : ""}${understood ? "" : " (model không trả lời, code tự đọc)"}`);
   understandDone("done", budget ? `${query} · ${budgetText(budget)}` : query);

@@ -233,4 +233,38 @@ describe("tư vấn hỏi lại (F6)", () => {
     expect(store.view(s1.record.id)?.status).toBe("done");
     expect(JSON.stringify(store.get(s1.record.id))).not.toContain("1990");
   });
+
+  it("gõ loại hàng chung: kiểm một món chuyển sang tư vấn; câu trả lời ngân sách sau đó vẫn đi tư vấn", async () => {
+    const store = new CheckStore();
+    const ran: string[] = [];
+    const run: typeof runCheck = async (input) => {
+      ran.push(`run:${input.text}`);
+      return { ...base, status: "advise" };
+    };
+    const advise: typeof runAdvice = async (text, emit, _deps, opts = {}) => {
+      ran.push(`advise:${text}:${(opts.answers ?? []).join("|")}`);
+      if (!opts.answers?.length) {
+        emit({ event: "step", data: { id: "t1", plan_step_id: "p1", status: "done", label: "Đọc nhu cầu của bạn" } });
+        emit({ event: "ask", data: { kind: "ngan_sach", question: "Bạn định chi khoảng bao nhiêu?", quick_replies: ["Dưới 300.000 đ"] } });
+        emit({ event: "done", data: {} });
+        return { ...base, status: "ask" };
+      }
+      emit({ event: "result", data: ADVICE });
+      emit({ event: "done", data: {} });
+      return { ...base, status: "result", advice: ADVICE, submitted: true };
+    };
+    const deps = { store, repo: null, llm: fakeLlm, run, advise, limits: null };
+    const s1 = await startCheck({ input: "áo nam" }, deps);
+    if ("error" in s1) throw new Error("x");
+    await s1.done;
+    expect(store.view(s1.record.id)?.status).toBe("ask");
+    // Bước của tư vấn không đè bước của lượt kiểm trước (cùng id "t1").
+    const stepIds = store.get(s1.record.id)!.events.flatMap((e) => (e.event === "step" ? [e.data.id] : []));
+    expect(stepIds.every((id) => id !== "t1")).toBe(true);
+    const s2 = await startCheck({ check_id: s1.record.id, answer: "Dưới 300.000 đ" }, deps);
+    if ("error" in s2) throw new Error("x");
+    await s2.done;
+    expect(ran).toEqual(["run:áo nam", "advise:áo nam:", "advise:áo nam:Dưới 300.000 đ"]);
+    expect(store.view(s1.record.id)?.status).toBe("done");
+  });
 });

@@ -396,11 +396,21 @@ describe("runCheck (SAA-22)", () => {
     const e = events.find((x) => x.event === "ask");
     expect(e?.event === "ask" && e.data).toEqual({ question: "“tai nghe bluetooth” có nhiều mẫu. Bạn đang xem mẫu nào?", quick_replies: ["Tai nghe Bluetooth Xiaomi Redmi Buds 6 Play", "Tai nghe Sony WF-C510"] });
     expect(llm.requests).toHaveLength(1);
-    expect(llm.requests[0].tools?.map((t) => t.name)).toEqual(["ask_user"]);
+    expect(llm.requests[0].tools?.map((t) => t.name)).toEqual(["ask_user", "goi_y_lua_chon"]);
     expect(llm.requests[0].messages[0].content).toContain("Tai nghe Sony WF-C510");
     expect(events.at(-1)?.event).toBe("done");
     expect(events.filter((x) => x.event === "done")).toHaveLength(1);
     expect(out.trace.join(" ")).toContain("lọc tên");
+  });
+
+  it("gõ một loại hàng chung (\"áo nam\") → lọc tên chọn tư vấn: dừng kiểm một món, trả status advise, không phát thêm sự kiện", async () => {
+    const llm = fakeLlm([[call("goi_y_lua_chon", {})], [SUBMIT]]);
+    const { out, events } = await run(llm, "áo nam", { tools: { ...tools, tikiSearch: async () => VAGUE_ITEMS } });
+    expect(out.status).toBe("advise");
+    expect(llm.requests).toHaveLength(1);
+    expect(llm.requests[0].tools?.map((t) => t.name)).toEqual(["ask_user", "goi_y_lua_chon"]);
+    expect(events.some((e) => e.event === "result" || e.event === "done" || e.event === "ask")).toBe(false);
+    expect(out.trace.join(" ")).toContain("tư vấn");
   });
 
   it("gõ tên đủ rõ → lọc tên không gọi công cụ, kiểm bình thường", async () => {
