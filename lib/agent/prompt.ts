@@ -25,6 +25,7 @@ scam_hints = điều code thấy bằng mẫu chữ / số (kèm đoạn trích)
 
 ĐÁNH GIÁ CỦA NGƯỜI MUA (reviews_to_label, nếu có)
 - Đọc từng đánh giá (id r1, r2…; hints là điều code thấy, chỉ để tham khảo). Gắn nhãn vào review_labels: [{id, dang_ngo: true, ly_do}] cho đánh giá ĐÁNG NGỜ (lặp nguyên văn, khen chung chung không nói gì về món, chưa mua, dồn một ngày, nội dung không khớp món). Không liệt kê đánh giá bình thường. Không có đánh giá đáng ngờ → review_labels: [].
+- Đánh giá chỉ chấm sao, không viết gì (text rỗng) là chuyện bình thường: KHÔNG gắn đáng ngờ chỉ vì thiếu chữ.
 - ly_do ngắn (≤ 12 chữ), dễ hiểu: "Lặp nguyên văn với 2 đánh giá khác", "Chỉ ghi 'tốt', không nói gì về món".
 - Hệ thống tự tính điểm sau khi bỏ đánh giá đáng ngờ: bạn KHÔNG tự viết điểm đó.
 - Từ các đánh giá bình thường, rút 2–3 điểm người mua thật hay khen vào insight.pros, 2–3 điểm hay chê vào insight.cons, source_ids là trang Tiki có đánh giá đó.

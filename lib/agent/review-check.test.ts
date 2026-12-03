@@ -29,6 +29,14 @@ describe("reviewItems (F1): đánh số đánh giá, kèm gợi ý của code", 
     expect(items.map((i) => i.hints)).toEqual([["lap_lai"], ["lap_lai"], ["chung_chung"], ["chua_mua"], []]);
   });
 
+  it("chỉ chấm sao, không viết gì → không có gợi ý (người mua thật hay làm vậy); ví dụ đáng ngờ vẫn có chữ trích (bản thật 03/12)", () => {
+    const items = reviewItems([rv(5, ""), rv(5, "  "), ...CLEAN5.slice(0, 3)]);
+    expect(items[0].hints).toEqual([]);
+    expect(items[1].hints).toEqual([]);
+    const s = summarizeReviews(items, [{ id: "r1", dang_ngo: true, ly_do: "Không có nội dung" }])!;
+    expect(s.flagged[0].quote).toBe("(chỉ chấm sao, không viết gì)");
+  });
+
   it("gợi ý dồn ngày: ≥ 5 đánh giá và ≥ 30% số đã đọc cùng một ngày", () => {
     const same = Array.from({ length: 5 }, (_, i) => rv(5, `Hàng chuẩn, shop tư vấn nhiệt tình lần ${i} cảm ơn shop`, true, "2026-11-11T09:00:00.000Z"));
     const other = [rv(3, "Dùng được, không có gì đặc biệt", true, days(1)), rv(4, "Đóng gói cẩn thận, giao hơi chậm", true, days(2))];

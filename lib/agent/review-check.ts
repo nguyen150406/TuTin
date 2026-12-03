@@ -26,6 +26,7 @@ const MIN_CLEAN = 3;
 const TEXT_MAX = 200;
 const FLAGGED_MAX = 3;
 const QUOTE_MAX = 120;
+const NO_TEXT = "(chỉ chấm sao, không viết gì)";
 
 export const HINT_TEXT: Record<ReviewHint, string> = {
   lap_lai: "Lặp lại nguyên văn",
@@ -52,7 +53,9 @@ export function reviewItems(reviews: TikiReview[]): ReviewItem[] {
     const t = text[i];
     const hints: ReviewHint[] = [];
     if ((count.get(t) ?? 0) >= 2) hints.push("lap_lai");
-    if (r.rating === 5 && t.split(" ").filter(Boolean).length <= 3) hints.push("chung_chung");
+    // Chỉ chấm sao, không viết gì: người mua thật hay làm vậy → không tính là "chung chung" (thấy trên Tiki 03/12).
+    const words = t.split(" ").filter(Boolean).length;
+    if (r.rating === 5 && words >= 1 && words <= 3) hints.push("chung_chung");
     if (!r.purchased) hints.push("chua_mua");
     if (day(r) && burst.has(day(r)!)) hints.push("don_ngay");
     return { id: `r${i + 1}`, rating: r.rating, date: day(r), purchased: r.purchased, text: r.content.slice(0, TEXT_MAX), hints };
@@ -77,7 +80,7 @@ export function summarizeReviews(items: ReviewItem[], labels?: ReviewLabel[]): R
     flagged: items
       .filter((i) => why.has(i.id))
       .slice(0, FLAGGED_MAX)
-      .map((i) => ({ quote: clip(i.text.replace(/\s+/g, " ").trim(), QUOTE_MAX), why: clip(why.get(i.id)!, QUOTE_MAX) })),
+      .map((i) => ({ quote: clip(i.text.replace(/\s+/g, " ").trim(), QUOTE_MAX) || NO_TEXT, why: clip(why.get(i.id)!, QUOTE_MAX) })),
     by: labels ? "agent" : "goi_y",
   };
 }
