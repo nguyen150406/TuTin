@@ -258,6 +258,15 @@ describe("model trả hơi sai mẫu (dài quá, chọn 4 món) vẫn dùng đư
     expect(out.advice!.need_summary).toBe("Cần mua tai nghe bluetooth dưới 1 triệu.");
   });
 
+  it("model chọn rõ là không món nào hợp (picks: []) → báo chưa có lựa chọn, không tự đưa 3 món sai loại", async () => {
+    const events: CheckEvent[] = [];
+    const llm = fakeLlm({ understand_need: { search_query: "tai nghe bluetooth", need_summary: "Tai nghe bluetooth", assumptions: [] }, pick_options: { picks: [] } });
+    const out = await runAdvice("cần mua tai nghe bluetooth dưới 1 triệu", (e) => events.push(e), { llm, tools: toolsFor(PHONES) });
+    expect(out.status).toBe("error");
+    expect(events.find((e) => e.event === "error")).toMatchObject({ data: { code: "khong_co_lua_chon" } });
+    expect(events.some((e) => e.event === "result")).toBe(false);
+  });
+
   it("câu hỏi lại có lựa chọn dài hơn 60 ký tự vẫn hỏi được", async () => {
     const events: CheckEvent[] = [];
     const clarify = { question: "Bạn dùng tai nghe chủ yếu để làm gì?", options: ["Chạy bộ, tập thể thao ngoài trời mỗi sáng sớm và cuối tuần cùng bạn bè", "Nghe gọi"] };

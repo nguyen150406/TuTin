@@ -376,6 +376,13 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
     8_000,
   );
   rounds++;
+  // Model trả lời hẳn hoi là không món nào đúng loại (picks: []): thấy 03/12 khi Tiki chỉ có giày da cho "giày chạy bộ".
+  // Không tự đưa 3 món điểm cao nhất (sai loại) – báo chưa có lựa chọn. Model lỗi / không trả lời thì vẫn chọn theo điểm.
+  if (picked && picked.picks.length === 0) {
+    pickDone("done", "Chưa có món đúng loại");
+    trace.push("chọn: model thấy không món nào hợp");
+    return fail("khong_co_lua_chon", "Các món tìm được trên Tiki chưa đúng loại bạn cần. Bạn thử ghi rõ loại hàng hơn, hoặc nới ngân sách nhé.");
+  }
   const idx = [...new Set((picked?.picks ?? []).filter((i) => i >= 0 && i < ranked.length))];
   const chosen = (idx.length ? idx : [0, 1, 2]).map((i) => ranked[i]).filter(Boolean).slice(0, 3);
   trace.push(`chọn: ${chosen.map((c) => c.id).join(", ")}${idx.length ? "" : " (theo điểm, model không chọn)"}`);
