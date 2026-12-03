@@ -151,7 +151,7 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
     <div className="space-y-5">
       <section className="card space-y-4 p-5">
         <div className="flex flex-wrap items-start gap-4">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#0b74c4] to-[#7a4fa3] text-white">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand to-mid text-white">
             <FileUp size={22} aria-hidden />
           </span>
           <div className="min-w-[260px] flex-1">
@@ -224,7 +224,7 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
           </p>
         )}
         {done && (
-          <p className="flex items-center gap-2 rounded-2xl bg-[#e7f8f1] p-3 text-sm text-[#047857]" role="status">
+          <p className="flex items-center gap-2 rounded-2xl bg-go-soft p-3 text-sm text-go" role="status">
             <CheckCircle2 size={17} aria-hidden /> Đã lưu <b>{done.saved.toLocaleString("vi-VN")}</b> dòng vào shop{done.skipped ? `, bỏ qua ${done.skipped} dòng thiếu thông tin` : ""}. Xem ở tab Tổng quan, hoặc hỏi Trợ lý AI.
           </p>
         )}
@@ -237,7 +237,7 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
               4. Kiểm tra trước khi lưu – {preview.total_rows.toLocaleString("vi-VN")} dòng
               {preview.sheet ? ` (trang "${preview.sheet}")` : ""}, tiêu đề ở dòng {preview.header_row}
             </h3>
-            <span className={`chip ${preview.mapping_source === "ai" ? "bg-gradient-to-r from-[#0b74c4] to-[#7a4fa3] text-white" : "bg-cream text-ink-soft"}`}>
+            <span className={`chip ${preview.mapping_source === "ai" ? "bg-gradient-to-r from-brand to-mid text-white" : "bg-cream text-ink-soft"}`}>
               {preview.mapping_source === "ai" && <Bot size={12} aria-hidden />} {SRC_LABEL[preview.mapping_source]} · {Math.round(preview.quality * 100)}% dòng hợp lệ
             </span>
           </div>

@@ -55,7 +55,7 @@ export function SellerCenter({ account }: { account: Account }) {
   return (
     <div className="space-y-5">
       <header className="card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-[#123a6b] to-[#0b74c4] p-5 text-white">
+        <div className="flex flex-wrap items-center justify-between gap-4 bg-hero p-5 text-white">
           <div className="flex items-center gap-4">
             <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white/15">
               <Store size={28} aria-hidden />
@@ -79,7 +79,7 @@ export function SellerCenter({ account }: { account: Account }) {
           {TABS.map(({ key, label, Icon }) => (
             <button key={key} type="button" onClick={() => setTab(key)} aria-current={tab === key ? "page" : undefined} className={`flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold whitespace-nowrap transition ${tab === key ? "border-brand text-brand" : "border-transparent text-ink-soft hover:text-ink"}`}>
               <Icon size={16} aria-hidden /> {label}
-              {(key === "ai" || key === "listing" || key === "video") && <span className="rounded-full bg-gradient-to-r from-[#0b74c4] to-[#7a4fa3] px-1.5 text-[10px] text-white">AI</span>}
+              {(key === "ai" || key === "listing" || key === "video") && <span className="rounded-full bg-gradient-to-r from-brand to-mid px-1.5 text-[10px] text-white">AI</span>}
             </button>
           ))}
         </nav>

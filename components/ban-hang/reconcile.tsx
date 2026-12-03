@@ -48,7 +48,7 @@ export function Reconcile({ ask, goImport }: { ask: (q: string) => void; goImpor
     <div className="space-y-5">
       <section className="card p-5">
         <div className="flex flex-wrap items-start gap-4">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#0b74c4] to-[#7a4fa3] text-white">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand to-mid text-white">
             <Scale size={22} aria-hidden />
           </span>
           <div className="min-w-[260px] flex-1">
@@ -246,7 +246,7 @@ function Result({ run, ask }: { run: ReconRun; ask: (q: string) => void }) {
               {!rows.length && (
                 <tr>
                   <td colSpan={5} className="p-8 text-center text-ink-soft">
-                    <CheckCircle2 size={18} className="mr-1 inline text-[#047857]" aria-hidden /> Không có khoản lệch.
+                    <CheckCircle2 size={18} className="mr-1 inline text-go" aria-hidden /> Không có khoản lệch.
                   </td>
                 </tr>
               )}

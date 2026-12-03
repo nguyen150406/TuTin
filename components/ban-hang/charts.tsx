@@ -34,8 +34,8 @@ export function StackedBars({ data, channels, label, format, height = 200 }: { d
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`${label}: cao nhất ${format(Math.max(0, ...totals))}`} onMouseLeave={() => setHover(null)}>
         {[0, 0.5, 1].map((t) => (
           <g key={t}>
-            <line x1={padL} x2={W} y1={y(t * nice)} y2={y(t * nice)} stroke="#eceef2" strokeWidth={1} />
-            <text x={padL - 6} y={y(t * nice) + 4} textAnchor="end" fontSize={11} fill="#7b8791">
+            <line x1={padL} x2={W} y1={y(t * nice)} y2={y(t * nice)} stroke="#dce7f2" strokeWidth={1} />
+            <text x={padL - 6} y={y(t * nice) + 4} textAnchor="end" fontSize={11} fill="#4f6687">
               {format(t * nice)}
             </text>
           </g>
@@ -56,14 +56,14 @@ export function StackedBars({ data, channels, label, format, height = 200 }: { d
                 return <rect key={c.channel} x={x} y={top} width={w} height={Math.max(0.5, bottom - top)} fill={channelColor(c.channel)} />;
               })}
               {i % step === 0 && (
-                <text x={padL + i * bw + bw / 2} y={H - 6} textAnchor="middle" fontSize={11} fill="#7b8791">
+                <text x={padL + i * bw + bw / 2} y={H - 6} textAnchor="middle" fontSize={11} fill="#4f6687">
                   {dm(d.date)}
                 </text>
               )}
             </g>
           );
         })}
-        <line x1={padL} x2={W} y1={H - padB} y2={H - padB} stroke="#c9ced6" strokeWidth={1} />
+        <line x1={padL} x2={W} y1={H - padB} y2={H - padB} stroke="#b9c8da" strokeWidth={1} />
       </svg>
       {h && hover != null && (
         <div className="pointer-events-none absolute top-0 z-10 min-w-36 -translate-x-1/2 rounded-lg bg-ink px-2.5 py-1.5 text-xs text-white shadow-lg" style={{ left: `${Math.min(88, Math.max(12, ((padL + hover * bw + bw / 2) / W) * 100))}%` }}>

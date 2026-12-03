@@ -140,7 +140,7 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
     <div className="space-y-5">
       <section className="card p-5">
         <div className="mb-4 flex flex-wrap items-start gap-4">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#0b74c4] to-[#7a4fa3] text-white">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand to-mid text-white">
             <Wand2 size={22} aria-hidden />
           </span>
           <div className="min-w-[260px] flex-1">
@@ -351,7 +351,7 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
                       })}
                     </ul>
                   ) : (
-                    <p className="mt-2 flex items-center gap-1 text-xs text-[#047857]">
+                    <p className="mt-2 flex items-center gap-1 text-xs text-go">
                       <CheckCircle2 size={13} aria-hidden /> Không thấy từ ngữ dễ bị phạt.
                     </p>
                   )}
@@ -382,7 +382,7 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
             </button>
             {blocking && <p className="text-sm text-danger">Có từ ngữ vi phạm nghiêm trọng – sửa trước khi lưu.</p>}
             {ok && (
-              <p className="flex items-center gap-1 text-sm text-[#047857]" role="status">
+              <p className="flex items-center gap-1 text-sm text-go" role="status">
                 <CheckCircle2 size={15} aria-hidden /> {ok}
               </p>
             )}

@@ -110,7 +110,7 @@ function TrueProfit({ ask }: { ask: (q: string) => void }) {
                     <span className={`tabular-nums ${s.vnd < 0 ? "text-danger" : ""} ${last ? "font-bold" : ""}`}>{vnd(s.vnd)}</span>
                   </div>
                   <div className="mt-1 h-2.5 rounded-full bg-cream">
-                    <div className={`h-2.5 rounded-full ${i === 0 ? "bg-brand" : last ? (s.vnd < 0 ? "bg-danger" : "bg-[#047857]") : "bg-danger/60"}`} style={{ width: `${Math.min(100, (Math.abs(s.vnd) / max) * 100)}%` }} />
+                    <div className={`h-2.5 rounded-full ${i === 0 ? "bg-brand" : last ? (s.vnd < 0 ? "bg-danger" : "bg-go") : "bg-danger/60"}`} style={{ width: `${Math.min(100, (Math.abs(s.vnd) / max) * 100)}%` }} />
                   </div>
                 </li>
               );

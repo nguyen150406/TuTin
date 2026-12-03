@@ -15,7 +15,7 @@ export type Account = { id: string; email: string; shop_name: string; is_demo: b
 export function Logo({ light = false }: { light?: boolean }) {
   return (
     <span className="flex items-center gap-2">
-      <span className={`grid h-10 w-10 place-items-center rounded-xl shadow-sm ${light ? "bg-white text-brand" : "bg-gradient-to-br from-[#0b74c4] to-[#1B365D] text-white"}`}>
+      <span className={`grid h-10 w-10 place-items-center rounded-xl shadow-sm ${light ? "bg-white text-brand" : "bg-navy text-white"}`}>
         <ShieldCheck size={22} strokeWidth={2.4} aria-hidden />
       </span>
       <span className={`text-[22px] font-extrabold tracking-tight ${light ? "text-white" : "text-ink"}`}>
@@ -48,7 +48,7 @@ export function SellerApp() {
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:p-2">
         Bỏ qua điều hướng
       </a>
-      <header className="sticky top-0 z-30 bg-gradient-to-r from-[#123a6b] via-[#005A9C] to-[#0b74c4] text-white shadow-[0_6px_20px_-12px_rgba(0,40,90,.6)]">
+      <header className="sticky top-0 z-30 bg-hero text-white shadow-[0_6px_20px_-12px_rgba(0,40,90,.6)]">
         <div className="mx-auto max-w-7xl px-4">
           <div className="flex flex-wrap items-center justify-between gap-x-4 pt-1.5">
             <nav className="flex flex-wrap items-center gap-x-3" aria-label="Liên kết phụ">
@@ -141,7 +141,7 @@ function Welcome({ onAuthed }: { onAuthed: (a: Account) => void }) {
   return (
     <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
       <section className="card overflow-hidden">
-        <div className="bg-gradient-to-r from-[#123a6b] to-[#0b74c4] p-6 text-white">
+        <div className="bg-hero p-6 text-white">
           <p className="text-xs tracking-wider text-white/80 uppercase">Cho người bán trên nhiều sàn</p>
           <h1 className="mt-1 text-2xl font-extrabold !text-white md:text-3xl">Một nơi xem hết Shopee, TikTok Shop, Lazada, Tiki – có trợ lý AI phân tích giúp</h1>
           <p className="mt-2 max-w-2xl text-sm text-white/90">Không phải mở 4 trang quản lý rồi chép số ra Excel. Tải file các sàn cho xuất sẵn, TuTin gom lại, tính doanh thu, phí, lãi, tồn kho cho từng sàn và gợi ý việc nên làm.</p>

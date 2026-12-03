@@ -13,7 +13,7 @@ import { TONE } from "./ui";
 type Scene = { kind: "mo_dau" | "diem_noi_bat" | "gia" | "keu_goi"; headline: string; sub: string; seconds: number; motion: "zoom_in" | "zoom_out" | "pan_left" | "pan_right" };
 export type Script = { title: string; palette: string; scenes: Scene[]; caption: string; hashtags: string[] };
 const PAL: Record<string, { name: string; bg1: string; bg2: string; accent: string; ink: string }> = {
-  xanh_tin_cay: { name: "Xanh tin cậy", bg1: "#123a6b", bg2: "#0b74c4", accent: "#60c1e5", ink: "#0b2545" },
+  xanh_tin_cay: { name: "Xanh tin cậy", bg1: "#0f2854", bg2: "#1c4d8d", accent: "#bde8f5", ink: "#0f2854" },
   cam_nang_dong: { name: "Cam năng động", bg1: "#9a3412", bg2: "#f97316", accent: "#fde047", ink: "#431407" },
   den_sang_trong: { name: "Đen sang trọng", bg1: "#0b0b0f", bg2: "#2b2b33", accent: "#d4af37", ink: "#0b0b0f" },
   hong_tuoi: { name: "Hồng tươi", bg1: "#9d174d", bg2: "#f472b6", accent: "#fff1f2", ink: "#831843" },
@@ -289,7 +289,7 @@ export function VideoStudio({ shopName, initialSku }: { shopName: string; initia
     <div className="space-y-5">
       <section className="card p-5">
         <div className="mb-4 flex flex-wrap items-start gap-4">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#0b74c4] to-[#7a4fa3] text-white">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand to-mid text-white">
             <Clapperboard size={22} aria-hidden />
           </span>
           <div className="min-w-[260px] flex-1">

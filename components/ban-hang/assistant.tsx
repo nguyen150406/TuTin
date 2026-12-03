@@ -165,7 +165,7 @@ export function SellerAssistant({ accountId, shopName, initialPrompt, clearPromp
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
         <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-[#0b74c4] to-[#7a4fa3] text-white">
+          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-brand to-mid text-white">
             <Bot size={22} aria-hidden />
           </span>
           <div>
@@ -309,7 +309,7 @@ function Bubble({ m, shopName, onUndone, onChanged, goTab }: { m: Msg; shopName:
   const reads = (m.used ?? []).filter((u) => !(m.done ?? []).includes(u));
   return (
     <div className="flex gap-2">
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#0b74c4] to-[#7a4fa3] text-white">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand to-mid text-white">
         <Bot size={15} aria-hidden />
       </span>
       <div className="min-w-0 max-w-[88%] space-y-2">

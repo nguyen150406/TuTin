@@ -55,24 +55,24 @@
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* Màu riêng của Kênh người bán (/ban-hang) – hệ màu TrustMart; chỉ dùng bên trong lớp .tm. */
-  --color-cream: #f7f8fa;
-  --color-brand-dark: #1b365d;
-  --color-aqua: #a0e0ef;
-  --color-ink-soft: #4a5a66;
-  --color-ink-mute: #7b8791;
-  --color-trust: #005a9c;
-  --color-trust-dark: #1b365d;
-  --color-trust-soft: #e6f6fb;
-  --color-info: #005a9c;
-  --color-info-soft: #e6f6fb;
+  /* Tên màu riêng của Kênh người bán (/ban-hang), cùng bảng màu Xanh tin cậy với trang người mua. */
+  --color-cream: #eaf1f8;
+  --color-brand-dark: #0f2854;
+  --color-aqua: #bde8f5;
+  --color-ink-soft: #2b3f61;
+  --color-ink-mute: #4f6687;
+  --color-trust: #1c4d8d;
+  --color-trust-dark: #0f2854;
+  --color-trust-soft: #e7f5fb;
+  --color-info: #1c4d8d;
+  --color-info-soft: #e7f5fb;
   --color-warn: #a86a0c;
   --color-warn-soft: #fbf0dc;
   --color-danger: #b3321f;
   --color-danger-soft: #fbe6e1;
   --color-crit: #7d1a12;
   --color-crit-soft: #f6d9d4;
-  --color-price: #005a9c;
+  --color-price: #1c4d8d;
   --radius-xs: 0.375rem;
   --shadow-lift: 0 10px 28px -10px rgb(0 90 156 / 0.28);
 }
@@ -165,34 +165,18 @@ h3 {
 }
 
 /* ================================================================ Kênh người bán (/ban-hang)
- * Giữ nguyên giao diện TrustMart: nền xám xanh nhạt, xanh #005A9C / navy #1B365D, chữ Be Vietnam Pro,
- * thẻ trắng bo 1,25rem, nút bo tròn. Các biến bên dưới chỉ đè trong .tm nên trang người mua không đổi.
+ * Cùng bảng màu, chữ, độ bo và bóng với trang người mua (DESIGN.md "Xanh tin cậy"). Lớp .tm chỉ giữ cỡ chữ gốc
+ * và các lớp tiện ích (.card / .btn-* / .chip / .input) mà các component của Kênh người bán dùng.
  */
 .tm {
-  --color-paper: #f3f5f8;
-  --color-line: #eceef2;
-  --color-brand: #005a9c;
-  --color-brand-soft: #e6f6fb;
-  --color-navy: #1b365d;
-  --color-sky: #60c1e5;
-  --color-ink: #1d2a33;
-  --radius-sm: 0.625rem;
-  --radius: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 0.875rem;
-  --radius-xl: 1rem;
-  --radius-2xl: 1.25rem;
-  --radius-3xl: 1.5rem;
-  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 4px 16px -6px rgb(16 24 40 / 0.08);
-  --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.04), 0 2px 10px -4px rgb(16 24 40 / 0.07);
-  font-family: var(--font-bvp), system-ui, sans-serif;
+  font-family: var(--font-pjs), system-ui, sans-serif;
   background: var(--color-paper);
   color: var(--color-ink);
   font-size: 1rem;
   line-height: 1.5;
 }
 .tm :focus-visible {
-  outline: 3px solid #1f5f8b;
+  outline: 3px solid var(--color-mid);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -221,7 +205,7 @@ h3 {
   @apply bg-danger text-white hover:bg-crit;
 }
 .tm .card {
-  @apply rounded-2xl bg-white shadow-card;
+  @apply rounded-lg bg-white shadow-card;
 }
 .tm .input {
   @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none transition placeholder:text-ink-mute focus:border-brand focus:ring-4 focus:ring-brand/10;

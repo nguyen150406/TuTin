@@ -64,7 +64,7 @@ export function StockAllocPanel({ onChanged }: { onChanged?: () => void }) {
         <div className="mr-auto max-w-3xl">
           <h2 id="alloc-title" className="flex items-center gap-2 font-bold">
             <Shuffle size={18} aria-hidden /> Chia tồn kho giữa các sàn
-            <span className="rounded-full bg-gradient-to-r from-[#0b74c4] to-[#7a4fa3] px-1.5 text-[10px] text-white">Trợ lý</span>
+            <span className="rounded-full bg-gradient-to-r from-brand to-mid px-1.5 text-[10px] text-white">Trợ lý</span>
           </h2>
           <p className="mt-1 text-xs text-ink-soft">
             Kho thật chỉ có một nhưng mỗi sàn hiện một con số và số liệu từ sàn về chậm, nên mỗi sàn có một <b>hạn mức</b> để không bán quá số hàng có. Trợ lý chuyển hạn mức từ sàn bán chậm sang sàn bán chạy trước khi hết hàng. {plan.method}
@@ -123,7 +123,7 @@ export function StockAllocPanel({ onChanged }: { onChanged?: () => void }) {
           </thead>
           <tbody>
             {items.slice(0, 80).map((i) => (
-              <tr key={i.sku} className={`border-t border-line align-top ${i.change ? "bg-[#fffaf0]" : ""}`}>
+              <tr key={i.sku} className={`border-t border-line align-top ${i.change ? "bg-wait-soft" : ""}`}>
                 <td className="p-3">
                   <b>{i.name}</b>
                   <span className="block font-mono text-xs text-ink-mute">{i.sku}</span>
@@ -143,7 +143,7 @@ export function StockAllocPanel({ onChanged }: { onChanged?: () => void }) {
                         {moving && (
                           <>
                             <ArrowRight size={13} className="text-brand" aria-label="thành" />
-                            <b className={c.target > (c.current ?? 0) ? "text-[#047857]" : "text-danger"}>{c.target}</b>
+                            <b className={c.target > (c.current ?? 0) ? "text-go" : "text-danger"}>{c.target}</b>
                           </>
                         )}
                         {c.locked && <Lock size={12} className="text-ink-mute" aria-label="đã khóa" />}

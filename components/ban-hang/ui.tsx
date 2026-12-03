@@ -59,7 +59,7 @@ export function Delta({ pct, suffix = "so với kỳ trước" }: { pct: number 
   if (pct == null) return <span className="text-xs text-ink-mute">chưa có kỳ trước</span>;
   const up = pct >= 0;
   return (
-    <span className={`text-xs font-semibold ${up ? "text-[#047857]" : "text-danger"}`}>
+    <span className={`text-xs font-semibold ${up ? "text-go" : "text-danger"}`}>
       {up ? "▲" : "▼"} {Math.abs(pct).toLocaleString("vi-VN")}% <span className="font-normal text-ink-mute">{suffix}</span>
     </span>
   );
@@ -78,8 +78,8 @@ export function Kpi({ label, value, sub, icon }: { label: string; value: ReactNo
   );
 }
 
-const CH_COLOR: Record<string, string> = { shopee: "#e8562f", tiktok: "#1d2a33", lazada: "#3b3fb6", tiki: "#0b74c4", momo: "#a50064", khac: "#7b8791" };
-export const channelColor = (ch: string) => CH_COLOR[ch] ?? "#7b8791";
+const CH_COLOR: Record<string, string> = { shopee: "#e8562f", tiktok: "#1d2a33", lazada: "#3b3fb6", tiki: "#1c4d8d", momo: "#4988c4", khac: "#4f6687" };
+export const channelColor = (ch: string) => CH_COLOR[ch] ?? "#4f6687";
 
 export function ChannelChip({ channel, name }: { channel: string; name: string }) {
   return (
