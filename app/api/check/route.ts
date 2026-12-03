@@ -3,6 +3,9 @@ import { CheckRequest, startCheck } from "@/lib/check/service";
 import { checkStream, SSE_HEADERS } from "@/lib/check/sse";
 import { clientOf } from "@/lib/check/client";
 import { checkStore } from "@/lib/check/store";
+import { linkForSession } from "@/lib/account/checks";
+import { sellerDb } from "@/lib/ban-hang/db";
+import { sessionToken } from "@/lib/ban-hang/http";
 
 // POST /api/check (SAA-26, docs/02 mục 8): {input} hoặc {check_id, answer} → luồng text/event-stream.
 // Handler POST luôn chạy theo request (không cần connection()); không dùng `export const dynamic` (cacheComponents).
@@ -21,5 +24,16 @@ export async function POST(req: NextRequest) {
   if ("error" in started) {
     return Response.json({ code: started.error.code, message: started.error.message }, { status: started.error.status });
   }
+  // Đã đăng nhập tài khoản TuTin → gắn lượt vào "Món đã kiểm". Không chặn luồng; lỗi chỉ ghi log (không có chữ người dùng).
+  const token = await sessionToken();
+  if (token) void linkToAccount(token, started.record.id);
   return new Response(checkStream(checkStore, started.record.id, { signal: req.signal }), { headers: SSE_HEADERS });
+}
+
+async function linkToAccount(token: string, checkId: string) {
+  try {
+    await linkForSession(await sellerDb(), token, checkId);
+  } catch (e) {
+    console.error(JSON.stringify({ msg: "account_link_failed", check_id: checkId, error: e instanceof Error ? e.message.slice(0, 200) : String(e) }));
+  }
 }

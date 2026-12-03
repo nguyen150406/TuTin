@@ -5,7 +5,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
-import { accountFromToken, BhError, createDemoAccount, createSession, login, logout, register, verifyPassword } from "./auth";
+import { accountFromToken, BhError, createDemoAccount, createSession, login, logout, register, RegisterInput, verifyPassword } from "./auth";
 import { DEMO_PRODUCTS, generateDemoOrders, generateDemoPayouts, seedDemoShop } from "./demo";
 
 let db: Db;
@@ -14,6 +14,15 @@ beforeAll(async () => {
   await migrate(d, { migrationsFolder: "./drizzle" });
   db = d as unknown as Db;
 }, 30_000);
+
+describe("tài khoản TuTin dùng chung (người mua đăng ký không cần tên shop)", () => {
+  it("không có tên shop → lấy phần trước @ làm tên; quá ngắn → 'Shop của tôi'", async () => {
+    const a = await register(db, RegisterInput.parse({ email: "Lan.Nguyen@vi-du.vn", password: "matkhau123" }));
+    expect(a.shop_name).toBe("lan.nguyen");
+    const b = await register(db, RegisterInput.parse({ email: "x@vi-du.vn", password: "matkhau123", shop_name: "" }));
+    expect(b.shop_name).toBe("Shop của tôi");
+  });
+});
 
 describe("tài khoản người bán", () => {
   it("đăng ký → đăng nhập → phiên → đăng xuất", async () => {
