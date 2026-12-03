@@ -31,7 +31,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="vi" className={`${pjs.variable} ${jbMono.variable} h-full antialiased`}>
+    // suppressHydrationWarning: extension trình duyệt (dark mode, dịch trang...) hay chèn class vào <html> trước khi React hydrate.
+    <html lang="vi" className={`${pjs.variable} ${jbMono.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="flex min-h-full flex-col font-sans">{children}</body>
     </html>
   );

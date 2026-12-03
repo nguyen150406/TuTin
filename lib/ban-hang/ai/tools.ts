@@ -23,10 +23,18 @@ export type Card =
   | { type: "chan_doan"; title: string; data: ReturnType<typeof revenueDiagnosis> }
   | { type: "niem_yet"; title: string; data: { draft: ListingDraft; issues: Issue[]; mode: string; image: string | null; saved: { sku: string } | null } }
   | { type: "thay_doi"; title: string; data: { rows: { label: string; before: string; after: string }[]; undo: Undo[]; saved_listing?: string; note?: string } }
-  | { type: "video"; title: string; data: { script: Script; issues: Issue[]; mode: string; photos: string[]; format: "9:16" | "1:1"; file: string } }
+  | { type: "video"; title: string; data: { script: Script; issues: Issue[]; mode: string; photos: string[]; format: "9:16" | "1:1"; file: string; sku?: string | null; product?: string } }
   | { type: "tai_file"; title: string; data: { url: string; label: string; note?: string } }
   | { type: "khieu_nai"; title: string; data: { mode: string; summary: string; disputes: { channel: string; subject: string; body: string }[] } }
-  | { type: "momo"; title: string; data: { payment: MomoPaymentView } };
+  | { type: "momo"; title: string; data: { payment: MomoPaymentView } }
+  | { type: "nguon_hang"; title: string; data: NguonCardData };
+
+/** Thẻ so sánh nguồn hàng rút gọn (bảng đầy đủ ở tab Kho & nguồn hàng). */
+export type NguonCardData = {
+  total_monthly_saving_vnd: number;
+  products: { sku: string; name: string; stock: number; days_of_cover: number | null; need_qty: number; current: string | null; best: string | null; monthly_saving_vnd: number; split: string | null; options: { supplier: string; per_good_vnd: number; effective_vnd: number; defect_pct: number; defect_actual: boolean; lead_days: number; stockout_vnd: number }[] }[];
+  plan: { supplier: string; items: number; units: number; cash_vnd: number }[];
+};
 
 /** Tệp người bán gửi kèm lệnh: ảnh (base64, đã thu nhỏ ở trình duyệt) hoặc file CSV/Excel từ sàn. */
 export type Attachment = { kind: "image"; name: string; mimeType: "image/jpeg" | "image/png" | "image/webp"; data: string } | { kind: "file"; name: string; content: string; encoding: "text" | "base64" };

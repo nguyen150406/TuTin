@@ -105,14 +105,14 @@ export async function logout(db: Db, token: string | undefined): Promise<void> {
 }
 
 /** Tạo tài khoản dùng thử (chưa có dữ liệu; nạp dữ liệu mẫu ở lib/ban-hang/demo). Dọn tài khoản dùng thử quá hạn. */
-export async function createDemoAccount(db: Db, now = new Date()): Promise<Account> {
+export async function createDemoAccount(db: Db, now = new Date(), shopName = "Minh Châu Home (shop mẫu)"): Promise<Account> {
   await db
     .delete(ban_hang_accounts)
     .where(and(eq(ban_hang_accounts.is_demo, true), lt(ban_hang_accounts.created_at, new Date(now.getTime() - DEMO_TTL_DAYS * DAY))))
     .catch(() => {});
   const [row] = await db
     .insert(ban_hang_accounts)
-    .values({ id: randomUUID(), email: `dung-thu-${randomBytes(5).toString("hex")}@mau.tutin`, password_hash: null, shop_name: "Minh Châu Home (shop mẫu)", is_demo: true, created_at: now })
+    .values({ id: randomUUID(), email: `dung-thu-${randomBytes(5).toString("hex")}@mau.tutin`, password_hash: null, shop_name: shopName, is_demo: true, created_at: now })
     .returning();
   return pub(row);
 }

@@ -21,7 +21,7 @@ export const DEMO_FEES: Record<Ch, FeeSchedule> = {
 const PRICE_ADJ: Record<Ch, number> = { shopee: 1, tiktok: 0.97, lazada: 1, tiki: 1.03 };
 const PREFIX: Record<Ch, string> = { shopee: "SP", tiktok: "TT", lazada: "LZ", tiki: "TK" };
 
-type DemoProduct = {
+export type DemoProduct = {
   sku: string;
   name: string;
   category: string;
@@ -35,7 +35,12 @@ type DemoProduct = {
   /** Tăng đột biến từ ngày thứ `from` (0..89) trên một sàn. */
   boost?: { ch: Ch; from: number; factor: number };
   returns?: Partial<Record<Ch, number>>;
+  /** Ảnh sản phẩm (đường dẫn trong /public) – shop mẫu có ảnh. */
+  image?: string;
 };
+
+/** Hồ sơ một shop mẫu: tên, sản phẩm, hạt giống sinh số liệu. Các phần khác (lãi thật, kho, nguồn hàng) theo `key`. */
+export type DemoProfile = { key: "minh_chau" | "gom"; shopName: string; products: DemoProduct[]; seed: number };
 
 export const DEMO_PRODUCTS: DemoProduct[] = [
   { sku: "MC-NCKD6L", name: "Nồi chiên không dầu 6L", category: "Gia dụng", cost: 890_000, price: 1_390_000, stock: 64, base: { shopee: 1.6, tiktok: 0.9, lazada: 0.7, tiki: 0.4 } },
@@ -57,6 +62,8 @@ export const DEMO_PRODUCTS: DemoProduct[] = [
   { sku: "MC-LOAMINI", name: "Loa Bluetooth mini chống nước", category: "Điện tử", cost: 150_000, price: 279_000, stock: 130, base: { shopee: 0.9, tiktok: 1.1, lazada: 0.4, tiki: 0.2 } },
   { sku: "MC-DNCB", name: "Đèn ngủ cảm biến chuyển động", category: "Nhà thông minh", cost: 65_000, price: 139_000, stock: 520, base: { shopee: 0.35, tiktok: 0.15, lazada: 0.15, tiki: 0.05 }, trend: { shopee: 0.7 } },
 ];
+
+export const MINH_CHAU: DemoProfile = { key: "minh_chau", shopName: "Minh Châu Home (shop mẫu)", products: DEMO_PRODUCTS, seed: 20261203 };
 
 /** Bộ sinh số giả ngẫu nhiên tất định (mulberry32). */
 export function rng(seed: number) {
@@ -91,7 +98,7 @@ const startOfDay = (t: number) => {
 const r100 = (n: number) => Math.round(n / 100) * 100;
 
 /** Sinh đơn 90 ngày (tất định theo `seed`). Trả về dòng đơn chưa gắn account. */
-export function generateDemoOrders(now = new Date(), seed = 20261203) {
+export function generateDemoOrders(now = new Date(), seed = 20261203, products: DemoProduct[] = DEMO_PRODUCTS) {
   const r = rng(seed);
   const today = startOfDay(now.getTime());
   const lines: Omit<OrderRow, "id" | "account_id">[] = [];
@@ -105,7 +112,7 @@ export function generateDemoOrders(now = new Date(), seed = 20261203) {
     for (const ch of CHS) {
       let lastOrder: string | null = null;
       let lastSku = "";
-      for (const p of DEMO_PRODUCTS) {
+      for (const p of products) {
         const base = p.base[ch] ?? 0;
         if (!base) continue;
         const trend = 1 + ((p.trend?.[ch] ?? 1) - 1) * (idx / (DEMO_DAYS - 1));
@@ -229,12 +236,12 @@ async function insertChunks<T>(rows: T[], insert: (chunk: T[]) => Promise<unknow
 }
 
 /** Nạp toàn bộ dữ liệu mẫu cho một tài khoản (sản phẩm, biểu phí, đơn 90 ngày, quyết toán, lịch sử nhập). */
-export async function seedDemoShop(db: Db, accountId: string, now = new Date()) {
+export async function seedDemoShop(db: Db, accountId: string, now = new Date(), profile: DemoProfile = MINH_CHAU) {
   await db.insert(ban_hang_products).values(
-    DEMO_PRODUCTS.map((p) => ({ id: randomUUID(), account_id: accountId, sku: p.sku, name: p.name, category: p.category, cost_vnd: p.cost, price_vnd: p.price, stock: p.stock })),
+    profile.products.map((p) => ({ id: randomUUID(), account_id: accountId, sku: p.sku, name: p.name, category: p.category, cost_vnd: p.cost, price_vnd: p.price, stock: p.stock, image_url: p.image ?? null })),
   );
   await db.insert(ban_hang_channel_fees).values(CHS.map((ch) => ({ account_id: accountId, channel: ch, ...DEMO_FEES[ch] })));
-  const lines = generateDemoOrders(now);
+  const lines = generateDemoOrders(now, profile.seed, profile.products);
   const orderImports = Object.fromEntries(CHS.map((ch) => [ch, randomUUID()])) as Record<Ch, string>;
   await insertChunks(
     lines.map((l) => ({ ...l, id: randomUUID(), account_id: accountId, import_id: orderImports[l.channel as Ch] })),
@@ -251,5 +258,5 @@ export async function seedDemoShop(db: Db, accountId: string, now = new Date()) 
     ...CHS.map((ch, i) => ({ id: orderImports[ch], account_id: accountId, channel: ch, kind: "don_hang", file_name: `du-lieu-mau-don-hang-${ch}.csv`, rows: lines.filter((l) => l.channel === ch).length, mapping: {}, mapping_source: "du_lieu_mau", quality: 1, created_at: at(20 - i) })),
     ...CHS.map((ch, i) => ({ id: payoutImports[ch], account_id: accountId, channel: ch, kind: "quyet_toan", file_name: `du-lieu-mau-quyet-toan-${ch}.csv`, rows: payouts[ch].length, mapping: {}, mapping_source: "du_lieu_mau", quality: 1, created_at: at(10 - i) })),
   ]);
-  return { products: DEMO_PRODUCTS.length, orderLines: lines.length, payoutLines: CHS.reduce((s, ch) => s + payouts[ch].length, 0) };
+  return { products: profile.products.length, orderLines: lines.length, payoutLines: CHS.reduce((s, ch) => s + payouts[ch].length, 0) };
 }

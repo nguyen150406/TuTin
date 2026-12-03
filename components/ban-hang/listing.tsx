@@ -6,7 +6,7 @@ import ReactMarkdown from "react-markdown";
 import { checkListing, TITLE_MAX } from "@/lib/ban-hang/listing-rules";
 import type { ListingsRes } from "@/lib/ban-hang/api-types";
 import { api, useApi } from "./api";
-import { channelColor, ErrorBox, Spinner, TONE, vnd } from "./ui";
+import { channelColor, ErrorBox, Fold, Spinner, TONE, vnd } from "./ui";
 
 // Đăng sản phẩm mới: ảnh + vài thông tin → AI soạn niêm yết và bản riêng từng sàn → người bán sửa, lưu → xuất Excel
 // đăng hàng loạt. AI không tự đăng lên sàn: người bán tải file vào công cụ đăng hàng loạt của sàn.
@@ -138,17 +138,18 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
 
   return (
     <div className="space-y-5">
+      <Fold id="listing-new" title="Đăng sản phẩm mới bằng AI" defaultOpen>
       <section className="card p-5">
         <div className="mb-4 flex flex-wrap items-start gap-4">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand to-mid text-white">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#0b74c4] to-[#7a4fa3] text-white">
             <Wand2 size={22} aria-hidden />
           </span>
           <div className="min-w-[260px] flex-1">
             <h2 className="text-lg font-bold">Đăng sản phẩm mới bằng AI</h2>
-            <p className="mt-1 text-base text-ink-soft">Chụp ảnh sản phẩm, nhập vài thông tin. AI viết tiêu đề, mô tả, thuộc tính, hướng dẫn dùng – <b>mỗi sàn một bản đúng văn phong</b> – và kiểm từ ngữ dễ bị sàn phạt. Bạn sửa, lưu, rồi tải file Excel để đăng hàng loạt lên từng sàn.</p>
+            <p className="mt-1 text-sm text-ink-soft">Chụp ảnh sản phẩm, nhập vài thông tin. AI viết tiêu đề, mô tả, thuộc tính, hướng dẫn dùng – <b>mỗi sàn một bản đúng văn phong</b> – và kiểm từ ngữ dễ bị sàn phạt. Bạn sửa, lưu, rồi tải file Excel để đăng hàng loạt lên từng sàn.</p>
           </div>
         </div>
-        <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
+        <div className="grid gap-5 @3xl:grid-cols-[280px_1fr]">
           <div>
             <button
               type="button"
@@ -158,7 +159,7 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
                 e.preventDefault();
                 void pick(e.dataTransfer.files[0]);
               }}
-              className="grid aspect-square w-full place-items-center overflow-hidden rounded-2xl border-2 border-dashed border-line bg-cream text-base text-ink-soft hover:border-brand/40"
+              className="grid aspect-square w-full place-items-center overflow-hidden rounded-2xl border-2 border-dashed border-line bg-cream text-sm text-ink-soft hover:border-brand/40"
               aria-label="Chọn ảnh sản phẩm"
             >
               {img ? (
@@ -168,20 +169,20 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
                 <span className="flex flex-col items-center gap-2 p-4 text-center">
                   <ImagePlus size={30} className="text-ink-mute" aria-hidden />
                   Chụp hoặc chọn ảnh sản phẩm
-                  <span className="text-sm text-ink-mute">Ảnh rõ, nền gọn, thấy được bao bì / nhãn càng tốt</span>
+                  <span className="text-xs text-ink-mute">Ảnh rõ, nền gọn, thấy được bao bì / nhãn càng tốt</span>
                 </span>
               )}
             </button>
             <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
             <p className="mt-2 text-sm text-ink-mute">Ảnh và thông tin bạn nhập được gửi cho Google Gemini để viết nội dung.</p>
             {img && (
-              <button type="button" className="btn-ghost mt-2 w-full !py-1.5 text-sm" onClick={() => setImg(null)}>
+              <button type="button" className="btn-ghost mt-2 w-full !py-1.5 text-xs" onClick={() => setImg(null)}>
                 <Camera size={13} aria-hidden /> Đổi ảnh khác
               </button>
             )}
           </div>
           <div className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 @xl:grid-cols-2">
               {(
                 [
                   ["name", "Tên / loại sản phẩm", "VD: Bình gốm men lam vẽ tay 30cm"],
@@ -196,7 +197,7 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
                 </div>
               ))}
             </div>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 @xl:grid-cols-3">
               {(
                 [
                   ["price", "Giá bán (đ)"],
@@ -224,7 +225,7 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
                 {CHS.map(([k, n]) => {
                   const on = chs.includes(k);
                   return (
-                    <button key={k} type="button" aria-pressed={on} onClick={() => setChs(on ? chs.filter((x) => x !== k) : [...chs, k])} className={`chip border !px-3.5 !py-2 text-base ${on ? "border-brand bg-brand-soft text-brand" : "border-line bg-white text-ink-soft"}`}>
+                    <button key={k} type="button" aria-pressed={on} onClick={() => setChs(on ? chs.filter((x) => x !== k) : [...chs, k])} className={`chip border !px-3.5 !py-2 text-sm ${on ? "border-brand bg-brand-soft text-brand" : "border-line bg-white text-ink-soft"}`}>
                       <span className="h-2.5 w-2.5 rounded-full" style={{ background: channelColor(k) }} aria-hidden /> {n} {on && <CheckCircle2 size={13} aria-hidden />}
                     </button>
                   );
@@ -234,17 +235,19 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
             <button type="button" className="btn-primary" disabled={busy !== null || !chs.length || (!img && !hints.name.trim())} onClick={generate}>
               {busy === "gen" ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Sparkles size={16} aria-hidden />} {busy === "gen" ? "AI đang xem ảnh và viết…" : "AI soạn niêm yết"}
             </button>
-            {!img && !hints.name.trim() && <p className="text-sm text-ink-mute">Cần ảnh hoặc tên sản phẩm.</p>}
+            {!img && !hints.name.trim() && <p className="text-xs text-ink-mute">Cần ảnh hoặc tên sản phẩm.</p>}
           </div>
         </div>
         {err && (
-          <p className="mt-3 text-base text-danger" role="alert">
+          <p className="mt-3 text-sm text-danger" role="alert">
             {err}
           </p>
         )}
       </section>
+      </Fold>
 
       {draft && res && (
+        <Fold id="listing-draft" title="Bản nháp sản phẩm" defaultOpen>
         <section className="card space-y-4 p-5" aria-labelledby="draft-h">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 id="draft-h" className="font-bold">
@@ -252,9 +255,9 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
             </h3>
             <span className={`chip border ${draft.confidence === "high" ? TONE.trust : draft.confidence === "low" ? TONE.warn : TONE.info}`}>Độ chắc chắn: {draft.confidence === "high" ? "cao" : draft.confidence === "low" ? "thấp" : "vừa"}</span>
           </div>
-          {!draft.recognized && <p className="rounded-xl bg-warn-soft p-3 text-base text-warn">{draft.short_description}</p>}
+          {!draft.recognized && <p className="rounded-xl bg-warn-soft p-3 text-sm text-warn">{draft.short_description}</p>}
           {draft.needs_confirmation.length > 0 && (
-            <div className="rounded-xl bg-warn-soft p-3 text-base text-warn">
+            <div className="rounded-xl bg-warn-soft p-3 text-sm text-warn">
               <b>Cần bạn xác nhận trước khi đăng:</b>
               <ul className="mt-1 list-disc pl-5">
                 {draft.needs_confirmation.map((x) => (
@@ -263,7 +266,7 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
               </ul>
             </div>
           )}
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 @xl:grid-cols-3">
             <div>
               <label className="label" htmlFor="d-sku">
                 SKU (mã sản phẩm của shop) *
@@ -285,21 +288,21 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
           </div>
           <nav className="relative flex gap-1 overflow-x-auto border-b border-line" aria-label="Phiên bản theo sàn">
             {CHS.filter(([k]) => draft.channels[k]).map(([k, n]) => (
-              <button key={k} type="button" onClick={() => setTab(k)} aria-current={tab === k ? "page" : undefined} className={`flex items-center gap-2 border-b-2 px-3 py-2.5 text-base font-semibold whitespace-nowrap ${tab === k ? "border-brand text-brand" : "border-transparent text-ink-soft"}`}>
+              <button key={k} type="button" onClick={() => setTab(k)} aria-current={tab === k ? "page" : undefined} className={`flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold whitespace-nowrap ${tab === k ? "border-brand text-brand" : "border-transparent text-ink-soft"}`}>
                 <span className="h-2 w-2 rounded-full" style={{ background: channelColor(k) }} aria-hidden /> {n}
                 {checks[k]?.issues.some((i) => i.severity !== "LOW") && <AlertTriangle size={13} className="text-warn" aria-label="có cảnh báo" />}
               </button>
             ))}
           </nav>
           {v && (
-            <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+            <div className="grid gap-4 @3xl:grid-cols-[1fr_320px]">
               <div className="space-y-3">
                 <div>
                   <div className="flex items-center justify-between">
                     <label className="label" htmlFor="d-title">
                       Tiêu đề
                     </label>
-                    <span className={`text-sm tabular-nums ${v.title.length > TITLE_MAX ? "font-bold text-danger" : "text-ink-mute"}`}>
+                    <span className={`text-xs tabular-nums ${v.title.length > TITLE_MAX ? "font-bold text-danger" : "text-ink-mute"}`}>
                       {v.title.length}/{TITLE_MAX}
                     </span>
                   </div>
@@ -315,7 +318,7 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
                     <label className="label" htmlFor="d-desc">
                       Mô tả
                     </label>
-                    <button type="button" className="text-sm font-semibold text-brand" onClick={() => void copy("d", v.description.replace(/\*\*(.+?)\*\*/g, "$1"))}>
+                    <button type="button" className="text-xs font-semibold text-brand" onClick={() => void copy("d", v.description.replace(/\*\*(.+?)\*\*/g, "$1"))}>
                       {copied === "d" ? "Đã chép" : "Sao chép mô tả"}
                     </button>
                   </div>
@@ -332,11 +335,11 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
               </div>
               <aside className="space-y-3">
                 <div className="rounded-2xl border border-line p-3">
-                  <p className="flex items-center justify-between text-base font-bold">
+                  <p className="flex items-center justify-between text-sm font-bold">
                     Kiểm tra nội dung <span className={`chip ${chk && chk.score >= 85 ? TONE.trust : chk && chk.score >= 60 ? TONE.warn : TONE.danger} border`}>{chk?.score ?? 0}/100</span>
                   </p>
                   {chk && chk.issues.length ? (
-                    <ul className="mt-2 space-y-2 text-sm">
+                    <ul className="mt-2 space-y-2 text-xs">
                       {chk.issues.map((i, k) => {
                         const m = SEV[i.severity];
                         return (
@@ -352,14 +355,14 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
                       })}
                     </ul>
                   ) : (
-                    <p className="mt-2 flex items-center gap-1 text-sm text-go">
+                    <p className="mt-2 flex items-center gap-1 text-xs text-[#047857]">
                       <CheckCircle2 size={13} aria-hidden /> Không thấy từ ngữ dễ bị phạt.
                     </p>
                   )}
                 </div>
                 {draft.attributes.length > 0 && (
-                  <div className="rounded-2xl border border-line p-3 text-sm">
-                    <p className="mb-1 text-base font-bold">Thuộc tính</p>
+                  <div className="rounded-2xl border border-line p-3 text-xs">
+                    <p className="mb-1 text-sm font-bold">Thuộc tính</p>
                     <dl className="space-y-1">
                       {draft.attributes.map((a) => (
                         <div key={a.name} className="flex justify-between gap-2">
@@ -373,7 +376,7 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
                     </dl>
                   </div>
                 )}
-                {draft.search_keywords.length > 0 && <p className="text-sm text-ink-soft">Từ khóa: {draft.search_keywords.join(", ")}</p>}
+                {draft.search_keywords.length > 0 && <p className="text-xs text-ink-soft">Từ khóa: {draft.search_keywords.join(", ")}</p>}
               </aside>
             </div>
           )}
@@ -381,23 +384,25 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
             <button type="button" className="btn-primary" disabled={busy !== null || !sku.trim() || blocking} onClick={save}>
               {busy === "save" ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Save size={16} aria-hidden />} Lưu sản phẩm & niêm yết
             </button>
-            {blocking && <p className="text-base text-danger">Có từ ngữ vi phạm nghiêm trọng – sửa trước khi lưu.</p>}
+            {blocking && <p className="text-sm text-danger">Có từ ngữ vi phạm nghiêm trọng – sửa trước khi lưu.</p>}
             {ok && (
-              <p className="flex items-center gap-1 text-base text-go" role="status">
+              <p className="flex items-center gap-1 text-sm text-[#047857]" role="status">
                 <CheckCircle2 size={15} aria-hidden /> {ok}
               </p>
             )}
           </div>
         </section>
+        </Fold>
       )}
 
+      <Fold id="listing-done" title="Sản phẩm đã soạn" defaultOpen>
       <section className="card p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-bold">Sản phẩm đã soạn</h3>
           {(saved.data?.items.length ?? 0) > 0 && (
             <div className="flex flex-wrap gap-2">
               {CHS.map(([k, n]) => (
-                <a key={k} className="btn-ghost !px-3 !py-1.5 text-sm" href={`/api/ban-hang/niem-yet/xuat?kenh=${k}`}>
+                <a key={k} className="btn-ghost !px-3 !py-1.5 text-xs" href={`/api/ban-hang/niem-yet/xuat?kenh=${k}`}>
                   <Download size={13} aria-hidden /> Excel {n} (tất cả)
                 </a>
               ))}
@@ -421,8 +426,8 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
                   </span>
                 )}
                 <div className="min-w-[200px] flex-1">
-                  <b className="text-base">{it.title}</b>
-                  <p className="text-sm text-ink-mute">
+                  <b className="text-sm">{it.title}</b>
+                  <p className="text-xs text-ink-mute">
                     <span className="font-mono">{it.sku}</span> · {vnd(it.price_vnd)} · tồn {it.stock ?? "—"} · {Object.keys(it.draft.channels ?? {}).length} sàn
                   </p>
                 </div>
@@ -443,14 +448,15 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
             ))}
           </ul>
         ) : (
-          <p className="text-base text-ink-soft">Chưa có. Soạn sản phẩm đầu tiên ở trên.</p>
+          <p className="text-sm text-ink-soft">Chưa có. Soạn sản phẩm đầu tiên ở trên.</p>
         )}
-        <p className="mt-3 flex items-start gap-1.5 text-sm text-ink-mute">
+        <p className="mt-3 flex items-start gap-1.5 text-xs text-ink-mute">
           <Info size={13} className="mt-0.5 shrink-0" aria-hidden /> File Excel gồm các cột phổ biến (SKU, tên, mô tả, giá, tồn kho, thuộc tính…). Mỗi sàn có mẫu đăng hàng loạt riêng trong trang quản lý người bán: tải mẫu của sàn rồi dán các cột tương ứng. Đăng trực tiếp qua API của sàn cần sàn duyệt đối tác – chưa bật.
         </p>
       </section>
+      </Fold>
       {draft?.description && res?.mode === "ai" && (
-        <details className="card p-5 text-base">
+        <details className="card p-5 text-sm">
           <summary className="cursor-pointer font-bold">Bản mô tả chung (xem trước)</summary>
           <div className="prose-chat mt-2">
             <ReactMarkdown>{draft.description}</ReactMarkdown>

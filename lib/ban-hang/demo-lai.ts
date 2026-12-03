@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Db } from "@/lib/db";
 import { ban_hang_costs, ban_hang_fee_versions, ban_hang_imports, ban_hang_orders } from "@/lib/db/schema";
 import type { OrderStatus } from "./channels";
-import { DEMO_FEES, DEMO_PRODUCTS, rng } from "./demo";
+import { DEMO_FEES, MINH_CHAU, rng, type DemoProfile } from "./demo";
 
 // Dữ liệu mẫu cho phần "lãi thật" của shop dùng thử (mốc thời gian tính theo hôm nay, sinh tất định):
 // - một MỐC PHÍ MẪU của TikTok Shop áp dụng sau 4 ngày (để thấy cảnh báo đổi phí) — số mẫu, không phải phí chính thức;
@@ -19,33 +19,45 @@ export function demoFeeVersions(now: Date) {
   return [{ channel: "tiktok", effective_from: new Date(vnMidnight(now.getTime()) + 4 * DAY), ...DEMO_FEES.tiktok, commission_pct: 0.08, note: "Mốc phí mẫu của shop dùng thử (không phải phí chính thức của sàn)" }];
 }
 
-export function demoCosts(now: Date) {
+/** Chi phí mẫu theo shop: số tiền 2 kỳ 30 ngày (kỳ này, kỳ trước). */
+const COSTS: Record<DemoProfile["key"], [string | null, string, number, number, string][]> = {
+  minh_chau: [
+    ["tiktok", "quang_cao", 62_000_000, 38_000_000, "Quảng cáo + hoa hồng affiliate TikTok"],
+    ["shopee", "quang_cao", 18_000_000, 17_000_000, "Quảng cáo Shopee"],
+    ["lazada", "quang_cao", 6_000_000, 6_000_000, "Quảng cáo Lazada"],
+    [null, "van_hanh", 45_000_000, 45_000_000, "2 nhân viên, đóng gói, thuê kho"],
+  ],
+  gom: [
+    ["tiktok", "quang_cao", 14_000_000, 9_000_000, "Quảng cáo video + hoa hồng affiliate TikTok"],
+    ["shopee", "quang_cao", 7_000_000, 6_500_000, "Quảng cáo tìm kiếm Shopee"],
+    ["lazada", "quang_cao", 2_000_000, 2_000_000, "Quảng cáo Lazada"],
+    [null, "van_hanh", 26_000_000, 26_000_000, "1 nhân viên, thùng xốp + chèn chống vỡ, thuê kho Gia Lâm"],
+  ],
+};
+/** Nhóm hàng khách hay mua qua Facebook/Zalo (trả bằng QR MoMo) + số đơn trung bình mỗi ngày. */
+const MOMO: Record<DemoProfile["key"], { categories: string[]; perDay: number }> = {
+  minh_chau: { categories: ["Gia dụng", "Nhà thông minh"], perDay: 4 },
+  gom: { categories: ["Bộ ấm chén", "Quà tặng", "Đồ trang trí"], perDay: 2.5 },
+};
+
+export function demoCosts(now: Date, key: DemoProfile["key"] = "minh_chau") {
   const today = vnMidnight(now.getTime());
   const cur = { from: new Date(today - 29 * DAY), to: new Date(today) };
   const prev = { from: new Date(today - 59 * DAY), to: new Date(today - 30 * DAY) };
   const c = (channel: string | null, kind: string, p: typeof cur, amount: number, note: string) => ({ channel, kind, period_from: p.from, period_to: p.to, amount_vnd: amount, note });
-  return [
-    c("tiktok", "quang_cao", cur, 62_000_000, "Quảng cáo + hoa hồng affiliate TikTok"),
-    c("tiktok", "quang_cao", prev, 38_000_000, "Quảng cáo + hoa hồng affiliate TikTok"),
-    c("shopee", "quang_cao", cur, 18_000_000, "Quảng cáo Shopee"),
-    c("shopee", "quang_cao", prev, 17_000_000, "Quảng cáo Shopee"),
-    c("lazada", "quang_cao", cur, 6_000_000, "Quảng cáo Lazada"),
-    c("lazada", "quang_cao", prev, 6_000_000, "Quảng cáo Lazada"),
-    c(null, "van_hanh", cur, 45_000_000, "2 nhân viên, đóng gói, thuê kho"),
-    c(null, "van_hanh", prev, 45_000_000, "2 nhân viên, đóng gói, thuê kho"),
-  ];
+  return COSTS[key].flatMap(([ch, kind, now30, prev30, note]) => [c(ch, kind, cur, now30, note), c(ch, kind, prev, prev30, note)]);
 }
 
 /** Đơn QR MoMo: vài đơn mỗi ngày trong 90 ngày, giá niêm yết, phí = 0 (không qua sàn). */
-export function generateDemoMomoOrders(now: Date, seed = 4242) {
+export function generateDemoMomoOrders(now: Date, seed = 4242, profile: DemoProfile = MINH_CHAU) {
   const r = rng(seed);
   const today = vnMidnight(now.getTime());
-  const picks = DEMO_PRODUCTS.filter((p) => ["Gia dụng", "Nhà thông minh"].includes(p.category) && p.stock > 0);
+  const picks = profile.products.filter((p) => MOMO[profile.key].categories.includes(p.category) && p.stock > 0);
   const out: { channel: string; order_code: string; placed_at: Date; status: OrderStatus; sku: string; product_name: string; quantity: number; gross_vnd: number; commission_vnd: number; payment_fee_vnd: number; service_fee_vnd: number; shipping_fee_vnd: number }[] = [];
   let seq = 0;
   for (let d = 89; d >= 0; d--) {
     const dayStart = today - d * DAY;
-    const n = r.poisson(4);
+    const n = r.poisson(MOMO[profile.key].perDay);
     for (let k = 0; k < n; k++) {
       const p = picks[r.int(0, picks.length - 1)];
       const qty = r.chance(0.15) ? 2 : 1;
@@ -69,10 +81,10 @@ export function generateDemoMomoOrders(now: Date, seed = 4242) {
   return out;
 }
 
-export async function seedDemoInsights(db: Db, accountId: string, now = new Date()) {
+export async function seedDemoInsights(db: Db, accountId: string, now = new Date(), profile: DemoProfile = MINH_CHAU) {
   await db.insert(ban_hang_fee_versions).values(demoFeeVersions(now).map((v) => ({ ...v, account_id: accountId })));
-  await db.insert(ban_hang_costs).values(demoCosts(now).map((c) => ({ ...c, id: randomUUID(), account_id: accountId })));
-  const momo = generateDemoMomoOrders(now);
+  await db.insert(ban_hang_costs).values(demoCosts(now, profile.key).map((c) => ({ ...c, id: randomUUID(), account_id: accountId })));
+  const momo = generateDemoMomoOrders(now, profile.key === "gom" ? 5151 /* GOM_MOMO_SEED */ : 4242, profile);
   const importId = randomUUID();
   for (let i = 0; i < momo.length; i += 400) await db.insert(ban_hang_orders).values(momo.slice(i, i + 400).map((l) => ({ ...l, id: randomUUID(), account_id: accountId, import_id: importId })));
   await db.insert(ban_hang_imports).values({ id: importId, account_id: accountId, channel: "momo", kind: "don_hang", file_name: "du-lieu-mau-giao-dich-qr-momo.csv", rows: momo.length, mapping: {}, mapping_source: "du_lieu_mau", quality: 1, created_at: new Date(now.getTime() - 5 * 60_000) });

@@ -22,7 +22,7 @@ describe("Kênh người bán ở màn hình 390px", () => {
     for (const f of files) {
       const src = readFileSync(`${DIR}/${f}`, "utf8");
       for (const m of src.matchAll(/<table className="[^"]*\bmin-w-\[(\d+)px\]/g)) {
-        const box = src.lastIndexOf("overflow-x-auto", m.index);
+        const box = Math.max(src.lastIndexOf("overflow-x-auto", m.index), src.lastIndexOf("overflow-auto", m.index));
         if (box < 0 || !src.slice(box, m.index).includes("<ScrollHint")) bad.push(`${f}: bảng min-w-[${m[1]}px] ở vị trí ${m.index}`);
       }
     }
@@ -40,7 +40,9 @@ describe("Kênh người bán ở màn hình 390px", () => {
 
   it("bảng \"Lãi thật từng kênh\" không bị ép vào nửa khung trên máy tính (trước đây cột Lãi thật bị khuất cả ở 1440px)", () => {
     const src = readFileSync(`${DIR}/profit.tsx`, "utf8");
-    const block = src.slice(src.lastIndexOf("grid", src.indexOf("Từ doanh thu xuống lãi thật")), src.indexOf("Lãi thật từng kênh"));
-    expect(block).not.toMatch(/grid-cols-/);
+    const block = src.slice(src.lastIndexOf('className="', src.lastIndexOf("grid", src.indexOf("Từ doanh thu xuống lãi thật"))), src.indexOf("Lãi thật từng kênh"));
+    // Bố cục mới của Kênh người bán (03/12): chỉ chia 2 cột khi chính khung nội dung rộng ≥ 72rem (container query @6xl),
+    // lúc đó cột phải ~670px đủ cho bảng 560px. Chia cột theo bề rộng màn hình (lg:, xl:) thì bảng lại bị ép.
+    expect(block.replace("@6xl:grid-cols-[1fr_1.4fr]", "")).not.toMatch(/grid-cols-/);
   });
 });
