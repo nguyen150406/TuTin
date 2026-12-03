@@ -369,10 +369,22 @@ export function claimsMall(text: string): boolean {
   return false;
 }
 
-/** Sổ có bằng chứng gian hàng chính hãng cho URL này: Tiki Trading / trang hãng (tier 1), nhãn chính hãng Tiki, hoặc chữ trên trang. */
+// Chữ "Mall / LazMall / Official Store" trên trang chỉ là bằng chứng khi trang thuộc sàn (sàn cấp nhãn, spec F7 "Sàn khác").
+// Web riêng tự ghi "đại lý ủy quyền" trên trang của chính nó thì không tính: shop lừa hay ghi vậy.
+const MARKETPLACE = /(^|\.)(lazada\.vn|shopee\.vn|tiki\.vn|tiktok\.com|sendo\.vn)$/;
+const onMarketplace = (url: string) => {
+  try {
+    return MARKETPLACE.test(new URL(url).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+};
+
+/** Sổ có bằng chứng gian hàng chính hãng cho URL này: Tiki Trading / trang hãng (tier 1), nhãn chính hãng Tiki, hoặc chữ trên trang của sàn. */
 export function mallProof(ledger: Ledger, url: string): boolean {
   const o = ledger.offer(url);
   if (o?.tier === 1 || o?.authentic) return true;
+  if (!onMarketplace(url)) return false;
   const text = ledger.pages.get(Ledger.key(url));
   return Boolean(text && claimsMall(text));
 }

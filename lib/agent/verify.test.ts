@@ -235,12 +235,20 @@ describe("nhãn Mall trong chữ", () => {
     expect(claimsMall("Shop tự ghi 'Mall' trong tên nhưng chỉ có 12 đánh giá")).toBe(false);
   });
 
-  it("mallProof: tier 1, nhãn chính hãng, hoặc chữ trang", () => {
+  it("mallProof: tier 1, nhãn chính hãng, hoặc chữ trên trang của sàn (spec F7 'Sàn khác')", () => {
     const l = ledger();
     expect(mallProof(l, TIKI)).toBe(true);
     expect(mallProof(l, FPT)).toBe(false);
-    l.addPage("https://x.vn/a", "Đại lý ủy quyền của Sony");
-    expect(mallProof(l, "https://x.vn/a")).toBe(true);
+    l.addPage("https://www.lazada.vn/products/a-i1.html", "Xiaomi Official Store · LazMall");
+    expect(mallProof(l, "https://www.lazada.vn/products/a-i1.html")).toBe(true);
+  });
+
+  it("mallProof: web tự nhận 'đại lý ủy quyền' trên trang của chính nó không phải bằng chứng (shop lừa hay ghi vậy)", () => {
+    const l = ledger();
+    l.addPage("https://x.vn/a", "Đại lý ủy quyền chính thức của Sony tại Việt Nam");
+    expect(mallProof(l, "https://x.vn/a")).toBe(false);
+    l.addPage("https://lazada.vn.x.vn/a", "LazMall");
+    expect(mallProof(l, "https://lazada.vn.x.vn/a")).toBe(false);
   });
 
   it("lý do nhận Mall mà nguồn không có bằng chứng → bỏ; câu phủ định giữ", () => {
