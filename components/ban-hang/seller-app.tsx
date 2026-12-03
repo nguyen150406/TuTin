@@ -1,29 +1,16 @@
 "use client";
 
-import { BarChart3, Bot, ChevronDown, FileSpreadsheet, Loader2, LogOut, Play, Scale, ShieldCheck, Sparkles, Store, UserRound } from "lucide-react";
-import Link from "next/link";
+import { BarChart3, Bot, ChevronDown, FileSpreadsheet, Loader2, LogOut, Play, Scale, Sparkles, Store, UserRound } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "./api";
 import { SellerCenter } from "./center";
 import { ModeSwitch } from "../mode-switch";
+import { Wordmark } from "../ui";
 import { ErrorBox, Spinner } from "./ui";
 
 // Kênh người bán (/ban-hang): một shop bán trên nhiều sàn. Chưa đăng nhập → màn chào (dùng thử / đăng nhập / đăng ký).
 
 export type Account = { id: string; email: string; shop_name: string; is_demo: boolean };
-
-export function Logo({ light = false }: { light?: boolean }) {
-  return (
-    <span className="flex items-center gap-2">
-      <span className={`grid h-10 w-10 place-items-center rounded-xl shadow-sm ${light ? "bg-white text-brand" : "bg-navy text-white"}`}>
-        <ShieldCheck size={22} strokeWidth={2.4} aria-hidden />
-      </span>
-      <span className={`text-[22px] font-extrabold tracking-tight ${light ? "text-white" : "text-ink"}`}>
-        Tu<span className={light ? "text-aqua" : "text-brand"}>Tin</span>
-      </span>
-    </span>
-  );
-}
 
 export function SellerApp() {
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
@@ -42,45 +29,39 @@ export function SellerApp() {
     await api("/dang-xuat", { method: "POST" }).catch(() => {});
     setAccount(null);
   };
-  const top = "flex items-center gap-1 px-1 py-1 text-xs text-white/95 hover:text-white";
   return (
     <div className="tm flex min-h-dvh flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:p-2">
         Bỏ qua điều hướng
       </a>
-      <header className="sticky top-0 z-30 bg-hero text-white shadow-[0_6px_20px_-12px_rgba(0,40,90,.6)]">
-        <div className="mx-auto max-w-7xl px-4">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 pt-1.5">
-            <nav className="flex flex-wrap items-center gap-x-3" aria-label="Liên kết phụ">
-              <span className="hidden text-xs text-white/90 md:inline">Dữ liệu của shop bạn chỉ dùng để phân tích cho chính bạn</span>
-            </nav>
-            <div className="flex items-center gap-3">
-              {account && (
-                <div className="relative">
-                  <button type="button" className={top} onClick={() => setMenu(!menu)} aria-expanded={menu} aria-haspopup="menu">
-                    <UserRound size={14} aria-hidden /> {account.shop_name} <ChevronDown size={12} aria-hidden />
+      <header className="sticky top-0 z-30 bg-hero text-white shadow-[0_6px_20px_-12px_rgba(15,40,84,.6)]">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-3 px-4 py-3">
+          <Wordmark light href="/ban-hang" subtitle="Kênh người bán" />
+          <div className="order-last w-full sm:order-none sm:ml-auto sm:w-auto">
+            <ModeSwitch mode="ban" light />
+          </div>
+          {account && (
+            <div className="relative">
+              <button
+                type="button"
+                className="inline-flex min-h-11 max-w-[14rem] items-center gap-2 rounded-full border border-sky/30 bg-white/10 px-4 text-sm font-semibold text-white transition-colors hover:bg-white/20"
+                onClick={() => setMenu(!menu)}
+                aria-expanded={menu}
+                aria-haspopup="menu"
+              >
+                <UserRound size={16} aria-hidden /> <span className="truncate">{account.shop_name}</span> <ChevronDown size={14} aria-hidden />
+              </button>
+              {menu && (
+                <div role="menu" className="absolute top-full right-0 z-40 mt-2 w-64 overflow-hidden rounded-2xl bg-white p-1.5 text-sm text-ink shadow-xl ring-1 ring-black/5">
+                  <p className="px-3 py-2 text-xs text-ink-mute">{account.is_demo ? "Tài khoản dùng thử (tự xóa sau 7 ngày)" : account.email}</p>
+                  <p className="px-3 pb-2 text-xs text-ink-mute">Dữ liệu của shop chỉ dùng để phân tích cho chính bạn.</p>
+                  <button type="button" role="menuitem" className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-danger-soft hover:text-danger" onClick={() => { setMenu(false); void logout(); }}>
+                    <LogOut size={14} aria-hidden /> Đăng xuất
                   </button>
-                  {menu && (
-                    <div role="menu" className="absolute top-full right-0 z-40 mt-2 w-60 overflow-hidden rounded-2xl bg-white p-1.5 text-sm text-ink shadow-xl ring-1 ring-black/5">
-                      <p className="px-3 py-2 text-xs text-ink-mute">{account.is_demo ? "Tài khoản dùng thử (tự xóa sau 7 ngày)" : account.email}</p>
-                      <button type="button" role="menuitem" className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-danger-soft hover:text-danger" onClick={() => { setMenu(false); void logout(); }}>
-                        <LogOut size={14} aria-hidden /> Đăng xuất
-                      </button>
-                    </div>
-                  )}
                 </div>
               )}
             </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 pt-2 pb-3 md:gap-x-8">
-            <Link href="/ban-hang" aria-label="Kênh người bán TuTin" className="shrink-0">
-              <Logo light />
-            </Link>
-            <p className="hidden text-lg font-semibold text-white/95 md:block">Kênh người bán</p>
-            <div className="w-full sm:ml-auto sm:w-auto">
-              <ModeSwitch mode="ban" light />
-            </div>
-          </div>
+          )}
         </div>
       </header>
       <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-5">

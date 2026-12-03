@@ -10,7 +10,7 @@ const num = (v: string | null, lo: number, hi: number) => {
 };
 
 // GET /api/ban-hang/von-nhap?cash=20000000&rate=2&horizon=30&lead=7 → lô nào đáng nhập, thiếu vốn bao nhiêu,
-// vay (Vay Nhanh trên MoMo) có lợi không. Không gọi API MoMo: chỉ tính và đưa link giới thiệu.
+// vay (Vay vốn nhanh) có lợi không. Không gọi API bên cho vay: chỉ tính và đưa link giới thiệu.
 export async function GET(req: Request) {
   await connection();
   try {

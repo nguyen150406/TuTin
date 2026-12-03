@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { channelColor } from "@/components/ban-hang/ui";
+import { MOMO_VAY_NHANH } from "./funding";
 
 // Kênh người bán dùng chung bảng màu "Xanh tin cậy" với trang người mua (DESIGN.md), không còn màu TrustMart,
 // không dùng màu thương hiệu MoMo (luật cuộc thi). Bảng màu video quảng cáo là tính năng chọn kiểu nên được giữ.
@@ -42,5 +43,15 @@ describe("bảng màu Kênh người bán", () => {
 
   it("kênh MoMo không dùng màu thương hiệu MoMo", () => {
     expect(channelColor("momo").toLowerCase()).not.toBe("#a50064");
+  });
+});
+
+describe("tên gói vay (quyết định 03/12: bỏ chữ MoMo khỏi phần vay)", () => {
+  it("gói vay tên là Vay vốn nhanh", () => {
+    expect(MOMO_VAY_NHANH.name).toBe("Vay vốn nhanh");
+  });
+  it("giao diện người bán không còn chữ Vay Nhanh MoMo", () => {
+    const hits = files(join(ROOT, "components/ban-hang")).filter((f) => /Vay Nhanh/.test(readFileSync(f, "utf8")));
+    expect(hits).toEqual([]);
   });
 });

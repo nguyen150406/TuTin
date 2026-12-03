@@ -6,7 +6,7 @@ import { useApi } from "./api";
 import { ErrorBox, Kpi, Spinner, StockBadge, TONE, vnd, vndShort } from "./ui";
 
 // Vốn nhập hàng: lô nào đáng nhập (còn lãi sau phí sàn, giá vốn), tiền shop có đủ không, thiếu thì vay có lợi không.
-// Phần Vay Nhanh là ĐỀ XUẤT: chỉ tính toán và mở trang giới thiệu, chưa kết nối dịch vụ vay của MoMo (thu tiền qua MoMo ở momo-panel.tsx).
+// Phần Vay vốn nhanh là ĐỀ XUẤT: chỉ tính toán và mở trang giới thiệu, chưa kết nối dịch vụ vay (thu tiền qua MoMo ở momo-panel.tsx).
 
 type FundingItem = {
   sku: string;
@@ -111,7 +111,7 @@ function FundingBody({ d }: { d: FundingRes }) {
               {p.below_min && <span className="block text-warn">Khoản thiếu nhỏ hơn mức vay tối thiểu nên đã tính theo {vnd(d.momo.min_vnd)}.</span>}
             </p>
             <a href={d.momo.url} target="_blank" rel="noopener noreferrer" className="btn-primary !py-2 text-sm">
-              Tìm hiểu Vay Nhanh trên MoMo <ExternalLink size={14} aria-hidden />
+              Xem gói vay vốn nhanh <ExternalLink size={14} aria-hidden />
             </a>
           </div>
         )}
@@ -153,7 +153,7 @@ function FundingBody({ d }: { d: FundingRes }) {
         </table>
       </div>
       <p className="flex items-start gap-1.5 border-t border-line px-5 py-2 text-xs text-ink-mute">
-        <Info size={13} className="mt-0.5 shrink-0" aria-hidden /> {d.disclaimer} Phần Vay Nhanh là đề xuất: TuTin chưa kết nối dịch vụ vay của MoMo, nút chỉ mở trang giới thiệu Vay Nhanh.
+        <Info size={13} className="mt-0.5 shrink-0" aria-hidden /> {d.disclaimer} Phần Vay vốn nhanh là đề xuất: TuTin chưa kết nối dịch vụ vay, nút chỉ mở trang giới thiệu.
       </p>
     </>
   );
