@@ -725,9 +725,10 @@ export async function runCheck(input: RunInput, emitRaw: Emit, deps: RunDeps): P
   // F1: điểm sau lọc tính từ nhãn agent gắn (chỉ id có thật); agent không gắn nhãn thì dùng gợi ý của code.
   attachReviewCheck(verified.result, reviews, submitted?.review_labels, reviewSrc?.url, ledger);
   if (reviews.length && !submitted?.review_labels) trace.push("nhãn đánh giá: dùng gợi ý của code");
-  // Lọc tên không kịp trả lời (Gemini từ Vercel quá giờ, thấy 03/12 với "Mua áo thun nam") và lượt chính cũng không kết luận được:
+  // Lọc tên không kịp trả lời (Gemini từ Vercel quá giờ, thấy 03/12 với "Mua áo thun nam"), hoặc cho qua một tên không có số
+  // nào (không mã mẫu / dung lượng: "áo thun nam size L màu đen" – Gemini thật 03/12), và lượt chính cũng không kết luận được:
   // tên gõ gần như chắc là một loại hàng chung → tư vấn vài lựa chọn thay vì trả phiếu "Chưa đủ dữ liệu" cụt.
-  if (triageFailed && verified.result.verdict === "chua_du_du_lieu") {
+  if ((triageFailed || (typed && !/\d/.test(typed))) && verified.result.verdict === "chua_du_du_lieu") {
     trace.push("gõ tên, chưa đủ dữ liệu → tư vấn");
     closed = true;
     return outcome("advise");

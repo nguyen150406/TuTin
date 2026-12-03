@@ -450,6 +450,13 @@ describe("runCheck (SAA-22)", () => {
     expect(out.trace.join(" ")).toContain("chưa đủ dữ liệu → tư vấn");
   });
 
+  it("lọc tên cho qua một loại hàng kèm size / màu (\"áo thun nam size L màu đen\", Gemini thật 03/12) mà lượt chính chưa đủ dữ liệu → tư vấn", async () => {
+    const llm = fakeLlm([[], [VAGUE_SUBMIT]]);
+    const { out, events } = await run(llm, "áo thun nam size L màu đen", { tools: { ...tools, tikiSearch: async () => [] } });
+    expect(out.status).toBe("advise");
+    expect(events.some((e) => e.event === "result" || e.event === "done")).toBe(false);
+  });
+
   it("lọc tên chạy xong (tên đủ rõ) mà lượt chính chưa đủ dữ liệu → vẫn trả kết quả chưa đủ dữ liệu", async () => {
     const llm = fakeLlm([[], [VAGUE_SUBMIT]]);
     const { out, types } = await run(llm, "Áo thun nam Coolmate Excool CM123", { tools: { ...tools, tikiSearch: async () => [] } });
