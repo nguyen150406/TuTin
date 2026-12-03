@@ -25,7 +25,7 @@ export const ACT = {
   reorder: /mua lai|dat lai|mua them (cai|lan|mot cai) nua|dat them (cai|lan) nua/,
   addCart: /\b(them|bo|cho|nem)\b.{0,60}\b(vao|vo) gio\b|\badd to cart\b/,
   fav: /yeu thich|luu (lai )?(mon|cai) (nay|do)|tha tim|wishlist|danh dau (mon|cai)/,
-  buy: /^(mua|dat|order|lay|chot)\b|\b(mua|dat) (giup|ho|gium|cho) (toi|minh|em|tui)\b|(mua|dat|chot|lay) (luon|ngay|lien)\b|chot don|dat hang (mon|cai) nay|mua (mon|cai) (nay|do|thu)/,
+  buy: /^(mua|dat|order|lay|chot)\b|\b(roi|xong|va|sau do) (dat|mua|chot) (luon|ngay|lien|don|hang|giup|di|nhe)\b|\b(mua|dat) (giup|ho|gium|cho) (toi|minh|em|tui)\b|(mua|dat|chot|lay) (luon|ngay|lien)\b|chot don|dat hang (mon|cai) nay|mua (mon|cai) (nay|do|thu)/,
 };
 
 const NAV: [RegExp, string, string][] = [
@@ -60,10 +60,15 @@ function buyQuery(t: string): string {
     .replace(/\b(tam|khoang|duoi|tren|toi da|gia|khong qua)\s*(?=\d)/g, " ")
     .replace(/\b(tra tien|tra truoc|tra sau|ship cod|roi|xong|giup minh|cho minh)\b/g, " ")
     .replace(/\b((tot|re|xin|ngon|ben|mem) )?hon\b/g, " ")
+    // "dùng mã giảm giá tốt nhất", "lưu vào yêu thích", "tìm … rồi đặt luôn": lời lệnh, không phải tên món.
+    .replace(/\b((dung|ap|chon|lay|xai|kem) )?(ma giam( gia)?|ma khuyen mai|voucher|coupon|ma)( (tot|loi|re) nhat)?\b|\bfree ?ship\b|\bmien phi (giao|ship)( hang)?\b/g, " ")
+    .replace(/^(tim kiem|tim|kiem)\b|\b(luu( lai)?|yeu thich|danh sach|tha tim)\b/g, " ")
     .replace(/\bmau\s+(den|trang|do|xanh( duong| la| navy| reu| ngoc| da troi)?|vang|hong|tim|xam|ghi|nau|be|cam|bac|kem|gold|vang dong)\b/g, " ")
     .replace(/\b(cho|tang|bieu)\s+(me|ma|bo|ba|ong|vo|chong|con|be|ban gai|ban trai|ban|nguoi yeu|em gai|em trai|em|anh trai|anh|chi gai|chi|sep|dong nghiep)(\s+(trai|gai))?(\s+\d{1,2}\s*tuoi)?\b/g, " ")
     .replace(/\b(mua|dat|order|lay|chot|giup|ho|gium|cho|toi|minh|em|tui|luon|ngay|lien|don|hang|them|vao|vo|gio|bo|nhe|nha|voi|a|di|mot|cai|chiec|doi|bo|mon|nay|giao|hoa toc|nhanh|gap|cod|tien mat|khi nhan|thanh toan|size|sz|co|so|mau|tot nhat|re nhat|ban chay|loai)\b/g, " ")
-    .replace(/\d+(?:[.,]\d+)*\s*(k|ngan|nghin|tr|trieu|cu|m|d|dong)?\b/g, " ")
+    // Bỏ giá ("300k", "1,5 triệu", "500000") và số lượng đứng đầu ("2 áo thun"); giữ số đời máy ("airpods 4", "iphone 15").
+    .replace(/\d+(?:[.,]\d+)*\s*(k|ngan|nghin|tr|trieu|cu|d|dong)\b|\b\d{4,}(?:[.,]\d+)*\b/g, " ")
+    .replace(/^\s*\d{1,2}\s+/, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -225,7 +230,18 @@ export async function act(req: AssistantRequest, t: string, who: Who, deps: { or
         blocks: [{ type: "text", text: `${found}Bạn lấy ${opt.name.toLowerCase().replace(/^(chọn|lựa chọn)\s+/u, "")} nào?` }, { type: "suggest", items: opt.values.slice(0, 8).map((x) => `Thêm món này vào giỏ ${opt.name}: ${x.label}`) }],
       };
     }
-    return { route: "hanh_dong:them_gio", memory: { shown: [p.id], lines: [line] }, blocks: [{ type: "do", action: { kind: "add_to_cart", lines: [line] }, done: `${found}${notes}Đã thêm vào giỏ${quantity > 1 ? ` ${quantity} ${req.message.normalize("NFC").match(/\d+\s*(hộp|gói|đôi|bộ|chai|lọ|cuộn|túi|thùng|chiếc|cặp)(?![\p{L}])/iu)?.[1].toLowerCase() ?? "cái"}` : ""}.` }, { type: "suggest", items: ["Thanh toán giỏ hàng", "Mở giỏ hàng"] }] };
+    // "thêm … vào giỏ rồi thanh toán": thêm xong soạn luôn phiếu cho cả giỏ (gồm món vừa thêm).
+    if (/\b(roi|xong|va|sau do|xong roi) (thanh toan|dat (hang|don|luon)|chot( don)?|tinh tien)\b/.test(t)) {
+      const all = [...linesOfCart(req).filter((l) => !(l.product_id === line.product_id && JSON.stringify(l.options) === JSON.stringify(line.options))), line];
+      const cb = await checkoutBlock(req, t, all, `Thanh toán ${all.length} món trong giỏ`, { fromCart: true, ...deps });
+      if (cb)
+        return {
+          route: "hanh_dong:them_gio_thanh_toan",
+          memory: { shown: [p.id], lines: [line] },
+          blocks: [{ type: "do", action: { kind: "add_to_cart", lines: [line] }, done: `${found}${notes}Đã thêm vào giỏ. Phiếu thanh toán ${all.length > 1 ? `cả ${all.length} món trong giỏ` : "món này"} ở dưới – bạn xem lại rồi bấm đặt.` }, cb],
+        };
+    }
+    return { route: "hanh_dong:them_gio", memory: { shown: [p.id], lines: [line] }, blocks: [{ type: "do", action: { kind: "add_to_cart", lines: [line] }, done: `${found}${notes}Đã thêm ${how === "search" ? "" : `“${p.name.slice(0, 50)}${p.name.length > 50 ? "…" : ""}”${Object.keys(a.options).length && !notes ? ` (${Object.values(a.options).join(", ")})` : ""} `}vào giỏ${quantity > 1 ? ` ${quantity} ${req.message.normalize("NFC").match(/\d+\s*(hộp|gói|đôi|bộ|chai|lọ|cuộn|túi|thùng|chiếc|cặp)(?![\p{L}])/iu)?.[1].toLowerCase() ?? "cái"}` : ""}.` }, { type: "suggest", items: ["Thanh toán giỏ hàng", "Mở giỏ hàng"] }] };
   }
 
   // Mua ngay → phiếu đặt hàng soạn sẵn

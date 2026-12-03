@@ -815,3 +815,80 @@ describe("TuTin – không mua bừa khi khớp yếu", () => {
     expect(textOf(await ask("I want to buy a backpack for school"))).toMatch(/balo học sinh/);
   });
 });
+
+describe("TuTin – sửa giỏ theo giá, đã bị lừa, hỏi còn bao nhiêu", () => {
+  it("“bỏ món đắt nhất” bỏ đúng món giá cao nhất trong giỏ vừa soạn", async () => {
+    const r1 = await ask("soạn giỏ đi cắm trại 2 người dưới 1,5 triệu");
+    const c1 = block(r1, "cart")!.cart;
+    const top = c1.items.reduce((a, b) => (b.product.price > a.product.price ? b : a));
+    const c2 = block(await ask("bỏ món đắt nhất", { memory: r1.memory }), "cart")!.cart;
+    expect(c2.items.map((i) => i.product.id)).not.toContain(top.product.id);
+    expect(c2.items.length).toBe(c1.items.length - 1);
+  });
+  it("đổi món không có trong giỏ → nói rõ giỏ gồm gì, gợi ý thêm", async () => {
+    const r1 = await ask("đồ dùng cho con vào lớp 1 tầm 800k");
+    const r2 = await ask("đổi bình nước khác", { memory: r1.memory });
+    expect(textOf(r2)).toMatch(/không có “bình nước”/);
+    expect(r2.usage.route).toBe("luat:soan_gio");
+  });
+  it("“tôi bị lừa rồi phải làm sao”, “shop chặn zalo sau khi mình chuyển tiền” → việc cần làm ngay", async () => {
+    for (const m of ["tôi bị lừa rồi phải làm sao", "shop chặn zalo sau khi mình chuyển tiền"]) {
+      const r = await ask(m);
+      expect(r.usage.route).toBe("luat:bi_lua");
+      expect(textOf(r)).toMatch(/ngân hàng/);
+    }
+  });
+  it("“còn bao nhiêu tiền” khi chưa đặt ngân sách → nói rõ chưa đặt", async () => {
+    expect(textOf(await ask("còn bao nhiêu tiền"))).toMatch(/chưa đặt ngân sách/);
+  });
+});
+
+describe("TuTin – hỏi về món đang xem bằng luật", () => {
+  const on = (re: RegExp) => ({ context: { page: "product" as const, product_id: PRODUCTS.find((p) => re.test(p.name))!.id } });
+  it("“công suất bao nhiêu”, “lòng nồi chống dính không” → đọc thông số", async () => {
+    expect(textOf(await ask("công suất bao nhiêu", on(/Nồi cơm điện Elmich 1.8L/)))).toContain("700W");
+    expect(textOf(await ask("lòng nồi chống dính không", on(/Nồi cơm điện Elmich 1.8L/)))).toMatch(/chống dính/);
+  });
+  it("“nấu được mấy người ăn” → ước theo dung tích, nói rõ là ước tính", async () => {
+    const r = await ask("nấu được mấy người ăn", on(/Nồi cơm điện Elmich 1.8L/));
+    expect(textOf(r)).toMatch(/4–6 người.*ước tính/);
+  });
+  it("“bảo hành bao lâu” khi shop không ghi → nói thật + hạn đổi trả", async () => {
+    const r = await ask("bảo hành bao lâu", on(/Apple AirPods 4/));
+    expect(r.usage.route).toBe("luat:bao_hanh");
+    expect(textOf(r)).toMatch(/không ghi thời gian bảo hành.*đổi trả được trong \d+ ngày/);
+  });
+  it("“có size XXL không” khi shop ghi 2XL → có", async () => {
+    expect(textOf(await ask("có size XXL không", on(/Áo thun nam ngắn tay vải thun lạnh/)))).toMatch(/^Có, món này có size 2XL/);
+  });
+});
+
+describe("TuTin – lệnh làm trọn từ một câu", () => {
+  it("“tìm tai nghe bluetooth dưới 500k rồi đặt luôn” → phiếu đặt hàng món trong tầm giá", async () => {
+    const r = await ask("tìm tai nghe bluetooth dưới 500k rồi đặt luôn");
+    expect(r.usage.route).toBe("hanh_dong:mua_ngay");
+    expect(block(r, "checkout")!.lines[0].product.price).toBeLessThanOrEqual(500_000);
+  });
+  it("không có món trong tầm giá → nói rõ, không đặt món vượt giá, không soạn giỏ bừa", async () => {
+    const r = await ask("tìm giày chạy bộ nam size 42 dưới 2 triệu rồi đặt luôn");
+    expect(r.usage.route).toBe("luat:tim_hang");
+    expect(types(r)).not.toContain("checkout");
+    expect(textOf(r)).toMatch(/Chưa có “giày chạy bộ nam” trong khoảng giá này/);
+  });
+  it("“thêm 2 cái áo thun nam size L vào giỏ rồi thanh toán” → thêm giỏ + phiếu thanh toán cả giỏ", async () => {
+    const ear = PRODUCTS.find((p) => /Apple AirPods 4/.test(p.name))!;
+    const r = await ask("thêm 2 cái áo thun nam size L vào giỏ rồi thanh toán", { cart: [{ product_id: ear.id, options: {}, quantity: 1 }] });
+    expect(r.usage.route).toBe("hanh_dong:them_gio_thanh_toan");
+    expect(types(r)).toEqual(["do", "checkout"]);
+    expect(block(r, "checkout")!.lines).toHaveLength(2);
+  });
+  it("giữ số đời máy: “mua tai nghe airpods 4 dùng mã giảm giá tốt nhất” → đúng AirPods 4", async () => {
+    expect(block(await ask("mua tai nghe airpods 4 dùng mã giảm giá tốt nhất"), "checkout")!.lines[0].product.name).toMatch(/AirPods 4/);
+    const fav = await ask("lưu tai nghe airpods 4 vào yêu thích");
+    expect(fav.usage.route).toBe("hanh_dong:yeu_thich");
+  });
+  it("“trả hàng đơn mới nhất vì bị lỗi” → chọn đơn gần nhất còn hạn, không hỏi lại", async () => {
+    const r = await ask("trả hàng đơn mới nhất vì bị lỗi");
+    expect(textOf(r)).toMatch(/đơn CM100002/);
+  });
+});
