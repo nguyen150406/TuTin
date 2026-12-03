@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { llmFallbackModels, llmModel, parseEnv } from "./env";
+import { llmFallbackModels, llmModel, parseEnv, parseEnvLenient } from "./env";
 
 describe("model dự phòng", () => {
   it("mặc định gpt-oss-20b rồi qwen; nhận danh sách cách dấu phẩy, bỏ trùng và trùng model chính; none = tắt", () => {
@@ -62,4 +62,17 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ LLM_EFFORT: "max" })).toThrow(/LLM_EFFORT/);
     expect(() => parseEnv({ LLM_PROVIDER: "openai" })).toThrow(/LLM_PROVIDER/);
   });
+});
+
+describe("chạy trên máy chủ (Vercel / Render)", () => {
+  it("một biến đặt sai (APP_URL thiếu https://, CRON_SECRET quá ngắn) không làm sập cả app: bỏ biến đó, báo tên", () => {
+    const { env, invalid } = parseEnvLenient({ APP_URL: "tutin-one.vercel.app", CRON_SECRET: "ngan", LLM_PROVIDER: "gemini", JUDGE_CODES: "gk1" });
+    expect(invalid.sort()).toEqual(["APP_URL", "CRON_SECRET"]);
+    expect(env.APP_URL).toBeUndefined();
+    expect(env.CRON_SECRET).toBeUndefined();
+    expect(env.LLM_PROVIDER).toBe("gemini");
+    expect(env.JUDGE_CODES).toEqual(["gk1"]);
+    expect(parseEnvLenient({ LLM_PROVIDER: "gemini" }).invalid).toEqual([]);
+  });
+
 });
