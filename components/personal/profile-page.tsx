@@ -167,9 +167,12 @@ export function PersonalizeSwitch({ on, onChange }: { on: boolean; onChange?: (v
         aria-checked={on}
         aria-labelledby="dung-ho-so"
         onClick={() => onChange?.(!on)}
-        className={`relative mt-1 h-8 w-14 shrink-0 rounded-full transition-colors ${on ? "bg-brand" : "bg-line-strong"}`}
+        className="-mt-1 flex h-12 w-16 shrink-0 items-center justify-center rounded-full"
       >
-        <span className={`absolute top-1 size-6 rounded-full bg-white shadow transition-[left] ${on ? "left-7" : "left-1"}`} />
+        {/* Vùng chạm 48px, công tắc vẽ bên trong 32px. */}
+        <span aria-hidden className={`relative h-8 w-14 rounded-full transition-colors ${on ? "bg-brand" : "bg-line-strong"}`}>
+          <span className={`absolute top-1 size-6 rounded-full bg-white shadow transition-[left] ${on ? "left-7" : "left-1"}`} />
+        </span>
       </button>
     </div>
   );

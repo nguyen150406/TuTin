@@ -126,7 +126,7 @@ export function Home({
                           }`}
                         >
                           <t.icon className="size-5 shrink-0 max-[429px]:hidden" />
-                          <span className="whitespace-nowrap">{t.label}</span>
+                          <span className="text-center leading-tight">{t.label}</span>
                           {active && <span aria-hidden className="absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-brand" />}
                         </button>
                       );
@@ -367,7 +367,7 @@ export function Examples({ onPick, ready = false }: { onPick: (url: string) => v
                   big ? "min-h-64 flex-col bg-gradient-to-b from-brand-soft to-sky lg:min-h-56" : wide ? "min-h-28 flex-row items-center gap-4 bg-hero text-white lg:min-h-56 lg:flex-col lg:items-start lg:gap-0" : "min-h-32 flex-col bg-surface lg:min-h-56"
                 }`}
               >
-                {big && <span className="self-start rounded-full bg-navy px-2.5 py-1 text-xs font-extrabold text-white">So giá nơi uy tín</span>}
+                {big && <span className="self-start rounded-full bg-navy max-sm:mt-10 sm:mr-10 px-2.5 py-1 text-xs font-extrabold text-white">So giá nơi uy tín</span>}
                 <Illo className={big ? "my-auto size-28 self-center lg:size-24" : wide ? "size-14 shrink-0 rounded-2xl bg-white/90 p-1.5 lg:my-auto lg:size-20 lg:self-center" : "size-12 lg:my-auto lg:size-20 lg:self-center"} />
                 <span className={`min-w-0 text-base font-bold leading-snug ${wide ? "flex-1 pr-8 lg:mt-2 lg:flex-none lg:pr-0" : "mt-2 pr-6 lg:pr-0"}`}>{ex.label}</span>
                 <span
