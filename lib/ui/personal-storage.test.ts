@@ -98,6 +98,20 @@ describe("lưu trữ trên máy bị trình duyệt chặn", () => {
     expect(budget.readPurchases()).toHaveLength(3);
   });
 
+  it("\"Tôi đã mua\" bấm 2 lần (hoặc ở 2 tab) cho cùng lượt kiểm chỉ ghi một khoản", async () => {
+    const s = memoryStorage();
+    fakeWindow(() => s);
+    const budget = await import("./budget");
+    const a = budget.addPurchase({ name: "Tai nghe", price_vnd: 295_000, check_id: "c1" });
+    const b = budget.addPurchase({ name: "Tai nghe", price_vnd: 295_000, check_id: "c1" });
+    expect(b?.id).toBe(a?.id);
+    expect(budget.readPurchases()).toHaveLength(1);
+    // Tự thêm (không có lượt kiểm) thì món trùng tên vẫn ghi riêng.
+    budget.addPurchase({ name: "Cà phê", price_vnd: 30_000 });
+    budget.addPurchase({ name: "Cà phê", price_vnd: 30_000 });
+    expect(budget.readPurchases()).toHaveLength(3);
+  });
+
   it("dữ liệu hỏng (JSON sai, sai kiểu) → coi như chưa có, không vỡ", async () => {
     const s = memoryStorage();
     s.setItem("tutin:profile", "{bad json");
