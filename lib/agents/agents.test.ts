@@ -147,6 +147,8 @@ describe("tin bình thường không báo động giả, tin lừa không kèm p
     const codes = (t: string) => detectPaymentSignals(t).map((h) => h.code);
     expect(codes("Shipper bảo chị đóng thêm phí 20k mới giao")).toContain("shipper_payment_request");
     expect(codes("Bên giao hàng nhắn chị chuyển khoản 250k tiền hàng trước")).toContain("shipper_payment_request");
+    // "chưa" phủ định việc nhận hàng, không phủ định yêu cầu chuyển khoản sau "mà".
+    expect(codes("Chưa nhận hàng mà shipper bảo chuyển khoản 30k phí ship trước")).toContain("shipper_payment_request");
   });
 
   it("tin shipper đòi chuyển khoản có chữ \"nhận hàng\": không kèm bảng bằng chứng mở hộp", async () => {

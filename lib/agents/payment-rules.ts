@@ -138,8 +138,9 @@ const COMPILED: Compiled[] = (Object.entries(RULES) as [PaymentSignalCode, strin
   return { code, re: new RegExp(`(?<![\\p{L}\\d])(?:${src})(?![\\p{L}\\d])`, "giu") };
 });
 
-// Phủ định đứng ngay trước, cách ≤ 3 từ và KHÔNG qua dấu câu ("chưa nhận hàng, shipper bảo chuyển khoản" vẫn bắt).
-const NEGATION = /(?<![\p{L}\d])(?:không|chẳng|chưa|đừng|khong|chang|chua|ko|k)(?:\s+[^\s,.;!?]+){0,3}\s*$/iu;
+// Phủ định đứng ngay trước, cách ≤ 3 từ và KHÔNG qua dấu câu hay từ nối "mà / nhưng / thì / nên"
+// ("chưa nhận hàng, shipper bảo chuyển khoản", "chưa nhận hàng mà shipper bảo chuyển khoản" vẫn bắt).
+const NEGATION = /(?<![\p{L}\d])(?:không|chẳng|chưa|đừng|khong|chang|chua|ko|k)(?:\s+(?!(?:mà|ma|nhưng|nhung|thì|thi|nên|nen|lại|lai)(?:\s|$))[^\s,.;!?]+){0,3}\s*$/iu;
 
 export type RuleHit = { code: PaymentSignalCode; index: number; length: number };
 
