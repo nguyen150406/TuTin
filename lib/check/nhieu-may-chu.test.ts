@@ -2,11 +2,13 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeAll, describe, expect, it } from "vitest";
+import type { runAdvice } from "@/lib/agent/advice";
 import type { runCheck, RunOutcome } from "@/lib/agent/runner";
 import type { Db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import type { LlmClient } from "@/lib/llm";
 import { SAMPLE_NEN_MUA } from "@/lib/schema/fixtures";
+import { askFollowup } from "./followup";
 import { dbRepo, latestRecord, type CheckRepo } from "./repo";
 import { startCheck } from "./service";
 import { CheckStore, toView, type CheckRecord } from "./store";
@@ -67,6 +69,59 @@ describe("nhiều máy chủ serverless (Vercel)", () => {
     const done = await latestRecord(s.record.id, b, repo);
     expect(done?.status).toBe("done");
     expect(toView(done!).result).toBeTruthy();
+  });
+
+  it("máy A hỏi tên, câu trả lời chạy xong ở máy B → máy A (bộ nhớ còn 'đang hỏi') trả bản mới nhất, hỏi tiếp không 404", async () => {
+    const { run, release } = controllableRun();
+    release();
+    const a = new CheckStore();
+    const s1 = await startCheck({ input: "https://vt.tiktok.com/abc" }, { store: a, repo, llm: fakeLlm, run, limits: null });
+    if ("error" in s1) throw new Error("x");
+    await s1.done;
+    expect(a.get(s1.record.id)?.status).toBe("ask");
+
+    const b = new CheckStore();
+    const s2 = await startCheck({ check_id: s1.record.id, answer: "Redmi Buds 6 Play" }, { store: b, repo, llm: fakeLlm, run, limits: null });
+    if ("error" in s2) throw new Error(s2.error.message);
+    await s2.done;
+
+    const latest = await latestRecord(s1.record.id, a, repo);
+    expect(latest?.status).toBe("done");
+    expect(toView(latest!).result).toBeTruthy();
+    // Hỏi tiếp rơi vào máy A: phải thấy kết quả (rồi mới tới bước bằng chứng – ở đây cho hết hạn để khỏi gọi model).
+    const r = await askFollowup(s1.record.id, { question: "Bảo hành bao lâu?" }, { store: a, repo, llm: fakeLlm, evidence: async () => null, limits: null });
+    expect(r.status).toBe(410);
+  });
+
+  it("tư vấn hỏi 2 câu: câu 1 trả lời ở máy B, câu 2 rơi lại máy A (bộ nhớ còn câu hỏi cũ) → vẫn nối đủ 2 câu trả lời", async () => {
+    const ADVICE = { mode: "tu_van" as const, partial: false, need_summary: "Tai nghe", assumptions: [], options: [], sources: [] };
+    const calls: (string[] | undefined)[] = [];
+    const advise: typeof runAdvice = async (_text, emit, _deps, opts = {}) => {
+      calls.push(opts.answers);
+      const n = opts.answers?.length ?? 0;
+      if (n < 2) {
+        emit({ event: "ask", data: { kind: n ? "nhu_cau" : "ngan_sach", question: n ? "Bạn dùng để làm gì?" : "Bạn định chi khoảng bao nhiêu?", quick_replies: [] } });
+        emit({ event: "done", data: {} });
+        return outcome({ status: "ask" });
+      }
+      emit({ event: "result", data: ADVICE });
+      emit({ event: "done", data: {} });
+      return outcome({ status: "result", advice: ADVICE });
+    };
+    const a = new CheckStore();
+    const b = new CheckStore();
+    const deps = { repo, llm: fakeLlm, advise, limits: null };
+    const s1 = await startCheck({ input: "Cần mua tai nghe bluetooth" }, { ...deps, store: a });
+    if ("error" in s1) throw new Error("x");
+    await s1.done;
+    const s2 = await startCheck({ check_id: s1.record.id, answer: "Dưới 400.000 đ" }, { ...deps, store: b });
+    if ("error" in s2) throw new Error(s2.error.message);
+    await s2.done;
+    const s3 = await startCheck({ check_id: s1.record.id, answer: "Chạy bộ" }, { ...deps, store: a });
+    if ("error" in s3) throw new Error(s3.error.message);
+    await s3.done;
+    expect(calls).toEqual([[], ["Dưới 400.000 đ"], ["Dưới 400.000 đ", "Chạy bộ"]]);
+    expect((await repo.load(s1.record.id))?.status).toBe("done");
   });
 
   it("lưu theo đúng thứ tự: bản lưu lúc bắt đầu chậm hơn bản lưu cuối vẫn không đè trạng thái 'xong'", async () => {

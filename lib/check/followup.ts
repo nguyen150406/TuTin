@@ -6,7 +6,7 @@ import { vnDay, type Client, type LimitConfig, type LimitStore } from "@/lib/lim
 import { estimateCost } from "@/lib/limits/cost";
 import { createLlm, type LlmClient } from "@/lib/llm";
 import { getCheckEvidence } from "./evidence";
-import { defaultRepo, type CheckRepo } from "./repo";
+import { defaultRepo, latestRecord, type CheckRepo } from "./repo";
 import { defaultLimitStore } from "./service";
 import { checkStore, toView, type CheckStore } from "./store";
 
@@ -41,12 +41,8 @@ export async function askFollowup(id: string, raw: unknown, deps: FollowupDeps =
 
   const store = deps.store ?? checkStore;
   const repo = deps.repo === null ? undefined : (deps.repo ?? defaultRepo());
-  let view = store.view(id);
-  if (!view && repo) {
-    const saved = await repo.load(id).catch(() => undefined);
-    if (saved) view = toView(saved);
-  }
-  const result = view?.result;
+  const record = await latestRecord(id, store, repo);
+  const result = record && toView(record).result;
   if (!result || result.mode !== "tham_dinh") return fail(404, "khong_tim_thay", "Không tìm thấy kết quả để hỏi tiếp");
 
   const evidence = await (deps.evidence ?? getCheckEvidence)(id, { repo: repo ?? null });

@@ -38,11 +38,16 @@ export interface CheckRepo {
 }
 
 /**
- * Bản ghi của một lượt kiểm: bộ nhớ máy chủ này trước, rồi DB. Vercel chạy nhiều máy chủ, mỗi máy một kho bộ nhớ riêng:
- * lượt đang chạy ở máy khác vẫn có bản lưu "đang chạy" kèm tiến trình trong DB (lib/check/service.ts).
+ * Bản mới nhất của một lượt kiểm (GET /api/check/[id], hỏi tiếp, trang chia sẻ, canh giá, cảnh báo người thân).
+ * Vercel chạy nhiều máy chủ, mỗi máy một kho bộ nhớ riêng: lượt đang chạy / đã xong ở máy này thì bộ nhớ là bản mới nhất;
+ * lượt "đang hỏi" thì câu trả lời có thể đã rơi vào máy khác và chạy tiếp ở đó → so với DB, lấy bản cập nhật sau.
  */
 export async function latestRecord(id: string, store: CheckStore, repo: CheckRepo | undefined): Promise<CheckRecord | undefined> {
-  return store.get(id) ?? (await repo?.load(id).catch(() => undefined));
+  const mem = store.get(id);
+  if (mem && mem.status !== "ask") return mem;
+  const saved = await repo?.load(id).catch(() => undefined);
+  if (!saved || !mem) return saved ?? mem;
+  return saved.updated_at > mem.updated_at ? saved : mem;
 }
 
 /** Repo theo DATABASE_URL; không có DB → undefined. */

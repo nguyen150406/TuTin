@@ -16,7 +16,7 @@ import { estimateCost } from "@/lib/limits/cost";
 import { createLlm, UnavailableLlm, type LlmClient } from "@/lib/llm";
 import type { CheckEvent } from "@/lib/schema/events";
 import { getCheckEvidence, rememberEvidence } from "./evidence";
-import { defaultRepo, type CheckRepo, type SaveExtra } from "./repo";
+import { defaultRepo, latestRecord, type CheckRepo, type SaveExtra } from "./repo";
 import { checkStore, type CheckRecord, type CheckStore } from "./store";
 
 // Điểm vào một lượt kiểm (SAA-26, SAA-13): tạo / mở lại bản ghi, chạy runner ở nền, phát sự kiện vào kho,
@@ -138,6 +138,13 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
     const isCase = route.kind === "case" || route.kind === "ambiguous";
     record = store.create(isCase ? scanPii(req.input).masked || "(mã QR)" : req.input);
   } else {
+    // Vercel nhiều máy chủ: bản "đang hỏi" trong bộ nhớ máy này có thể đã cũ (câu trả lời trước chạy tiếp ở máy khác rồi
+    // tư vấn hỏi câu thứ hai) → lấy bản mới nhất trong DB, không thì mất câu trả lời trước.
+    const mem = store.get(req.check_id);
+    if (repo && mem?.status === "ask") {
+      const latest = await latestRecord(req.check_id, store, repo);
+      if (latest && latest !== mem) store.hydrate(latest);
+    }
     record = store.resume(req.check_id, req.answer);
     if (!record && repo) {
       // Server đã khởi động lại, hoặc (Vercel) câu trả lời rơi vào máy chủ khác: lấy từ DB. Máy chủ hỏi lưu bản ghi ngay sau
