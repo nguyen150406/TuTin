@@ -75,7 +75,7 @@ export function Home({
       <section className="flex flex-col gap-8">
         <div className={`${inputCard} flex flex-col gap-4`}>
           <ProfileInUse />
-          <ProductHome mode="tu_van" onSubmit={onSubmit} initial={initial} />
+          <ProductHome mode="tu_van" onSubmit={onSubmit} initial={initial} gemini={imageInput} />
         </div>
         <div className="flex flex-col gap-3">
           <h2 className="text-xl font-extrabold tracking-[-0.02em] text-ink">Thử hỏi</h2>
@@ -110,7 +110,7 @@ export function Home({
     <section className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
         <div data-slot="the-nhap" className={inputCard}>
-          <ProductHome onSubmit={onSubmit} initial={initial} imageInput={imageInput} />
+          <ProductHome onSubmit={onSubmit} initial={initial} imageInput={imageInput} gemini={imageInput} />
         </div>
         <ul aria-label="Cam kết" className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-sm font-semibold text-ink-3">
           <li className="flex items-center gap-1.5">
@@ -161,7 +161,8 @@ function Promises({ items }: { items: typeof PRODUCT_PROMISES }) {
 }
 
 /** Thẻ nhập: kiểm một món (link / tên / ảnh) hoặc hỏi tư vấn (`mode="tu_van"`: không ảnh, câu gửi đi luôn là câu tư vấn). */
-function ProductHome({ onSubmit, initial = "", imageInput: withImage = false, mode = "kiem" }: { onSubmit: (input: string, image?: string) => void; initial?: string; imageInput?: boolean; mode?: "kiem" | "tu_van" }) {
+/** gemini: máy chủ chạy Gemini – ghi rõ nội dung ô nhập được gửi cho Google. */
+function ProductHome({ onSubmit, initial = "", imageInput: withImage = false, mode = "kiem", gemini = false }: { onSubmit: (input: string, image?: string) => void; initial?: string; imageInput?: boolean; mode?: "kiem" | "tu_van"; gemini?: boolean }) {
   const advice = mode === "tu_van";
   const imageInput = withImage && !advice;
   const [text, setText] = useState(initial);
@@ -292,6 +293,10 @@ function ProductHome({ onSubmit, initial = "", imageInput: withImage = false, mo
           <IconArrowRight className="size-5" />
         </button>
       </div>
+
+      <p className="text-sm leading-snug text-ink-3">
+        {advice ? "Câu hỏi của bạn (kèm hồ sơ khi đang dùng)" : "Link hoặc tên món"} được gửi cho {gemini ? "Google Gemini" : "mô hình AI"} {advice ? "để chọn món" : "để phân tích"}.
+      </p>
 
       {voiceError && (
         <p role="status" className="rounded-2xl bg-wait-soft px-4 py-3 text-base leading-relaxed text-wait">

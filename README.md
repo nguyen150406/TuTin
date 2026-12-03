@@ -67,7 +67,7 @@ Bộ đánh giá gồm sản phẩm thật kèm kết quả kỳ vọng, chạy 
 ## Chi phí, giới hạn, quyền riêng tư
 
 - **Model:** code mặc định Groq `openai/gpt-oss-120b`. Bản chạy thật đặt `LLM_PROVIDER=gemini`, model `gemini-3.5-flash-lite`. Model báo 429 hoặc 503 thì thử model dự phòng cùng nhà cung cấp (Gemini: `gemini-3.8-flash`, rồi `gemini-4-hydrogen`), không tự chuyển sang nhà cung cấp khác. Đọc ảnh chụp màn hình chỉ bật khi dùng Gemini. Kênh người bán luôn dùng Gemini (`GEMINI_MODEL`); Gemini lỗi hoặc hết hạn mức thì trợ lý trả lời bằng mẫu từ số liệu của shop và báo chưa làm được việc được giao. Đổi nhà cung cấp chỉ cần sửa biến môi trường (`groq`, `gemini`, `anthropic`).
-- **Báo cho người dùng:** ô gửi ảnh, form trước khi chuyển tiền và đổi trả, ô hỏi tiếp, trang hồ sơ và các trang AI của kênh người bán đều ghi rõ phần nào được gửi cho Google Gemini.
+- **Báo cho người dùng:** ô nhập Kiểm một món và Tư vấn, ô gửi ảnh, form trước khi chuyển tiền và đổi trả, ô hỏi tiếp, trang hồ sơ và các trang AI của kênh người bán đều ghi rõ phần nào được gửi cho Google Gemini.
 - **Giới hạn** (ngày tính theo giờ Việt Nam):
   - Kiểm một món, tư vấn, trước khi chuyển tiền, đổi trả tính chung: mỗi IP 15 lượt, mỗi mã giám khảo 100 lượt (`CHECKS_PER_IP_PER_DAY`, `CHECKS_PER_CODE_PER_DAY`). Lượt trả từ cache hoặc không gọi model thì được trả lại.
   - Hỏi tiếp: 30 câu mỗi IP, 200 câu mỗi mã.
@@ -181,7 +181,7 @@ git archive --format=zip -o TuTin.zip HEAD
 
 Lệnh này chỉ lấy file đã commit, nên không kèm `.env.local`, `node_modules`, `.next` hay `.data`.
 
-File khoảng 2,3 MB. Đã chạy thử trên máy sạch ngày 03/12/2026 (Node 24, pnpm 12, không có key nào): cài đặt, typecheck, lint, test (771 test) và build đều đạt; `pnpm start` mở được trang chủ và trang người bán.
+File khoảng 2,3 MB. Đã chạy thử trên máy sạch ngày 03/12/2026 (Node 24, pnpm 12, không có key nào): cài đặt, typecheck, lint, test (773 test) và build đều đạt; `pnpm start` mở được trang chủ và trang người bán.
 
 ```bash
 unzip TuTin.zip -d TuTin && cd TuTin
