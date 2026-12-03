@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ChatRequest, ChatResponse, LlmClient } from "@/lib/llm";
+import type { CheckEvent } from "@/lib/schema/events";
 import type { TikiProduct, TikiSearchItem } from "@/lib/tools/tiki";
+import { errorView } from "@/lib/ui/check-state";
 import { fallbackQuery, keepWho, parseBudget, productHead, runAdvice } from "./advice";
 import type { RunDeps } from "./runner";
 
@@ -154,6 +156,40 @@ describe("trả lời câu hỏi ngân sách bằng số trần", () => {
     expect(out.status).toBe("result");
     expect(out.advice!.options.every((o) => (o.product.price?.vnd ?? 0) <= 1_000_000)).toBe(true);
     expect(out.advice!.options.length).toBeGreaterThan(1);
+  });
+});
+
+describe("lỗi khi tư vấn nói đúng nguyên nhân", () => {
+  const errorOf = (events: CheckEvent[]) => events.find((e): e is Extract<CheckEvent, { event: "error" }> => e.event === "error")?.data;
+
+  it("Tiki không trả lời (chặn / quá giờ) → lỗi hệ thống (có Thử lại), không bảo người dùng sửa câu", async () => {
+    const events: CheckEvent[] = [];
+    const tools = { ...toolsFor([]), tikiSearch: async () => Promise.reject(new Error("Tiki tạm chặn truy cập tự động")) };
+    const out = await runAdvice("cần mua tai nghe dưới 1 triệu", (e) => events.push(e), { llm: fakeLlm({}), tools });
+    expect(out.status).toBe("error");
+    expect(errorOf(events)?.code).toBe("loi_he_thong");
+  });
+
+  it("đọc chi tiết mọi món đều lỗi → lỗi hệ thống, không nói 'chưa đủ tin cậy'", async () => {
+    const events: CheckEvent[] = [];
+    const tools = { ...toolsFor([item("1", "Tai nghe QCY T13", 299_000)]), tikiProduct: async () => Promise.reject(new Error("Tiki trả 429")) };
+    await runAdvice("cần mua tai nghe dưới 1 triệu", (e) => events.push(e), { llm: fakeLlm({}), tools });
+    expect(errorOf(events)?.code).toBe("loi_he_thong");
+  });
+
+  it("có món nhưng không món nào trong ngân sách ('dưới 10k') → nói rõ là do mức giá", async () => {
+    const events: CheckEvent[] = [];
+    await runAdvice("cần mua tai nghe dưới 10k", (e) => events.push(e), { llm: fakeLlm({}), tools: toolsFor([item("1", "Tai nghe QCY T13", 299_000)]) });
+    const err = errorOf(events)!;
+    expect(err.code).toBe("khong_co_lua_chon");
+    expect(err.message).toContain("10.000 đ");
+  });
+
+  it("Tiki không có món nào → khong_co_lua_chon (không phải 'không tìm thấy món này ở đâu khác')", async () => {
+    const events: CheckEvent[] = [];
+    await runAdvice("cần mua abcxyz qwerty dưới 1 triệu", (e) => events.push(e), { llm: fakeLlm({}), tools: toolsFor([]) });
+    expect(errorOf(events)?.code).toBe("khong_co_lua_chon");
+    expect(errorView("khong_co_lua_chon", "cần mua abcxyz qwerty").title).not.toContain("ở đâu khác");
   });
 });
 

@@ -280,13 +280,24 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
 
   // 2. Tìm ứng viên trên Tiki (API có giá, điểm, số đánh giá).
   const searchDone = step("Tìm trên Tiki", "p2");
+  // Mọi món Tiki trả (chưa lọc) và số lần Tiki lỗi: để báo đúng lý do khi không có lựa chọn.
+  const found: TikiSearchItem[] = [];
+  let searchFailed = 0;
   const find = async (q: string) => {
     try {
-      return await (impl.tikiSearch ?? tikiSearch)(q, {}, 20);
+      const items = await (impl.tikiSearch ?? tikiSearch)(q, {}, 20);
+      found.push(...items);
+      return items;
     } catch (e) {
+      searchFailed++;
       trace.push(`lỗi công cụ – tiki_search: ${e instanceof Error ? e.message : String(e)}`);
       return [];
     }
+  };
+  const fail = (code: "khong_co_lua_chon" | "loi_he_thong", message: string) => {
+    emit({ event: "error", data: { code, message } });
+    emit({ event: "done", data: {} });
+    return outcome("error");
   };
   let ranked = rankCandidates(await find(query), query, budget);
   // Câu tìm có thông số ("máy lọc không khí 20m2") thường ra ít món → tìm thêm bằng câu ngắn (bỏ số), gộp lại.
@@ -308,9 +319,12 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
   ranked = ranked.slice(0, 8);
   searchDone(ranked.length ? "done" : "error", ranked.length ? `${ranked.length} món hợp nhu cầu` : "Chưa tìm thấy món phù hợp");
   if (!ranked.length) {
-    emit({ event: "error", data: { code: "khong_tim_thay", message: "TuTin chưa tìm thấy món hợp nhu cầu này. Bạn thử ghi rõ loại sản phẩm hơn, hoặc dán link một món cụ thể nhé." } });
-    emit({ event: "done", data: {} });
-    return outcome("error");
+    // Tiki chặn / quá giờ: lỗi phía TuTin (có nút Thử lại), không bảo người dùng sửa câu.
+    if (!found.length && searchFailed) return fail("loi_he_thong", "Tiki đang không trả lời nên TuTin chưa tìm được lựa chọn. Bạn thử lại sau ít phút nhé.");
+    // Có món đúng loại nhưng ngoài mức giá ("dưới 10k", "1 tỷ"): nói rõ là do ngân sách.
+    if (budget && rankCandidates(found, query).length)
+      return fail("khong_co_lua_chon", `Trên Tiki chưa có món hợp nhu cầu này ở mức ${budgetText(budget)}. Bạn thử nới ngân sách nhé.`);
+    return fail("khong_co_lua_chon", "TuTin chưa tìm thấy món hợp nhu cầu này. Bạn thử ghi rõ loại sản phẩm hơn, hoặc dán link một món cụ thể nhé.");
   }
 
   // 3. Model chọn tối đa 3 món hợp nhu cầu nhất (chỉ trả số thứ tự); lỗi thì lấy 3 món điểm cao nhất.
@@ -403,9 +417,8 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
   verifyDone("done", `${finals.length} món đạt`);
 
   if (!finals.length) {
-    emit({ event: "error", data: { code: "khong_tim_thay", message: "Các món tìm được đều chưa đủ tin cậy. Bạn thử ghi rõ loại sản phẩm hơn nhé." } });
-    emit({ event: "done", data: {} });
-    return outcome("error");
+    if (options.every((o) => !o)) return fail("loi_he_thong", "Tiki đang không trả lời nên TuTin chưa đọc được các món. Bạn thử lại sau ít phút nhé.");
+    return fail("khong_co_lua_chon", "Các món tìm được đều chưa đủ tin cậy. Bạn thử ghi rõ loại sản phẩm hơn nhé.");
   }
 
   const assumptions = [

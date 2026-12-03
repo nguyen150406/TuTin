@@ -97,8 +97,9 @@ export function Ask({
   );
 }
 
-function ErrorView({
+export function ErrorView({
   code,
+  message,
   input,
   isCase,
   image = false,
@@ -107,6 +108,8 @@ function ErrorView({
   onPick,
 }: {
   code?: string;
+  /** Lời máy chủ gửi kèm lỗi: chỉ hiện với lỗi tư vấn không có lựa chọn (lý do cụ thể, vd mức giá quá thấp). */
+  message?: string;
   input?: string;
   isCase: boolean;
   /** Lượt gửi ảnh chụp màn hình (F4): lời nhắn lỗi nói về ảnh. */
@@ -117,6 +120,7 @@ function ErrorView({
 }) {
   // Với lượt bảo vệ chỉ gửi mã QR (input rỗng), truyền ký tự giữ chỗ để nút Thử lại vẫn hiện đúng.
   const t = errorView(code, input === IMAGE_ONLY_INPUT ? "" : input || (isCase ? "(qr)" : undefined), image);
+  const advice = t.key === "khong_co_lua_chon";
   return (
     <section className="flex flex-col gap-5 rounded-lg bg-surface p-5 shadow-card sm:p-6">
       <div role="alert" className="flex flex-col gap-3">
@@ -124,7 +128,7 @@ function ErrorView({
           <IconAlert className="size-6" />
         </span>
         <p className="text-[1.625rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">{t.title}</p>
-        <p className="text-lg leading-relaxed text-ink-2">{t.next}</p>
+        <p className="text-lg leading-relaxed text-ink-2">{advice && message ? message : t.next}</p>
       </div>
       {t.retry && (
         <button type="button" onClick={onRetry} className={btn.primary}>
@@ -132,7 +136,7 @@ function ErrorView({
         </button>
       )}
       <button type="button" onClick={() => onNew(t.clearInput || isCase || input === IMAGE_ONLY_INPUT ? "" : (input ?? ""))} className={btn.secondary}>
-        {isCase ? "Kiểm tra việc khác" : "Nhập link khác"}
+        {isCase ? "Kiểm tra việc khác" : advice ? "Sửa câu hỏi" : "Nhập link khác"}
       </button>
       {t.examples && !isCase && (
         <div className="mt-2">
@@ -267,6 +271,7 @@ export function CheckApp({ tryOn = false, watch = false, imageInput = false, fam
         {state.phase === "error" && (
           <ErrorView
             code={state.error?.code}
+            message={state.error?.message}
             input={state.input}
             isCase={Boolean(lastCase)}
             image={Boolean(lastImage)}
