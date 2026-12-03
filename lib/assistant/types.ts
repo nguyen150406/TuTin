@@ -127,6 +127,7 @@ export type ClientAction =
   | { kind: "confirm_received"; order_id: string }
   | { kind: "cancel_return"; return_id: string }
   | { kind: "set_budget"; monthly: number }
+  | { kind: "set_warn"; pct: number }
   | { kind: "set_cat_budget"; cat: string; limit: number }
   | { kind: "clear_budget"; cat?: string }
   | { kind: "save_profile"; patch: Record<string, unknown> }

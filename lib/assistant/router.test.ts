@@ -972,3 +972,83 @@ describe("TuTin – trang đơn: giao lúc nào, mua lại đổi size, hủy y�
     expect(a?.action).toEqual({ kind: "cancel_return", return_id: "r1" });
   });
 });
+
+describe("TuTin – quản lý ngân sách bằng lời", () => {
+  const ap = PRODUCTS.find((x) => /AirPods 4/i.test(x.name))!;
+  const spent = { ...ORDERS[1], id: "cm9", code: "CM9", product_id: ap.id, product: ap.name, cat: ap.cat, total_vnd: 2_500_000, status: "da_giao", created_at: "2026-12-02T03:00:00Z", ordered_at: "2026-12-02" } as OrderView;
+  const bd = { ...deps, orders: async () => [spent] };
+  const budget = { monthly: 3_000_000, warn_pct: 80 };
+  const say = (message: string) => respond(AssistantRequest.parse({ message, buyer_key: "a".repeat(64), budget }), bd);
+
+  it("“soạn giỏ trong ngân sách còn lại” hỏi nhu cầu, nói rõ phần còn lại", async () => {
+    const r = await say("soạn giỏ trong ngân sách còn lại");
+    expect(textOf(r)).toMatch(/còn 500\.000đ.*cho việc gì/);
+    expect(block(r, "suggest")?.items).toContain("Quà cho mẹ");
+  });
+  it("“nhắc tôi khi tiêu tới 70%” đề nghị đổi mức nhắc, chờ người dùng bấm", async () => {
+    const r = await say("nhắc tôi khi tiêu tới 70%");
+    expect(r.usage.route).toBe("luat:dat_ngan_sach");
+    expect(textOf(r)).toMatch(/2\.100\.000đ/);
+    expect(block(r, "actions")?.items[0].action).toEqual({ kind: "set_warn", pct: 70 });
+    expect(textOf(await say("báo tôi khi chi tới 30%"))).toMatch(/50% tới 100%/);
+  });
+  it("“mỗi ngày nên tiêu bao nhiêu” chia phần còn lại cho số ngày còn lại", async () => {
+    const r = await say("mỗi ngày nên tiêu bao nhiêu");
+    expect(textOf(r)).toMatch(/Còn 29 ngày, mỗi ngày tiêu khoảng 17\.000đ/);
+  });
+  it("“có đang tiêu quá tay không” so % đã tiêu với % tháng đã qua", async () => {
+    expect(textOf(await say("tôi có đang tiêu quá tay không"))).toMatch(/nhanh hơn kế hoạch: đã dùng 83%/);
+  });
+  it("mua ngay món làm vượt ngân sách: câu trả lời nói luôn, không chỉ ghi trong phiếu", async () => {
+    const r = await say("mua tai nghe airpods 4");
+    expect(r.usage.route).toBe("hanh_dong:mua_ngay");
+    expect(textOf(r)).toMatch(/Lưu ý: Đơn này làm bạn vượt ngân sách tháng/);
+  });
+});
+
+describe("TuTin – quà gọi tên món, hai loại hàng, n món đầu", () => {
+  const names = (r: AssistantResponse) => block(r, "products")?.items.map((i) => i.product.name) ?? [];
+  it("“tặng bố cái ví” tìm ví nam cho bố, kèm gợi ý soạn cả giỏ quà", async () => {
+    const r = await ask("tặng bố cái ví");
+    expect(r.usage.route).toBe("luat:tim_hang");
+    expect(names(r).length).toBeGreaterThan(0);
+    expect(names(r).every((x) => /^ví/i.test(x))).toBe(true);
+    expect(block(r, "suggest")?.items[0]).toBe("Soạn cả giỏ quà cho bố");
+    expect(textOf(await ask("tặng bạn thân đồng hồ"))).toMatch(/“đồng hồ”/);
+  });
+  it("“áo thun hay áo sơ mi nam” đưa cả hai loại, nói rõ món nào thuộc loại nào", async () => {
+    const r = await ask("áo thun hay áo sơ mi nam");
+    expect(textOf(r)).toMatch(/món 1–3 là “áo thun”, món 4–6 là “áo sơ mi nam”/);
+    expect(names(r).slice(3).every((x) => /sơ mi/i.test(x))).toBe(true);
+  });
+  it("quần áo cho bé mà sàn chỉ có cỡ người lớn: nói thật, không đưa quần người lớn", async () => {
+    expect(textOf(await ask("nên mua áo hay quần cho bé"))).toMatch(/chưa có “áo” hay “quần” cho bé/);
+    expect(textOf(await ask("giày cho bé 5 tuổi"))).toMatch(/cỡ người lớn/);
+  });
+  it("“so sánh 2 cái đầu” lấy 2 món đầu danh sách vừa xem; chưa có danh sách thì không so bừa", async () => {
+    const s = await ask("tai nghe bluetooth");
+    const r = await ask("so sánh 2 cái đầu", { memory: s.memory });
+    expect(block(r, "compare")?.items.map((i) => i.id)).toEqual(s.memory!.shown!.slice(0, 2));
+    expect(block(await ask("so sánh 2 cái đầu"), "compare")).toBeUndefined();
+  });
+  it("“con trai 10 tuổi thích gì” soạn quà hợp bé trai", async () => {
+    expect(textOf(await ask("con trai 10 tuổi thích gì"))).toMatch(/quà cho bé trai/);
+  });
+});
+
+describe("TuTin – cỡ người mua nói", () => {
+  const opts = (r: AssistantResponse) => block(r, "checkout")?.lines[0]?.options ?? {};
+  it("“áo sơ mi nam size L”: chữ “sơ mi” không bị hiểu là cỡ, size L được chọn sẵn", async () => {
+    const r = await ask("mua áo sơ mi nam size L");
+    expect(Object.values(opts(r))).toContain("L");
+    expect(textOf(r)).toMatch(/size L theo yêu cầu/);
+  });
+  it("“nồi cơm điện” không bị hiểu là “cỡ M”", async () => {
+    const r = await ask("nồi cơm điện hoặc ấm siêu tốc");
+    expect(textOf(r)).not.toMatch(/size M/);
+  });
+  it("“áo thun nam cỡ M”: chọn món shop có cỡ M; size 6XL cũng hiểu", async () => {
+    expect(textOf(await ask("mua áo thun nam cỡ M"))).toMatch(/size M theo yêu cầu/);
+    expect(textOf(await ask("mua áo thun nam size 6XL"))).toMatch(/size 6XL theo yêu cầu/);
+  });
+});

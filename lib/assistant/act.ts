@@ -55,7 +55,7 @@ const NUM_WORDS: Record<string, number> = { mot: 1, dau: 1, "dau tien": 1, hai: 
 function buyQuery(t: string): string {
   return t
     // "mua 2 cái size XL", "lấy màu đen": phân loại, không phải tên món.
-    .replace(/\b(size|sz|co|so)\s*(\d{2}(?:[.,]5)?|[1-5]?x{0,3}l|x{1,3}s|s|m|l)\b/g, " ")
+    .replace(/\b(size\s*|sz\s*|co\s+|so\s+)(\d{2}(?:[.,]5)?|[1-6]?x{0,4}l|[1-6]?x{1,4}s|s|m|l)\b/g, " ")
     // "tầm 300k", "trả tiền khi nhận", "rồi thanh toán luôn": giá, cách trả tiền – không phải tên món ("tầm" ≠ "tắm" khi đứng trước số).
     .replace(/\b(tam|khoang|duoi|tren|toi da|gia|khong qua)\s*(?=\d)/g, " ")
     .replace(/\b(tra tien|tra truoc|tra sau|ship cod|roi|xong|giup minh|cho minh)\b/g, " ")
@@ -101,9 +101,15 @@ export function resolveProduct(req: AssistantRequest, t: string, who: Who): { p?
     const sort = /re nhat/.test(t) ? "gia_thap" : /ban chay/.test(t) ? "ban_chay" : /(tot|xin|ngon|ben) nhat|danh gia cao/.test(t) ? "danh_gia" : "phu_hop";
     // Bỏ món chỉ là phụ kiện của thứ cần tìm ("túi đựng bình giữ nhiệt" khi cần bình giữ nhiệt).
     // Khớp yếu (rel < 8: "sữa" chỉ có trong "hạt điều nấu sữa") thì không mua bừa – để phần tìm hàng báo "chưa bán".
-    const real = (xs: { p: Product; rel: number }[]) => xs.find((x) => x.rel >= 8 && !accessoryOf(fold(x.p.name), fold(query)));
+    // "áo thun nam cỡ M": trong các món khớp, ưu tiên món shop có đúng cỡ đó.
+    const sz = t.match(/\b(?:size\s*|sz\s*|co\s+|so\s+)(\d{2}(?:[.,]5)?|[1-6]?x{0,4}l|[1-6]?x{1,4}s|s|m|l)\b/)?.[1];
+    const hasSz = (p: Product) => !sz || p.options.some((o) => /size|cỡ|kích|số/iu.test(o.name) && o.values.some((x) => fold(x.label).split(/[^a-z0-9]+/).includes(sz)));
+    const real = (xs: { p: Product; rel: number }[]) => {
+      const ok = xs.filter((x) => x.rel >= 8 && !accessoryOf(fold(x.p.name), fold(query)));
+      return ok.find((x) => hasSz(x.p)) ?? ok[0];
+    };
     const cats = fashionCatsFor(query);
-    const hit = (cats && real(findProducts({ query, max, min: m?.min, who, sort, cats }, 6))) || real(findProducts({ query, max, min: m?.min, who, sort }, 6)) || real(findProducts({ query, max, min: m?.min, sort, who: who.age ? { age: who.age } : undefined }, 6));
+    const hit = (cats && real(findProducts({ query, max, min: m?.min, who, sort, cats }, sz ? 12 : 6))) || real(findProducts({ query, max, min: m?.min, who, sort }, sz ? 12 : 6)) || real(findProducts({ query, max, min: m?.min, sort, who: who.age ? { age: who.age } : undefined }, 6));
     if (hit) return { p: hit.p, how: "search" };
     return { how: "none", query };
   }
@@ -197,7 +203,7 @@ export async function act(req: AssistantRequest, t: string, who: Who, deps: { or
     if (!productById(o.product_id)) return { route: "hanh_dong:mua_lai", blocks: [{ type: "text", text: `Món trong đơn ${o.code} đã ngừng bán trên Chợ Mẫu.` }] };
     // "mua lại đơn này size XL": đổi đúng phân loại size người dùng nói, phần còn lại giữ như đơn cũ.
     const options: Record<string, string> = Object.fromEntries(o.variant);
-    const sz = t.match(/\b(?:size|sz|co|so)\s*(\d{2}(?:[.,]5)?|[1-5]?x{0,3}l|x{1,3}s|s|m|l)\b/)?.[1];
+    const sz = t.match(/\b(?:size\s*|sz\s*|co\s+|so\s+)(\d{2}(?:[.,]5)?|[1-6]?x{0,4}l|[1-6]?x{1,4}s|s|m|l)\b/)?.[1];
     const nz = (x: string) => fold(x).replace(/\b(x{2,5})(l|s)\b/g, (_m, xs: string, e: string) => `${xs.length}x${e}`);
     const prod = productById(o.product_id)!;
     const sizeOpt = sz ? prod.options.find((op) => /size|cỡ|kích/iu.test(op.name)) : undefined;
@@ -229,7 +235,7 @@ export async function act(req: AssistantRequest, t: string, who: Who, deps: { or
   const line: Line = { product_id: p.id, options: a.options, quantity };
   const why = /re nhat/.test(t) ? "rẻ nhất trong các món khớp yêu cầu" : /ban chay/.test(t) ? "bán chạy nhất trong các món khớp yêu cầu" : /(tot|xin|ngon|ben) nhat|danh gia cao/.test(t) ? "được đánh giá tốt nhất trong các món khớp yêu cầu" : "khớp nhất với yêu cầu";
   const found = how === "search" ? `Mình chọn “${p.name.slice(0, 70)}${p.name.length > 70 ? "…" : ""}” (${v(p.price)}${p.rating ? `, ${p.rating.toLocaleString("vi-VN")}★` : ""}${p.sold ? `, đã bán ${p.sold.toLocaleString("vi-VN")}` : ""}) – ${why}. ` : "";
-  const notes = a.notes.length ? `Đã chọn ${a.notes.join(", ")}. ` : "";
+  const notes = (a.notes.length ? `Đã chọn ${a.notes.join(", ")}. ` : "") + (a.warn ? `${a.warn} ` : "");
 
   if (wantsAdd) {
     if (a.missing.length) {
@@ -261,7 +267,7 @@ export async function act(req: AssistantRequest, t: string, who: Who, deps: { or
   return {
     route: "hanh_dong:mua_ngay",
     memory: { shown: [p.id], lines: [line] },
-    blocks: [{ type: "text", text: `${found}${notes}Mình đã soạn sẵn phiếu đặt hàng${a.missing.length ? ` – bạn chọn thêm ${a.missing.map((x) => x.toLowerCase().replace(/^(chọn|lựa chọn)\s+/u, "")).join(", ")} trong phiếu` : ""}${pr.shipping === "hoa_toc" || pr.payment === "cod" ? ` (${[pr.shipping === "hoa_toc" ? "giao hỏa tốc" : "", pr.payment === "cod" ? "trả tiền khi nhận hàng" : ""].filter(Boolean).join(", ")} như bạn dặn)` : ""}. Kiểm tra địa chỉ rồi bấm đặt là xong.` }, b],
+    blocks: [{ type: "text", text: `${found}${notes}Mình đã soạn sẵn phiếu đặt hàng${a.missing.length ? ` – bạn chọn thêm ${a.missing.map((x) => x.toLowerCase().replace(/^(chọn|lựa chọn)\s+/u, "")).join(", ")} trong phiếu` : ""}${pr.shipping === "hoa_toc" || pr.payment === "cod" ? ` (${[pr.shipping === "hoa_toc" ? "giao hỏa tốc" : "", pr.payment === "cod" ? "trả tiền khi nhận hàng" : ""].filter(Boolean).join(", ")} như bạn dặn)` : ""}. Kiểm tra địa chỉ rồi bấm đặt là xong.${b.type === "checkout" && b.budget_note?.startsWith("⚠") ? ` Lưu ý: ${b.budget_note.slice(2)}` : ""}` }, b],
   };
 }
 

@@ -322,7 +322,8 @@ export function templatePlan(text: string, recipient?: Recipient): Plan | undefi
   // "quà cho bé trai 5 tuổi", "đồ cho bé 6 tuổi": bé đã lớn → quà / đồ chơi, không phải đồ chăm sóc sơ sinh.
   if (tpl?.id === "em_be" && !/so sinh|me bau|bim sua|chao don be|cham be/.test(t) && ((recipient?.age ?? 0) >= 3 || giftLike(text, t))) tpl = undefined;
   if (tpl) return { need: tpl.need, slots: tpl.slots, source: "mau", recipient: recipient && (recipient.age !== undefined && recipient.age > 0 ? `${recipient.relation} ${recipient.age} tuổi` : recipient.relation) };
-  if (giftLike(text, t) || (recipient?.group === "tre_em" && (recipient.age ?? 0) >= 3))
+  // "con trai 10 tuổi thích gì", "mẹ nên mua gì": hỏi mua gì cho một người cụ thể → giỏ quà hợp người đó.
+  if (giftLike(text, t) || (recipient?.group === "tre_em" && (recipient.age ?? 0) >= 3) || (recipient && /\b(thich gi|nen mua gi|mua gi( cho| tang)?)\W*$/.test(t)))
     return { need: recipient ? `Quà cho ${recipient.relation}` : "Quà tặng", slots: giftSlots(recipient), source: "mau", recipient: recipient && (recipient.age !== undefined && recipient.age > 0 ? `${recipient.relation} ${recipient.age} tuổi` : recipient.relation) };
   return undefined;
 }

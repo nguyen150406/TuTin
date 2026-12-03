@@ -83,6 +83,10 @@ export function useRunAction(send: (t: string) => void) {
         saveBudget({ ...(readBudget() ?? {}), monthly: a.monthly });
         pushMsg({ id: newId(), role: "assistant", blocks: [{ type: "text", text: `Đã đặt ngân sách ${vnd(a.monthly)} mỗi tháng (lưu trên máy này). Mình sẽ nhắc khi giỏ hoặc đơn sắp vượt.` }, { type: "suggest", items: ["Tháng này tôi tiêu bao nhiêu?", "Soạn giỏ trong ngân sách còn lại"] }], at: Date.now() });
         return;
+      case "set_warn":
+        saveBudget({ ...(readBudget() ?? {}), warn_pct: a.pct });
+        say(`Đã đổi mức nhắc thành ${a.pct}% ngân sách tháng (lưu trên máy này).`);
+        return;
       case "set_cat_budget": {
         const b = readBudget() ?? {};
         saveBudget({ ...b, cats: { ...(b.cats ?? {}), [a.cat]: a.limit } });
@@ -600,7 +604,7 @@ function Actions({ items, run }: { items: Extract<Block, { type: "actions" }>["i
   return (
     <div className="flex flex-wrap gap-2">
       {items.map((it, i) => {
-        const once = it.action.kind === "cancel_order" || it.action.kind === "cancel_return" || it.action.kind === "confirm_received" || it.action.kind === "edit_cart" || it.action.kind === "set_budget" || it.action.kind === "set_cat_budget" || it.action.kind === "clear_budget" || it.action.kind === "save_profile";
+        const once = it.action.kind === "cancel_order" || it.action.kind === "cancel_return" || it.action.kind === "confirm_received" || it.action.kind === "edit_cart" || it.action.kind === "set_budget" || it.action.kind === "set_warn" || it.action.kind === "set_cat_budget" || it.action.kind === "clear_budget" || it.action.kind === "save_profile";
         return (
           <button
             key={i}

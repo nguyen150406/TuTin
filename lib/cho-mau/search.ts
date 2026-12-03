@@ -117,7 +117,7 @@ export function keywords(q: string): string[] {
 }
 
 /** Chữ đầu tên hàng là phụ kiện / đồ đi kèm ("Dây sạc đồng hồ…", "Ốp lưng iPhone…"). */
-const ACCESSORY_LEAD = /^(tui chong soc|tui|balo|ba lo|ban phim|chuot|lot|day|cap|op|op lung|bao da|bao|tui dung|hop dung|mieng dan|kinh cuong luc|cuong luc|gia do|gia treo|de|chan de|chan ke|bo chuyen doi|cu sac|cuc sac|sac|phu kien|nap|vo boc|mieng|khay|bo dung cu|dung cu|bo ve sinh|nuoc ve sinh|nut|dem|dan|tem|mut|loi|cuon|thay the|linh kien|ke|moc|kep|bom|khoa|chuong|ao boc|ao goi|ao nem|ao trum|bat phu|bat che|bat trum)\b/;
+const ACCESSORY_LEAD = /^(tui chong soc|tui|balo|ba lo|ban phim|chuot|lot|day|cap|op|op lung|bao da|bao|tui dung|hop dung|mieng dan|kinh cuong luc|cuong luc|gia do|gia treo|de|chan de|chan ke|bo chuyen doi|cu sac|cuc sac|sac|phu kien|nap|vo boc|mieng|khay|bo dung cu|dung cu|bo ve sinh|nuoc ve sinh|nut|dem|dan|tem|mut|loi|cuon|thay the|linh kien|ke|moc|kep|bom|khoa|chuong|ao boc|ao goi|ao nem|ao trum|ao ghe|ao xe|bat phu|bat che|bat trum)\b/;
 
 /** Bỏ phần đầu tên kiểu "[Hàng chính hãng]", "Combo 2", "Set" để biết món chính là gì. */
 const leadOf = (foldedName: string) =>

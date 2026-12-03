@@ -1,6 +1,6 @@
 import { CATEGORIES, PRODUCTS, discountOf, shopFor, type Product } from "@/lib/cho-mau/products";
 import { accessoryOf, fold, hasPhrase, looseIndex, matchScore, phraseWordIndex, qualityOf, strictHas, variantsOf, vkey } from "@/lib/cho-mau/search";
-import { fitsProfile, type Gender } from "@/lib/personal/fit";
+import { fitsProfile, productAge, type Gender } from "@/lib/personal/fit";
 import type { AgeGroup, Profile } from "@/lib/personal/profile";
 import { letterOf, suggestSize } from "@/lib/personal/size";
 import type { Mini, Pick } from "./types";
@@ -44,13 +44,15 @@ export function fashionCatsFor(query: string): string[] | undefined {
   return undefined;
 }
 
-export function autoOptions(p: Product, who: Who, text = ""): { options: Record<string, string>; missing: string[]; notes: string[] } {
+export function autoOptions(p: Product, who: Who, text = ""): { options: Record<string, string>; missing: string[]; notes: string[]; warn?: string } {
+  let warn: string | undefined;
   const options: Record<string, string> = {};
   const missing: string[] = [];
   const notes: string[] = [];
   const t = fold(text);
   const wantColor = COLOR_WORDS.find((c) => hasPhrase(t, `mau ${fold(c)}`) || hasPhrase(t, fold(c)));
-  const wantSize = t.match(/\b(?:size|sz|sai|co|so)\s*([a-z0-9]{1,4}(?:[.,]5)?)\b/)?.[1];
+  // Chỉ nhận đúng dạng cỡ ("size L", "cỡ 38", "2xl"): "áo sơ mi" không phải "size mi", "cổ tròn" không phải "cỡ tròn".
+  const wantSize = t.match(/\b(?:size\s*|sz\s*|sai\s+|co\s+|so\s+)(\d{2,3}(?:[.,]5)?|[1-6]?x{0,4}l|[1-6]?x{1,4}s|s|m|l|free\s?size)\b/)?.[1];
   for (const o of p.options) {
     const labels = o.values.map((v) => v.label);
     if (/size|cỡ|kích|số/iu.test(o.name)) {
@@ -61,6 +63,12 @@ export function autoOptions(p: Product, who: Who, text = ""): { options: Record<
           notes.push(`size ${hit} theo yêu cầu`);
           continue;
         }
+      }
+      // Cỡ người mua nói mà shop không có: nói rõ, không âm thầm chọn cỡ khác.
+      if (wantSize) {
+        missing.push(o.name);
+        warn = `Shop không có size ${wantSize.toUpperCase()} (chỉ có ${labels.slice(0, 8).join(", ")}) – bạn chọn cỡ khác trong phiếu.`;
+        continue;
       }
       const adv = who.profile ? suggestSize(o.name, labels, who.profile, { name: p.name, cat: p.cat }) : undefined;
       if (adv) {
@@ -80,7 +88,7 @@ export function autoOptions(p: Product, who: Who, text = ""): { options: Record<
     // Không tự chọn phân loại "Combo 2 cái", "Set 3" (người mua chưa nói muốn mua theo bộ).
     options[o.name] = labels.find((l) => !/\b(combo|set|\d+\s*(cai|chiec|doi|bo|hop|goi|cuon))\b/.test(fold(l))) ?? labels[0];
   }
-  return { options, missing, notes };
+  return { options, missing, notes, ...(warn ? { warn } : {}) };
 }
 
 export function pickOf(p: Product, who: Who, text = "", extraWhy: string[] = [], quantity = 1): Pick {
@@ -110,6 +118,9 @@ export type Scored = { p: Product; score: number; rel: number; q: number };
 
 const PET_WORDS = /mèo|chó|cún|thú cưng|hamster|cá cảnh|(^|\s)(meo|cun|pet|thu cung)(\s|$)/;
 
+const KID_WEAR = new Set(["thoi-trang", "giay-dep"]);
+const KID_WEAR_Q = /^(ao|quan|giay|dep|vay|dam|tat|vo|mu|non|do bo|bo do|quan ao)\b/;
+
 /** Món khớp, đã chấm điểm (độ khớp × chất lượng), loại món không hợp giới tính / tuổi. */
 export function findProducts(f: Find, limit = 30): Scored[] {
   const out: Scored[] = [];
@@ -123,6 +134,8 @@ export function findProducts(f: Find, limit = 30): Scored[] {
     if (f.who && !fitsProfile(p.name, f.who.profile, { gender: f.who.gender, age: f.who.age })) continue;
     // Mua cho người ("sữa cho bé 1 tuổi") thì không lấy đồ thú cưng ("thức ăn cho mèo con … sữa").
     if (f.who?.age && p.cat === "thu-cung" && !PET_WORDS.test((f.query ?? "").toLowerCase())) continue;
+    // Quần áo, giày cho trẻ em: chỉ lấy món ghi rõ cho bé / trẻ em ("quần" cho bé không ra "Quần Yonex" người lớn).
+    if (f.who?.age === "tre_em" && (KID_WEAR.has(p.cat) || KID_WEAR_Q.test(fold(f.query ?? ""))) && productAge(p.name) !== "tre_em") continue;
     const name = fold(p.name);
     if (f.avoid?.some((a) => hasPhrase(name, a))) continue;
     let rel: number;

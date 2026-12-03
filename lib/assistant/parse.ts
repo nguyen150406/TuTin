@@ -93,7 +93,7 @@ const RELATIONS: [RegExp, Omit<Recipient, "relation"> & { label: string }][] = [
 export function parseRecipient(text: string): Recipient | undefined {
   const t = fold(text);
   // "con trai 5 tuổi sinh nhật nên mua gì": không có chữ "cho / tặng" nhưng nói sinh nhật ai → xét cả câu.
-  if (!/\b(cho|tang|tặng|qua|biếu|bieu|mua giup|mua ho|sinh nhat)\b/.test(t)) return undefined;
+  if (!/\b(cho|tang|tặng|qua|biếu|bieu|mua giup|mua ho|sinh nhat|thich gi|nen mua gi|mua gi)\b/.test(t)) return undefined;
   const parts = t.split(/\b(cho|tang|qua|bieu)\b/);
   const after = parts.length > 1 ? parts.slice(1).join(" ") : t;
   const rawAll = text.toLowerCase().normalize("NFC");
