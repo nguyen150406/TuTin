@@ -235,6 +235,13 @@ export function DoBlock({ block, msgId, index, state, run }: { block: Extract<Bl
     // Thêm giỏ: không hiện thêm tin "Đã thêm…" lần nữa (khối này đã báo).
     if (block.action.kind === "add_to_cart") {
       void import("@/lib/ui/cart").then((m) => m.addToCart(block.action.kind === "add_to_cart" ? block.action.lines.map((l) => ({ ...l, from: "tutin" as const })) : []));
+    } else if (block.action.kind === "edit_cart") {
+      // Sửa giỏ bằng lời: làm luôn, không hiện thêm tin "Đã …" lần nữa (khối này đã báo).
+      const a = block.action;
+      void import("@/lib/ui/cart").then((m) => {
+        m.removeLines(m.readCart().filter((l) => a.remove.includes(l.product_id)).map((l) => l.key));
+        if (a.add.length) m.addToCart(a.add.map((l) => ({ ...l, from: "tutin" as const })));
+      });
     } else void run(block.action);
   }, [block, msgId, index, run]);
   return (

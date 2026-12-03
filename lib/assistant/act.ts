@@ -267,7 +267,7 @@ export async function act(req: AssistantRequest, t: string, who: Who, deps: { or
   return {
     route: "hanh_dong:mua_ngay",
     memory: { shown: [p.id], lines: [line] },
-    blocks: [{ type: "text", text: `${found}${notes}Mình đã soạn sẵn phiếu đặt hàng${a.missing.length ? ` – bạn chọn thêm ${a.missing.map((x) => x.toLowerCase().replace(/^(chọn|lựa chọn)\s+/u, "")).join(", ")} trong phiếu` : ""}${pr.shipping === "hoa_toc" || pr.payment === "cod" ? ` (${[pr.shipping === "hoa_toc" ? "giao hỏa tốc" : "", pr.payment === "cod" ? "trả tiền khi nhận hàng" : ""].filter(Boolean).join(", ")} như bạn dặn)` : ""}. Kiểm tra địa chỉ rồi bấm đặt là xong.${b.type === "checkout" && b.budget_note?.startsWith("⚠") ? ` Lưu ý: ${b.budget_note.slice(2)}` : ""}` }, b],
+    blocks: [{ type: "text", text: `${found}${notes}Mình đã soạn sẵn phiếu đặt hàng${quantity > 1 ? ` ${quantity} ${req.message.normalize("NFC").match(/\d+\s*(hộp|gói|đôi|bộ|chai|lọ|cuộn|túi|thùng|chiếc|cặp)(?![\p{L}])/iu)?.[1].toLowerCase() ?? "cái"}` : ""}${a.missing.length ? ` – bạn chọn thêm ${a.missing.map((x) => x.toLowerCase().replace(/^(chọn|lựa chọn)\s+/u, "")).join(", ")} trong phiếu` : ""}${pr.shipping === "hoa_toc" || pr.payment === "cod" ? ` (${[pr.shipping === "hoa_toc" ? "giao hỏa tốc" : "", pr.payment === "cod" ? "trả tiền khi nhận hàng" : ""].filter(Boolean).join(", ")} như bạn dặn)` : ""}. Kiểm tra địa chỉ rồi bấm đặt là xong.${b.type === "checkout" && b.budget_note?.startsWith("⚠") ? ` Lưu ý: ${b.budget_note.slice(2)}` : ""}` }, b],
   };
 }
 

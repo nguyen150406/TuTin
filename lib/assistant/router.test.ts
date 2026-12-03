@@ -1052,3 +1052,39 @@ describe("TuTin – cỡ người mua nói", () => {
     expect(textOf(await ask("mua áo thun nam size 6XL"))).toMatch(/size 6XL theo yêu cầu/);
   });
 });
+
+describe("TuTin – sửa giỏ hàng bằng lời", () => {
+  const ear = PRODUCTS.find((p) => /tai nghe bluetooth/i.test(p.name))!;
+  const rice = PRODUCTS.find((p) => /nồi cơm điện/i.test(p.name))!;
+  const shirt = PRODUCTS.find((p) => /^Áo sơ mi nam ngắn tay trơn basic/i.test(p.name))!;
+  const cart: { product_id: string; options: Record<string, string>; quantity: number }[] = [
+    { product_id: ear.id, options: {}, quantity: 1 },
+    { product_id: rice.id, options: {}, quantity: 1 },
+    { product_id: shirt.id, options: { Màu: "trắng", Size: "M" }, quantity: 1 },
+  ];
+  const say = (message: string) => ask(message, { cart });
+  const edit = (r: AssistantResponse) => {
+    const d = block(r, "do");
+    return d?.action.kind === "edit_cart" ? d.action : undefined;
+  };
+  it("“xóa tai nghe khỏi giỏ” bỏ đúng món, làm luôn", async () => {
+    const r = await say("xóa tai nghe khỏi giỏ");
+    expect(edit(r)).toMatchObject({ remove: [ear.id], add: [] });
+  });
+  it("“tăng số lượng nồi cơm lên 2”, “bỏ món đắt nhất trong giỏ”", async () => {
+    expect(edit(await say("tăng số lượng nồi cơm lên 2"))?.add).toEqual([{ product_id: rice.id, options: {}, quantity: 2 }]);
+    expect(edit(await say("bỏ món đắt nhất trong giỏ"))?.remove).toEqual([rice.id]);
+  });
+  it("“đổi áo trong giỏ sang size XXL” giữ màu, đổi cỡ thành 2XL", async () => {
+    expect(edit(await say("đổi áo trong giỏ sang size XXL"))?.add[0].options).toEqual({ Màu: "trắng", Size: "2XL" });
+  });
+  it("“xóa hết giỏ” chờ người dùng bấm; món không có trong giỏ thì nói rõ", async () => {
+    const r = await say("xóa hết giỏ");
+    expect(block(r, "do")).toBeUndefined();
+    expect(block(r, "actions")?.items[0].action).toMatchObject({ kind: "edit_cart", remove: [ear.id, rice.id, shirt.id] });
+    expect(textOf(await say("bỏ quạt khỏi giỏ"))).toMatch(/Trong giỏ không có “quạt”/);
+  });
+  it("“giỏ hàng của tôi có gì” kể tên từng món", async () => {
+    expect(textOf(await say("giỏ hàng của tôi có gì"))).toMatch(/1\. Tai nghe/);
+  });
+});

@@ -83,10 +83,17 @@ export function useRunAction(send: (t: string) => void) {
         saveBudget({ ...(readBudget() ?? {}), monthly: a.monthly });
         pushMsg({ id: newId(), role: "assistant", blocks: [{ type: "text", text: `Đã đặt ngân sách ${vnd(a.monthly)} mỗi tháng (lưu trên máy này). Mình sẽ nhắc khi giỏ hoặc đơn sắp vượt.` }, { type: "suggest", items: ["Tháng này tôi tiêu bao nhiêu?", "Soạn giỏ trong ngân sách còn lại"] }], at: Date.now() });
         return;
-      case "set_warn":
-        saveBudget({ ...(readBudget() ?? {}), warn_pct: a.pct });
+      case "set_warn": {
+        const b = readBudget();
+        // Chưa có ngân sách thì mức nhắc không có gì để so: nói rõ, không báo "đã đổi".
+        if (!b) {
+          say("Bạn chưa đặt ngân sách nên chưa lưu mức nhắc. Đặt ngân sách tháng trước (vd “đặt ngân sách 3 triệu mỗi tháng”) rồi đổi mức nhắc nhé.");
+          return;
+        }
+        saveBudget({ ...b, warn_pct: a.pct });
         say(`Đã đổi mức nhắc thành ${a.pct}% ngân sách tháng (lưu trên máy này).`);
         return;
+      }
       case "set_cat_budget": {
         const b = readBudget() ?? {};
         saveBudget({ ...b, cats: { ...(b.cats ?? {}), [a.cat]: a.limit } });
