@@ -88,10 +88,13 @@ export function SellerAssistant({ accountId, shopName, initialPrompt, clearPromp
   const fileIn = useRef<HTMLInputElement>(null);
   const textIn = useRef<HTMLTextAreaElement>(null);
   const sentInitial = useRef(false);
+  /** Lúc đầu chỉ hiện 3 gợi ý (8 cái một lúc là quá nhiều lựa chọn). */
+  const [allTips, setAllTips] = useState(false);
 
   useEffect(() => {
     persist(key, msgs);
-    end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    // Mở trợ lý lần đầu (chưa có tin nhắn) thì giữ nguyên đầu trang, không cuộn xuống đáy.
+    if (msgs.length) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [msgs, key]);
 
   const addFiles = async (list: FileList | null) => {
@@ -170,11 +173,11 @@ export function SellerAssistant({ accountId, shopName, initialPrompt, clearPromp
           </span>
           <div>
             <h2 className="font-bold">Trợ lý AI người bán</h2>
-            <p className="text-xs text-ink-soft">Giao việc bằng lời – trợ lý tự làm: đăng sản phẩm, sửa giá, tồn kho, video, nhập file, khiếu nại · Gemini</p>
+            <p className="text-sm text-ink-soft">Giao việc bằng lời – trợ lý tự làm: đăng sản phẩm, sửa giá, tồn kho, video, nhập file, khiếu nại · Gemini</p>
           </div>
         </div>
         {msgs.length > 0 && (
-          <button type="button" className="btn-ghost !py-1.5 text-xs" onClick={() => setMsgs([])}>
+          <button type="button" className="btn-ghost !py-1.5 text-sm" onClick={() => setMsgs([])}>
             <RotateCcw size={13} aria-hidden /> Cuộc trò chuyện mới
           </button>
         )}
@@ -186,13 +189,13 @@ export function SellerAssistant({ accountId, shopName, initialPrompt, clearPromp
               <Sparkles size={26} aria-hidden />
             </span>
             <p className="font-bold">Gõ việc cần làm, trợ lý tự làm hết</p>
-            <p className="mt-1 text-sm text-ink-soft">Gửi kèm ảnh sản phẩm để đăng bán, hoặc file đơn hàng / quyết toán từ sàn để nhập. Mọi thay đổi đều có nút hoàn tác.</p>
+            <p className="mt-1 text-base text-ink-soft">Gửi kèm ảnh sản phẩm để đăng bán, hoặc file đơn hàng / quyết toán từ sàn để nhập. Mọi thay đổi đều có nút hoàn tác.</p>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              {SUGGESTIONS.map((s) => (
+              {(allTips ? SUGGESTIONS : SUGGESTIONS.slice(0, 3)).map((s) => (
                 <button
                   key={s.text}
                   type="button"
-                  className="rounded-2xl border border-line bg-white p-3 text-left text-sm text-ink hover:border-brand/40 hover:text-brand"
+                  className="rounded-2xl border border-line bg-white p-3 text-left text-base text-ink hover:border-brand/40 hover:text-brand"
                   onClick={() => {
                     if (!s.fill) return void ask(s.text);
                     setQ(s.text);
@@ -200,22 +203,27 @@ export function SellerAssistant({ accountId, shopName, initialPrompt, clearPromp
                   }}
                 >
                   {s.text}
-                  {s.fill && <span className="mt-1 block text-xs text-ink-mute">Điền vào ô lệnh – gửi kèm ảnh / sửa tên rồi bấm Gửi</span>}
+                  {s.fill && <span className="mt-1 block text-sm text-ink-mute">Điền vào ô lệnh – gửi kèm ảnh / sửa tên rồi bấm Gửi</span>}
                 </button>
               ))}
             </div>
+            {!allTips && SUGGESTIONS.length > 3 && (
+              <button type="button" className="btn-ghost mt-3" onClick={() => setAllTips(true)}>
+                Xem thêm {SUGGESTIONS.length - 3} gợi ý
+              </button>
+            )}
           </div>
         )}
         {msgs.map((m, i) => (
           <Bubble key={i} m={m} shopName={shopName} onUndone={(ci) => markUndone(i, ci)} onChanged={onChanged} goTab={goTab} />
         ))}
         {busy && (
-          <div className="flex items-center gap-2 text-sm text-ink-soft" role="status">
+          <div className="flex items-center gap-2 text-base text-ink-soft" role="status">
             <Loader2 size={16} className="animate-spin" aria-hidden /> Trợ lý đang làm việc… (việc nhiều bước như soạn niêm yết + video có thể mất khoảng 1 phút)
           </div>
         )}
         {err && (
-          <p className="text-sm text-danger" role="alert">
+          <p className="text-base text-danger" role="alert">
             {err}
           </p>
         )}
@@ -230,7 +238,7 @@ export function SellerAssistant({ accountId, shopName, initialPrompt, clearPromp
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={a.thumb} alt={a.name} className="h-14 w-14 rounded-xl object-cover" />
                 ) : (
-                  <span className="chip h-14 border border-line bg-cream text-xs">
+                  <span className="chip h-14 border border-line bg-cream text-sm">
                     <FileSpreadsheet size={14} aria-hidden /> {a.name.slice(0, 28)}
                   </span>
                 )}
@@ -292,14 +300,14 @@ function Bubble({ m, shopName, onUndone, onChanged, goTab }: { m: Msg; shopName:
                   // eslint-disable-next-line @next/next/no-img-element
                   <img key={i} src={a.thumb} alt={a.name} className="h-16 w-16 rounded-xl object-cover" />
                 ) : (
-                  <span key={i} className="chip border border-line bg-white text-xs text-ink-soft">
+                  <span key={i} className="chip border border-line bg-white text-sm text-ink-soft">
                     {a.kind === "image" ? <ImagePlus size={13} aria-hidden /> : <FileSpreadsheet size={13} aria-hidden />} {a.name.slice(0, 32)}
                   </span>
                 ),
               )}
             </div>
           )}
-          <p className="rounded-2xl rounded-tr-md bg-brand px-4 py-2.5 text-sm whitespace-pre-wrap text-white">{m.content}</p>
+          <p className="rounded-2xl rounded-tr-md bg-brand px-4 py-2.5 text-base whitespace-pre-wrap text-white">{m.content}</p>
         </div>
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-ink-soft shadow-sm">
           <UserRound size={15} aria-hidden />
@@ -314,7 +322,7 @@ function Bubble({ m, shopName, onUndone, onChanged, goTab }: { m: Msg; shopName:
       </span>
       <div className="min-w-0 max-w-[88%] space-y-2">
         {m.done && m.done.length > 0 && (
-          <p className="flex flex-wrap items-center gap-1.5 text-xs text-ink-mute">
+          <p className="flex flex-wrap items-center gap-1.5 text-sm text-ink-mute">
             <CheckCircle2 size={12} className="text-trust-dark" aria-hidden /> Đã làm:
             {m.done.map((u, i) => (
               <span key={`${u}${i}`} className="chip border border-trust/30 bg-trust-soft !py-0.5 font-medium text-trust-dark">
@@ -324,7 +332,7 @@ function Bubble({ m, shopName, onUndone, onChanged, goTab }: { m: Msg; shopName:
           </p>
         )}
         {reads.length > 0 && (
-          <p className="flex flex-wrap items-center gap-1.5 text-xs text-ink-mute">
+          <p className="flex flex-wrap items-center gap-1.5 text-sm text-ink-mute">
             <Database size={12} aria-hidden /> Đã tra cứu:
             {reads.map((u, i) => (
               <span key={`${u}${i}`} className="chip border border-line bg-white !py-0.5 font-medium text-ink-soft">
@@ -333,9 +341,9 @@ function Bubble({ m, shopName, onUndone, onChanged, goTab }: { m: Msg; shopName:
             ))}
           </p>
         )}
-        <div className="prose-chat prose-seller rounded-2xl rounded-tl-md bg-white px-4 py-3 text-sm leading-relaxed shadow-sm">
+        <div className="prose-chat prose-seller rounded-2xl rounded-tl-md bg-white px-4 py-3 text-base leading-relaxed shadow-sm">
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
-          {m.mode === "tu_dong" && <p className="mt-2 text-xs text-warn">Chế độ tự động (AI tạm không dùng được).</p>}
+          {m.mode === "tu_dong" && <p className="mt-2 text-sm text-warn">Chế độ tự động (AI tạm không dùng được).</p>}
         </div>
         {m.cards?.map((c, i) => (isActionCard(c) ? <ActionCardView key={i} c={c} fresh={m.fresh} shopName={shopName} onUndone={() => onUndone(i)} onChanged={onChanged} goTab={goTab} /> : <DataCard key={i} c={c} />))}
       </div>
@@ -346,7 +354,7 @@ function Bubble({ m, shopName, onUndone, onChanged, goTab }: { m: Msg; shopName:
 function DataCard({ c }: { c: Card }) {
   if (c.type === "kho" && c.data.length)
     return (
-      <details className="card overflow-hidden text-xs" open>
+      <details className="card overflow-hidden text-sm" open>
         <summary className="cursor-pointer px-4 py-2.5 font-semibold">{c.title}</summary>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] text-left">
@@ -382,7 +390,7 @@ function DataCard({ c }: { c: Card }) {
     );
   if (c.type === "kenh" && c.data.length)
     return (
-      <details className="card overflow-hidden text-xs">
+      <details className="card overflow-hidden text-sm">
         <summary className="cursor-pointer px-4 py-2.5 font-semibold">{c.title}</summary>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[520px] text-left">

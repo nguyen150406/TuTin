@@ -66,7 +66,7 @@ export function StackedBars({ data, channels, label, format, height = 200 }: { d
         <line x1={padL} x2={W} y1={H - padB} y2={H - padB} stroke="#b9c8da" strokeWidth={1} />
       </svg>
       {h && hover != null && (
-        <div className="pointer-events-none absolute top-0 z-10 min-w-36 -translate-x-1/2 rounded-lg bg-ink px-2.5 py-1.5 text-xs text-white shadow-lg" style={{ left: `${Math.min(88, Math.max(12, ((padL + hover * bw + bw / 2) / W) * 100))}%` }}>
+        <div className="pointer-events-none absolute top-0 z-10 min-w-36 -translate-x-1/2 rounded-lg bg-ink px-2.5 py-1.5 text-sm text-white shadow-lg" style={{ left: `${Math.min(88, Math.max(12, ((padL + hover * bw + bw / 2) / W) * 100))}%` }}>
           <b>{dm(h.date)}</b> · {format(totals[hover])}
           {channels.map((c) =>
             Number(h[c.channel]) ? (
@@ -78,7 +78,7 @@ export function StackedBars({ data, channels, label, format, height = 200 }: { d
           )}
         </div>
       )}
-      <figcaption className="mt-2 flex flex-wrap gap-3 text-xs text-ink-soft">
+      <figcaption className="mt-2 flex flex-wrap gap-3 text-sm text-ink-soft">
         {channels.map((c) => (
           <span key={c.channel} className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm" style={{ background: channelColor(c.channel) }} aria-hidden /> {c.name}

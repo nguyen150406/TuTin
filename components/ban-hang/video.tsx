@@ -294,7 +294,7 @@ export function VideoStudio({ shopName, initialSku }: { shopName: string; initia
           </span>
           <div className="min-w-[260px] flex-1">
             <h2 className="text-lg font-bold">Video quảng cáo bằng AI</h2>
-            <p className="mt-1 text-sm text-ink-soft">Nói AI bạn muốn video thế nào (vui nhộn, sang trọng, nhấn mạnh giảm giá…). AI viết kịch bản các cảnh, rồi TuTin dựng video dọc cho TikTok / Reels / Shopee Video từ ảnh sản phẩm ngay trên máy bạn và cho tải về.</p>
+            <p className="mt-1 text-base text-ink-soft">Nói AI bạn muốn video thế nào (vui nhộn, sang trọng, nhấn mạnh giảm giá…). AI viết kịch bản các cảnh, rồi TuTin dựng video dọc cho TikTok / Reels / Shopee Video từ ảnh sản phẩm ngay trên máy bạn và cho tải về.</p>
           </div>
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
@@ -343,7 +343,7 @@ export function VideoStudio({ shopName, initialSku }: { shopName: string; initia
             <div className="flex flex-wrap gap-3">
               <div>
                 <p className="label">Thời lượng</p>
-                <div className="flex gap-1 rounded-full bg-cream p-1 text-xs font-semibold">
+                <div className="flex gap-1 rounded-full bg-cream p-1 text-sm font-semibold">
                   {([15, 30] as const).map((d) => (
                     <button key={d} type="button" aria-pressed={duration === d} onClick={() => setDuration(d)} className={`rounded-full px-3 py-1.5 ${duration === d ? "bg-brand text-white" : "text-ink-soft"}`}>
                       {d} giây
@@ -353,7 +353,7 @@ export function VideoStudio({ shopName, initialSku }: { shopName: string; initia
               </div>
               <div>
                 <p className="label">Khung hình</p>
-                <div className="flex gap-1 rounded-full bg-cream p-1 text-xs font-semibold">
+                <div className="flex gap-1 rounded-full bg-cream p-1 text-sm font-semibold">
                   {(["9:16", "1:1"] as const).map((f) => (
                     <button key={f} type="button" aria-pressed={format === f} onClick={() => setFormat(f)} className={`rounded-full px-3 py-1.5 ${format === f ? "bg-brand text-white" : "text-ink-soft"}`}>
                       {f === "9:16" ? "Dọc 9:16" : "Vuông 1:1"}
@@ -384,7 +384,7 @@ export function VideoStudio({ shopName, initialSku }: { shopName: string; initia
               {busy === "script" ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Sparkles size={16} aria-hidden />} {busy === "script" ? "AI đang viết kịch bản…" : script ? "Viết lại kịch bản" : "AI viết kịch bản"}
             </button>
             {err && (
-              <p className="text-sm text-danger" role="alert">
+              <p className="text-base text-danger" role="alert">
                 {err}
               </p>
             )}
@@ -408,9 +408,9 @@ export function VideoStudio({ shopName, initialSku }: { shopName: string; initia
                 )}
               </div>
             ) : (
-              <p className="text-center text-xs text-ink-mute">Viết kịch bản để xem trước video ở đây.</p>
+              <p className="text-center text-sm text-ink-mute">Viết kịch bản để xem trước video ở đây.</p>
             )}
-            {busy === "render" && <p className="text-xs text-ink-mute">Giữ tab này mở trong lúc dựng (khoảng {total} giây).</p>}
+            {busy === "render" && <p className="text-sm text-ink-mute">Giữ tab này mở trong lúc dựng (khoảng {total} giây).</p>}
           </div>
         </div>
       </section>
@@ -421,7 +421,7 @@ export function VideoStudio({ shopName, initialSku }: { shopName: string; initia
             <h3 className="font-bold">
               Kịch bản {res.mode === "ai" ? "do AI viết" : "tự động"} · {script.scenes.length} cảnh · {Math.round(total)} giây
             </h3>
-            <select className="input !w-auto !py-1.5 text-xs" aria-label="Bảng màu" value={script.palette} onChange={(e) => setScript({ ...script, palette: e.target.value })}>
+            <select className="input !w-auto !py-1.5 text-sm" aria-label="Bảng màu" value={script.palette} onChange={(e) => setScript({ ...script, palette: e.target.value })}>
               {Object.entries(PAL).map(([k, p]) => (
                 <option key={k} value={k}>
                   {p.name}
@@ -430,7 +430,7 @@ export function VideoStudio({ shopName, initialSku }: { shopName: string; initia
             </select>
           </div>
           {res.issues.length > 0 && (
-            <div className={`rounded-xl border p-3 text-sm ${TONE.warn}`}>
+            <div className={`rounded-xl border p-3 text-base ${TONE.warn}`}>
               <b className="flex items-center gap-1">
                 <AlertTriangle size={14} aria-hidden /> Chữ trong video có từ dễ bị sàn phạt:
               </b>
@@ -447,26 +447,26 @@ export function VideoStudio({ shopName, initialSku }: { shopName: string; initia
           <ol className="grid gap-3 md:grid-cols-2">
             {script.scenes.map((s, i) => (
               <li key={i} className="rounded-2xl border border-line p-3">
-                <p className="mb-2 flex items-center justify-between text-xs text-ink-mute">
+                <p className="mb-2 flex items-center justify-between text-sm text-ink-mute">
                   <b className="text-ink">
                     Cảnh {i + 1} · {KIND_LABEL[s.kind]}
                   </b>
                   <span className="flex items-center gap-1">
-                    <input aria-label={`Số giây cảnh ${i + 1}`} className="input !w-16 !px-2 !py-1 text-right text-xs" inputMode="decimal" value={s.seconds} onChange={(e) => setScene(i, { seconds: Math.min(8, Math.max(1, Number(e.target.value.replace(",", ".")) || 1)) })} /> giây
+                    <input aria-label={`Số giây cảnh ${i + 1}`} className="input !w-16 !px-2 !py-1 text-right text-sm" inputMode="decimal" value={s.seconds} onChange={(e) => setScene(i, { seconds: Math.min(8, Math.max(1, Number(e.target.value.replace(",", ".")) || 1)) })} /> giây
                   </span>
                 </p>
                 <input aria-label={`Chữ lớn cảnh ${i + 1}`} className="input mb-2 !py-1.5 font-semibold" maxLength={42} value={s.headline} onChange={(e) => setScene(i, { headline: e.target.value })} />
-                <input aria-label={`Chữ nhỏ cảnh ${i + 1}`} className="input !py-1.5 text-sm" maxLength={80} value={s.sub} onChange={(e) => setScene(i, { sub: e.target.value })} placeholder="(không có)" />
+                <input aria-label={`Chữ nhỏ cảnh ${i + 1}`} className="input !py-1.5 text-base" maxLength={80} value={s.sub} onChange={(e) => setScene(i, { sub: e.target.value })} placeholder="(không có)" />
               </li>
             ))}
           </ol>
           {(script.caption || script.hashtags.length > 0) && (
-            <div className="rounded-2xl bg-cream p-3 text-sm">
+            <div className="rounded-2xl bg-cream p-3 text-base">
               <div className="mb-1 flex items-center justify-between">
                 <b>Caption đăng kèm</b>
                 <button
                   type="button"
-                  className="text-xs font-semibold text-brand"
+                  className="text-sm font-semibold text-brand"
                   onClick={async () => {
                     await navigator.clipboard.writeText(`${script.caption}\n${script.hashtags.join(" ")}`).catch(() => {});
                     setCopied(true);

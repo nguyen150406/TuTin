@@ -186,35 +186,35 @@ h3 {
   color: var(--color-ink);
 }
 .tm .btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-base font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50;
 }
 .tm .btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-base font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50;
   @apply bg-brand text-white shadow-sm hover:bg-brand-dark;
 }
 .tm .btn-outline {
-  @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-base font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50;
   @apply border border-brand/40 bg-brand-soft text-brand hover:bg-white;
 }
 .tm .btn-ghost {
-  @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-base font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50;
   @apply border border-line bg-white text-ink hover:border-brand/40 hover:text-brand;
 }
 .tm .btn-danger {
-  @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-base font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50;
   @apply bg-danger text-white hover:bg-crit;
 }
 .tm .card {
   @apply rounded-lg bg-white shadow-card;
 }
 .tm .input {
-  @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none transition placeholder:text-ink-mute focus:border-brand focus:ring-4 focus:ring-brand/10;
+  @apply w-full min-h-12 rounded-xl border border-line bg-white px-3.5 py-2.5 text-base outline-none transition placeholder:text-ink-mute focus:border-brand focus:ring-4 focus:ring-brand/10;
 }
 .tm .label {
-  @apply mb-1.5 block text-xs font-semibold text-ink-soft;
+  @apply mb-1.5 block text-sm font-semibold text-ink-soft;
 }
 .tm .chip {
-  @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold;
+  @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm font-semibold;
 }
 .tm .prose-chat p {
   @apply mb-2 last:mb-0;
@@ -236,7 +236,7 @@ h3 {
   @apply rounded bg-cream px-1 py-0.5 text-[0.85em];
 }
 .tm .prose-seller table {
-  @apply my-2 block w-full border-collapse overflow-x-auto text-xs;
+  @apply my-2 block w-full border-collapse overflow-x-auto text-sm;
 }
 .tm .prose-seller th {
   @apply border-b border-line bg-cream px-2 py-1.5 text-left font-semibold whitespace-nowrap;

@@ -70,15 +70,18 @@ export function Home({
   initialTab = "mua",
   header,
   imageInput = false,
+  family = false,
 }: {
   onSubmit: (input: string, image?: string) => void;
   onCase?: (input: string, extra: CaseExtra) => void;
   initial?: string;
   initialTab?: HomeTab;
-  /** Logo + nút chữ lớn, hiển thị trên nền xanh đậm. */
+  /** Đầu trang chung (AppHeader tone="dark"), hiển thị trên nền xanh đậm. */
   header?: ReactNode;
   /** Cho gửi ảnh chụp màn hình (F4) – chỉ khi server chạy Gemini. */
   imageInput?: boolean;
+  /** Máy chủ gửi được email cho người thân → hiện thẻ "Người thân nhận cảnh báo" (không thì là lối cụt). */
+  family?: boolean;
 }) {
   const [tab, setTab] = useState<HomeTab>(initialTab);
   const effectiveTab: HomeTab = onCase ? tab : "mua";
@@ -92,7 +95,7 @@ export function Home({
           <span className="rings -right-28 -top-24 w-[24rem] lg:right-[38%] lg:-top-40 lg:w-[44rem]" />
         </div>
         <div className="relative mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6 sm:pt-5 lg:pb-16">
-          {header && <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3">{header}</header>}
+          {header}
           <div className="mt-5 grid gap-6 lg:mt-12 lg:grid-cols-12 lg:items-center lg:gap-14">
             <div className="flex flex-col gap-4 text-white lg:col-span-6">
               <h1 className="text-[2rem] font-extrabold leading-[1.15] tracking-[-0.035em] sm:text-[2.5rem] lg:text-[3.5rem] lg:leading-[1.06] lg:tracking-[-0.04em]">
@@ -101,38 +104,42 @@ export function Home({
                 {copy.post}
               </h1>
               <p className="max-w-[42ch] text-lg leading-relaxed text-white/85">{effectiveTab === "mua" && imageInput ? LEAD_WITH_IMAGE : copy.lead}</p>
-              {onCase && (
-                <div role="tablist" aria-label="Bạn cần TuTin giúp việc gì" className="mt-1 grid grid-cols-3 gap-1 rounded-full border border-sky/25 bg-white/10 p-1.5 lg:max-w-[30rem]">
-                  {TABS.map((t) => {
-                    const active = effectiveTab === t.id;
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setTab(t.id)}
-                        className={`flex min-h-12 items-center justify-center gap-1.5 rounded-full px-1.5 text-[0.95rem] font-bold transition-colors ${
-                          active ? "bg-white text-navy shadow-[0_6px_14px_-6px_rgb(0_0_0_/_0.45)]" : "text-white/85 hover:bg-white/10 hover:text-white"
-                        }`}
-                      >
-                        <t.icon className="hidden size-4 shrink-0 min-[400px]:inline" />
-                        <span className="whitespace-nowrap">{t.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
             </div>
             <div className="lg:col-span-6">
-              <div className="rounded-lg bg-surface p-4 shadow-card sm:p-6">
-                {effectiveTab === "mua" || !onCase ? (
-                  <ProductHome onSubmit={onSubmit} initial={initial} imageInput={imageInput} />
-                ) : effectiveTab === "chuyen_tien" ? (
-                  <PaymentForm onSubmit={onCase} />
-                ) : (
-                  <AfterSalesForm onSubmit={onCase} />
+              {/* Thẻ nhập: ba việc là tab gắn ở đầu thẻ (khác kiểu công tắc Người mua | Người bán ở đầu trang). */}
+              <div data-slot="the-nhap" className="overflow-hidden rounded-lg bg-surface shadow-card">
+                {onCase && (
+                  <div role="tablist" aria-label="Bạn cần TuTin giúp việc gì" className="grid grid-cols-3 border-b border-line">
+                    {TABS.map((t) => {
+                      const active = effectiveTab === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setTab(t.id)}
+                          className={`relative flex min-h-14 items-center justify-center gap-2 px-2 text-base font-bold transition-colors ${
+                            active ? "text-brand-ink" : "text-ink-3 hover:bg-surface-alt hover:text-ink"
+                          }`}
+                        >
+                          <t.icon className="size-5 shrink-0 max-[429px]:hidden" />
+                          <span className="whitespace-nowrap">{t.label}</span>
+                          {active && <span aria-hidden className="absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-brand" />}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
+                <div className="p-4 sm:p-6">
+                  {effectiveTab === "mua" || !onCase ? (
+                    <ProductHome onSubmit={onSubmit} initial={initial} imageInput={imageInput} />
+                  ) : effectiveTab === "chuyen_tien" ? (
+                    <PaymentForm onSubmit={onCase} />
+                  ) : (
+                    <AfterSalesForm onSubmit={onCase} />
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -175,8 +182,8 @@ export function Home({
           </ol>
         </div>
 
-        {onCase && (
-          <Link href="/nguoi-than" className="group flex items-center gap-4 rounded-lg bg-hero p-5 text-white shadow-card lg:hidden">
+        {onCase && family && (
+          <Link href="/nguoi-than" className="group flex items-center gap-4 rounded-lg bg-hero p-5 text-white shadow-card lg:max-w-xl">
             <span className="min-w-0 flex-1">
               <span className="block text-lg font-extrabold">Người thân nhận cảnh báo</span>
               <span className="mt-0.5 block text-base text-white/80">Mời con cháu nhận email khi bạn gặp tin nhắn đáng ngờ.</span>
@@ -313,7 +320,7 @@ function ProductHome({ onSubmit, initial = "", imageInput = false }: { onSubmit:
             />
           </label>
         )}
-        <button type="submit" disabled={!ready} className={`${btn.primary} flex-1 max-sm:basis-full`}>
+        <button type="submit" disabled={!ready} className={`${btn.primary} flex-1 whitespace-nowrap max-sm:basis-full`}>
           Kiểm tra
           <IconArrowRight className="size-5" />
         </button>

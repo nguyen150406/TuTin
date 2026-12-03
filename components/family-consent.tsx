@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { btn, Shell, Wordmark } from "./ui";
+import { btn, Shell } from "./ui";
+import { AppHeader } from "./app-header";
 
 // Trang người nhận trả lời lời mời (consent). Phải BẤM nút mới đồng ý / từ chối – trình quét thư hay tự mở link.
 export function FamilyConsent({ token }: { token: string }) {
@@ -25,7 +26,7 @@ export function FamilyConsent({ token }: { token: string }) {
     }
   };
   return (
-    <Shell header={<Wordmark href="/" />}>
+    <Shell header={<AppHeader mode="mua" />}>
       <main className="flex flex-col gap-5 pt-6">
         {state.phase === "done" ? (
           <>

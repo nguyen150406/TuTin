@@ -213,6 +213,22 @@ export const ban_hang_sessions = pgTable(
   (t) => [index("ban_hang_sessions_account_idx").on(t.account_id)],
 );
 
+/**
+ * Món đã kiểm của tài khoản TuTin (người mua đã đăng nhập lúc bấm Kiểm tra). Chỉ giữ id lượt kiểm; kết quả nằm ở `checks`.
+ * Xóa tài khoản → xóa danh sách. Không có khóa ngoại sang `checks` để lượt kiểm vẫn xóa theo lịch riêng.
+ */
+export const account_checks = pgTable(
+  "account_checks",
+  {
+    account_id: uuid("account_id")
+      .notNull()
+      .references(() => ban_hang_accounts.id, { onDelete: "cascade" }),
+    check_id: uuid("check_id").notNull(),
+    created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.account_id, t.check_id] }), index("account_checks_account_created_idx").on(t.account_id, t.created_at)],
+);
+
 /** Sản phẩm của shop (SKU chung cho mọi sàn): giá vốn, tồn kho để tính lãi và dự báo nhập hàng. */
 export const ban_hang_products = pgTable(
   "ban_hang_products",

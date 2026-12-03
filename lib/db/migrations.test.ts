@@ -52,4 +52,13 @@ describe("migration (drizzle/)", () => {
     expect(await columns(pg, "ban_hang_accounts")).not.toHaveLength(0);
     await pg.close();
   }, 60_000);
+
+  it("0010 (món đã kiểm của tài khoản) chạy lại lần hai không lỗi", async () => {
+    const pg = new PGlite();
+    await migrate(drizzle(pg), { migrationsFolder: DRIZZLE });
+    const sql = readFileSync(path.join(DRIZZLE, "0010_account_checks.sql"), "utf8");
+    for (const stmt of sql.split("--> statement-breakpoint")) await pg.exec(stmt);
+    expect(await columns(pg, "account_checks")).toEqual(expect.arrayContaining(["account_id", "check_id", "created_at"]));
+    await pg.close();
+  }, 60_000);
 });

@@ -32,7 +32,7 @@ export function Spinner({ label = "Đang tải…" }: { label?: string }) {
 export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const e = error as { message?: string };
   return (
-    <div className="rounded-2xl bg-danger-soft p-4 text-sm text-danger ring-1 ring-danger/20" role="alert">
+    <div className="rounded-2xl bg-danger-soft p-4 text-base text-danger ring-1 ring-danger/20" role="alert">
       <b>Có lỗi xảy ra.</b> {e?.message || "Vui lòng thử lại."}
       {onRetry && (
         <button type="button" className="btn-ghost ml-3 !py-1.5" onClick={onRetry}>
@@ -50,16 +50,16 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
         <PackageOpen size={30} aria-hidden />
       </span>
       <p className="text-lg font-bold">{title}</p>
-      <div className="mt-1 text-sm text-ink-soft">{children}</div>
+      <div className="mt-1 text-base text-ink-soft">{children}</div>
     </div>
   );
 }
 
 export function Delta({ pct, suffix = "so với kỳ trước" }: { pct: number | null | undefined; suffix?: string }) {
-  if (pct == null) return <span className="text-xs text-ink-mute">chưa có kỳ trước</span>;
+  if (pct == null) return <span className="text-sm text-ink-mute">chưa có kỳ trước</span>;
   const up = pct >= 0;
   return (
-    <span className={`text-xs font-semibold ${up ? "text-go" : "text-danger"}`}>
+    <span className={`text-sm font-semibold ${up ? "text-go" : "text-danger"}`}>
       {up ? "▲" : "▼"} {Math.abs(pct).toLocaleString("vi-VN")}% <span className="font-normal text-ink-mute">{suffix}</span>
     </span>
   );
@@ -68,7 +68,7 @@ export function Delta({ pct, suffix = "so với kỳ trước" }: { pct: number 
 export function Kpi({ label, value, sub, icon }: { label: string; value: ReactNode; sub?: ReactNode; icon?: ReactNode }) {
   return (
     <div className="card p-4">
-      <p className="flex items-center gap-1.5 text-xs text-ink-mute">
+      <p className="flex items-center gap-1.5 text-sm text-ink-mute">
         {icon}
         {label}
       </p>

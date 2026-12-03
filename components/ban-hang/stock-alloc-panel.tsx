@@ -54,7 +54,7 @@ export function StockAllocPanel({ onChanged }: { onChanged?: () => void }) {
         <h2 className="flex items-center gap-2 font-bold">
           <Shuffle size={18} aria-hidden /> Chia tồn kho giữa các sàn
         </h2>
-        <p className="mt-2 text-sm text-ink-soft">Chưa có đơn từ sàn nào trong 8 tuần qua. Nhập file đơn hàng của các sàn để trợ lý biết sàn nào bán nhanh, sàn nào bán chậm.</p>
+        <p className="mt-2 text-base text-ink-soft">Chưa có đơn từ sàn nào trong 8 tuần qua. Nhập file đơn hàng của các sàn để trợ lý biết sàn nào bán nhanh, sàn nào bán chậm.</p>
       </section>
     );
 
@@ -64,9 +64,9 @@ export function StockAllocPanel({ onChanged }: { onChanged?: () => void }) {
         <div className="mr-auto max-w-3xl">
           <h2 id="alloc-title" className="flex items-center gap-2 font-bold">
             <Shuffle size={18} aria-hidden /> Chia tồn kho giữa các sàn
-            <span className="rounded-full bg-gradient-to-r from-brand to-mid px-1.5 text-[10px] text-white">Trợ lý</span>
+            <span className="rounded-full bg-gradient-to-r from-brand to-mid px-1.5 text-xs text-white">Trợ lý</span>
           </h2>
-          <p className="mt-1 text-xs text-ink-soft">
+          <p className="mt-1 text-sm text-ink-soft">
             Kho thật chỉ có một nhưng mỗi sàn hiện một con số và số liệu từ sàn về chậm, nên mỗi sàn có một <b>hạn mức</b> để không bán quá số hàng có. Trợ lý chuyển hạn mức từ sàn bán chậm sang sàn bán chạy trước khi hết hàng. {plan.method}
           </p>
         </div>
@@ -81,26 +81,26 @@ export function StockAllocPanel({ onChanged }: { onChanged?: () => void }) {
         <Kpi label="Sản phẩm đang chia" value={plan.summary.skus} />
         <Kpi label="Cần chia lại" value={plan.summary.changed} />
         <Kpi label="Món cần chuyển giữa các sàn" value={plan.summary.moved_units} />
-        <Kpi label="Chế độ" value={<span className="text-lg">{plan.settings.auto ? "Tự động" : "Chỉ đề xuất"}</span>} sub={<span className="text-xs text-ink-mute">{plan.settings.auto ? "chạy khi có đơn mới, nhập file, theo lịch" : "trợ lý chỉ đề xuất, bạn bấm mới chia"}</span>} />
+        <Kpi label="Chế độ" value={<span className="text-lg">{plan.settings.auto ? "Tự động" : "Chỉ đề xuất"}</span>} sub={<span className="text-sm text-ink-mute">{plan.settings.auto ? "chạy khi có đơn mới, nhập file, theo lịch" : "trợ lý chỉ đề xuất, bạn bấm mới chia"}</span>} />
       </div>
       {msg && (
-        <div className={`mx-5 mb-3 rounded-2xl border p-3 text-sm ${TONE[msg.tone]}`} role="status">
+        <div className={`mx-5 mb-3 rounded-2xl border p-3 text-base ${TONE[msg.tone]}`} role="status">
           {msg.text}
         </div>
       )}
 
       <div className="flex items-center justify-between gap-3 px-5 pb-2">
-        <h3 className="text-sm font-bold">Hạn mức từng sàn</h3>
+        <h3 className="text-base font-bold">Hạn mức từng sàn</h3>
         {plan.summary.changed > 0 && (
-          <label className="flex items-center gap-2 text-xs text-ink-soft">
+          <label className="flex items-center gap-2 text-sm text-ink-soft">
             <input type="checkbox" checked={onlyChange} onChange={(e) => setOnlyChange(e.target.checked)} /> Chỉ sản phẩm cần chia lại
           </label>
         )}
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[920px] text-left text-sm">
+        <table className="w-full min-w-[920px] text-left text-base">
           <caption className="sr-only">Hạn mức tồn kho từng sàn và đề xuất chia lại</caption>
-          <thead className="bg-cream text-xs text-ink-mute">
+          <thead className="bg-cream text-sm text-ink-mute">
             <tr>
               <th scope="col" className="p-3">
                 Sản phẩm
@@ -126,11 +126,11 @@ export function StockAllocPanel({ onChanged }: { onChanged?: () => void }) {
               <tr key={i.sku} className={`border-t border-line align-top ${i.change ? "bg-wait-soft" : ""}`}>
                 <td className="p-3">
                   <b>{i.name}</b>
-                  <span className="block font-mono text-xs text-ink-mute">{i.sku}</span>
+                  <span className="block font-mono text-sm text-ink-mute">{i.sku}</span>
                 </td>
                 <td className="p-3 text-right tabular-nums">
                   {i.stock}
-                  <span className="block text-xs text-ink-mute">giữ {i.reserve}</span>
+                  <span className="block text-sm text-ink-mute">giữ {i.reserve}</span>
                 </td>
                 {plan.channels.map((ch) => {
                   const c = i.channels.find((x) => x.channel === ch.channel);
@@ -148,13 +148,13 @@ export function StockAllocPanel({ onChanged }: { onChanged?: () => void }) {
                         )}
                         {c.locked && <Lock size={12} className="text-ink-mute" aria-label="đã khóa" />}
                       </span>
-                      <span className="block text-xs text-ink-mute">
+                      <span className="block text-sm text-ink-mute">
                         {dec(c.velocity)}/ngày · {moving ? (c.cover_after == null ? "chưa bán" : `đủ ${c.cover_after} ngày`) : c.cover_before == null ? (c.velocity ? "—" : "chưa bán") : `đủ ${c.cover_before} ngày`}
                       </span>
                     </td>
                   );
                 })}
-                <td className="max-w-[300px] p-3 text-xs text-ink-soft">{i.reason}</td>
+                <td className="max-w-[300px] p-3 text-sm text-ink-soft">{i.reason}</td>
                 <td className="p-3">
                   <button
                     type="button"
@@ -183,7 +183,7 @@ function SettingsBar({ settings, channels, busy, onSave }: { settings: Settings;
   const [s, setS] = useState(settings);
   const dirty = s.reserve_pct !== settings.reserve_pct || s.min_per_channel !== settings.min_per_channel;
   return (
-    <div className="mx-5 flex flex-wrap items-end gap-4 rounded-2xl bg-cream p-3 text-sm">
+    <div className="mx-5 flex flex-wrap items-end gap-4 rounded-2xl bg-cream p-3 text-base">
       <label className="flex items-center gap-2 font-semibold">
         <input type="checkbox" checked={settings.auto} disabled={busy} onChange={(e) => onSave({ ...settings, auto: e.target.checked }, e.target.checked ? "Đã bật tự động: trợ lý tự chia lại khi có đơn mới, nhập file và theo lịch." : "Đã tắt tự động: trợ lý chỉ đề xuất, bạn bấm mới chia.")} />
         <Bot size={15} aria-hidden /> Trợ lý tự chia lại
@@ -206,7 +206,7 @@ function SettingsBar({ settings, channels, busy, onSave }: { settings: Settings;
         </button>
       )}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs text-ink-mute">Khóa sàn:</span>
+        <span className="text-sm text-ink-mute">Khóa sàn:</span>
         {channels.map((c) => {
           const locked = settings.locked_channels.includes(c.channel);
           return (
@@ -266,10 +266,10 @@ function ExportBlock({ plan }: { plan: AllocPlanRes }) {
   };
   return (
     <div className="border-t border-line p-5">
-      <h3 className="flex items-center gap-2 text-sm font-bold">
+      <h3 className="flex items-center gap-2 text-base font-bold">
         <FileSpreadsheet size={16} aria-hidden /> Đưa số mới lên từng sàn
       </h3>
-      <p className="mt-1 text-xs text-ink-soft">
+      <p className="mt-1 text-sm text-ink-soft">
         TuTin chưa được sàn cấp quyền ghi thẳng vào gian hàng. Cách nhanh nhất: tải <b>file mẫu cập nhật hàng loạt</b> từ trang quản lý người bán của sàn, tải lên đây – TuTin điền số tồn mới vào đúng cột, đúng dòng SKU và giữ nguyên mọi thứ khác. Chưa có file mẫu thì tải file đơn giản (SKU + số mới).
       </p>
       <div className="mt-3 grid gap-2 md:grid-cols-2">
@@ -277,10 +277,10 @@ function ExportBlock({ plan }: { plan: AllocPlanRes }) {
           <div key={c.channel} className="flex flex-wrap items-center gap-2 rounded-2xl border border-line p-3">
             <ChannelChip channel={c.channel} name={c.name} />
             <span className="mr-auto" />
-            <a className="btn-ghost !py-1.5 text-xs" href={`/api/ban-hang/phan-bo/xuat?kenh=${c.channel}`} download>
+            <a className="btn-ghost !py-1.5 text-sm" href={`/api/ban-hang/phan-bo/xuat?kenh=${c.channel}`} download>
               <Download size={14} aria-hidden /> File đơn giản
             </a>
-            <label className={`btn-outline !py-1.5 text-xs ${busy ? "pointer-events-none opacity-60" : "cursor-pointer"}`}>
+            <label className={`btn-outline !py-1.5 text-sm ${busy ? "pointer-events-none opacity-60" : "cursor-pointer"}`}>
               {busy === c.channel ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Upload size={14} aria-hidden />} Điền vào file mẫu của sàn
               <input
                 type="file"
@@ -297,7 +297,7 @@ function ExportBlock({ plan }: { plan: AllocPlanRes }) {
         ))}
       </div>
       {res && (
-        <p className={`mt-3 rounded-2xl border p-3 text-sm ${TONE[res.ok ? "trust" : "danger"]}`} role="status">
+        <p className={`mt-3 rounded-2xl border p-3 text-base ${TONE[res.ok ? "trust" : "danger"]}`} role="status">
           {res.text}
         </p>
       )}
@@ -310,10 +310,10 @@ function RunLog({ runs, names, latestId, busy, onUndo }: { runs: AllocRunRow[]; 
   if (!runs.length) return null;
   return (
     <div className="border-t border-line p-5">
-      <h3 className="flex items-center gap-2 text-sm font-bold">
+      <h3 className="flex items-center gap-2 text-base font-bold">
         <History size={16} aria-hidden /> Nhật ký trợ lý
       </h3>
-      <ul className="mt-2 divide-y divide-line text-sm">
+      <ul className="mt-2 divide-y divide-line text-base">
         {runs.map((r) => (
           <li key={r.id} className={`py-2 ${r.undone_at ? "opacity-60" : ""}`}>
             <div className="flex flex-wrap items-center gap-2">
@@ -321,19 +321,19 @@ function RunLog({ runs, names, latestId, busy, onUndo }: { runs: AllocRunRow[]; 
                 <b>
                   Chia lại {r.changes.length} sản phẩm · {r.moved_units} món
                 </b>
-                <span className="block text-xs text-ink-mute">
+                <span className="block text-sm text-ink-mute">
                   {dateTimeVi(r.created_at)} · {TRIGGER[r.trigger] ?? r.trigger}
                   {r.undone_at ? " · đã hoàn tác" : ""}
                 </span>
               </button>
               {r.id === latestId && (
-                <button type="button" className="btn-ghost !py-1 text-xs" disabled={busy} onClick={() => onUndo(r.id)}>
+                <button type="button" className="btn-ghost !py-1 text-sm" disabled={busy} onClick={() => onUndo(r.id)}>
                   {busy ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Undo2 size={13} aria-hidden />} Hoàn tác
                 </button>
               )}
             </div>
             {open === r.id && (
-              <ul className="mt-2 space-y-1.5 rounded-2xl bg-cream p-3 text-xs">
+              <ul className="mt-2 space-y-1.5 rounded-2xl bg-cream p-3 text-sm">
                 {r.changes.map((c) => (
                   <li key={c.sku}>
                     <b>{c.name}</b>: {qtyText(c.before, names)} → <b>{qtyText(c.after, names)}</b>

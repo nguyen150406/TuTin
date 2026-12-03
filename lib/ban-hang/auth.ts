@@ -28,7 +28,13 @@ export type Account = { id: string; email: string; shop_name: string; is_demo: b
 export const RegisterInput = z.object({
   email: z.email("Email chưa đúng").max(120).transform((s) => s.trim().toLowerCase()),
   password: z.string().min(8, "Mật khẩu cần ít nhất 8 ký tự").max(100),
-  shop_name: z.string().trim().min(2, "Tên shop cần ít nhất 2 ký tự").max(80),
+  /** Tài khoản TuTin dùng chung hai chế độ: người mua đăng ký không cần tên shop (mặc định lấy từ email). */
+  shop_name: z
+    .string()
+    .trim()
+    .max(80)
+    .optional()
+    .refine((v) => !v || v.length >= 2, "Tên shop cần ít nhất 2 ký tự"),
 });
 export const LoginInput = z.object({
   email: z.email("Email chưa đúng").max(120).transform((s) => s.trim().toLowerCase()),
@@ -53,12 +59,18 @@ export async function verifyPassword(pw: string, stored: string | null): Promise
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 const pub = (a: typeof ban_hang_accounts.$inferSelect): Account => ({ id: a.id, email: a.email, shop_name: a.shop_name, is_demo: a.is_demo, created_at: a.created_at });
 
+/** Tên mặc định khi đăng ký không ghi tên shop: phần trước @ (≥ 2 ký tự), không thì "Shop của tôi". */
+const defaultName = (email: string) => {
+  const local = email.split("@")[0].slice(0, 80);
+  return local.length >= 2 ? local : "Shop của tôi";
+};
+
 export async function register(db: Db, input: z.infer<typeof RegisterInput>): Promise<Account> {
   const exists = await db.select({ id: ban_hang_accounts.id }).from(ban_hang_accounts).where(eq(ban_hang_accounts.email, input.email)).limit(1);
   if (exists.length) throw new BhError(409, "email_da_co", "Email này đã đăng ký, bạn đăng nhập nhé.");
   const [row] = await db
     .insert(ban_hang_accounts)
-    .values({ id: randomUUID(), email: input.email, password_hash: await hashPassword(input.password), shop_name: input.shop_name })
+    .values({ id: randomUUID(), email: input.email, password_hash: await hashPassword(input.password), shop_name: input.shop_name || defaultName(input.email) })
     .returning();
   return pub(row);
 }
