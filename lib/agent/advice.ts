@@ -5,7 +5,7 @@ import type { AdviceResult } from "@/lib/schema/check";
 import type { CheckEvent, PlanStep, StepStatus } from "@/lib/schema/events";
 import { searchWeb } from "@/lib/tools/search-web";
 import { tikiProduct, tikiSearch, type TikiSearchItem } from "@/lib/tools/tiki";
-import { NUM, parseBudget, type Budget } from "./advice-text";
+import { NUM, parseBudget, UP_TO, type Budget } from "./advice-text";
 import { Ledger } from "./ledger";
 import { matchProduct, normalize } from "./match";
 import { pickRetailers, type RunDeps, type RunOutcome } from "./runner";
@@ -29,12 +29,15 @@ export const ADVICE_PLAN: PlanStep[] = [
 export { isAdviceRequest, parseBudget, type Budget } from "./advice-text";
 
 const FILLER = /(^|\s)(cho mình|cho tôi|tư vấn|gợi ý|không quá|tối đa|ngân sách|mình|tôi|em|anh|chị|cần|muốn|định|mua|một|cái|chiếc|nên|chọn|loại|hãng|mẫu|nào|tốt|ngon|đáng|giúp|với|ạ|nhé|nha|khoảng|tầm|dưới|giá|tiền|gì|thì|là)(?=\s|$)/gi;
+// Cùng chữ đệm gõ không dấu ("can mua tai nghe duoi 1 trieu"). Bỏ các chữ dễ trùng tên hàng (minh, toi, tam…).
+const FILLER_PLAIN = /(^|\s)(cho minh|cho toi|tu van|goi y|khong qua|toi da|ngan sach|can|muon|dinh|giup|voi|nhe|khoang|duoi|gia|tien)(?=\s|$)/gi;
 
 /** Câu tìm dự phòng khi model không trả lời: bỏ ngân sách và chữ đệm. */
 export function fallbackQuery(text: string, budget?: Budget): string {
   let t = text;
+  t = t.normalize("NFC");
   if (budget) t = t.replace(new RegExp(budget.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), " ");
-  t = t.replace(FILLER, " ").replace(/[?!.,;:]+/g, " ").replace(/\s+/g, " ").trim();
+  t = t.replace(FILLER, " ").replace(FILLER_PLAIN, " ").replace(/[?!.,;:]+/g, " ").replace(/\s+/g, " ").trim();
   return t.split(" ").slice(0, 8).join(" ");
 }
 
@@ -46,15 +49,18 @@ export function stripMoney(q: string): string {
     .trim();
 }
 
-/** Người dùng món (nam / nữ / trẻ em…) người hỏi đã nói. "Việt Nam" không tính. */
-const WHO = /(?<![\p{L}])(?<!việt\s)(nam|nữ|bé trai|bé gái|trẻ em|em bé|trẻ sơ sinh|người già|người lớn tuổi|unisex)(?![\p{L}])/iu;
+/** Người dùng món (nam / nữ / trẻ em…) người hỏi đã nói, có dấu hoặc không dấu. "Việt Nam" không tính. */
+const WHO = /(?<![\p{L}])(?<!việt\s|viet\s)(nam|nữ|nu|bé trai|be trai|bé gái|be gai|trẻ em|tre em|em bé|em be|trẻ sơ sinh|tre so sinh|người già|nguoi gia|người lớn tuổi|nguoi lon tuoi|unisex)(?![\p{L}])/iu;
 
-/** Model hay rút "áo nam" thành "áo thời trang" làm Tiki trả đồ nữ → thêm lại người dùng món vào câu tìm. */
+/** Model hay rút "áo nam" thành "áo thời trang" làm Tiki trả đồ nữ → thêm lại người dùng món vào câu tìm (luôn viết có dấu). */
 export function keepWho(text: string, query: string): string {
-  const who = text.match(WHO)?.[1]?.toLowerCase();
-  if (!who || new RegExp(`(?<![\\p{L}])${who}(?![\\p{L}])`, "iu").test(query)) return query;
+  const raw = text.normalize("NFC").match(WHO)?.[1];
+  if (!raw) return query;
+  const who = WHO_VI[normalize(raw)] ?? raw.toLowerCase();
+  if (` ${normalize(query)} `.includes(` ${normalize(who)} `)) return query;
   return `${query} ${who}`;
 }
+const WHO_VI: Record<string, string> = { nam: "nam", nu: "nữ", "be trai": "bé trai", "be gai": "bé gái", "tre em": "trẻ em", "em be": "em bé", "tre so sinh": "trẻ sơ sinh", "nguoi gia": "người già", "nguoi lon tuoi": "người lớn tuổi", unisex: "unisex" };
 
 // ---------- Lọc + xếp ứng viên (code) ----------
 
@@ -124,7 +130,7 @@ async function callTool<T>(llm: LlmClient, name: string, description: string, sc
 
 const vnd = (n: number) => `${n.toLocaleString("de-DE")} đ`;
 const budgetText = (b: Budget) =>
-  b.around ? `khoảng ${vnd(b.around)}` : b.min && b.max && !/dưới|tối đa|không quá|max|</.test(b.text) ? `${vnd(b.min)} – ${vnd(b.max)}` : b.max ? `tối đa ${vnd(b.max)}` : b.min ? `từ ${vnd(b.min)}` : "";
+  b.around ? `khoảng ${vnd(b.around)}` : b.min && b.max && !UP_TO.test(b.text) ? `${vnd(b.min)} – ${vnd(b.max)}` : b.max ? `tối đa ${vnd(b.max)}` : b.min ? `từ ${vnd(b.min)}` : "";
 
 /** Làm tròn mức giá cho dễ đọc: 487.000 → 500.000; 1.234.000 → 1.000.000. */
 export function niceRound(n: number): number {
