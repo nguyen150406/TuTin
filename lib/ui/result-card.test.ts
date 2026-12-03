@@ -39,7 +39,7 @@ describe("ResultCard", () => {
       headline: "Vui lòng nhập tên cụ thể",
       reasons: [],
       sources: [],
-      review_insight: { checked: "TuTin chưa đọc được đánh giá của người mua cho món này.", source_ids: [] },
+      review_insight: { checked: "TuTin chưa đọc được nội dung đánh giá của người mua, nên chưa lọc được đánh giá ảo.", source_ids: [] },
     };
     expect(showPersonal(vague)).toBe(false);
     expect(showPersonal({ ...base, verdict: "dung_mua" })).toBe(false);

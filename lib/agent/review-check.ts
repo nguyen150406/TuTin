@@ -98,7 +98,7 @@ export function reviewSummaryText(s: ReviewSummary): string {
 }
 
 const FEW = (n: number) => `Mới đọc được ${n} đánh giá trên Tiki, chưa đủ để lọc đánh giá ảo.`;
-const NONE = "TuTin chưa đọc được đánh giá của người mua cho món này.";
+const NONE = "TuTin chưa đọc được nội dung đánh giá của người mua, nên chưa lọc được đánh giá ảo.";
 
 /** Id nguồn của trang Tiki trong kết quả; chưa có thì thêm (giờ đọc do server ghi). */
 function sourceFor(result: CheckResult, url: string, ledger: Ledger): string | undefined {

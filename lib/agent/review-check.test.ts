@@ -141,10 +141,11 @@ describe("attachReviewCheck", () => {
     expect(r.review_insight?.read).toBe(2);
   });
 
-  it("không có đánh giá / không có trang Tiki: nói thật là chưa đọc được", () => {
+  it("không có đánh giá / không có trang Tiki: nói thật là chưa đọc được nội dung đánh giá (không mâu thuẫn với điểm sao / số lượt ở lý do)", () => {
     const r = base();
     attachReviewCheck(r, [], undefined, undefined, ledger());
-    expect(r.review_insight?.checked).toBe("TuTin chưa đọc được đánh giá của người mua cho món này.");
+    // Bản thật 03/12: lý do ghi "4,7★ từ 1.657 đánh giá" mà ô này ghi "chưa đọc được đánh giá" → người xem tưởng TuTin nói sai.
+    expect(r.review_insight?.checked).toBe("TuTin chưa đọc được nội dung đánh giá của người mua, nên chưa lọc được đánh giá ảo.");
     expect(r.review_insight?.source_ids).toEqual(["s1"]);
   });
 });
