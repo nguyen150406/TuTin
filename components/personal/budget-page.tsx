@@ -20,7 +20,11 @@ const todayVn = (now: Date) => new Date(now.getTime() + 7 * 3600_000).toISOStrin
 /** Ngày "yyyy-mm-dd" (giờ Việt Nam) → ISO lúc 12:00 trưa hôm đó, để không lệch sang ngày khác. */
 const isoOfDay = (d: string) => new Date(`${d}T05:00:00.000Z`).toISOString();
 
+type Msg = { ok: boolean; text: string };
+
 export function BudgetView({ budget, purchases, now }: { budget: Budget | undefined; purchases: Purchase[]; now: Date }) {
+  // Câu báo của ô hạn mức nằm ở đây: đổi hạn mức làm ô dựng lại (key) mà câu "Đã lưu" vẫn còn.
+  const [msg, setMsg] = useState<Msg>();
   const month = vnMonth(now);
   const spending = spendingOf(purchases, month);
   const st = budgetState(budget, spending, now);
@@ -72,7 +76,7 @@ export function BudgetView({ budget, purchases, now }: { budget: Budget | undefi
             ))}
           </ul>
         )}
-        <LimitForm budget={budget} />
+        <LimitForm key={budget?.monthly ?? 0} budget={budget} msg={msg} onMsg={setMsg} />
       </section>
 
       <section aria-labelledby="ns-da-mua" className="flex flex-col gap-3">
@@ -133,10 +137,9 @@ export function BudgetView({ budget, purchases, now }: { budget: Budget | undefi
   );
 }
 
-function LimitForm({ budget }: { budget: Budget | undefined }) {
+function LimitForm({ budget, msg, onMsg: setMsg }: { budget: Budget | undefined; msg?: Msg; onMsg: (m: Msg) => void }) {
   const [raw, setRaw] = useState(budget?.monthly ? budget.monthly.toLocaleString("de-DE") : "");
   const [warn, setWarn] = useState(budget?.warn_pct ?? 80);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string }>();
   return (
     <form
       className="flex flex-col gap-3 border-t border-line pt-4"
@@ -238,7 +241,7 @@ export function BudgetPage() {
   const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
   return (
     <Shell header={<AppHeader mode="mua" />}>
-      {mounted ? <BudgetView key={budget?.monthly ?? 0} budget={budget} purchases={purchases} now={new Date()} /> : <p className="py-16 text-center text-lg text-ink-3">Đang mở ngân sách…</p>}
+      {mounted ? <BudgetView budget={budget} purchases={purchases} now={new Date()} /> : <p className="py-16 text-center text-lg text-ink-3">Đang mở ngân sách…</p>}
     </Shell>
   );
 }

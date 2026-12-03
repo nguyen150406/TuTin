@@ -27,14 +27,16 @@ const FIELDS: [Num, string, string, number, number][] = [
 const choice = (on: boolean) =>
   `min-h-12 flex-1 whitespace-nowrap rounded-full border-2 px-2 text-lg font-semibold transition-colors ${on ? "border-brand bg-brand-soft text-brand-ink" : "border-line bg-surface text-ink hover:border-brand"}`;
 
-function ProfileForm({ p }: { p?: Profile }) {
+type Msg = { ok: boolean; text: string };
+
+// Câu báo nằm ở ProfileView: lưu lần đầu / xóa làm form dựng lại (key) mà câu "Đã lưu" vẫn còn.
+function ProfileForm({ p, msg, onMsg: setMsg }: { p?: Profile; msg?: Msg; onMsg: (m: Msg | undefined) => void }) {
   const [gender, setGender] = useState(p?.gender);
   const [vals, setVals] = useState<Record<Num, string>>(
     () => Object.fromEntries((["birth_year", ...FIELDS.map((f) => f[0])] as Num[]).map((k) => [k, p?.[k] ? String(p[k]).replace(".", ",") : ""])) as Record<Num, string>,
   );
   const [fit, setFit] = useState(p?.fit);
   const [interests, setInterests] = useState<Profile["interests"]>(p?.interests ?? []);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string }>();
   const year = new Date().getFullYear();
 
   const draft = (): Profile | string => {
@@ -175,6 +177,7 @@ export function PersonalizeSwitch({ on, onChange }: { on: boolean; onChange?: (v
 
 export function ProfileView({ profile, personalize }: { profile: Profile | undefined; personalize: boolean }) {
   const [cleared, setCleared] = useState(false);
+  const [msg, setMsg] = useState<Msg>();
   const summary = profile ? profileSummary(profile) : "";
   return (
     <div className="flex flex-col gap-6">
@@ -195,7 +198,7 @@ export function ProfileView({ profile, personalize }: { profile: Profile | undef
           </h2>
           <p className="mt-1 text-base leading-relaxed text-ink-3">Chỉ lưu trên máy này. Bỏ trống ô nào cũng được.</p>
         </div>
-        <ProfileForm p={profile} />
+        <ProfileForm key={profile ? "co" : "chua"} p={profile} msg={msg} onMsg={setMsg} />
       </section>
 
       <section className={`${card} p-5 sm:p-7`}>
@@ -215,7 +218,7 @@ export function ProfileView({ profile, personalize }: { profile: Profile | undef
       <section className="flex flex-col gap-3 rounded-lg border-2 border-stop-line p-5">
         <h2 className="text-lg font-extrabold text-ink">Dữ liệu trên máy này</h2>
         <p className="text-base leading-relaxed text-ink-2">Hồ sơ, ngân sách và các khoản đã mua chỉ nằm trong trình duyệt này. Đổi máy hay xóa dữ liệu trình duyệt thì mất.</p>
-        {cleared ? (
+        {cleared && !profile ? (
           <p role="status" className="text-base font-semibold text-go">
             Đã xóa dữ liệu trên máy.
           </p>
@@ -226,6 +229,7 @@ export function ProfileView({ profile, personalize }: { profile: Profile | undef
               if (!window.confirm("Xóa hồ sơ, ngân sách và các khoản đã mua trên máy này?")) return;
               clearProfile();
               clearBudgetData();
+              setMsg(undefined);
               setCleared(true);
             }}
             className="inline-flex min-h-12 items-center self-start rounded-full border-2 border-stop-line px-5 text-base font-bold text-stop transition-colors hover:bg-stop-soft"
@@ -246,7 +250,7 @@ export function ProfilePage() {
   const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
   return (
     <Shell header={<AppHeader mode="mua" />}>
-      {mounted ? <ProfileView key={profile ? "co" : "chua"} profile={profile} personalize={personalize} /> : <p className="py-16 text-center text-lg text-ink-3">Đang mở hồ sơ…</p>}
+      {mounted ? <ProfileView profile={profile} personalize={personalize} /> : <p className="py-16 text-center text-lg text-ink-3">Đang mở hồ sơ…</p>}
     </Shell>
   );
 }
