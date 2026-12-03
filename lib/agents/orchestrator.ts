@@ -217,7 +217,15 @@ export async function runCase(req: CaseRequest, emit: (e: CheckEvent) => void, d
   const requested = [...new Set(reports.flatMap((r) => r.requests ?? []))].filter((a) => !reports.some((r) => r.agent === a) && a !== "family_guardian" && a !== "shopping");
   if (requested.length && deadline - nowMs() > 10_000) {
     trace.push(`orchestrator: gọi thêm ${requested.join(", ")} theo đề nghị của agent`);
-    reports.push(...(await Promise.all(requested.map(runAgent))));
+    for (const r of await Promise.all(requested.map(runAgent))) {
+      // After-Sales gọi thêm (vd tin lừa "hoàn tiền") mà chữ không tả món hàng nào bị sai / lỗi: không đưa vào phiếu,
+      // tránh bảng bằng chứng mở hộp và bản nháp khiếu nại đổi trả vô cớ. Chỉ model đoán (không có câu trích) cũng không tính.
+      if (r.agent === "after_sales" && !r.after_sales?.differences.length && !r.findings.some((f) => f.code.startsWith("issue_"))) {
+        trace.push("after_sales (gọi thêm): không thấy món hàng bị sai / lỗi, bỏ khỏi phiếu");
+        continue;
+      }
+      reports.push(r);
+    }
   }
 
   // 4. Vòng xác minh bổ sung (có ngân sách) – tìm cảnh báo / chính sách ở nguồn chính thức được phép.

@@ -84,7 +84,8 @@ const RULES: Partial<Record<PaymentSignalCode, string[]>> = {
   ],
   refund_fee: [
     "(?:hoàn tiền|hoàn trả|bồi thường|nhận lại tiền)[^.\\n]{0,60}(?:phí|chuyển khoản|chuyển|nạp|đóng|kích hoạt|xác minh)",
-    "(?:phí|chuyển|nạp|đóng)[^.\\n]{0,40}(?:để|mới) (?:được )?(?:hoàn tiền|nhận tiền hoàn|bồi thường)",
+    // "chuyển 300k phí xác minh vào STK … để em hoàn tiền": cho phép đại từ giữa "để" và "hoàn tiền".
+    "(?:phí|chuyển|nạp|đóng)[^.\\n]{0,60}(?:để|mới) (?:(?:em|mình|bên em|bên mình|shop|chị|anh) )?(?:được )?(?:hoàn tiền|hoàn lại tiền|nhận tiền hoàn|bồi thường)",
   ],
   unverified_support_channel: [
     "(?:nhân viên|cskh|chăm sóc khách hàng|bộ phận|tổng đài|admin)[^.\\n]{0,30}(?:shopee|lazada|tiki|tiktok|sàn)",
