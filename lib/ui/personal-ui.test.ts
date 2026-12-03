@@ -33,7 +33,7 @@ describe("Trang Hồ sơ", () => {
   it("có số đo, kiểu mặc, sở thích, công tắc dùng hồ sơ khi tư vấn (nói rõ gửi gì)", () => {
     const out = renderToStaticMarkup(createElement(ProfileView, { profile: { gender: "nam", height_cm: 172, weight_kg: 66, foot_cm: 26 }, personalize: true }));
     expect(out).toContain("Chiều cao (cm)");
-    expect(out).toContain("Chiều dài bàn chân (cm)");
+    expect(out).toContain("Bàn chân dài (cm)");
     expect(out).toContain("Thích mặc");
     expect(out).toContain("Lưu hồ sơ");
     expect(out).toContain('role="switch"');

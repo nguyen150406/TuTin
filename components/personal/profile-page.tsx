@@ -17,14 +17,14 @@ type Num = "birth_year" | "height_cm" | "weight_kg" | "chest_cm" | "waist_cm" | 
 const FIELDS: [Num, string, string, number, number][] = [
   ["height_cm", "Chiều cao (cm)", "165", 80, 220],
   ["weight_kg", "Cân nặng (kg)", "55", 15, 200],
-  ["foot_cm", "Chiều dài bàn chân (cm)", "24,5", 12, 33],
+  ["foot_cm", "Bàn chân dài (cm)", "24,5", 12, 33],
   ["chest_cm", "Vòng ngực (cm)", "86", 50, 160],
   ["waist_cm", "Vòng eo (cm)", "68", 40, 160],
   ["hip_cm", "Vòng mông (cm)", "92", 50, 170],
 ];
 
 const choice = (on: boolean) =>
-  `min-h-12 flex-1 rounded-full border-2 px-4 text-lg font-semibold transition-colors ${on ? "border-brand bg-brand-soft text-brand-ink" : "border-line bg-surface text-ink hover:border-brand"}`;
+  `min-h-12 flex-1 whitespace-nowrap rounded-full border-2 px-2 text-lg font-semibold transition-colors ${on ? "border-brand bg-brand-soft text-brand-ink" : "border-line bg-surface text-ink hover:border-brand"}`;
 
 function ProfileForm({ p }: { p?: Profile }) {
   const [gender, setGender] = useState(p?.gender);

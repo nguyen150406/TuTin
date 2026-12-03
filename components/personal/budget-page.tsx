@@ -50,7 +50,7 @@ export function BudgetView({ budget, purchases, now }: { budget: Budget | undefi
             <div className="h-3 overflow-hidden rounded-full bg-surface-alt" role="progressbar" aria-label="Đã dùng ngân sách" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(st.pct ?? 0, 100)}>
               <div className={`h-full rounded-full ${BAR[st.level]}`} style={{ width: `${Math.min(st.pct ?? 0, 100)}%` }} />
             </div>
-            <dl className="grid grid-cols-2 gap-3 text-base sm:grid-cols-3">
+            <dl className="grid grid-cols-2 gap-3 text-base">
               <div>
                 <dt className="text-ink-3">Đã chi</dt>
                 <dd className="font-bold text-ink">{vnd(st.spent)}</dd>
@@ -59,12 +59,6 @@ export function BudgetView({ budget, purchases, now }: { budget: Budget | undefi
                 <dt className="text-ink-3">Hạn mức</dt>
                 <dd className="font-bold text-ink">{vnd(st.limit)}</dd>
               </div>
-              {st.perDay !== undefined && (
-                <div>
-                  <dt className="text-ink-3">Mỗi ngày còn chi được</dt>
-                  <dd className="font-bold text-ink">{vnd(st.perDay)}</dd>
-                </div>
-              )}
             </dl>
           </>
         ) : (
@@ -212,7 +206,7 @@ function AddForm({ now }: { now: Date }) {
         Tên món
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} placeholder="VD: Nồi chiên không dầu" className={`${field} min-h-13`} />
       </label>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5 text-base font-bold text-ink">
           Giá
           <input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="VD: 1.290.000" className={`${field} min-h-13`} />

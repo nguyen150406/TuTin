@@ -175,6 +175,7 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
   const maxAsk = textBudget ? 1 : 2;
   const ask = (kind: "ngan_sach" | "nhu_cau", question: string, quick_replies: string[]) => {
     emit({ event: "ask", data: { kind, question, quick_replies } });
+    emit({ event: "done", data: {} });
     return outcome("ask");
   };
   const understood = await callTool(

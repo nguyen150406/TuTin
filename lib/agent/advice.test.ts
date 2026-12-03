@@ -176,6 +176,8 @@ describe("runAdvice F6: hỏi lại", () => {
     expect(ask).toMatchObject({ event: "ask", data: { kind: "ngan_sach", quick_replies: ["Dưới 400.000 đ", "400.000 đ – 800.000 đ", "Trên 800.000 đ"] } });
     for (const r of (ask as Extract<CheckEvent, { event: "ask" }>).data.quick_replies) expect(parseBudget(r)).toBeTruthy();
     expect(detail).toBe(0);
+    // Như lượt hỏi tên: sau ask phải có done để luồng SSE đóng.
+    expect(events.at(-1)).toMatchObject({ event: "done" });
   });
 
   it("trả lời 'Dưới 400.000 đ' → chỉ chọn món trong mức đó", async () => {
@@ -200,6 +202,7 @@ describe("runAdvice F6: hỏi lại", () => {
     const asked = await runAdvice("tai nghe bluetooth dưới 1 triệu nên mua loại nào", (e) => events.push(e), { llm, tools: phoneTools });
     expect(asked.status).toBe("ask");
     expect(events.find((e) => e.event === "ask")).toMatchObject({ data: { kind: "nhu_cau", question: clarify.question, quick_replies: clarify.options } });
+    expect(events.at(-1)).toMatchObject({ event: "done" });
     // Đã trả lời 1 câu (ngân sách có sẵn trong câu hỏi) → không hỏi nữa dù model vẫn muốn hỏi.
     const done = await runAdvice("tai nghe bluetooth dưới 1 triệu nên mua loại nào", () => {}, { llm, tools: phoneTools }, { answers: ["Chạy bộ, tập thể thao"] });
     expect(done.status).toBe("result");
