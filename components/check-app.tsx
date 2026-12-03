@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { errorView } from "@/lib/ui/check-state";
 import { IMAGE_ONLY_INPUT } from "@/lib/ui/image";
@@ -8,32 +7,13 @@ import { useCheck, type CaseExtra } from "@/lib/ui/use-check";
 import { AdviceCard } from "./advice-card";
 import { CaseCard } from "./case-card";
 import { Examples, Home, type HomeTab } from "./home";
-import { IconAlert, IconUsers } from "./icons";
-import { ModeSwitch } from "./mode-switch";
+import { IconAlert } from "./icons";
+import { AppHeader } from "./app-header";
 import { Progress } from "./progress";
 import { ResultCard } from "./result-card";
-import { btn, field, Shell, TextSizeToggle, Wordmark } from "./ui";
+import { btn, field, Shell } from "./ui";
 
 // Một trang, nhiều trạng thái: nhập → đang làm → (hỏi lại) → kết quả / lỗi (docs/03 mục 2).
-
-function useLargeText(): [boolean, () => void] {
-  const [large, setLarge] = useState(false);
-  useEffect(() => {
-    // Đọc lựa chọn đã lưu sau khi gắn vào trang (localStorage chỉ có ở trình duyệt).
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLarge(localStorage.getItem("tutin:chu-lon") === "1");
-  }, []);
-  useEffect(() => {
-    document.documentElement.style.fontSize = large ? "125%" : "";
-  }, [large]);
-  return [
-    large,
-    () => {
-      localStorage.setItem("tutin:chu-lon", large ? "0" : "1");
-      setLarge(!large);
-    },
-  ];
-}
 
 /** Người dùng gõ tên (không dán link): Bỏ qua = kiểm tiếp theo đúng tên đã gõ. Dán link: Bỏ qua = về trang chủ. */
 const looksLikeLink = (s: string) => /https?:\/\/|www\.|\.vn\b|\.com\b|shp\.ee|tiktok/i.test(s);
@@ -132,9 +112,8 @@ function ErrorView({
   );
 }
 
-export function CheckApp({ tryOn = false, watch = false, imageInput = false }: { tryOn?: boolean; watch?: boolean; imageInput?: boolean }) {
+export function CheckApp({ tryOn = false, watch = false, imageInput = false, family = false }: { tryOn?: boolean; watch?: boolean; imageInput?: boolean; family?: boolean }) {
   const { state, start, answer, reset } = useCheck();
-  const [large, toggleLarge] = useLargeText();
   const [draft, setDraft] = useState("");
   const [startedAt, setStartedAt] = useState<number | undefined>(undefined);
   const [tab, setTab] = useState<HomeTab>("mua");
@@ -195,38 +174,16 @@ export function CheckApp({ tryOn = false, watch = false, imageInput = false }: {
           onSubmit={begin}
           onCase={beginCase}
           imageInput={imageInput}
+          family={family}
           initial={draft}
           initialTab={tab}
-          header={
-            <>
-              <Wordmark light onClick={() => goHome()} />
-              <div className="order-last w-full sm:order-none sm:w-auto">
-                <ModeSwitch mode="mua" light />
-              </div>
-              <div className="flex items-center gap-2">
-                <Link href="/nguoi-than" className="hidden min-h-12 items-center gap-2 rounded-full px-4 text-base font-semibold text-white/90 transition-colors hover:bg-white/10 lg:inline-flex">
-                  <IconUsers className="size-5" /> Người thân nhận cảnh báo
-                </Link>
-                <TextSizeToggle light large={large} onToggle={toggleLarge} />
-              </div>
-            </>
-          }
+          header={<AppHeader mode="mua" tone="dark" onHome={() => goHome()} />}
         />
       </main>
     );
 
   return (
-    <Shell
-      header={
-        <>
-          <Wordmark onClick={() => goHome()} />
-          <div className="order-last w-full sm:order-none sm:w-auto">
-            <ModeSwitch mode="mua" />
-          </div>
-          <TextSizeToggle large={large} onToggle={toggleLarge} />
-        </>
-      }
-    >
+    <Shell header={<AppHeader mode="mua" onHome={() => goHome()} />}>
       <main className="flex flex-1 flex-col">
         {state.phase === "running" && <Progress state={state} startedAt={startedAt} />}
         {state.phase === "ask" && state.question && (

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import type { CheckResult } from "@/lib/schema/check";
 import { ResultCard } from "./result-card";
-import { btn, Shell, Wordmark } from "./ui";
+import { btn, Shell } from "./ui";
+import { AppHeader } from "./app-header";
 
 // Trang chia sẻ /r/[id] (SAA-36, docs/03 mục 3.6): cùng thẻ kết quả, thêm giờ kiểm và "Kiểm tra lại".
 // Nút chia sẻ dùng địa chỉ hiện tại (chính là /r/[id]).
@@ -14,7 +15,7 @@ export function SharedView({ id, result, checkedAt, tryOn = false, watch = false
   const again = `/?q=${encodeURIComponent(result.product.url ?? result.product.name)}`;
   const go = (href: string) => window.location.assign(href);
   return (
-    <Shell header={<Wordmark href="/" />}>
+    <Shell header={<AppHeader mode="mua" />}>
       <p className="mb-5 flex flex-wrap items-center justify-between gap-x-3 rounded-2xl bg-surface px-4 py-2.5 shadow-card text-base text-ink-2">
         <span>Người thân gửi bạn kết quả TuTin kiểm lúc {at}</span>
         <Link href={again} className={`${btn.quiet} text-base`}>

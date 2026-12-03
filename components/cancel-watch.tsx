@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { btn, Shell, Wordmark } from "./ui";
+import { btn, Shell } from "./ui";
+import { AppHeader } from "./app-header";
 
 // Trang hủy canh giá (SAA-34): người dùng bấm nút mới hủy (không hủy khi chỉ mở link).
 export function CancelWatch({ token }: { token: string }) {
@@ -19,7 +20,7 @@ export function CancelWatch({ token }: { token: string }) {
     }
   };
   return (
-    <Shell header={<Wordmark href="/" />}>
+    <Shell header={<AppHeader mode="mua" />}>
     <main className="flex flex-col gap-5 pt-6">
       {state.phase === "done" ? (
         <>

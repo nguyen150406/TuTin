@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { getFamilyKey } from "@/lib/ui/family-key";
 import { IconCheck, IconUsers } from "./icons";
-import { btn, card, field, Shell, Wordmark } from "./ui";
+import { btn, card, field, Shell } from "./ui";
+import { AppHeader } from "./app-header";
 
 // Quản lý người thân nhận cảnh báo (Consent & Preferences). Không có tài khoản: khóa ngẫu nhiên trên máy này.
 // Người nhận phải tự đồng ý qua email; chủ thu hồi bất cứ lúc nào. Không theo dõi ngầm.
@@ -62,7 +63,7 @@ export function FamilyManager({ enabled }: { enabled: boolean }) {
   };
 
   return (
-    <Shell header={<Wordmark href="/" />}>
+    <Shell header={<AppHeader mode="mua" />}>
       <main className="flex flex-col gap-7">
         <div className="flex flex-col gap-3 border-b border-line pb-4">
           <h1 className="flex items-center gap-3 text-[1.875rem] font-extrabold tracking-[-0.03em] leading-tight text-ink">
