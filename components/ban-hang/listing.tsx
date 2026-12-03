@@ -173,6 +173,7 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
               )}
             </button>
             <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+            <p className="mt-2 text-sm text-ink-mute">Ảnh và thông tin bạn nhập được gửi cho Google Gemini để viết nội dung.</p>
             {img && (
               <button type="button" className="btn-ghost mt-2 w-full !py-1.5 text-sm" onClick={() => setImg(null)}>
                 <Camera size={13} aria-hidden /> Đổi ảnh khác

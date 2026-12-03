@@ -283,6 +283,7 @@ export function SellerAssistant({ accountId, shopName, initialPrompt, clearPromp
             <Send size={16} aria-hidden /> Gửi
           </button>
         </div>
+        <p className="mt-1.5 text-xs text-ink-mute">Lệnh, ảnh và file đính kèm được gửi cho Google Gemini để trả lời; tên, số điện thoại, địa chỉ người mua trong file được ẩn.</p>
       </form>
     </section>
   );

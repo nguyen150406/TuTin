@@ -54,7 +54,7 @@ export function Reconcile({ ask, goImport }: { ask: (q: string) => void; goImpor
           <div className="min-w-[260px] flex-1">
             <h2 className="text-lg font-bold">Đối soát tiền các sàn trả</h2>
             <p className="mt-1 text-base text-ink-soft">
-              So <b>từng dòng quyết toán</b> với đơn hàng và <b>biểu phí</b>: đơn hoàn thành chưa được trả, phí thu dư, đơn hủy/trả vẫn bị thu phí, tiền hàng bị trừ voucher, trả trùng, thực nhận sai công thức. Chưa khai biểu phí thì lấy mức phổ biến trong chính file làm chuẩn. AI tóm tắt và soạn sẵn thư khiếu nại.
+              So <b>từng dòng quyết toán</b> với đơn hàng và <b>biểu phí</b>: đơn hoàn thành chưa được trả, phí thu dư, đơn hủy/trả vẫn bị thu phí, tiền hàng bị trừ voucher, trả trùng, thực nhận sai công thức. Chưa khai biểu phí thì lấy mức phổ biến trong chính file làm chuẩn. Các khoản lệch (mã đơn, số tiền) được gửi cho Google Gemini để tóm tắt và soạn sẵn thư khiếu nại.
             </p>
           </div>
         </div>

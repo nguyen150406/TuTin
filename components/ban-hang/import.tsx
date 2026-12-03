@@ -193,6 +193,7 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
               Tải file mẫu
             </button>
           </p>
+          <p className="mt-1 text-sm text-ink-mute">Để nhận diện cột, tên cột và vài dòng đầu của file được gửi cho Google Gemini; tên, số điện thoại, địa chỉ người mua được ẩn trước khi gửi.</p>
         </div>
         <div>
           <p className="label">3. Tải file lên</p>
