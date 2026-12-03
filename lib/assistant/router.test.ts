@@ -945,3 +945,13 @@ describe("TuTin – chuyện thời tiết, tìm đồ ấm", () => {
     expect(block(await ask("Áo mưa dưới 200k"), "products")!.items.some((i) => /^Bạt/i.test(i.product.name))).toBe(false);
   });
 });
+
+describe("TuTin – đang xem món khác danh sách vừa tìm", () => {
+  it("vừa tìm áo mưa rồi mở nồi cơm, hỏi “bảo hành bao lâu”, “rẻ hơn” → nói về nồi cơm đang xem", async () => {
+    const r1 = await ask("Áo mưa dưới 200k");
+    const cooker = { context: { page: "product" as const, product_id: PRODUCTS.find((p) => /Nồi cơm điện Elmich 1.8L/.test(p.name))!.id }, memory: r1.memory };
+    expect((await ask("bảo hành bao lâu", cooker)).usage.route).toBe("luat:bao_hanh");
+    expect(textOf(await ask("công suất bao nhiêu", cooker))).toContain("700W");
+    expect((await ask("có cái nào rẻ hơn không", cooker)).usage.route).toBe("luat:re_hon");
+  });
+});

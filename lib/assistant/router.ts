@@ -1565,7 +1565,11 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
   }
 
   // 5. Hỏi tiếp câu trước (rẻ hơn, loại khác, đổi ngân sách…)
-  const fu = followUp(req, deps, t, meter);
+  // Đang xem một món khác danh sách vừa tìm, hoặc hỏi thẳng về món đang xem ("bảo hành bao lâu", "có chống nước không"):
+  // trả lời về món trên trang, không lọc lại danh sách cũ.
+  const staleList = Boolean(ctxProduct) && (req.memory?.intent === "tim_hang" || req.memory?.intent === "danh_muc") && !(req.memory?.shown ?? []).includes(ctxProduct!.id);
+  const pageQ = Boolean(ctxProduct) && (has(RE.qa, t) || /\bco\b.{1,40}\bkhong\W*$/.test(t)) && !has(RE.compare, t);
+  const fu = staleList || pageQ ? undefined : followUp(req, deps, t, meter);
   if (fu) return fu;
 
   // 6. Về món đang xem
