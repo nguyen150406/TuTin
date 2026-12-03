@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "./api";
 import { SellerCenter } from "./center";
+import { ModeSwitch } from "../mode-switch";
 import { ErrorBox, Spinner } from "./ui";
 
 // Kênh người bán (/ban-hang): một shop bán trên nhiều sàn. Chưa đăng nhập → màn chào (dùng thử / đăng nhập / đăng ký).
@@ -51,10 +52,7 @@ export function SellerApp() {
         <div className="mx-auto max-w-7xl px-4">
           <div className="flex flex-wrap items-center justify-between gap-x-4 pt-1.5">
             <nav className="flex flex-wrap items-center gap-x-3" aria-label="Liên kết phụ">
-              <Link href="/" className={top}>
-                ← Trang người mua
-              </Link>
-              <span className="hidden text-xs text-white/90 md:inline">· Dữ liệu của shop bạn chỉ dùng để phân tích cho chính bạn</span>
+              <span className="hidden text-xs text-white/90 md:inline">Dữ liệu của shop bạn chỉ dùng để phân tích cho chính bạn</span>
             </nav>
             <div className="flex items-center gap-3">
               {account && (
@@ -74,11 +72,14 @@ export function SellerApp() {
               )}
             </div>
           </div>
-          <div className="flex items-center gap-4 pt-2 pb-3 md:gap-8">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 pt-2 pb-3 md:gap-x-8">
             <Link href="/ban-hang" aria-label="Kênh người bán TuTin" className="shrink-0">
               <Logo light />
             </Link>
-            <p className="text-lg font-semibold text-white/95">Kênh người bán</p>
+            <p className="hidden text-lg font-semibold text-white/95 md:block">Kênh người bán</p>
+            <div className="w-full sm:ml-auto sm:w-auto">
+              <ModeSwitch mode="ban" light />
+            </div>
           </div>
         </div>
       </header>

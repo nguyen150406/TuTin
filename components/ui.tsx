@@ -74,7 +74,7 @@ export function TextSizeToggle({ large, onToggle, light = false }: { large: bool
 export function Shell({ header, children, wide = false }: { header: ReactNode; children: ReactNode; wide?: boolean }) {
   return (
     <div className={`mx-auto flex w-full flex-1 flex-col px-4 pb-16 pt-3 sm:px-6 sm:pt-5 ${wide ? "max-w-6xl" : "max-w-2xl"}`}>
-      <header className="mb-5 flex items-center justify-between gap-2 sm:mb-7">{header}</header>
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-x-2 gap-y-3 sm:mb-7">{header}</header>
       {children}
     </div>
   );

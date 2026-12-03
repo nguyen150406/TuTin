@@ -16,9 +16,9 @@ const jbMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "TuTin – Kiểm chứng trước khi mua và chuyển tiền",
+  title: "TuTin – Kiểm tra trước khi mua · Kênh người bán",
   description:
-    "Dán link sản phẩm hoặc tin nhắn đòi chuyển tiền, TuTin đối chiếu giá uy tín, soi dấu hiệu lừa đảo và giữ bằng chứng có nguồn.",
+    "Người mua: dán link, tên sản phẩm hoặc tin nhắn đòi chuyển tiền, TuTin so giá ở nơi uy tín, soi đánh giá và dấu hiệu lừa đảo, có nguồn. Người bán: gom số liệu nhiều sàn, lãi thật, tồn kho, trợ lý AI.",
   // Mở từ màn hình chính iPhone như app (SAA-43); Android dùng app/manifest.ts.
   appleWebApp: { capable: true, title: "TuTin", statusBarStyle: "default" },
 };

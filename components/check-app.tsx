@@ -8,6 +8,7 @@ import { AdviceCard } from "./advice-card";
 import { CaseCard } from "./case-card";
 import { Examples, Home, type HomeTab } from "./home";
 import { IconAlert, IconUsers } from "./icons";
+import { ModeSwitch } from "./mode-switch";
 import { Progress } from "./progress";
 import { ResultCard } from "./result-card";
 import { btn, field, Shell, TextSizeToggle, Wordmark } from "./ui";
@@ -183,7 +184,10 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
           initialTab={tab}
           header={
             <>
-              <Wordmark light onClick={() => goHome()} subtitle="Kiểm chứng độc lập cho người mua Việt Nam" />
+              <Wordmark light onClick={() => goHome()} />
+              <div className="order-last w-full sm:order-none sm:w-auto">
+                <ModeSwitch mode="mua" light />
+              </div>
               <div className="flex items-center gap-2">
                 <Link href="/nguoi-than" className="hidden min-h-12 items-center gap-2 rounded-full px-4 text-base font-semibold text-white/90 transition-colors hover:bg-white/10 lg:inline-flex">
                   <IconUsers className="size-5" /> Người thân nhận cảnh báo
@@ -200,7 +204,10 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
     <Shell
       header={
         <>
-          <Wordmark onClick={() => goHome()} subtitle="Kiểm chứng độc lập cho người mua Việt Nam" />
+          <Wordmark onClick={() => goHome()} />
+          <div className="order-last w-full sm:order-none sm:w-auto">
+            <ModeSwitch mode="mua" />
+          </div>
           <TextSizeToggle large={large} onToggle={toggleLarge} />
         </>
       }
