@@ -135,7 +135,19 @@ export function parseProductUrl(raw: string): Omit<ParsedLink, "input_url" | "re
     return undefined;
   }
 
-  return { platform: "khac", canonical_url: u.toString() };
+  return { platform: "khac", canonical_url: u.toString(), name_guess: retailSlugName(path) };
+}
+
+/**
+ * Tên đoán từ đường dẫn trang nhà bán lẻ (".../dtdd/iphone-15-128gb", ".../kem-chong-nang-...-50ml-12345.html").
+ * Trang chặn đọc (TGDĐ / FPT Shop từ Vercel) thì đây là cái tên duy nhất để tìm nơi bán khác; đọc được trang thì tên trên trang thắng.
+ */
+function retailSlugName(path: string): string | undefined {
+  const last = path.split("/").filter(Boolean).at(-1);
+  if (!last) return undefined;
+  const name = slugToName(last.replace(/\.(html?|php|aspx?)$/i, "").replace(/-(p|i|sp)?\d{4,}$/i, ""));
+  if (!name || !/\p{L}/u.test(name)) return undefined;
+  return name.split(" ").length >= 2 || /\d/.test(name) ? name : undefined;
 }
 
 export class LinkError extends Error {

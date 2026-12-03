@@ -508,6 +508,25 @@ describe("runCheck (SAA-22)", () => {
     expect(resultOf(events).sources.map((x) => x.url)).toContain(TIKI); // kết quả dở vẫn có nguồn Tiki
   });
 
+  it("dán link nhà bán lẻ mà trang chặn đọc (TGDĐ / FPT từ Vercel) → vẫn tìm theo tên trong đường dẫn, không trả 'chưa đủ dữ liệu' trắng", async () => {
+    const queries: string[] = [];
+    const tikiQ: string[] = [];
+    const blocked: RunDeps["tools"] = {
+      ...tools,
+      searchWeb: async (q) => (queries.push(q), HITS),
+      tikiSearch: async (q) => (tikiQ.push(q), []),
+      readPage: async (url) => {
+        if (url.includes("thegioididong")) throw new PageError("Trang chặn đọc tự động (HTTP 403)", "bi_chan");
+        return tools.readPage!(url);
+      },
+    };
+    const llm = fakeLlm([[]]);
+    await run(llm, "https://www.thegioididong.com/tai-nghe/xiaomi-redmi-buds-6-play", { tools: blocked });
+    expect(queries[0]).toBe("xiaomi redmi buds 6 play");
+    expect(tikiQ[0]).toBe("xiaomi redmi buds 6 play");
+    expect(mainReq(llm).messages[0].content).toContain("269000"); // giá FPT Shop đọc được cho model so
+  });
+
   it("có nhà bán lẻ cho giá → không cần Tiki", async () => {
     let called = 0;
     const llm = fakeLlm([[SUBMIT]]);
