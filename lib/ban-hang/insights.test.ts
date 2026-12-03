@@ -186,6 +186,24 @@ describe("cảnh báo chủ động", () => {
     const b = buildAlerts({ ...noFileFees, fees: rest }, { limit: 50 });
     expect(b.alerts.some((x) => x.id === "chua_phi:tiki")).toBe(true);
   });
+  it("thuế: số tiền trên nhãn \"/tháng\" là thuế ước tính một tháng, không phải cả năm", () => {
+    const tax = taxEstimate(data.lines, now);
+    expect(tax.estimate).not.toBeNull();
+    const a = buildAlerts(data, { tax, limit: 50 }).alerts.find((x) => x.kind === "thue")!;
+    expect(a.impact_vnd).toBe(Math.round(tax.estimate!.total_vnd / 12));
+    expect(a.detail).toContain(`${tax.estimate!.total_vnd.toLocaleString("vi-VN")}đ/năm`);
+  });
+  it("số thập phân trong cảnh báo viết kiểu Việt (3,69 món/ngày), không viết 3.69 dễ đọc nhầm thành 369", () => {
+    const h = toHistory([
+      { channel: "tiktok", effective_from: new Date("2026-01-01T00:00:00+07:00"), ...DEMO_FEES.tiktok },
+      { channel: "tiktok", effective_from: new Date("2026-12-07T00:00:00+07:00"), ...DEMO_FEES.tiktok, commission_pct: 0.0875 },
+    ]);
+    const lossy = { ...data, products: data.products.map((p) => (p.sku === "MC-BGN750" ? { ...p, cost_vnd: 185_000 } : p)) };
+    const a = buildAlerts(lossy, { history: h, tax: taxEstimate(data.lines, now), limit: 50 }).alerts;
+    expect(a.length).toBeGreaterThan(5);
+    const english = a.flatMap((x) => [x.title, x.detail, x.action]).filter((t) => /\d\.\d{1,2}(?!\d)/.test(t));
+    expect(english).toEqual([]);
+  });
   it("chi phí quảng cáo lớn → lãi thật âm là cảnh báo khẩn", () => {
     const costs: Cost[] = [{ channel: null, kind: "quang_cao", from: new Date(now.getTime() - 29 * DAY), to: now, amount_vnd: 2_000_000_000 }];
     expect(buildAlerts(data, { costs }).alerts.some((x) => x.id === "lai_that:tong" && x.level === "khan")).toBe(true);
