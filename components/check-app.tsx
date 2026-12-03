@@ -8,6 +8,7 @@ import { AdviceCard } from "./advice-card";
 import { CaseCard } from "./case-card";
 import { Examples, Home, type HomeTab } from "./home";
 import { IconAlert, IconUsers } from "./icons";
+import { ModeSwitch } from "./mode-switch";
 import { Progress } from "./progress";
 import { ResultCard } from "./result-card";
 import { btn, field, Shell, TextSizeToggle, Wordmark } from "./ui";
@@ -133,8 +134,6 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
   const [draft, setDraft] = useState("");
   const [startedAt, setStartedAt] = useState<number | undefined>(undefined);
   const [tab, setTab] = useState<HomeTab>("mua");
-  /** ?doi_tra=<mã đơn Chợ Mẫu>: mở tab Đổi trả với đơn đã chọn. */
-  const [orderLink, setOrderLink] = useState<string | undefined>();
   /** Lượt bảo vệ gần nhất (chữ + QR + gợi ý) để "Thử lại" gửi đủ, không chỉ chữ. */
   const [lastCase, setLastCase] = useState<{ input: string; extra: CaseExtra } | undefined>(undefined);
 
@@ -167,17 +166,10 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
   // Mở trang với ?q=… (từ nút "Kiểm tra lại" ở /r/[id] hoặc nút Chia sẻ Android /chia-se) → chạy ngay.
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
-    const order = sp.get("doi_tra")?.trim();
-    if (order && /^cm\d{5,6}$/.test(order)) {
-      window.history.replaceState(null, "", "/kiem-tra");
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setTab("doi_tra");
-      setOrderLink(order);
-      return;
-    }
     const q = sp.get("q")?.trim();
     if (!q) return;
-    window.history.replaceState(null, "", "/kiem-tra");
+    window.history.replaceState(null, "", "/");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     begin(q);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -189,12 +181,13 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
           onSubmit={begin}
           onCase={beginCase}
           initial={draft}
-          key={orderLink ?? "home"}
           initialTab={tab}
-          initialOrder={orderLink}
           header={
             <>
-              <Wordmark light onClick={() => goHome()} subtitle="Kiểm chứng độc lập cho người mua Việt Nam" />
+              <Wordmark light onClick={() => goHome()} />
+              <div className="order-last w-full sm:order-none sm:w-auto">
+                <ModeSwitch mode="mua" light />
+              </div>
               <div className="flex items-center gap-2">
                 <Link href="/nguoi-than" className="hidden min-h-12 items-center gap-2 rounded-full px-4 text-base font-semibold text-white/90 transition-colors hover:bg-white/10 lg:inline-flex">
                   <IconUsers className="size-5" /> Người thân nhận cảnh báo
@@ -211,7 +204,10 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
     <Shell
       header={
         <>
-          <Wordmark onClick={() => goHome()} subtitle="Kiểm chứng độc lập cho người mua Việt Nam" />
+          <Wordmark onClick={() => goHome()} />
+          <div className="order-last w-full sm:order-none sm:w-auto">
+            <ModeSwitch mode="mua" />
+          </div>
           <TextSizeToggle large={large} onToggle={toggleLarge} />
         </>
       }

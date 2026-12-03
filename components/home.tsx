@@ -65,15 +65,12 @@ export function Home({
   onCase,
   initial = "",
   initialTab = "mua",
-  initialOrder,
   header,
 }: {
   onSubmit: (input: string) => void;
   onCase?: (input: string, extra: CaseExtra) => void;
   initial?: string;
   initialTab?: HomeTab;
-  /** Mã đơn Chợ Mẫu mở sẵn ở tab Đổi trả (link "Nhờ TuTin xử lý" từ sàn mô phỏng). */
-  initialOrder?: string;
   /** Logo + nút chữ lớn, hiển thị trên nền xanh đậm. */
   header?: ReactNode;
 }) {
@@ -89,7 +86,7 @@ export function Home({
           <span className="rings -right-28 -top-24 w-[24rem] lg:right-[38%] lg:-top-40 lg:w-[44rem]" />
         </div>
         <div className="relative mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6 sm:pt-5 lg:pb-16">
-          {header && <header className="flex items-center justify-between gap-2">{header}</header>}
+          {header && <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3">{header}</header>}
           <div className="mt-5 grid gap-6 lg:mt-12 lg:grid-cols-12 lg:items-center lg:gap-14">
             <div className="flex flex-col gap-4 text-white lg:col-span-6">
               <h1 className="text-[2rem] font-extrabold leading-[1.15] tracking-[-0.035em] sm:text-[2.5rem] lg:text-[3.5rem] lg:leading-[1.06] lg:tracking-[-0.04em]">
@@ -128,7 +125,7 @@ export function Home({
                 ) : effectiveTab === "chuyen_tien" ? (
                   <PaymentForm onSubmit={onCase} />
                 ) : (
-                  <AfterSalesForm onSubmit={onCase} initialOrder={initialOrder} />
+                  <AfterSalesForm onSubmit={onCase} />
                 )}
               </div>
             </div>

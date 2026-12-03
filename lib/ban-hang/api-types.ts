@@ -1,0 +1,49 @@
+// Kiểu dữ liệu các API /api/ban-hang/* trả về, dùng ở giao diện (chỉ `import type`, không kéo code máy chủ vào trình duyệt).
+// Lấy thẳng từ kiểu trả về của hàm máy chủ; Date đổi thành chuỗi như khi đi qua JSON.
+import type { ban_hang_channel_fees, ban_hang_imports, ban_hang_listings } from "@/lib/db/schema";
+import type { inventoryForecast, overview, productPerformance } from "./analytics";
+import type { AllocPlan } from "./allocation";
+import type { Account } from "./auth";
+import type { Card } from "./ai/tools";
+import type { ListingDraft } from "./listing";
+import type { MomoPaymentView } from "./momo-qr";
+import type { Issue } from "./listing-rules";
+import type { explainRecon, ReconResult } from "./reconcile";
+import type { AllocRun } from "./stock-alloc";
+import type { Script } from "./video";
+
+export type Jsonify<T> = T extends Date ? string : T extends (infer U)[] ? Jsonify<U>[] : T extends object ? { [K in keyof T]: Jsonify<T[K]> } : T;
+
+export type OverviewData = Jsonify<ReturnType<typeof overview>>;
+export type ProductsRes = Jsonify<ReturnType<typeof productPerformance>>;
+export type ProductItem = ProductsRes["items"][number];
+export type InventoryRes = Jsonify<ReturnType<typeof inventoryForecast>>;
+export type InventoryItem = InventoryRes["items"][number];
+export type ImportRow = Jsonify<typeof ban_hang_imports.$inferSelect>;
+export type FeeRow = Jsonify<typeof ban_hang_channel_fees.$inferSelect>;
+
+export type OverviewRes = {
+  account: Jsonify<Account>;
+  has_data: boolean;
+  overview: OverviewData;
+  inventory: { items: InventoryItem[]; totals: InventoryRes["totals"] };
+  top_products: ProductItem[];
+  last_import: ImportRow | null;
+};
+export type ImportsRes = { imports: ImportRow[]; fees: FeeRow[] };
+
+export type ListingRow = Omit<Jsonify<typeof ban_hang_listings.$inferSelect>, "draft"> & { draft: ListingDraft };
+export type ListingsRes = { items: ListingRow[] };
+
+export type ReconRun = Jsonify<ReconResult> & { ai: Awaited<ReturnType<typeof explainRecon>> };
+export type ReconRes = ReconRun | { empty: true };
+
+export type ChatCard = Jsonify<Card>;
+export type VideoScriptRes = { script: Script; mode: string; issues: Issue[] };
+
+// Chia tồn kho giữa các sàn + thu tiền MoMo.
+export type AllocPlanRes = Jsonify<AllocPlan>;
+export type AllocRunRow = Jsonify<AllocRun>;
+export type AllocRes = { plan: AllocPlanRes; runs: AllocRunRow[] };
+export type MomoPaymentRow = Jsonify<MomoPaymentView>;
+export type MomoListRes = { configured: boolean; env: "sandbox" | "production" | null; min_vnd: number; max_vnd: number; items: MomoPaymentRow[] };

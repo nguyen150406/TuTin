@@ -51,11 +51,11 @@ let callSeq = 0;
 const call = (name: string, args: unknown): ToolCall => ({ id: `c${++callSeq}`, name, arguments: JSON.stringify(args) });
 
 /** Model giả: trả lần lượt các lượt gọi công cụ đã soạn sẵn, ghi lại request. */
-function fakeLlm(turns: (ToolCall[] | Error)[], onChat?: () => void): LlmClient & { requests: ChatRequest[] } {
+function fakeLlm(turns: (ToolCall[] | Error)[], onChat?: () => void, provider: LlmClient["provider"] = "groq"): LlmClient & { requests: ChatRequest[] } {
   const requests: ChatRequest[] = [];
   let i = 0;
   return {
-    provider: "groq",
+    provider,
     model: "fake",
     parallelTools: false,
     requests,
@@ -103,6 +103,13 @@ async function run(llm: LlmClient, text = `Xem giúp ${TIKI}`, extra: Partial<Ru
   return { out, events, types: events.map((e) => e.event) };
 }
 
+/** Lượt kiểm tra chính (có công cụ submit_result), bỏ qua lượt "lọc tên" khi người dùng gõ tên. */
+const mainReq = (llm: { requests: ChatRequest[] }) => {
+  const r = llm.requests.find((x) => x.tools?.some((t) => t.name === "submit_result"));
+  if (!r) throw new Error("không có lượt kiểm tra chính");
+  return r;
+};
+
 const resultOf = (events: CheckEvent[]) => {
   const e = events.find((x) => x.event === "result");
   if (e?.event !== "result" || e.data.mode !== "tham_dinh") throw new Error("không có kết quả thẩm định");
@@ -126,7 +133,7 @@ describe("runCheck (SAA-22)", () => {
     expect(r.partial).toBe(false);
     expect(r.cheaper.map((c) => c.price.vnd)).toEqual([269000, 275000]);
     expect(r.product.seller_tier).toBe(1);
-    expect(r.seller_questions?.[0]).toContain("chính hãng"); // SAA-35: tai nghe → nhóm điện tử
+    expect(r.seller_questions).toBeUndefined(); // agent không viết câu hỏi → không có câu mẫu của code
     // Tin nhắn đầu có dữ liệu Tiki + nhà bán lẻ đã so khớp; giá CPS đọc từ chữ trang.
     const first = llm.requests[0].messages[0].content;
     expect(first).toContain("302000");
@@ -134,11 +141,12 @@ describe("runCheck (SAA-22)", () => {
     expect(first).toContain("275.000 ₫");
     expect(first).toContain("rẻ hơn sản phẩm gốc 33.000 đ");
     expect(llm.requests[0].toolChoice).toBe("auto");
+    expect(llm.requests[0].tools?.map((t) => t.name)).toContain("submit_result"); // link: không có lượt lọc tên
     // Mọi bước đều gắn plan_step_id.
     expect(events.every((e) => e.event !== "step" || e.data.plan_step_id)).toBe(true);
   });
 
-  it("link Tiki có đủ đánh giá → thẻ có câu soi review do code tính, nguồn là trang Tiki (SAA-29)", async () => {
+  it("link Tiki có đủ đánh giá → agent gắn nhãn, code tính điểm sau lọc, nguồn là trang Tiki (F1)", async () => {
     const withReviews: RunDeps["tools"] = {
       ...tools,
       tikiProduct: async () => ({
@@ -152,12 +160,37 @@ describe("runCheck (SAA-22)", () => {
         ],
       }),
     };
-    const { events } = await run(fakeLlm([[SUBMIT]]), undefined, { tools: withReviews });
+    const args = JSON.parse(SUBMIT.arguments);
+    const labeled = call("submit_result", { ...args, review_labels: [{ id: "r1", dang_ngo: true, ly_do: "Lặp nguyên văn" }, { id: "r2", dang_ngo: true, ly_do: "Lặp nguyên văn" }, { id: "r42", dang_ngo: true }] });
+    const llm = fakeLlm([[labeled]]);
+    const { events } = await run(llm, undefined, { tools: withReviews });
+    const first = llm.requests[0].messages[0].content;
+    expect(first).toContain("reviews_to_label");
+    expect(first).toContain('"id":"r1"');
     const r = resultOf(events);
-    expect(r.review_insight?.checked).toContain("2 đánh giá đáng ngờ (2 lặp lại nguyên văn)");
+    expect(r.review_insight?.checked).toBe("Đọc 5 đánh giá trên Tiki · 2 đáng ngờ · bỏ ra thì 5 đánh giá này từ 4,6★ còn 4,3★");
     expect(r.review_insight?.adjusted_rating).toBe(4.3);
+    expect(r.review_insight?.flagged?.[0]).toEqual({ quote: "Tuyệt vời, rất đáng tiền nhé mọi người", why: "Lặp nguyên văn" });
     const src = r.sources.find((s) => r.review_insight?.source_ids.includes(s.id));
     expect(src?.url).toBe(TIKI);
+  });
+
+  it("agent tự viết câu hỏi cho shop; Gemini chạy reasoning_effort medium, Groq để mặc định", async () => {
+    const args = JSON.parse(SUBMIT.arguments);
+    const qs = ["Shop ơi, tai nghe bảo hành mấy tháng ạ?", "Hộp còn nguyên seal không ạ?"];
+    const gem = fakeLlm([[call("submit_result", { ...args, seller_questions: qs })]], undefined, "gemini");
+    const { events } = await run(gem);
+    expect(resultOf(events).seller_questions).toEqual(qs);
+    expect(gem.requests[0].effort).toBe("medium");
+    const groq = fakeLlm([[SUBMIT]]);
+    await run(groq);
+    expect(groq.requests[0].effort).toBeUndefined();
+  });
+
+  it("model không ghi nơi rẻ hơn → code không tự thêm (agent quyết)", async () => {
+    const args = JSON.parse(SUBMIT.arguments);
+    const { events } = await run(fakeLlm([[call("submit_result", { ...args, cheaper: [] })]]));
+    expect(resultOf(events).cheaper).toEqual([]);
   });
 
   it("món từ 1 triệu → tìm review độc lập song song, đưa model tóm tắt; món rẻ thì không (SAA-20)", async () => {
@@ -191,11 +224,22 @@ describe("runCheck (SAA-22)", () => {
     const keys: string[] = [];
     const cached = { ...(await run(fakeLlm([[SUBMIT]]))).out.result! };
     const { out, types } = await run(llm, TIKI, { cache: async (k) => (keys.push(k), cached) });
-    expect(keys).toEqual(["v2:tiki:279323604"]);
+    expect(keys).toEqual(["v3:tiki:279323604"]);
     expect(out.cached).toBe(true);
     expect(llm.requests).toHaveLength(0);
     expect(types.slice(-2)).toEqual(["result", "done"]);
     expect(types).not.toContain("plan");
+  });
+
+  it("kết quả cache không đúng mẫu hiện tại (bản cũ lưu trước khi sửa) → coi như không có cache, kiểm lại (bản thật 03/12)", async () => {
+    const old = (await run(fakeLlm([[SUBMIT]]))).out.result!;
+    // Bản 03/12 trước bff8fbf lưu câu trích rỗng; giao diện kiểm mẫu, thấy sai thì hiện "Có lỗi phía TuTin".
+    const bad = { ...old, review_insight: { checked: "Đọc 5 đánh giá trên Tiki · 2 đáng ngờ", flagged: [{ quote: "", why: "Không có nội dung" }], source_ids: [] } };
+    const llm = fakeLlm([[SUBMIT]]);
+    const { out } = await run(llm, TIKI, { cache: async () => bad });
+    expect(out.cached).toBeFalsy();
+    expect(llm.requests.length).toBeGreaterThan(0);
+    expect(out.status).toBe("result");
   });
 
   it("chỉ trả cache (hết lượt / hạn mức): có cache vẫn trả; không có thì báo lỗi, không gọi model", async () => {
@@ -219,7 +263,7 @@ describe("runCheck (SAA-22)", () => {
     expect(out.searches).toBeGreaterThan(0);
   });
 
-  it("luật bắt dấu hiệu lừa đảo (SAA-30): báo model, gắn vào kết quả dù model bỏ sót, không cho nen_mua", async () => {
+  it("gợi ý dấu hiệu lừa đảo (scam_hints): đưa agent; agent bỏ qua gợi ý nặng → viết lại một lần, vẫn gắn, không nen_mua", async () => {
     const scamTools: RunDeps["tools"] = {
       ...tools,
       tikiProduct: async () => ({
@@ -228,16 +272,19 @@ describe("runCheck (SAA-22)", () => {
         description: "Viên uống thảo dược giúp chữa khỏi tiểu đường sau 30 ngày, thay thế hoàn toàn thuốc tây.",
       }),
     };
-    const llm = fakeLlm([[SUBMIT]]); // model không nêu dấu hiệu nào, kết luận nen_mua
+    const llm = fakeLlm([[SUBMIT]]); // model không nêu dấu hiệu nào, kết luận nen_mua (cả lượt viết lại)
     const { out, events } = await run(llm, TIKI, { tools: scamTools });
-    expect(llm.requests[0].messages[0].content).toContain("system_scam_signals");
+    const first = llm.requests[0].messages[0].content;
+    expect(first).toContain("scam_hints");
+    expect(first).not.toContain("system_scam_signals");
+    expect(llm.requests).toHaveLength(2);
+    expect(llm.requests[1].messages.at(-1)?.content).toContain("chữa khỏi tiểu đường");
     const r = resultOf(events);
     expect(r.scam_signals.map((x) => x.code)).toContain("hua_chua_benh");
-    expect(r.scam_signals[0].source_ids).toEqual(["s1"]);
     expect(r.verdict).not.toBe("nen_mua");
-    expect(out.trace.join(" ")).toContain("luật: hua_chua_benh");
+    expect(out.trace.join(" ")).toContain("gợi ý: hua_chua_benh");
     const scamStep = events.find((e) => e.event === "step" && e.data.label === "Soi dấu hiệu lừa đảo" && e.data.status === "done");
-    expect(scamStep?.event === "step" && scamStep.data.detail).toBe("Phát hiện 1 dấu hiệu");
+    expect(scamStep?.event === "step" && scamStep.data.detail).toBe("Thấy 1 điểm đáng ngờ, trợ lý sẽ xem xét");
   });
 
   it("bằng chứng cho TryOn (SAA-67): chữ trang dài + thông số Tiki + ảnh do server đọc", async () => {
@@ -260,16 +307,16 @@ describe("runCheck (SAA-22)", () => {
     expect(ev.structured.map((o) => o.url)).toContain(TIKI);
   });
 
-  it("món chính hãng bình thường: không có dấu hiệu từ luật", async () => {
+  it("món chính hãng bình thường: không có dấu hiệu", async () => {
     const { events } = await run(fakeLlm([[SUBMIT]]));
     expect(resultOf(events).scam_signals).toEqual([]);
   });
 
   it("khóa cache: sàn + mã; kèm tên người dùng gõ khi có", () => {
     const base = { canonical_url: "https://shopee.vn/product/1/2", input_url: "", resolved: false } as const;
-    expect(cacheKeyOf({ ...base, platform: "shopee", item_id: "1.2" })).toBe("v2:shopee:1.2");
-    expect(cacheKeyOf({ ...base, platform: "shopee", item_id: "1.2" }, "Redmi Buds 6 Play")).toBe("v2:shopee:1.2:redmi buds 6 play");
-    expect(cacheKeyOf({ ...base, platform: "khac", canonical_url: "https://fptshop.com.vn/x?utm_source=a" })).toBe("v2:khac:https://fptshop.com.vn/x");
+    expect(cacheKeyOf({ ...base, platform: "shopee", item_id: "1.2" })).toBe("v3:shopee:1.2");
+    expect(cacheKeyOf({ ...base, platform: "shopee", item_id: "1.2" }, "Redmi Buds 6 Play")).toBe("v3:shopee:1.2:redmi buds 6 play");
+    expect(cacheKeyOf({ ...base, platform: "khac", canonical_url: "https://fptshop.com.vn/x?utm_source=a" })).toBe("v3:khac:https://fptshop.com.vn/x");
   });
 
   it("link Shopee không có tên → hỏi người dùng, không gọi model", async () => {
@@ -316,37 +363,67 @@ describe("runCheck (SAA-22)", () => {
     const { out, events, types } = await run(llm, "Tai nghe Redmi Buds 6 Play", { tools: nameTools });
     expect(types).not.toContain("ask");
     expect(out.status).toBe("result");
-    expect(out.cacheKey).toBe("v2:ten:tai nghe redmi buds 6 play");
+    expect(out.cacheKey).toBe("v3:ten:tai nghe redmi buds 6 play");
     expect(queries[0]).toContain("Redmi Buds 6 Play");
     const r = resultOf(events);
     expect(r.product.url).toBeUndefined(); // URL model bịa bị bỏ
     expect(r.product.price).toBeUndefined();
     expect(r.cheaper.map((c) => c.url)).toEqual([FPT]);
-    expect(llm.requests[0].messages[0].content).toContain("chỉ gõ tên");
+    expect(mainReq(llm).messages[0].content).toContain("chỉ gõ tên");
     expect(out.evidence?.product_url).toBeUndefined();
   });
 
-  it("gõ tên chung chung → hỏi 1 câu kèm 3 mẫu trên Tiki, chưa gọi model (SAA-23)", async () => {
-    const llm = fakeLlm([]);
-    const vagueTools: RunDeps["tools"] = {
-      ...tools,
-      tikiSearch: async () => [
-        { id: "1", name: "Tai nghe Bluetooth Xiaomi Redmi Buds 6 Play - Hàng chính hãng", url: TIKI, price_vnd: 302000, review_count: 120, rating: 4.7 },
-        { id: "2", name: "Tai nghe Sony WF-C510", url: "https://tiki.vn/sony-p2.html", price_vnd: 1290000, review_count: 30, rating: 4.8 },
-      ],
-    };
-    const { out, events } = await run(llm, "tai nghe bluetooth", { tools: vagueTools });
-    expect(out.status).toBe("ask");
-    const ask = events.find((e) => e.event === "ask");
-    expect(ask?.event === "ask" && ask.data.quick_replies).toEqual(["Tai nghe Bluetooth Xiaomi Redmi Buds 6 Play", "Tai nghe Sony WF-C510"]);
-    expect(llm.requests).toHaveLength(0);
-  });
-
-  it("đã trả lời (hoặc Bỏ qua = gửi lại đúng tên đã gõ) → không hỏi nữa", async () => {
+  it("đã trả lời (hoặc Bỏ qua = gửi lại đúng tên đã gõ) → không chạy lọc tên, không hỏi nữa", async () => {
     const llm = fakeLlm([[]]);
     const { out, types } = await run(llm, "tai nghe bluetooth", {}, "tai nghe bluetooth");
     expect(types).not.toContain("ask");
     expect(out.status).toBe("result");
+    expect(llm.requests.every((r) => r.tools?.some((t) => t.name === "submit_result"))).toBe(true);
+  });
+
+  const VAGUE_ITEMS = [
+    { id: "1", name: "Tai nghe Bluetooth Xiaomi Redmi Buds 6 Play - Hàng chính hãng", url: TIKI, price_vnd: 302000, review_count: 120, rating: 4.7 },
+    { id: "2", name: "Tai nghe Sony WF-C510", url: "https://tiki.vn/sony-p2.html", price_vnd: 1290000, review_count: 30, rating: 4.8 },
+  ];
+
+  it("gõ tên chung chung → agent gọi ask_user; chỉ giữ gợi ý có trong kết quả Tiki; chưa chạy lượt kiểm tra chính (ask_user)", async () => {
+    const ask = call("ask_user", { question: "“tai nghe bluetooth” có nhiều mẫu. Bạn đang xem mẫu nào?", quick_replies: ["Tai nghe Bluetooth Xiaomi Redmi Buds 6 Play", "Tai nghe Sony WF-C510", "Tai nghe Bịa X9 Pro"] });
+    const llm = fakeLlm([[ask], [SUBMIT]]);
+    const seen: CheckEvent[] = [];
+    const { out, events } = await run(llm, "tai nghe bluetooth", { tools: { ...tools, tikiSearch: async () => VAGUE_ITEMS } });
+    seen.push(...events);
+    expect(out.status).toBe("ask");
+    const e = events.find((x) => x.event === "ask");
+    expect(e?.event === "ask" && e.data).toEqual({ question: "“tai nghe bluetooth” có nhiều mẫu. Bạn đang xem mẫu nào?", quick_replies: ["Tai nghe Bluetooth Xiaomi Redmi Buds 6 Play", "Tai nghe Sony WF-C510"] });
+    expect(llm.requests).toHaveLength(1);
+    expect(llm.requests[0].tools?.map((t) => t.name)).toEqual(["ask_user"]);
+    expect(llm.requests[0].messages[0].content).toContain("Tai nghe Sony WF-C510");
+    expect(events.at(-1)?.event).toBe("done");
+    expect(events.filter((x) => x.event === "done")).toHaveLength(1);
+    expect(out.trace.join(" ")).toContain("lọc tên");
+  });
+
+  it("gõ tên đủ rõ → lọc tên không gọi công cụ, kiểm bình thường", async () => {
+    const llm = fakeLlm([[], [SUBMIT]]);
+    const { out, types } = await run(llm, "Tai nghe Redmi Buds 6 Play", { tools: { ...tools, tikiSearch: async () => VAGUE_ITEMS.slice(0, 1) } });
+    expect(types).not.toContain("ask");
+    expect(out.status).toBe("result");
+    expect(llm.requests.map((r) => r.tools?.some((t) => t.name === "submit_result"))).toEqual([false, true]);
+    expect(out.usage.input_tokens).toBe(200); // tính cả lượt lọc tên
+  });
+
+  it("lượt lọc tên lỗi (429) → bỏ qua, kiểm tiếp theo tên đã gõ", async () => {
+    const llm = fakeLlm([new LlmError("chậm lại", "gioi_han_toc_do", 30), [SUBMIT]]);
+    const { out, types } = await run(llm, "Tai nghe Redmi Buds 6 Play");
+    expect(types).not.toContain("ask");
+    expect(out.status).toBe("result");
+    expect(out.submitted).toBe(true);
+  });
+
+  it("khóa cache khi gõ tên: dùng tên đã chọn khi trả lời câu hỏi lại", () => {
+    const named = { platform: "khac", canonical_url: "", input_url: "", resolved: false, name_only: true, name_guess: "tai nghe bluetooth" } as const;
+    expect(cacheKeyOf(named)).toBe("v3:ten:tai nghe bluetooth");
+    expect(cacheKeyOf(named, "Redmi Buds 6 Play")).toBe("v3:ten:redmi buds 6 play");
   });
 
   it("nhà bán lẻ đều chặn đọc → lấy giá món khớp nhất trên Tiki cho model", async () => {
@@ -360,7 +437,7 @@ describe("runCheck (SAA-22)", () => {
     };
     const llm = fakeLlm([[]]);
     const { out, events } = await run(llm, "Tai nghe Redmi Buds 6 Play", { tools: blockedTools });
-    const first = llm.requests[0].messages[0].content;
+    const first = mainReq(llm).messages[0].content;
     expect(first).toContain("302000");
     expect(first).toContain("Tiki Trading (Tiki)");
     expect(out.status).toBe("result");
@@ -539,7 +616,7 @@ describe("runCheck (SAA-22)", () => {
     args.review_insight = null;
     const { out } = await run(fakeLlm([[call("submit_result", args)]]));
     expect(out.submitted).toBe(true);
-    expect(out.result?.product.rating).toBeUndefined();
+    expect(out.result?.product.rating).toBe(4.8); // điểm lấy từ dữ liệu Tiki đã đọc, không lấy số model ghi
   });
 
   it("429 → chờ rồi thử lại một lần", async () => {

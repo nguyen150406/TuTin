@@ -1,4 +1,5 @@
-# Việc định kỳ mỗi 6 giờ: canh giá (SAA-34, docs/02 mục 10 – POST /api/cron/watches) và làm nóng cache
+# Việc định kỳ mỗi 6 giờ: canh giá (SAA-34, docs/02 mục 10 – POST /api/cron/watches), chia lại tồn kho giữa các sàn
+# cho Kênh người bán (POST /api/cron/ban-hang-ton-kho) và làm nóng cache
 # cho ví dụ Thử nhanh (POST /api/cron/warm – món hết cache 24h thì chạy lại một lượt).
 # Cần trong Settings → Secrets and variables → Actions: secret CRON_SECRET (giống biến trên Render) và variable APP_URL
 # (vd https://tutin.onrender.com). Chưa đặt thì job bỏ qua, không báo lỗi.
@@ -36,3 +37,5 @@ jobs:
           # Canh giá trả 503 khi chưa có key email – không chặn bước làm nóng.
           curl -sS --max-time 300 -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/watches?force=$FORCE"; echo
           curl -fsS --max-time 400 -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/warm"; echo
+          # Kênh người bán: trợ lý xem lại hạn mức tồn kho từng sàn của các shop, sàn nào sắp hết thì chia lại.
+          curl -sS --max-time 300 -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/ban-hang-ton-kho"; echo

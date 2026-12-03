@@ -3,3 +3,5 @@ allowBuilds:
   unrs-resolver: false
   # esbuild (kéo theo drizzle-kit, chỉ dùng cho `pnpm db:generate`): gói nhị phân theo nền tảng đã có, không cần postinstall
   esbuild: false
+  # protobufjs (kéo theo @google/genai cho phần người bán): postinstall chỉ kiểm phiên bản, không cần
+  protobufjs: false

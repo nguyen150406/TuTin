@@ -95,6 +95,12 @@ describe("startCheck + checkStream (SAA-26)", () => {
     const s2 = await startCheck({ check_id: s1.record.id, answer: "Redmi Buds 6 Play" }, { store, repo: null, llm: fakeLlm, run: fakeRun });
     if ("error" in s2) throw new Error("x");
     expect(s2.record.id).toBe(s1.record.id);
+    // Luồng trả về cho câu trả lời chỉ phát lại từ lần "accepted" mới: không phát lại câu hỏi và "done" cũ
+    // (trước 03/12 luồng đóng ngay ở "done" cũ → giao diện hiện lại câu hỏi, không thấy kết quả).
+    const resumed = await readAll(checkStream(store, s1.record.id));
+    expect(resumed.map((e) => e.event)).not.toContain("ask");
+    expect(resumed.map((e) => e.event)).toContain("result");
+    expect(resumed.at(-1)?.event).toBe("done");
     await until(() => store.view(s1.record.id)?.status === "done");
     expect(store.view(s1.record.id)?.result).toBeTruthy();
     // Trả lời lần hai cho lượt đã xong → không tìm thấy.

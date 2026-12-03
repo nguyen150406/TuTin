@@ -38,4 +38,28 @@ describe("ResultCard", () => {
     expect(out).toContain("Hút lông mèo yếu");
     expect(out).toContain("Phòng ngủ 25 m²");
   });
+  it("hiện loại shop (F7) kèm lý do", () => {
+    const out = html({ ...base, shop: { type: "mall_chinh_hang", reason: "Tiki Trading tự bán", source_ids: ["s1"] } });
+    expect(out).toContain("Gian hàng chính hãng");
+    expect(out).toContain("Tiki Trading tự bán");
+    expect(html(base)).not.toContain("Gian hàng chính hãng");
+  });
+  it("hiện số đánh giá đã lọc và ví dụ đánh giá đáng ngờ (F1)", () => {
+    const out = html({
+      ...base,
+      review_insight: { checked: "Đọc 5 đánh giá trên Tiki · 1 đáng ngờ · bỏ ra thì 5 đánh giá này từ 4,6★ còn 4,5★", read: 5, suspicious: 1, flagged: [{ quote: "Tốt", why: "Chỉ một chữ, không nói gì về món" }], source_ids: ["s1"] },
+    });
+    expect(out).toContain("Đọc 5 đánh giá trên Tiki · 1 đáng ngờ");
+    expect(out).toContain("“Tốt”");
+    expect(out).toContain("Chỉ một chữ, không nói gì về món");
+  });
+  it("ô Đánh giá: điểm sau lọc đi kèm điểm của chính các đánh giá đã đọc, không đứng trơ cạnh điểm sàn (bản thật 03/12)", () => {
+    const out = html({
+      ...base,
+      product: { ...base.product, rating: 4.8, rating_count: 283 },
+      review_insight: { checked: "x", read: 20, suspicious: 2, avg_all: 4.3, adjusted_rating: 4.2, source_ids: ["s1"] },
+    });
+    expect(out).toContain("20 đánh giá đã đọc: 4,3★ → 4,2★ sau lọc");
+    expect(out).not.toContain("Sau lọc: 4,2★");
+  });
 });

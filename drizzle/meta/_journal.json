@@ -43,6 +43,34 @@
       "when": 1796236454602,
       "tag": "0005_cho_mau",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796247131410,
+      "tag": "0006_ban_hang",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796249286371,
+      "tag": "0007_ban_hang_niem_yet",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796251052077,
+      "tag": "0008_ban_hang_lai_that",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796252349663,
+      "tag": "0009_ban_hang_kho_momo",
+      "breakpoints": true
     }
   ]
 }

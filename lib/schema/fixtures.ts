@@ -29,7 +29,16 @@ export const SAMPLE_NEN_MUA: CheckResult = {
     { text: "FPT Shop và CellphoneS bán cùng mẫu với giá 269.000 – 275.000 đ.", source_ids: ["s2", "s3"] },
   ],
   scam_signals: [],
-  review_insight: { on_platform: "4,8★ / 5 đánh giá", source_ids: ["s1"] },
+  review_insight: {
+    on_platform: "4,8★ / 5 đánh giá",
+    checked: "Đọc 5 đánh giá trên Tiki · chưa thấy đánh giá đáng ngờ",
+    read: 5,
+    suspicious: 0,
+    avg_all: 4.8,
+    adjusted_rating: 4.8,
+    source_ids: ["s1"],
+  },
+  shop: { type: "mall_chinh_hang", reason: "Tiki Trading tự bán, có nhãn chính hãng Tiki", source_ids: ["s1"] },
   cheaper: [
     {
       seller: "FPT Shop",

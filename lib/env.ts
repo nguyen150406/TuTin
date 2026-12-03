@@ -12,13 +12,15 @@ export const envSchema = z.object({
   APP_URL: z.url().optional(),
   DATABASE_URL: z.url().optional(),
   // LLM không gắn nhà cung cấp (D29, docs/02 mục 4). Để trống LLM_MODEL = mặc định của nhà cung cấp.
-  LLM_PROVIDER: z.enum(["groq", "anthropic"]).default("groq"),
+  LLM_PROVIDER: z.enum(["groq", "anthropic", "gemini"]).default("groq"),
   LLM_MODEL: z.string().min(1).optional(),
   LLM_EFFORT: z.enum(["low", "medium", "high"]).default("low"),
   // Model dự phòng khi model chính báo giới hạn tốc độ (429). "none" = tắt.
   LLM_FALLBACK_MODEL: z.string().min(1).optional(),
   GROQ_API_KEY: z.string().min(1).optional(),
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  // Gemini (LLM_PROVIDER=gemini) dùng chung GEMINI_API_KEY khai báo ở phần người bán bên dưới.
+  // Gói free: Google được dùng nội dung để cải thiện sản phẩm.
   // Công cụ search_web (docs/02 mục 7).
   SEARCH_PROVIDER: z.enum(["tavily", "exa"]).default("tavily"),
   SEARCH_API_KEY: z.string().min(1).optional(),
@@ -48,6 +50,22 @@ export const envSchema = z.object({
   // Ngân sách Tavily mỗi phiên bảo vệ (credit) và số vòng xác minh bổ sung.
   SEARCH_MAX_CREDITS_PER_SESSION: z.coerce.number().int().min(0).max(20).default(6),
   SEARCH_MAX_ROUNDS: z.coerce.number().int().min(0).max(3).default(2),
+  // ---- Phần người bán (/ban-hang): agent dùng Gemini, tách khỏi LLM_PROVIDER của phần người mua ----
+  // Một khóa hoặc nhiều khóa cách nhau dấu phẩy; khóa bị 429 / hết hạn mức thì tạm nghỉ và chuyển khóa kế tiếp.
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  GEMINI_API_KEYS: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : [])),
+  GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
+  // Model đọc ảnh (ảnh → niêm yết). Để trống = dùng GEMINI_MODEL.
+  GEMINI_MODEL_VISION: z.string().min(1).optional(),
+  // Thu tiền đơn ngoài sàn qua cổng thanh toán MoMo (lib/ban-hang/momo.ts). Thiếu khóa thì tính năng tắt.
+  // Mặc định môi trường thử nghiệm của MoMo; chạy thật đổi MOMO_API_URL sang https://payment.momo.vn + khóa production.
+  MOMO_PARTNER_CODE: z.string().min(1).optional(),
+  MOMO_ACCESS_KEY: z.string().min(1).optional(),
+  MOMO_SECRET_KEY: z.string().min(1).optional(),
+  MOMO_API_URL: z.url().default("https://test-payment.momo.vn"),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -73,6 +91,8 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
 export const DEFAULT_MODEL: Record<Env["LLM_PROVIDER"], string> = {
   groq: "openai/gpt-oss-120b",
   anthropic: "claude-opus-5-5",
+  // Thử thật 03/12 (gói free): 3.5 Flash-Lite trả lời ~2 giây; 3.8 Flash / 4 Hydrogen hay báo 503 "high demand" → làm dự phòng.
+  gemini: "gemini-3.5-flash-lite",
 };
 
 export function llmModel(e: Env): string {
@@ -84,6 +104,8 @@ export function llmModel(e: Env): string {
 export const DEFAULT_FALLBACK_MODEL: Record<Env["LLM_PROVIDER"], string | undefined> = {
   groq: "openai/gpt-oss-20b,qwen/qwen3.8-27b",
   anthropic: undefined,
+  // Gói free Gemini: hạn mức theo từng model (xem trong AI Studio) → hết lượt model này thì sang model kia.
+  gemini: "gemini-3.8-flash,gemini-4-hydrogen",
 };
 
 /** Các model dự phòng theo thứ tự (LLM_FALLBACK_MODEL cách nhau bằng dấu phẩy; "none" = tắt). Mỗi model Groq có hạn mức token/phút riêng. */

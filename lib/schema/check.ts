@@ -77,13 +77,32 @@ export const ScamSignal = z.object({
 export type ScamSignal = z.infer<typeof ScamSignal>;
 
 export const ReviewInsight = z.object({
-  on_platform: z.string().optional(), // "4,9★ / 2.300 đánh giá"
-  adjusted_rating: z.number().min(0).max(5).optional(), // chỉ Tiki, code tính (review-check.ts)
+  on_platform: z.string().optional(), // "4,9★ / 2.300 đánh giá" – code viết từ sổ bằng chứng (verify.ts)
+  adjusted_rating: z.number().min(0).max(5).optional(), // điểm sau khi bỏ đánh giá đáng ngờ, code tính từ nhãn của agent (review-check.ts)
   independent_summary: z.string().optional(),
-  checked: z.string().optional(), // câu soi review Tiki do code viết (SAA-29), model không gửi
+  checked: z.string().optional(), // "Đọc 20 đánh giá trên Tiki · 4 đáng ngờ · bỏ ra thì 20 đánh giá này từ 4,6★ còn 4,2★" – code viết
+  // F1 (03/12): số đánh giá đã đọc, số đáng ngờ, điểm trung bình của các đánh giá đã đọc, tối đa 3 ví dụ đáng ngờ.
+  read: z.number().int().nonnegative().optional(),
+  suspicious: z.number().int().nonnegative().optional(),
+  avg_all: z.number().min(0).max(5).optional(),
+  flagged: z.array(z.object({ quote: z.string().min(1), why: z.string().min(1) })).optional(), // quote: chữ đánh giá do code chép; why: lý do của agent
   source_ids: sourceIds,
 });
 export type ReviewInsight = z.infer<typeof ReviewInsight>;
+
+/** F7: loại người bán của món gốc do agent xếp; lớp chặn bịa (verify.ts) hạ loại khi sổ không có bằng chứng. */
+export const ShopType = z.enum(["mall_chinh_hang", "nha_ban_le_lon", "shop_thuong", "khong_ro"]);
+export type ShopType = z.infer<typeof ShopType>;
+
+export const ShopCheck = z.object({ type: ShopType, reason: z.string().min(1), source_ids: sourceIds });
+export type ShopCheck = z.infer<typeof ShopCheck>;
+
+export const SHOP_LABEL: Record<ShopType, string> = {
+  mall_chinh_hang: "Gian hàng chính hãng",
+  nha_ban_le_lon: "Nhà bán lẻ lớn",
+  shop_thuong: "Shop thường",
+  khong_ro: "Chưa rõ người bán",
+};
 
 export const Cheaper = z.object({
   seller: z.string().min(1),
@@ -131,6 +150,7 @@ export const CheckResult = z.object({
   cheaper: z.array(Cheaper), // 0–3; đã qua match_product = "chac_chan"
   alternatives: z.array(Alternative), // 0–3
   seller_questions: z.array(z.string()).optional(),
+  shop: ShopCheck.optional(),
   sources: z.array(Source),
   confidence: Confidence,
 });
@@ -239,33 +259,7 @@ export const AfterSalesSummary = z.object({
   complaint_draft: z.string().optional(),
   deadline: z.object({ date: z.iso.date(), basis: z.string() }).optional(),
   policy_notes: z.array(z.object({ text: z.string(), evidence_ids: z.array(z.string()) })),
-  /** Đơn TuTin đã đọc qua API của sàn (hiện chỉ Chợ Mẫu – sàn mô phỏng). */
-  order: z
-    .object({
-      store: z.literal("cho_mau"),
-      id: z.string(),
-      code: z.string(),
-      product: z.string(),
-      /** Ảnh sản phẩm (đường dẫn CDN, xem lib/cho-mau/img). */
-      image: z.string().optional(),
-      shop: z.string(),
-      variant: z.array(z.tuple([z.string(), z.string()])),
-      delivered_at: z.iso.date(),
-      return_until: z.iso.date(),
-    })
-    .optional(),
-  /** Yêu cầu trả hàng TuTin soạn sẵn, chỉ gửi lên sàn khi người dùng bấm (human-in-the-loop). */
-  return_request: z
-    .object({
-      reason: z.enum(["giao_sai", "hang_loi", "thieu_hang", "khac_mo_ta", "khac"]),
-      reason_label: z.string(),
-      resolution: z.enum(["doi_hang", "hoan_tien"]),
-      description: z.string(),
-      evidence: z.array(z.string()),
-    })
-    .optional(),
-  /** Đơn đã có yêu cầu trả hàng trên sàn lúc TuTin kiểm (không soạn trùng). */
-  existing_return: z.object({ id: z.string(), code: z.string(), status_label: z.string() }).optional(),
+  // Phiếu cũ (thời Chợ Mẫu) còn order / return_request / existing_return: zod bỏ các khóa lạ nên link /r cũ vẫn mở được.
 });
 export type AfterSalesSummary = z.infer<typeof AfterSalesSummary>;
 

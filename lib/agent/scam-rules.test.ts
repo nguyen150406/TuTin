@@ -39,6 +39,13 @@ describe("scamRules (SAA-30)", () => {
     expect(codes({ name: "AirPods Pro 2 chính hãng", tier: 4, reviewCount: 500, price: 5_500_000, refPrices: [5_990_000, 6_190_000] })).toEqual([]);
   });
 
+  it("giá thấp bất thường: ≥ 3 giá ở nhà bán lẻ lớn cùng món, giá < 50% trung vị (gợi ý cho agent)", () => {
+    const sig = scamRules({ name: "Máy lọc không khí Xiaomi 4 Lite", tier: 4, reviewCount: 300, price: 1_000_000, refPrices: [2_500_000, 2_600_000, 2_800_000] });
+    expect(sig).toEqual([{ code: "gia_thap_bat_thuong", severity: "vua", evidence: "Giá 1.000.000 đ thấp hơn một nửa giá trung vị 2.600.000 đ ở nhà bán lẻ lớn" }]);
+    expect(codes({ name: "Máy lọc", tier: 4, reviewCount: 300, price: 1_000_000, refPrices: [2_500_000, 2_600_000] })).toEqual([]);
+    expect(codes({ name: "Máy lọc", tier: 4, reviewCount: 300, price: 2_000_000, refPrices: [2_500_000, 2_600_000, 2_800_000] })).toEqual([]);
+  });
+
   it("review lặp nguyên văn", () => {
     const same = "Sản phẩm tuyệt vời, giao hàng nhanh, đóng gói cẩn thận";
     expect(codes({ reviews: [same, same, `${same}!`, "ok"] })).toEqual(["review_dang_ngo"]);

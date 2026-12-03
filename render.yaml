@@ -24,6 +24,9 @@ services:
         generateValue: true
       - key: GROQ_API_KEY
         sync: false
+      # Gemini (03/12): nhà cung cấp chính. Gói free: Google được dùng nội dung để cải thiện sản phẩm (giao diện có ghi).
+      - key: GEMINI_API_KEY
+        sync: false
       - key: SEARCH_API_KEY
         sync: false
       - key: JUDGE_CODES
@@ -34,7 +37,7 @@ services:
       - key: EMAIL_FROM
         sync: false
       - key: LLM_PROVIDER
-        value: groq
+        value: gemini
       - key: LLM_EFFORT
         value: low
       - key: SEARCH_PROVIDER

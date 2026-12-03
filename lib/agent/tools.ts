@@ -90,6 +90,7 @@ export const tikiProductTool = tool({
       seller: p.seller?.name,
       // Tier 3 cần điểm + số đánh giá của SHOP (docs/02 mục 7.2); API Tiki chỉ cho số của sản phẩm → chưa xếp tier 3.
       tier: p.seller?.official ? 1 : 4,
+      authentic: p.authentic,
       source: "tiki",
     });
     deps.ledger.addImages(p.url, p.images);
@@ -244,11 +245,23 @@ export const submitResultTool = tool({
   run: async () => ({ content: { ok: true } }),
 });
 
+/**
+ * Hỏi lại người dùng (spec 03/12 mục 4.1): chỉ dùng ở lượt "lọc tên" khi người dùng gõ tên không kèm link.
+ * Không nằm trong TOOLS của lượt kiểm tra chính: hỏi sau khi đã gom dữ liệu thì phí 10–15 giây.
+ */
+export const askUserTool = tool({
+  name: "ask_user",
+  description: "Hỏi lại người dùng MỘT câu khi tên sản phẩm quá chung chung (nhiều mẫu khác nhau). quick_replies: tối đa 3 tên mẫu cụ thể chép từ kết quả Tiki.",
+  schema: z.object({ question: z.string().min(5).max(200), quick_replies: z.array(z.string().min(1).max(80)).max(4).default([]) }),
+  label: () => "Hỏi lại bạn",
+  run: async () => ({ content: { ok: true } }),
+});
+
 export const TOOLS = [tikiProductTool, tikiSearchTool, searchWebTool, readPageTool, matchProductTool, submitResultTool] as const;
 export type AgentTool = (typeof TOOLS)[number];
 
-export function toolDefs(): ToolDef[] {
-  return TOOLS.map((t) => ({
+export function toolDefs(list: readonly { name: string; description: string; schema: z.ZodType }[] = TOOLS): ToolDef[] {
+  return list.map((t) => ({
     name: t.name,
     description: t.description,
     parameters: dropFormats(allowNullOptional(z.toJSONSchema(t.schema, { target: "draft-7", io: "input" }))) as Record<string, unknown>,

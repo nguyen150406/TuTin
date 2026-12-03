@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import type { CheckResult, Source, Verdict } from "@/lib/schema/check";
+import { SHOP_LABEL, type CheckResult, type ShopType, type Source, type Verdict } from "@/lib/schema/check";
 import { PLATFORM_LABEL, vnd } from "@/lib/ui/check-state";
 import { isTryOnCategory } from "@/lib/schema/tryon";
 import { TryOnEntry } from "./tryon/entry";
@@ -24,6 +24,14 @@ const VERDICT_UI: Record<Verdict, { label: string; icon: (p: { className?: strin
 
 const TIER_LABEL: Record<number, string> = { 1: "Gian hàng chính hãng", 2: "Nhà bán lẻ lớn", 3: "Shop đánh giá cao" };
 
+// F7: chip loại người bán. Xanh lá chỉ cho loại có bằng chứng; shop thường màu chờ; chưa rõ trung tính.
+const SHOP_UI: Record<ShopType, string> = {
+  mall_chinh_hang: "bg-go-soft text-go",
+  nha_ban_le_lon: "bg-brand-soft text-brand",
+  shop_thuong: "bg-wait-soft text-wait",
+  khong_ro: "bg-surface-alt text-ink-2",
+};
+
 const KIND_LABEL: Record<Source["kind"], string> = {
   san: "Sàn",
   nha_ban_le: "Nhà bán lẻ",
@@ -40,6 +48,7 @@ const SEVERITY_UI = {
   nhe: { label: "Nhẹ", cls: "bg-unknown-soft text-unknown" },
 } as const;
 
+const star1 = (n: number) => `${n.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}★`;
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" });
 
 function Refs({ ids, order, onJump }: { ids: string[]; order: Map<string, number>; onJump?: () => void }) {
@@ -129,9 +138,10 @@ export function ResultCard({
     const s = result.sources.find((x) => x.id === sourceId);
     return s ? hhmm(s.fetched_at) : undefined;
   };
+  const ri = result.review_insight;
   const hasMore =
     result.cheaper.length > 0 ||
-    Boolean(result.review_insight?.on_platform || result.review_insight?.independent_summary || result.review_insight?.checked) ||
+    Boolean(ri?.on_platform || ri?.independent_summary) ||
     result.alternatives.length > 0 ||
     Boolean(result.seller_questions?.length) ||
     result.sources.length > 0;
@@ -195,6 +205,15 @@ export function ResultCard({
             </span>
             {p.price ? <span className="font-bold tabular-nums text-ink-2">· {vnd(p.price.vnd)}</span> : null}
           </p>
+          {result.shop && (
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-base leading-relaxed text-ink-2">
+              <span className={`inline-flex shrink-0 items-center rounded-full px-3 py-1 text-sm font-extrabold ${SHOP_UI[result.shop.type]}`}>{SHOP_LABEL[result.shop.type]}</span>
+              <span className="min-w-0">
+                {result.shop.reason}
+                <Refs ids={result.shop.source_ids} order={order} onJump={openSources} />
+              </span>
+            </p>
+          )}
         </div>
       </header>
 
@@ -240,6 +259,12 @@ export function ResultCard({
                   <IconStar className="size-5 text-[#f5a623]" />
                 </p>
                 {p.rating_count ? <p className="mt-1.5 text-base text-ink-3">{p.rating_count.toLocaleString("de-DE")} lượt</p> : null}
+                {/* Điểm của mẫu đã đọc có thể khác điểm sàn: luôn in cả hai số của mẫu để không tưởng lọc làm tụt điểm sàn */}
+                {ri?.adjusted_rating !== undefined && ri.avg_all !== undefined && ri.read && ri.suspicious ? (
+                  <p className="mt-1 text-base font-semibold text-ink-2">
+                    {ri.read} đánh giá đã đọc: {star1(ri.avg_all)} → {star1(ri.adjusted_rating)} sau lọc
+                  </p>
+                ) : null}
               </div>
             ) : null}
             {result.sources.length > 0 && (
@@ -318,6 +343,30 @@ export function ResultCard({
         </section>
       )}
 
+      {/* F1: TuTin đọc đánh giá của người mua, agent gắn nhãn đáng ngờ, code tính điểm sau lọc */}
+      {ri?.checked && (
+        <section aria-label="Đánh giá của người mua" className={`${cardFlat} flex flex-col gap-3 p-5`}>
+          <h2 className="text-lg font-extrabold text-ink">Đánh giá của người mua</h2>
+          <p className="text-lg leading-relaxed text-ink">
+            {ri.checked}
+            <Refs ids={ri.source_ids} order={order} onJump={openSources} />
+          </p>
+          {ri.flagged && ri.flagged.length > 0 && (
+            <div className="flex flex-col gap-2.5">
+              <h3 className="text-base font-semibold text-wait">Đánh giá đáng ngờ</h3>
+              <ul className="flex flex-col gap-2.5">
+                {ri.flagged.map((f, i) => (
+                  <li key={i} className="rounded-2xl bg-wait-soft px-4 py-3 text-base leading-relaxed text-ink">
+                    <span className="font-semibold">“{f.quote}”</span>
+                    <span className="mt-0.5 block text-ink-2">{f.why}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Điểm gắn module Thử đồ (B) – docs/02 mục 14.3: ngay dưới 3 lý do */}
       {tryOn && isTryOnCategory(p.category) && <TryOnEntry result={result} checkId={checkId} />}
 
@@ -392,22 +441,12 @@ export function ResultCard({
             </Section>
           )}
 
-          {result.review_insight && (result.review_insight.on_platform || result.review_insight.independent_summary || result.review_insight.checked) && (
+          {ri && (ri.on_platform || ri.independent_summary) && (
             <Section title="Review nói gì">
-              <div className="flex flex-col gap-3">
-                {(result.review_insight.on_platform || result.review_insight.independent_summary) && (
-                  <p className="text-lg leading-relaxed text-ink">
-                    {[result.review_insight.on_platform && `Trên sàn ${result.review_insight.on_platform}`, result.review_insight.independent_summary].filter(Boolean).join(" · ")}
-                    {!result.review_insight.checked && <Refs ids={result.review_insight.source_ids} order={order} onJump={openSources} />}
-                  </p>
-                )}
-                {result.review_insight.checked && (
-                  <p className="text-lg leading-relaxed text-ink">
-                    {result.review_insight.checked}
-                    <Refs ids={result.review_insight.source_ids} order={order} onJump={openSources} />
-                  </p>
-                )}
-              </div>
+              <p className="text-lg leading-relaxed text-ink">
+                {[ri.on_platform && `Trên sàn ${ri.on_platform}`, ri.independent_summary].filter(Boolean).join(" · ")}
+                <Refs ids={ri.source_ids} order={order} onJump={openSources} />
+              </p>
             </Section>
           )}
 
