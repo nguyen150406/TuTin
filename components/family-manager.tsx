@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { familyPost } from "@/lib/ui/family-api";
 import { getFamilyKey } from "@/lib/ui/family-key";
 import { IconCheck, IconUsers } from "./icons";
 import { btn, card, field, Shell } from "./ui";
@@ -37,13 +38,8 @@ export function FamilyManager({ enabled }: { enabled: boolean }) {
     setBusy(true);
     setMsg(undefined);
     try {
-      const res = await fetch("/api/family/invite", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ owner_key: getFamilyKey(true), owner_label: owner.trim(), recipient_label: label.trim(), email: email.trim() }),
-      });
-      const body = (await res.json().catch(() => ({}))) as { message?: string };
-      if (!res.ok) setMsg({ ok: false, text: body.message ?? "Chưa gửi được lời mời." });
+      const res = await familyPost("/api/family/invite", { owner_key: getFamilyKey(true), owner_label: owner.trim(), recipient_label: label.trim(), email: email.trim() }, "Chưa gửi được lời mời.");
+      if (!res.ok) setMsg({ ok: false, text: res.message });
       else {
         setMsg({ ok: true, text: `Đã gửi lời mời. Khi ${label.trim()} bấm đồng ý trong email, bạn mới gửi cảnh báo cho họ được.` });
         setLabel("");
@@ -58,7 +54,8 @@ export function FamilyManager({ enabled }: { enabled: boolean }) {
   const revoke = async (id: string) => {
     const key = getFamilyKey();
     if (!key) return;
-    await fetch("/api/family/revoke", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ owner_key: key, link_id: id }) }).catch(() => undefined);
+    const res = await familyPost("/api/family/revoke", { owner_key: key, link_id: id }, "Chưa thu hồi được, bạn thử lại nhé.");
+    setMsg(res.ok ? undefined : { ok: false, text: res.message });
     await load();
   };
 
