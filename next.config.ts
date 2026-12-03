@@ -11,8 +11,9 @@ const nextConfig: NextConfig = {
   // Phần người bán: Postgres nhúng (PGlite, có file wasm) chỉ dùng ở máy dev khi chưa có DATABASE_URL – không gói vào bundle.
   serverExternalPackages: ["@electric-sql/pglite"],
   // Đã bỏ sàn mô phỏng Chợ Mẫu (03/12/2026), trang kiểm tra về "/": link cũ chuyển về trang chủ (Next giữ nguyên ?q=…).
+  // /ho-so và /ngan-sach đã có lại (cá nhân hóa, cùng ngày) nên không chuyển hướng.
   async redirects() {
-    const old = ["/kiem-tra", "/sp/:path*", "/gio-hang", "/thanh-toan", "/don", "/don/:path*", "/shop/:path*", "/yeu-thich", "/ngan-sach", "/ho-so", "/cho-mau", "/cho-mau/:path*"];
+    const old = ["/kiem-tra", "/sp/:path*", "/gio-hang", "/thanh-toan", "/don", "/don/:path*", "/shop/:path*", "/yeu-thich", "/cho-mau", "/cho-mau/:path*"];
     return old.map((source) => ({ source, destination: "/", permanent: false }));
   },
   turbopack: {

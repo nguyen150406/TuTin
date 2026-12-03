@@ -47,6 +47,19 @@ export function daysInMonth(month: string): number {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
 
+/** Ô nhập số tiền: "2.000.000", "2tr", "2 triệu", "1tr5", "1,5 triệu", "500k", "500 nghìn". */
+export function parseMoney(raw: string): number | undefined {
+  const t = raw.trim().toLowerCase().replace(/\s+/g, " ").replace(/\s*(đ|vnđ|vnd|đồng)$/, "");
+  const m = t.match(/^(\d+(?:[.,]\d+)*)\s*(triệu|tr|củ|k|nghìn|ngàn)?\s*(\d)?$/);
+  if (!m) return undefined;
+  const [, num, unit, tail] = m;
+  if (unit && /^(triệu|tr|củ)$/.test(unit)) return Math.round((parseFloat(num.replace(",", ".")) + (tail ? Number(tail) / 10 : 0)) * 1_000_000);
+  if (unit) return Math.round(parseFloat(num.replace(",", ".")) * 1000);
+  if (tail) return undefined;
+  const n = Number(num.replace(/[.,]/g, ""));
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
+
 export const vnd = (n: number) => `${Math.round(n).toLocaleString("de-DE")} đ`;
 
 export type Spending = { month: string; total: number; items: Purchase[] };

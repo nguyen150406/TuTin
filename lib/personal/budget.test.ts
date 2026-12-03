@@ -100,3 +100,19 @@ describe("trimPurchases", () => {
     expect(out.some((p) => p.id === "old")).toBe(false);
   });
 });
+
+describe("parseMoney (ô nhập số tiền)", () => {
+  it("hiểu 2.000.000 / 2tr / 2 triệu / 1tr5 / 500k / 500 nghìn", async () => {
+    const { parseMoney } = await import("./budget");
+    expect(parseMoney("2.000.000")).toBe(2_000_000);
+    expect(parseMoney("2tr")).toBe(2_000_000);
+    expect(parseMoney("2 triệu")).toBe(2_000_000);
+    expect(parseMoney("1tr5")).toBe(1_500_000);
+    expect(parseMoney("1,5 triệu")).toBe(1_500_000);
+    expect(parseMoney("500k")).toBe(500_000);
+    expect(parseMoney("500 nghìn")).toBe(500_000);
+    expect(parseMoney("297000")).toBe(297_000);
+    expect(parseMoney("abc")).toBeUndefined();
+    expect(parseMoney("")).toBeUndefined();
+  });
+});

@@ -6,7 +6,8 @@ import { detectPlatform, PLATFORM_LABEL } from "@/lib/ui/check-state";
 import { EXAMPLES, WARM_EXAMPLES } from "@/lib/ui/examples";
 import { compressImage, dataUriBytes, ImageError } from "@/lib/ui/image";
 import type { CaseExtra } from "@/lib/ui/use-check";
-import { IconArrowRight, IconArrowUpRight, IconBox, IconCheck, IconClock, IconDocCheck, IconImage, IconLock, IconSearch, IconSend, IconShield, IconTag, IconUsers, IconX } from "./icons";
+import { IconArrowRight, IconArrowUpRight, IconBox, IconChat, IconCheck, IconClock, IconDocCheck, IconImage, IconLock, IconSearch, IconSend, IconShield, IconTag, IconUsers, IconWallet, IconX } from "./icons";
+import { PersonalTiles } from "./personal/on-device";
 import { illoFor } from "./illos";
 import { AfterSalesForm, PaymentForm } from "./protect-form";
 import { btn } from "./ui";
@@ -25,8 +26,9 @@ const TABS: { id: HomeTab; label: string; icon: typeof IconTag }[] = [
 
 const PRODUCT_PROMISES = [
   { icon: IconSearch, title: "So giá ở nơi bán thật", text: "Đối chiếu Tiki, FPT Shop, CellphoneS, Thế Giới Di Động." },
-  { icon: IconShield, title: "Soi dấu hiệu đáng ngờ", text: "Kiểm tra theo quy tắc rõ ràng, không suy đoán." },
-  { icon: IconDocCheck, title: "Chỉ nói khi có nguồn", text: "Mỗi lý do đều gắn số nguồn bấm mở được." },
+  { icon: IconShield, title: "Lọc đánh giá ảo", text: "Đọc đánh giá người mua, chỉ ra đánh giá đáng ngờ và điểm còn lại." },
+  { icon: IconChat, title: "Hỏi thêm, câu nào cũng có nguồn", text: "Hỏi tiếp về món vừa kiểm: bảo hành, mua ở đâu, có mẫu rẻ hơn không." },
+  { icon: IconWallet, title: "Vừa túi tiền, đúng size", text: "Nói món đó còn vừa ngân sách tháng không, gợi ý size theo số đo của bạn." },
 ];
 
 const PROTECT_PROMISES = [
@@ -163,11 +165,20 @@ export function Home({
           <p className="text-base leading-relaxed text-ink-3">{copy.foot}</p>
         )}
 
+        {effectiveTab === "mua" && (
+          <section aria-labelledby="cua-ban" className="flex flex-col gap-3">
+            <h2 id="cua-ban" className="text-xl font-extrabold tracking-[-0.02em] text-ink">
+              Của bạn
+            </h2>
+            <PersonalTiles />
+          </section>
+        )}
+
         {effectiveTab === "mua" && <Examples onPick={onSubmit} />}
 
         <div className="flex flex-col gap-3">
           <h2 className="text-xl font-extrabold tracking-[-0.02em] text-ink">TuTin làm gì khi bạn bấm Kiểm tra</h2>
-          <ol className="grid rounded-lg bg-surface px-4 shadow-card max-lg:divide-y max-lg:divide-line lg:grid-cols-3 lg:divide-x lg:divide-line lg:px-0 lg:py-2">
+          <ol className={`grid rounded-lg bg-surface px-4 shadow-card max-lg:divide-y max-lg:divide-line lg:divide-x lg:divide-line lg:px-0 lg:py-2 ${promises.length > 3 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
             {promises.map((s) => (
               <li key={s.title} className="flex items-start gap-3.5 py-4 lg:px-6">
                 <span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">

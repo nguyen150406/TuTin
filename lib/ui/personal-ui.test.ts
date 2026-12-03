@@ -1,0 +1,63 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { Home } from "@/components/home";
+import { BudgetView } from "@/components/personal/budget-page";
+import { OnDevice } from "@/components/personal/on-device";
+import { ProfileView } from "@/components/personal/profile-page";
+
+const NOW = new Date("2026-12-15T03:00:00.000Z");
+const buy = { id: "a", name: "Tai nghe Redmi Buds 6 Play", price_vnd: 750_000, at: "2026-12-02T03:00:00.000Z" };
+
+describe("Trang Ngân sách", () => {
+  it("có hạn mức: còn lại, đã chi, danh sách khoản đã mua (xóa được), ô tự thêm", () => {
+    const out = renderToStaticMarkup(createElement(BudgetView, { budget: { monthly: 2_000_000 }, purchases: [buy], now: NOW }));
+    expect(out).toContain("Ngân sách mua sắm");
+    expect(out).toContain("1.250.000 đ");
+    expect(out).toContain("Tai nghe Redmi Buds 6 Play");
+    expect(out).toContain('aria-label="Xóa khoản Tai nghe Redmi Buds 6 Play"');
+    expect(out).toContain("Thêm khoản đã mua");
+    expect(out).toContain("Chỉ lưu trên máy này");
+  });
+
+  it("chưa đặt hạn mức: mời đặt, vẫn cho ghi khoản đã mua", () => {
+    const out = renderToStaticMarkup(createElement(BudgetView, { budget: undefined, purchases: [], now: NOW }));
+    expect(out).toContain("Hạn mức mỗi tháng");
+    expect(out).toContain("Đặt ngân sách tháng");
+    expect(out).toContain("Thêm khoản đã mua");
+    expect(out).not.toContain("NaN");
+  });
+});
+
+describe("Trang Hồ sơ", () => {
+  it("có số đo, kiểu mặc, sở thích, công tắc dùng hồ sơ khi tư vấn (nói rõ gửi gì)", () => {
+    const out = renderToStaticMarkup(createElement(ProfileView, { profile: { gender: "nam", height_cm: 172, weight_kg: 66, foot_cm: 26 }, personalize: true }));
+    expect(out).toContain("Chiều cao (cm)");
+    expect(out).toContain("Chiều dài bàn chân (cm)");
+    expect(out).toContain("Thích mặc");
+    expect(out).toContain("Lưu hồ sơ");
+    expect(out).toContain('role="switch"');
+    expect(out).toContain('aria-checked="true"');
+    expect(out).toContain("Dùng hồ sơ khi tư vấn");
+    expect(out).toContain("không lưu trên máy chủ");
+    // Xem trước size theo số đo đang có.
+    expect(out).toContain("áo size L");
+    expect(out).toContain("giày size 41");
+  });
+});
+
+describe("Lối vào cá nhân hóa", () => {
+  it("trang chủ có thẻ Của bạn dẫn tới Ngân sách và Hồ sơ", () => {
+    const out = renderToStaticMarkup(createElement(Home, { onSubmit: () => {}, onCase: () => {} }));
+    expect(out).toContain("Của bạn");
+    expect(out).toContain('href="/ngan-sach"');
+    expect(out).toContain('href="/ho-so"');
+  });
+
+  it("mục Trên máy này (trang Tài khoản) có Hồ sơ và Ngân sách, không cần đăng nhập", () => {
+    const out = renderToStaticMarkup(createElement(OnDevice));
+    expect(out).toContain('href="/ho-so"');
+    expect(out).toContain('href="/ngan-sach"');
+    expect(out).toContain("không cần đăng nhập");
+  });
+});

@@ -9,6 +9,7 @@ import { logoutAccount, useAccount } from "@/lib/ui/account";
 import { VERDICT_LABEL } from "@/lib/ui/check-state";
 import type { Verdict } from "@/lib/schema/check";
 import { AppHeader } from "./app-header";
+import { OnDevice } from "./personal/on-device";
 import { AuthPanel } from "./auth-panel";
 import { IconArrowRight, IconSearch, IconStore, IconTrash } from "./icons";
 import { btn, card, Shell } from "./ui";
@@ -32,19 +33,22 @@ export function AccountPage() {
         {account === undefined ? (
           <p className="py-16 text-center text-lg text-ink-3">Đang mở tài khoản…</p>
         ) : account === null ? (
-          <section className={`${card} flex flex-col gap-5 p-5 sm:p-7`} aria-labelledby="tk-title">
-            <div>
-              <h1 id="tk-title" className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">
-                {mode === "ban" ? "Đăng nhập shop của bạn" : "Tài khoản TuTin"}
-              </h1>
-              <p className="mt-2 text-lg leading-relaxed text-ink-2">
-                {mode === "ban"
-                  ? "Một tài khoản dùng cho cả kiểm hàng lẫn Kênh người bán."
-                  : "Kiểm hàng không cần tài khoản. Đăng nhập để xem lại món đã kiểm trên máy khác, và quản lý shop nếu bạn bán hàng."}
-              </p>
-            </div>
-            <AuthPanel showDemo={mode === "ban"} onAuthed={() => router.push(next)} />
-          </section>
+          <>
+            <section className={`${card} flex flex-col gap-5 p-5 sm:p-7`} aria-labelledby="tk-title">
+              <div>
+                <h1 id="tk-title" className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">
+                  {mode === "ban" ? "Đăng nhập shop của bạn" : "Tài khoản TuTin"}
+                </h1>
+                <p className="mt-2 text-lg leading-relaxed text-ink-2">
+                  {mode === "ban"
+                    ? "Một tài khoản dùng cho cả kiểm hàng lẫn Kênh người bán."
+                    : "Kiểm hàng không cần tài khoản. Đăng nhập để xem lại món đã kiểm trên máy khác, và quản lý shop nếu bạn bán hàng."}
+                </p>
+              </div>
+              <AuthPanel showDemo={mode === "ban"} onAuthed={() => router.push(next)} />
+            </section>
+            {mode === "mua" && <OnDevice />}
+          </>
         ) : (
           <>
             <section className={`${card} flex flex-col gap-4 p-5 sm:p-7`} aria-labelledby="tk-title">
@@ -78,6 +82,7 @@ export function AccountPage() {
                 Đăng xuất
               </button>
             </section>
+            <OnDevice />
             <CheckedSection />
           </>
         )}
