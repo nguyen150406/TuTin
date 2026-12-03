@@ -17,33 +17,37 @@ const UNIT_VND: [RegExp, number][] = [
 ];
 
 /** "3 triệu" → 3.000.000; "500k" → 500.000; "1tr5" → 1.500.000; "2 triệu rưỡi" → 2.500.000; "2.500.000đ" → 2.500.000. */
-function toVnd(num: string, unit: string | undefined, tail: string | undefined, half?: string): number | undefined {
+function toVnd(num: string, unit: string | undefined, tail: string | undefined, half: string | undefined, answer: boolean): number | undefined {
   const u = (unit ?? "").toLowerCase();
   const mul = UNIT_VND.find(([re]) => re.test(u))?.[1];
   if (mul) {
     const extra = (mul >= 1_000_000 && tail ? Number(tail) / 10 : 0) + (half ? 0.5 : 0);
     return Math.round((parseFloat(num.replace(",", ".")) + extra) * mul);
   }
+  // Trả lời câu "định chi khoảng bao nhiêu": "1.5" là 1,5 triệu, "300" là 300 nghìn.
+  if (answer && /^\d+[.,]\d{1,2}$/.test(num)) return Math.round(parseFloat(num.replace(",", ".")) * 1_000_000);
   const plain = Number(num.replace(/[.,]/g, ""));
-  return plain >= 10_000 ? plain : undefined; // số trần nhỏ (20m², 4 lít) không phải tiền
+  if (plain >= 10_000) return plain;
+  return answer && plain >= 10 ? plain * 1000 : undefined; // số trần nhỏ (20m², 4 lít) không phải tiền
 }
 
 export type Budget = { min?: number; max?: number; /** "khoảng 3 triệu" → 3.000.000 */ around?: number; text: string };
 
-export function parseBudget(text: string): Budget | undefined {
+/** answer: chữ người dùng gõ khi TuTin hỏi ngân sách – số trần ("500000", "300") cũng là tiền. */
+export function parseBudget(text: string, { answer = false }: { answer?: boolean } = {}): Budget | undefined {
   // NFC: vài bàn phím / trang chép ra chữ tổ hợp (dấu tách rời) làm mẫu có dấu không khớp.
   const t = text.normalize("NFC").toLowerCase();
   const range = t.match(new RegExp(String.raw`(?:(?:từ|tu)\s*)?${NUM}\s*(?:-|–|đến|den|tới|toi)\s*${NUM}`, "u"));
   if (range) {
-    const a = toVnd(range[1], range[2] ?? range[6], range[3], range[4]);
-    const b = toVnd(range[5], range[6], range[7], range[8]);
+    const a = toVnd(range[1], range[2] ?? range[6], range[3], range[4], answer);
+    const b = toVnd(range[5], range[6], range[7], range[8], answer);
     if (a && b && b > a) return { min: a, max: b, text: range[0].trim() };
   }
   const m = t.match(new RegExp(String.raw`(?:(?<![\p{L}])(${KW}))?\s*${NUM}`, "gu"));
   for (const hit of m ?? []) {
     const p = hit.match(new RegExp(String.raw`(?:(?<![\p{L}])(${KW}))?\s*${NUM}`, "u"))!;
-    const v = toVnd(p[2], p[3], p[4], p[5]);
-    if (!v || (!p[3] && !p[1])) continue; // "20" trần không đơn vị, không từ chỉ giá → bỏ
+    const v = toVnd(p[2], p[3], p[4], p[5], answer);
+    if (!v || (!p[3] && !p[1] && !answer)) continue; // "20" trần không đơn vị, không từ chỉ giá → bỏ
     if (v < 20_000 && !p[1]) continue; // "4K 60Hz" (độ phân giải) không phải ngân sách 4.000 đ
     // "dưới 2 triệu": người hỏi thường muốn món gần mức đó → bỏ món quá rẻ (< 25%), thường là hàng không tên.
     if (p[1] && UP_TO.test(p[1])) return { min: Math.round(v * 0.25), max: v, text: hit.trim() };

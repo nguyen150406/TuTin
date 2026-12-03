@@ -69,3 +69,28 @@ describe("câu không dấu (model lỗi, code tự đọc)", () => {
     expect(keepWho("tim ao khoac nu", "áo khoác nữ")).toBe("áo khoác nữ");
   });
 });
+
+describe("trả lời câu hỏi ngân sách bằng số trần", () => {
+  const PHONES = [
+    item("11", "Tai nghe Bluetooth Soundcore R50i", 399_000, 4.8, 3000),
+    item("12", "Tai nghe Bluetooth QCY T13", 199_000, 4.7, 5000),
+    item("14", "Tai nghe Bluetooth JBL Wave Beam", 1_290_000, 4.8, 900),
+    item("15", "Tai nghe Bluetooth Soundpeats Air4", 790_000, 4.7, 700),
+  ];
+  const understand = { search_query: "tai nghe bluetooth", need_summary: "Tai nghe bluetooth", assumptions: [] };
+
+  it("gõ '400' sau câu hỏi ngân sách → chỉ chọn món quanh 400.000 đ", async () => {
+    const llm = fakeLlm({ understand_need: understand, pick_options: { picks: [0, 1, 2] } });
+    const out = await runAdvice("Tư vấn giúp mình tai nghe bluetooth", () => {}, { llm, tools: toolsFor(PHONES) }, { answers: ["400"] });
+    expect(out.status).toBe("result");
+    expect(out.advice!.options.map((o) => o.product.price?.vnd)).toEqual([399_000]);
+  });
+
+  it("câu có sẵn ngân sách: câu trả lời mục đích 'phòng 25 m2' không bị đọc thành tiền", async () => {
+    const llm = fakeLlm({ understand_need: understand, pick_options: { picks: [0, 1, 2] } });
+    const out = await runAdvice("tai nghe bluetooth dưới 1 triệu", () => {}, { llm, tools: toolsFor(PHONES) }, { answers: ["Dùng ở phòng 25 m2"] });
+    expect(out.status).toBe("result");
+    expect(out.advice!.options.every((o) => (o.product.price?.vnd ?? 0) <= 1_000_000)).toBe(true);
+    expect(out.advice!.options.length).toBeGreaterThan(1);
+  });
+});

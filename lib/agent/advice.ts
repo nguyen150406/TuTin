@@ -190,7 +190,10 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
   const understandDone = step("Đọc nhu cầu của bạn", "p1");
   // Ngân sách: trong câu hỏi, hoặc trong câu trả lời khi TuTin hỏi lại (F6). Câu hỏi có sẵn ngân sách thì chỉ hỏi tối đa 1 câu.
   const textBudget = parseBudget(text);
-  const budget = textBudget ?? answers.map(parseBudget).find(Boolean);
+  // Câu hỏi chưa có ngân sách thì câu hỏi lại đầu tiên luôn là ngân sách: số trần ("500000", "300") ở đó cũng là tiền.
+  // Câu trả lời mục đích ("phòng 25 m2") thì chỉ nhận tiền có đơn vị.
+  const budget =
+    textBudget ?? (answers[0] ? parseBudget(answers[0], { answer: true }) : undefined) ?? answers.slice(1).map((a) => parseBudget(a)).find(Boolean);
   const maxAsk = textBudget ? 1 : 2;
   const ask = (kind: "ngan_sach" | "nhu_cau", question: string, quick_replies: string[]) => {
     emit({ event: "ask", data: { kind, question, quick_replies } });

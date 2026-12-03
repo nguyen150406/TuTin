@@ -53,3 +53,32 @@ describe("cách nói tiền kiểu Việt Nam", () => {
     expect(parseBudget("màn hình 1 tỷ màu khoảng 8 triệu")).toMatchObject({ around: 8_000_000 });
   });
 });
+
+describe("trả lời câu hỏi ngân sách: số trần cũng là tiền", () => {
+  it.each([
+    ["500000", 500_000],
+    ["500.000", 500_000],
+    ["300", 300_000],
+    ["khoảng 300", 300_000],
+    ["1500", 1_500_000],
+  ])("%s → khoảng %d", (t, v) => {
+    expect(parseBudget(t, { answer: true })).toMatchObject({ around: v });
+  });
+
+  it("dưới 400 → tối đa 400.000", () => {
+    expect(parseBudget("dưới 400", { answer: true })).toMatchObject({ max: 400_000 });
+  });
+
+  it("từ 300 đến 500 → 300.000 – 500.000", () => {
+    expect(parseBudget("từ 300 đến 500", { answer: true })).toMatchObject({ min: 300_000, max: 500_000 });
+  });
+
+  it("số nhỏ (4 người, 2 cái) không phải tiền", () => {
+    expect(parseBudget("2", { answer: true })).toBeUndefined();
+    expect(parseBudget("chưa biết", { answer: true })).toBeUndefined();
+  });
+
+  it("ngoài câu trả lời, số trần vẫn không tính là tiền", () => {
+    expect(parseBudget("máy lọc cho phòng 300")).toBeUndefined();
+  });
+});
