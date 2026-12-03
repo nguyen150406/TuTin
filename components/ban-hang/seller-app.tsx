@@ -105,17 +105,17 @@ const FEATURES = [
   { Icon: Scale, title: "Nhập hàng & tồn kho", text: "Dự báo theo tốc độ bán gộp mọi sàn: món nào sắp hết, nhập bao nhiêu, tiền vốn cần chuẩn bị." },
 ];
 
+// Chỉ giới thiệu một shop mẫu (đủ mọi tính năng) cho ban giám khảo vào xem. Dữ liệu Minh Châu vẫn còn trong lib/ban-hang/demo.ts nhưng không hiện ở đây.
 const DEMO_SHOPS = [
-  { key: "gom", name: "Gốm Lam Hà – Bát Tràng", tag: "Đủ nhất", Icon: Warehouse, text: "Chuyên gốm sứ: 18 sản phẩm có ảnh, kho xuất nhập, 5 xưởng / lò cung cấp để trợ lý so sánh giá nhập." },
-  { key: "minh_chau", name: "Minh Châu Home", tag: null, Icon: Store, text: "Đồ gia dụng nhiều ngành: 18 sản phẩm, đối soát tiền sàn, lãi thật, thu tiền MoMo." },
+  { key: "gom", name: "Gốm Lam Hà – Bát Tràng", Icon: Warehouse, text: "Chuyên gốm sứ: 18 sản phẩm có ảnh, đơn hàng 4 sàn + QR MoMo, kho xuất nhập, 5 xưởng / lò cung cấp để trợ lý so sánh giá nhập, đối soát tiền sàn, lãi thật." },
 ] as const;
 
 function Welcome({ onAuthed }: { onAuthed: (a: Account) => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [form, setForm] = useState({ email: "", password: "", shop_name: "" });
-  const [busy, setBusy] = useState<"gom" | "minh_chau" | "form" | null>(null);
+  const [busy, setBusy] = useState<"gom" | "form" | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const demo = async (shop: "gom" | "minh_chau") => {
+  const demo = async (shop: "gom") => {
     setBusy(shop);
     setErr(null);
     try {
@@ -146,15 +146,14 @@ function Welcome({ onAuthed }: { onAuthed: (a: Account) => void }) {
           <p className="text-xs tracking-wider text-white/80 uppercase">Cho người bán trên nhiều sàn</p>
           <h1 className="mt-1 text-2xl font-extrabold !text-white md:text-3xl">Một nơi xem hết Shopee, TikTok Shop, Lazada, Tiki – có trợ lý AI phân tích giúp</h1>
           <p className="mt-2 max-w-2xl text-sm text-white/90">Không phải mở 4 trang quản lý rồi chép số ra Excel. Tải file các sàn cho xuất sẵn, TuTin gom lại, tính doanh thu, phí, lãi, tồn kho cho từng sàn và gợi ý việc nên làm.</p>
-          <p className="mt-4 text-sm font-bold">Dùng thử ngay – chọn một shop mẫu:</p>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <p className="mt-4 text-sm font-bold">Dùng thử ngay với shop mẫu:</p>
+          <div className="mt-2 grid gap-2">
             {DEMO_SHOPS.map((d) => (
               <button key={d.key} type="button" onClick={() => demo(d.key)} disabled={busy !== null} className="group flex items-start gap-3 rounded-2xl bg-white p-3.5 text-left text-ink shadow-sm transition hover:ring-2 hover:ring-white/70 disabled:opacity-60">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">{busy === d.key ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <d.Icon size={19} aria-hidden />}</span>
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 text-sm font-bold">
                     {d.name}
-                    {d.tag && <span className="rounded-full bg-trust-soft px-1.5 text-[10px] leading-4 font-bold text-trust-dark">{d.tag}</span>}
                   </span>
                   <span className="mt-0.5 block text-xs text-ink-soft">{d.text}</span>
                   <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-brand">
@@ -164,7 +163,7 @@ function Welcome({ onAuthed }: { onAuthed: (a: Account) => void }) {
               </button>
             ))}
           </div>
-          <p className="mt-2 text-xs text-white/80">Không cần đăng ký. Mỗi shop mẫu có 90 ngày đơn hàng trên 4 sàn – dữ liệu riêng cho bạn, thao tác thoải mái.</p>
+          <p className="mt-2 text-xs text-white/80">Không cần đăng ký. Shop mẫu có 90 ngày đơn hàng trên 4 sàn – dữ liệu riêng cho bạn, thao tác thoải mái.</p>
         </div>
         <ul className="grid gap-3 p-5 sm:grid-cols-2">
           {FEATURES.map(({ Icon, title, text }) => (

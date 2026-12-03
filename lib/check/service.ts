@@ -148,6 +148,8 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
   // Chạy nền: lỗi bất ngờ vẫn kết thúc luồng bằng error + done.
   const done = (async () => {
     let out: RunOutcome | undefined;
+    // Lượt tư vấn (kể cả lượt mới hỏi lại ngân sách, chưa có kết quả) ghi log là tu_van.
+    let adviceRan = false;
     try {
       const isCaseRoute = route?.kind === "case" || route?.kind === "ambiguous";
       let llm: LlmClient;
@@ -169,8 +171,17 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
         : undefined;
       // Câu tư vấn ("cần mua X khoảng Y tiền", SAA-33) và lượt bảo vệ: không có cache, nên hết lượt thì báo luôn.
       // Câu tư vấn chỉ đi qua runAdvice, nên câu trả lời của lượt tư vấn luôn là trả lời câu TuTin hỏi lại (F6).
-      const advice = !image && isAdviceRequest(r.input);
+      // Lượt gõ loại hàng chung đã được chuyển sang tư vấn rồi hỏi ngân sách / mục đích: câu trả lời vẫn đi tư vấn.
+      const lastAsk = r.events.findLast((e) => e.event === "ask");
+      const adviceAsk = lastAsk?.event === "ask" && (lastAsk.data.kind === "ngan_sach" || lastAsk.data.kind === "nhu_cau");
+      const advice = !image && (isAdviceRequest(r.input) || (Boolean(r.answer) && adviceAsk));
       const answers = r.answer ? r.answer.split("\n") : [];
+      // Bước của tư vấn mang tiền tố "a" để không đè bước cùng id của lượt kiểm một món (khi chuyển sang tư vấn giữa chừng).
+      const adviceEmit = (e: CheckEvent) => emit(e.event === "step" ? { ...e, data: { ...e.data, id: `a${e.data.id}` } } : e);
+      const advise = (a: string[]) => {
+        adviceRan = true;
+        return (deps.advise ?? runAdvice)(r.input, adviceEmit, { ...deps.runDeps, llm }, { answers: a, profile: req.profile });
+      };
       const caseRoute = route?.kind === "case" || route?.kind === "ambiguous" ? route : undefined;
       if ((advice || caseRoute) && gated?.cacheOnly) {
         emit({ event: "error", data: gated.cacheOnly });
@@ -182,14 +193,27 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
           emit,
           { ...deps.runDeps, llm, cache, services: deps.services ?? defaultServices() },
         );
-      } else if (advice) out = await (deps.advise ?? runAdvice)(r.input, emit, { ...deps.runDeps, llm }, { answers, profile: req.profile });
+      } else if (advice) out = await advise(answers);
       else {
         // Có ảnh: runner nhận chữ người dùng gõ (có thể rỗng) và ảnh; ảnh hết tồn tại khi lượt chạy xong.
         const text = image && "input" in req ? req.input : r.input;
         out = await (deps.run ?? runCheck)({ text, nameHint: answers.at(-1), image }, emit, { cache, cacheOnly: gated?.cacheOnly, ...deps.runDeps, llm });
+        // Lượt "lọc tên" thấy người dùng chỉ gõ một loại hàng ("áo nam") → tư vấn vài lựa chọn thay vì kiểm một món ngẫu nhiên.
+        if (out.status === "advise") {
+          const first = out;
+          const next = await advise([]);
+          out = {
+            ...next,
+            usage: { input_tokens: first.usage.input_tokens + next.usage.input_tokens, output_tokens: first.usage.output_tokens + next.usage.output_tokens },
+            rounds: first.rounds + next.rounds,
+            searches: first.searches + next.searches,
+            ms: first.ms + next.ms,
+            trace: [...first.trace, ...next.trace],
+          };
+        }
       }
       if (out?.cached && !out.evidence && cachedFrom) out.evidence = (await getCheckEvidence(cachedFrom, { repo: repo ?? null })) ?? undefined;
-      if (out) log(r.id, out, gated?.cacheOnly?.code);
+      if (out) log(r.id, out, gated?.cacheOnly?.code, adviceRan);
     } catch (e) {
       console.error(JSON.stringify({ msg: "check_failed", check_id: r.id, error: e instanceof Error ? e.message : String(e) }));
       emit({ event: "error", data: { code: "loi_he_thong", message: "Có lỗi hệ thống, bạn thử lại sau nhé" } });
@@ -245,7 +269,7 @@ function maybePurgeEvidence(repo: CheckRepo, now = Date.now()): void {
     .catch((e) => console.error(JSON.stringify({ msg: "evidence_purge_failed", error: e instanceof Error ? e.message : String(e) })));
 }
 
-function log(id: string, out: RunOutcome, limited?: string): void {
+function log(id: string, out: RunOutcome, limited?: string, advice = false): void {
   // Log một dòng JSON cho Render. Không ghi chữ người dùng.
   console.log(
     JSON.stringify({
@@ -253,7 +277,7 @@ function log(id: string, out: RunOutcome, limited?: string): void {
       check_id: id,
       status: out.status,
       verdict: out.result?.verdict ?? out.case?.verdict,
-      mode: out.case ? "bao_ve" : out.advice ? "tu_van" : "tham_dinh",
+      mode: out.case ? "bao_ve" : out.advice || advice ? "tu_van" : "tham_dinh",
       agents: out.case?.agents,
       partial: out.result?.partial,
       cached: out.cached ?? false,

@@ -8,13 +8,13 @@ import { bhError, limitPerIp, noStore, setSessionCookie } from "@/lib/ban-hang/h
 
 const warn = (msg: string) => (e: unknown) => console.warn(JSON.stringify({ msg, error: e instanceof Error ? e.message.slice(0, 200) : String(e) }));
 
-// POST /api/ban-hang/dung-thu {shop?: "minh_chau" | "gom"} → tạo shop mẫu riêng (dữ liệu 4 sàn + QR MoMo, 90 ngày; mốc phí,
+// POST /api/ban-hang/dung-thu {shop?: "gom" | "minh_chau"} (mặc định gốm, shop duy nhất hiện ở trang chào) → tạo shop mẫu riêng (dữ liệu 4 sàn + QR MoMo, 90 ngày; mốc phí,
 // chi phí quảng cáo mẫu; shop gốm có thêm nhà cung cấp, báo giá, phiếu kho) và đăng nhập vào shop đó.
 export async function POST(req: Request) {
   try {
     await limitPerIp(req, "dung-thu", 20);
     const body = (await req.json().catch(() => ({}))) as { shop?: unknown };
-    const profile = body?.shop === "gom" ? GOM : MINH_CHAU;
+    const profile = body?.shop === "minh_chau" ? MINH_CHAU : GOM;
     const db = await sellerDb();
     const now = new Date(); // một mốc cho mọi phần: phiếu kho mẫu tính ngược từ đúng các đơn đã sinh
     const account = await createDemoAccount(db, now, profile.shopName);

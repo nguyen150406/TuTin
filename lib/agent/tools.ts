@@ -257,6 +257,15 @@ export const askUserTool = tool({
   run: async () => ({ content: { ok: true } }),
 });
 
+/** Lượt "lọc tên": người dùng gõ một LOẠI hàng ("áo nam") → chuyển sang tư vấn 3 lựa chọn thay vì kiểm một món ngẫu nhiên. */
+export const suggestOptionsTool = tool({
+  name: "goi_y_lua_chon",
+  description: "Gọi khi người dùng chỉ gõ một loại hàng chung (không hãng, không mẫu), ví dụ \"áo nam\", \"nồi chiên không dầu\": TuTin sẽ tư vấn vài lựa chọn đáng mua.",
+  schema: z.object({}),
+  label: () => "Chuyển sang tư vấn",
+  run: async () => ({ content: { ok: true } }),
+});
+
 export const TOOLS = [tikiProductTool, tikiSearchTool, searchWebTool, readPageTool, matchProductTool, submitResultTool] as const;
 export type AgentTool = (typeof TOOLS)[number];
 

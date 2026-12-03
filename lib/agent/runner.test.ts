@@ -396,11 +396,21 @@ describe("runCheck (SAA-22)", () => {
     const e = events.find((x) => x.event === "ask");
     expect(e?.event === "ask" && e.data).toEqual({ question: "“tai nghe bluetooth” có nhiều mẫu. Bạn đang xem mẫu nào?", quick_replies: ["Tai nghe Bluetooth Xiaomi Redmi Buds 6 Play", "Tai nghe Sony WF-C510"] });
     expect(llm.requests).toHaveLength(1);
-    expect(llm.requests[0].tools?.map((t) => t.name)).toEqual(["ask_user"]);
+    expect(llm.requests[0].tools?.map((t) => t.name)).toEqual(["ask_user", "goi_y_lua_chon"]);
     expect(llm.requests[0].messages[0].content).toContain("Tai nghe Sony WF-C510");
     expect(events.at(-1)?.event).toBe("done");
     expect(events.filter((x) => x.event === "done")).toHaveLength(1);
     expect(out.trace.join(" ")).toContain("lọc tên");
+  });
+
+  it("gõ một loại hàng chung (\"áo nam\") → lọc tên chọn tư vấn: dừng kiểm một món, trả status advise, không phát thêm sự kiện", async () => {
+    const llm = fakeLlm([[call("goi_y_lua_chon", {})], [SUBMIT]]);
+    const { out, events } = await run(llm, "áo nam", { tools: { ...tools, tikiSearch: async () => VAGUE_ITEMS } });
+    expect(out.status).toBe("advise");
+    expect(llm.requests).toHaveLength(1);
+    expect(llm.requests[0].tools?.map((t) => t.name)).toEqual(["ask_user", "goi_y_lua_chon"]);
+    expect(events.some((e) => e.event === "result" || e.event === "done" || e.event === "ask")).toBe(false);
+    expect(out.trace.join(" ")).toContain("tư vấn");
   });
 
   it("gõ tên đủ rõ → lọc tên không gọi công cụ, kiểm bình thường", async () => {
@@ -418,6 +428,34 @@ describe("runCheck (SAA-22)", () => {
     expect(types).not.toContain("ask");
     expect(out.status).toBe("result");
     expect(out.submitted).toBe(true);
+  });
+
+  const VAGUE_SUBMIT = call("submit_result", {
+    product: { name: "Áo thun nam", platform: "khac", category: "quan_ao" },
+    verdict: "chua_du_du_lieu",
+    headline: "Vui lòng nhập tên cụ thể hoặc link sản phẩm áo thun nam để kiểm tra.",
+    reasons: [],
+    scam_signals: [],
+    cheaper: [],
+    alternatives: [],
+    sources: [],
+    confidence: "thap",
+  });
+
+  it("lượt lọc tên lỗi / quá giờ và lượt chính chưa đủ dữ liệu (thấy 03/12 trên Vercel: \"Mua áo thun nam\") → chuyển sang tư vấn, không phát kết quả cụt", async () => {
+    const llm = fakeLlm([new LlmError("quá 9 giây", "het_gio"), [VAGUE_SUBMIT]]);
+    const { out, events } = await run(llm, "áo thun nam", { tools: { ...tools, tikiSearch: async () => [] } });
+    expect(out.status).toBe("advise");
+    expect(events.some((e) => e.event === "result" || e.event === "done")).toBe(false);
+    expect(out.trace.join(" ")).toContain("chưa đủ dữ liệu → tư vấn");
+  });
+
+  it("lọc tên chạy xong (tên đủ rõ) mà lượt chính chưa đủ dữ liệu → vẫn trả kết quả chưa đủ dữ liệu", async () => {
+    const llm = fakeLlm([[], [VAGUE_SUBMIT]]);
+    const { out, types } = await run(llm, "Áo thun nam Coolmate Excool CM123", { tools: { ...tools, tikiSearch: async () => [] } });
+    expect(out.status).toBe("result");
+    expect(out.result?.verdict).toBe("chua_du_du_lieu");
+    expect(types).toContain("result");
   });
 
   it("khóa cache khi gõ tên: dùng tên đã chọn khi trả lời câu hỏi lại", () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ChatRequest, ChatResponse, LlmClient } from "@/lib/llm";
 import type { CheckEvent } from "@/lib/schema/events";
 import type { TikiProduct, TikiSearchItem } from "@/lib/tools/tiki";
-import { fallbackQuery, isAdviceRequest, parseBudget, rankCandidates, runAdvice, stripMoney } from "./advice";
+import { budgetTiers, fallbackQuery, isAdviceRequest, parseBudget, rankCandidates, runAdvice, stripMoney } from "./advice";
 import type { RunDeps } from "./runner";
 
 describe("isAdviceRequest / parseBudget (SAA-33)", () => {
@@ -15,6 +15,11 @@ describe("isAdviceRequest / parseBudget (SAA-33)", () => {
     ["Tai nghe Redmi Buds 6 Play", false],
     ["Cáp chuyển đổi USB-C sang HDMI 4K 60Hz Ugreen dùng cho MacBook", false],
     ["https://tiki.vn/x-p1.html khoảng 3 triệu", false],
+    // "mua / tìm + loại hàng" (không có cần / muốn) vẫn là hỏi chọn món, không phải kiểm một món cụ thể.
+    ["mua áo nam", true],
+    ["Tìm áo khoác nữ đi làm", true],
+    ["tìm mua giày chạy bộ", true],
+    ["Áo thun nam Cotton Compact Premium", false],
   ])("%s → %s", (t, want) => {
     expect(isAdviceRequest(t)).toBe(want);
   });
@@ -114,7 +119,7 @@ describe("runAdvice", () => {
     expect(first.product.seller_tier).toBe(1);
     expect(first.cheaper[0]).toMatchObject({ seller: "CellphoneS", price: { vnd: 2_790_000 } });
     expect(second.verdict).toBe("can_nhac");
-    expect(second.reasons[0].text).toContain("không phải gian hàng chính hãng");
+    expect(second.reasons[0].text).toContain("chưa có nhãn gian hàng chính hãng");
     expect(events.find((e) => e.event === "result")).toBeTruthy();
     expect(events[0]).toMatchObject({ event: "plan" });
   });
@@ -222,5 +227,42 @@ describe("runAdvice F6: hỏi lại", () => {
     expect(understandReq.messages[0].content).not.toContain("quan tâm thể thao");
     expect(JSON.stringify(out.advice)).not.toContain("quan tâm thể thao");
     expect(out.trace.join("\n")).not.toContain("thể thao");
+  });
+});
+
+describe("tư vấn quần áo: giữ người mặc, mức giá không trùng", () => {
+  it("model bỏ chữ 'nam' trong câu tìm → code giữ lại người mặc", async () => {
+    const queries: string[] = [];
+    const tools = { ...phoneTools, tikiSearch: async (q: string) => (queries.push(q), PHONES) };
+    const llm = fakeLlm({ understand_need: { search_query: "áo thời trang", need_summary: "Áo nam", assumptions: [] }, pick_options: { picks: [0] } });
+    await runAdvice("cần mua áo nam", () => {}, { llm, tools });
+    expect(queries[0]).toMatch(/(^|\s)nam(\s|$)/);
+  });
+
+  it("giá dồn vào một mức (nhiều món 300.000 đ) vẫn ra các mức khác nhau để hỏi ngân sách", () => {
+    const prices = [99_000, 110_000, 199_000, 289_000, 299_000, 304_000, 305_000, 308_000, 308_000, 309_000, 310_000, 320_000, 350_000];
+    const tiers = budgetTiers(prices);
+    expect(tiers).toBeDefined();
+    expect(new Set(tiers).size).toBe(tiers!.length);
+    expect(tiers!.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("tư vấn quần áo: lời khuyên theo loại hàng", () => {
+  const SHIRT = item("21", "Áo thun nam Cotton Compact Premium", 155_000, 4.8, 191);
+  const shirtTools: RunDeps["tools"] = {
+    tikiSearch: async () => [SHIRT],
+    tikiProduct: async () => ({ ...product("21", SHIRT.name, 155_000, false, 4.8, 191), seller: { name: "MRM Manlywear Official", official: false } }),
+    searchWeb: async () => [],
+    readPage: async (url) => ({ url, status: 404, title: "", text: "", fetched_at: new Date().toISOString() }),
+  };
+  it("shop thường bán áo: nhắc hỏi size / đổi trả (không phải bảo hành); tên shop có 'Official' vẫn nói rõ chưa có nhãn chính hãng", async () => {
+    const llm = fakeLlm({ understand_need: { search_query: "áo thun nam", need_summary: "Áo thun nam dưới 200k", assumptions: [] }, pick_options: { picks: [0] } });
+    const out = await runAdvice("cần mua áo thun nam dưới 200k", () => {}, { llm, tools: shirtTools });
+    const o = out.advice!.options[0];
+    expect(o.headline).toMatch(/đổi trả/);
+    expect(o.headline).not.toMatch(/bảo hành/);
+    expect(o.reasons[0].text).toContain("chưa có nhãn gian hàng chính hãng");
+    expect(o.product.category).toBe("quan_ao");
   });
 });

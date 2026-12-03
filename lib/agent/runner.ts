@@ -12,7 +12,7 @@ import { NUDGE_SUBMIT, SYSTEM_PROMPT, TIME_UP_MESSAGE, TRIAGE_PROMPT } from "./p
 import { scamRules, type RuleSignal } from "./scam-rules";
 import { attachReviewCheck, reviewItems, type ReviewItem } from "./review-check";
 import { readScreenshot, SCREENSHOT_URL, screenshotText, type ScreenshotFacts } from "./screenshot";
-import { askUserTool, compare, findTool, pricesInText, readPageTool, reviewQuery, stripNulls, tikiProductTool, toolDefs, toolErrorMessage, type ToolDeps, type ToolOutput } from "./tools";
+import { askUserTool, suggestOptionsTool, compare, findTool, pricesInText, readPageTool, reviewQuery, stripNulls, tikiProductTool, toolDefs, toolErrorMessage, type ToolDeps, type ToolOutput } from "./tools";
 import { sanitizeSubmit, verify, type SubmitInput, type VerifyNote } from "./verify";
 
 // Vòng agent (SAA-22, docs/02 mục 3; agent-first từ 03/12, spec mục 4.1).
@@ -82,7 +82,8 @@ export type RunDeps = {
 };
 
 export type RunOutcome = {
-  status: "result" | "ask" | "error";
+  /** advise: người dùng gõ một loại hàng chung → service chuyển sang tư vấn (lib/agent/advice.ts). */
+  status: "result" | "ask" | "error" | "advise";
   result?: CheckResult;
   /** Chế độ tư vấn (SAA-33, lib/agent/advice.ts): kết quả nhiều lựa chọn thay cho result. */
   advice?: AdviceResult;
@@ -380,6 +381,8 @@ export async function runCheck(input: RunInput, emitRaw: Emit, deps: RunDeps): P
   // Gõ tên chưa trả lời câu hỏi lại: lượt "lọc tên" (ask_user) chạy song song với tìm kiếm, chờ trước khi đọc trang bán lẻ.
   const typed = link.name_only && !nameHint ? productName : undefined;
   let triage: Promise<Triage> | undefined;
+  /** Lượt "lọc tên" lỗi / quá giờ: chưa biết người dùng gõ một món hay một loại hàng chung. */
+  let triageFailed = false;
   if (productName) {
     // Tiki song song (API JSON, không bị chặn như trang bán lẻ): món khớp nhất là thêm một nơi để so giá, và cho
     // điểm đánh giá, đã bán, thông số, đánh giá thật để phân tích món (khi không có trang gốc đọc được).
@@ -453,7 +456,13 @@ export async function runCheck(input: RunInput, emitRaw: Emit, deps: RunDeps): P
         m.input_tokens += t.usage.input_tokens;
         m.output_tokens += t.usage.output_tokens;
       }
-      trace.push(`lọc tên (${t.model ?? "?"}): ${t.ask ? "hỏi lại" : t.error ? `lỗi – ${clip(t.error, 120)}` : "tiếp tục"}`);
+      trace.push(`lọc tên (${t.model ?? "?"}): ${t.advise ? "loại hàng chung → tư vấn" : t.ask ? "hỏi lại" : t.error ? `lỗi – ${clip(t.error, 120)}` : "tiếp tục"}`);
+      triageFailed = Boolean(t.error);
+      if (t.advise) {
+        // Service chạy tư vấn tiếp trên cùng lượt; việc chạy nền còn dở không phát thêm sự kiện.
+        closed = true;
+        return outcome("advise");
+      }
       if (t.ask) {
         emit({ event: "ask", data: t.ask });
         emit({ event: "done", data: {} });
@@ -714,6 +723,13 @@ export async function runCheck(input: RunInput, emitRaw: Emit, deps: RunDeps): P
   // F1: điểm sau lọc tính từ nhãn agent gắn (chỉ id có thật); agent không gắn nhãn thì dùng gợi ý của code.
   attachReviewCheck(verified.result, reviews, submitted?.review_labels, reviewSrc?.url, ledger);
   if (reviews.length && !submitted?.review_labels) trace.push("nhãn đánh giá: dùng gợi ý của code");
+  // Lọc tên không kịp trả lời (Gemini từ Vercel quá giờ, thấy 03/12 với "Mua áo thun nam") và lượt chính cũng không kết luận được:
+  // tên gõ gần như chắc là một loại hàng chung → tư vấn vài lựa chọn thay vì trả phiếu "Chưa đủ dữ liệu" cụt.
+  if (triageFailed && verified.result.verdict === "chua_du_du_lieu") {
+    trace.push("gõ tên, chưa đủ dữ liệu → tư vấn");
+    closed = true;
+    return outcome("advise");
+  }
   emit({ event: "result", data: verified.result });
   emit({ event: "done", data: {} });
   return outcome("result", {
@@ -862,9 +878,10 @@ function repairMessage(notes: VerifyNote[]): string {
 }
 
 /** Thời gian tối đa cho lượt "lọc tên": quá thì kiểm tiếp theo tên đã gõ. */
-const TRIAGE_MS = 6_000;
+// 6 giây hay hết giờ với Gemini từ Vercel (sin1) → kiểm đại theo loại hàng chung. Lượt này chạy song song tìm kiếm nên chờ thêm ít.
+const TRIAGE_MS = 9_000;
 
-type Triage = { ask?: { question: string; quick_replies: string[] }; usage?: Usage; model?: string; error?: string };
+type Triage = { ask?: { question: string; quick_replies: string[] }; advise?: boolean; usage?: Usage; model?: string; error?: string };
 
 /**
  * Lượt "lọc tên" (spec 03/12 mục 4.1, thay vague.ts): agent xem tên người dùng gõ + kết quả tìm Tiki, quyết có cần hỏi lại không.
@@ -875,10 +892,11 @@ async function triageName(name: string, items: TikiSearchItem[], llm: LlmClient,
   const content = [`Tên người dùng gõ: ${clip(name, 200)}`, `Kết quả tìm trên Tiki: ${JSON.stringify(candidates)}`].join("\n");
   try {
     const res = await withTimeout(
-      llm.chat({ system: TRIAGE_PROMPT, messages: [{ role: "user", content }], tools: toolDefs([askUserTool]), toolChoice: "auto", maxTokens: llm.provider === "groq" ? 512 : undefined, effort: "low" }),
+      llm.chat({ system: TRIAGE_PROMPT, messages: [{ role: "user", content }], tools: toolDefs([askUserTool, suggestOptionsTool]), toolChoice: "auto", maxTokens: llm.provider === "groq" ? 512 : undefined, effort: "low" }),
       ms,
     );
     const base = { usage: res.usage, model: res.model };
+    if (res.message.tool_calls?.some((t) => t.name === suggestOptionsTool.name)) return { ...base, advise: true };
     const c = res.message.tool_calls?.find((t) => t.name === askUserTool.name);
     if (!c) return base;
     const parsed = askUserTool.schema.safeParse(stripNulls(JSON.parse(c.arguments || "{}")));

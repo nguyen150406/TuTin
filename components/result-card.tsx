@@ -116,6 +116,9 @@ function lowestPrice(r: CheckResult): number | undefined {
   return all.length ? Math.min(...all) : undefined;
 }
 
+/** Thẻ "Cho bạn" (ngân sách, "Tôi đã mua", size) chỉ có nghĩa khi đã biết món và không khuyên tránh. */
+export const showPersonal = (r: CheckResult) => r.verdict !== "dung_mua" && r.verdict !== "chua_du_du_lieu";
+
 export function ResultCard({
   result,
   onRecheck,
@@ -314,7 +317,7 @@ export function ResultCard({
       </section>
 
       {/* Cá nhân hóa (trên máy): vừa ngân sách tháng không, "Tôi đã mua món này", size theo hồ sơ */}
-      {result.verdict !== "dung_mua" && (
+      {showPersonal(result) && (
         <ForYou name={p.name} price={lowestPrice(result)} category={p.category} checkId={checkId} url={p.url} />
       )}
 
@@ -364,7 +367,8 @@ export function ResultCard({
       )}
 
       {/* F1: TuTin đọc đánh giá của người mua, agent gắn nhãn đáng ngờ, code tính điểm sau lọc */}
-      {ri?.checked && (
+      {/* Chưa đủ dữ liệu mà chưa đọc được đánh giá nào: ô này chỉ lặp lại "chưa đọc được", bỏ đi cho gọn */}
+      {ri?.checked && !(result.verdict === "chua_du_du_lieu" && !ri.read) && (
         <section aria-label="Đánh giá của người mua" className={`${cardFlat} flex flex-col gap-3 p-5`}>
           <h2 className="text-lg font-extrabold text-ink">Đánh giá của người mua</h2>
           <p className="text-lg leading-relaxed text-ink">
