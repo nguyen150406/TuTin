@@ -303,7 +303,23 @@ describe("số sao / số đánh giá", () => {
       { productUrl: TIKI },
     );
     expect(result.product).toMatchObject({ rating: 4.8, rating_count: 120, sold: 900 });
-    expect(result.review_insight).toMatchObject({ on_platform: "4,8★ / 120 đánh giá", independent_summary: "Khen: pin lâu." });
+    expect(result.review_insight).toMatchObject({ on_platform: "4,8★ / 120 đánh giá" });
+  });
+});
+
+describe("tóm tắt review độc lập", () => {
+  it("chỉ giữ khi trỏ tới bài review / báo, không phải trang bán (bản thật 03/12: tóm tắt từ đánh giá Tiki bị gọi là review độc lập)", () => {
+    const REV = "https://tinhte.vn/thread/redmi-buds-6-play.1";
+    const l = ledger();
+    l.addUrl(REV, "Đánh giá Redmi Buds 6 Play");
+    const fromTiki = verify(input({ review_insight: { independent_summary: "Khen: pin lâu.", source_ids: ["s1"] } }), l, { productUrl: TIKI }).result;
+    expect(fromTiki.review_insight?.independent_summary).toBeUndefined();
+    const real = verify(
+      input({ sources: [...input().sources, { id: "s5", title: "Tinh tế", url: REV, kind: "review_doc_lap" }], review_insight: { independent_summary: "Khen: pin lâu.", source_ids: ["s5"] } }),
+      l,
+      { productUrl: TIKI },
+    ).result;
+    expect(real.review_insight?.independent_summary).toBe("Khen: pin lâu.");
   });
 });
 

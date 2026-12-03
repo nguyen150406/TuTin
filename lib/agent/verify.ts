@@ -292,7 +292,11 @@ export function verify(input: SubmitInput, ledger: Ledger, opts: VerifyOpts = {}
 
   // Điểm trên sàn do code viết từ dữ liệu có cấu trúc; model chỉ tóm tắt review độc lập.
   const on_platform = offer?.rating && offer.review_count ? `${star(offer.rating)} / ${offer.review_count.toLocaleString("de-DE")} đánh giá` : undefined;
-  const summaryIds = keepIds(input.review_insight?.source_ids ?? []);
+  // "Review độc lập" phải trỏ tới bài review / báo, không phải trang bán (model hay tóm tắt đánh giá Tiki rồi gọi là độc lập).
+  const summaryIds = keepIds(input.review_insight?.source_ids ?? []).filter((id) => {
+    const src = sources.find((x) => x.id === id);
+    return Boolean(src && (src.kind === "review_doc_lap" || src.kind === "bao") && !ledger.offer(src.url));
+  });
   const independent_summary = input.review_insight?.independent_summary && summaryIds.length ? plainText(input.review_insight.independent_summary) : undefined;
   const platformId = on_platform && offerUrl ? ensureSource(product.url ?? offerUrl, product.name) : undefined;
   const reviewIds = [...new Set([...(independent_summary ? summaryIds : []), ...(platformId ? [platformId] : [])])];
