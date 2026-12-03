@@ -268,7 +268,8 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
   // Model hay ghi cả giá vào câu tìm ("máy lọc không khí 3 triệu") làm Tiki trả sai món → bỏ phần tiền bằng code.
   const query = keepWho([text, ...answers].join(" "), stripMoney(understood?.search_query ?? "") || fallbackQuery(text, budget));
   const summary = understood?.need_summary?.trim() || [query, budget && budgetText(budget)].filter(Boolean).join(", ");
-  trace.push(`nhu cầu: "${query}"${budget ? ` · ngân sách ${budget.min ?? 0}–${budget.max ?? "?"}` : ""}${understood ? "" : " (model không trả lời, code tự đọc)"}`);
+  // Trace vào log check_done và DB: không ghi câu tìm (dựng từ chữ người dùng gõ), chỉ số chữ và ngân sách.
+  trace.push(`nhu cầu: ${query.split(" ").length} chữ${budget ? ` · ngân sách ${budget.min ?? 0}–${budget.max ?? "?"}` : ""}${understood ? "" : " (model không trả lời, code tự đọc)"}`);
   understandDone("done", budget ? `${query} · ${budgetText(budget)}` : query);
 
   // F6: hỏi lại tối đa 2 câu – ngân sách trước (nếu câu hỏi chưa có), rồi mục đích dùng nếu model thấy nhu cầu quá chung.
@@ -306,7 +307,7 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
     const more = rankCandidates(await find(broad), broad, budget);
     const ids = new Set(ranked.map((r) => r.id));
     ranked = [...ranked, ...more.filter((m) => !ids.has(m.id))];
-    trace.push(`tìm rộng: "${broad}"`);
+    trace.push(`tìm rộng: ${broad.split(" ").length} chữ`);
   }
   if (askBudgetFirst) {
     const tiers = budgetTiers(ranked.slice(0, 20).map((r) => r.price_vnd));
@@ -395,7 +396,7 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
     if (!o) continue;
     const { result } = verify(o.input, ledger, { platform: "tiki", productUrl: o.input.product.url });
     if (result.scam_signals.some((s) => s.severity === "nang")) {
-      trace.push(`bỏ ${result.product.name}: dấu hiệu nặng`);
+      trace.push("bỏ một món: dấu hiệu nặng");
       continue;
     }
     const opt: AdviceResult["options"][number] = {

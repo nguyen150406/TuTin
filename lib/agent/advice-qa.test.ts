@@ -193,6 +193,16 @@ describe("lỗi khi tư vấn nói đúng nguyên nhân", () => {
   });
 });
 
+describe("không ghi chữ người dùng gõ vào trace (trace vào log check_done và DB)", () => {
+  it("câu tìm / tìm rộng không có trong trace", async () => {
+    const tools = toolsFor([item("1", "Que thử thai Quickstick", 25_000, 4.8, 900)]);
+    const llm = fakeLlm({ understand_need: { search_query: "que thử thai 2 vạch", need_summary: "Que thử thai", assumptions: [] }, pick_options: { picks: [0] } });
+    const out = await runAdvice("cần mua que thử thai 2 vạch dưới 100k", () => {}, { llm, tools });
+    expect(out.status).toBe("result");
+    expect(out.trace.join("\n")).not.toMatch(/que thử thai/i);
+  });
+});
+
 describe("shop thường có chữ 'Official Store' / 'Mall' trong tên", () => {
   it.each(["BG Việt Nam Official Store", "Thế Giới Đồ Chơi Trẻ Em Chính Hãng Official Store", "Gia Dụng Mall"])("'%s': thẻ vẫn nói rõ chưa có nhãn chính hãng", async (name) => {
     const tools = toolsFor([item("1", "Máy chạy bộ KM607", 1_699_000, 4.6, 80)], { name, official: false });
