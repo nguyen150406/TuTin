@@ -61,3 +61,23 @@ describe("Lối vào cá nhân hóa", () => {
     expect(out).toContain("không cần đăng nhập");
   });
 });
+
+describe("Câu hỏi lại khi tư vấn (F6)", () => {
+  it("hỏi ngân sách: có lựa chọn 'ngân sách tháng còn lại' khi đã đặt ngân sách; nút Tiếp tục tư vấn", async () => {
+    const { Ask } = await import("@/components/check-app");
+    const out = renderToStaticMarkup(
+      createElement(Ask, { kind: "ngan_sach", question: "Bạn định chi khoảng bao nhiêu?", quickReplies: ["Dưới 400.000 đ", "400.000 đ – 800.000 đ", "Trên 800.000 đ"], remaining: 1_250_000, onAnswer: () => {}, onSkip: () => {} }),
+    );
+    expect(out).toContain("Dưới 1.250.000 đ (ngân sách tháng còn lại)");
+    expect(out).toContain("Tiếp tục tư vấn");
+    expect(out).toContain("Chưa nghĩ ra, chọn giúp mình");
+    expect(out).not.toContain("Tên sản phẩm");
+  });
+
+  it("hỏi tên mẫu (lọc tên) giữ nguyên chữ cũ", async () => {
+    const { Ask } = await import("@/components/check-app");
+    const out = renderToStaticMarkup(createElement(Ask, { question: "Bạn muốn kiểm mẫu nào?", quickReplies: [], onAnswer: () => {}, onSkip: () => {} }));
+    expect(out).toContain("Tiếp tục kiểm tra");
+    expect(out).not.toContain("ngân sách tháng còn lại");
+  });
+});

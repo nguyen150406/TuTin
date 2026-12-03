@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useReducer, useRef } from "react";
+import type { Profile } from "@/lib/personal/profile";
 import { parseEvents } from "@/lib/schema/events";
 import { INITIAL, reduce, type ViewLike } from "./check-state";
 
@@ -122,17 +123,18 @@ export function useCheck(opts: { syncUrl?: boolean; resumeId?: string } = {}) {
    * image: ảnh chụp màn hình đã nén (F4), chỉ gửi kèm lượt này, không lưu trên server.
    */
   const start = useCallback(
-    (input: string, extra?: CaseExtra, image?: string) => {
+    (input: string, extra?: CaseExtra, image?: string, profile?: Profile) => {
       dispatch({ type: "start", input });
-      void run({ input, ...(extra?.qr?.length ? { qr: extra.qr } : {}), ...(extra?.hints ? { hints: extra.hints } : {}), ...(image ? { image } : {}) });
+      void run({ input, ...(extra?.qr?.length ? { qr: extra.qr } : {}), ...(extra?.hints ? { hints: extra.hints } : {}), ...(image ? { image } : {}), ...(profile ? { profile } : {}) });
     },
     [run],
   );
 
+  /** profile: hồ sơ trên máy, gửi lại khi trả lời câu tư vấn hỏi lại (máy chủ không giữ hồ sơ giữa hai lần gọi). */
   const answer = useCallback(
-    (text: string) => {
+    (text: string, profile?: Profile) => {
       if (!idRef.current) return;
-      void run({ check_id: idRef.current, answer: text });
+      void run({ check_id: idRef.current, answer: text, ...(profile ? { profile } : {}) });
     },
     [run],
   );

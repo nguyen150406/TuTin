@@ -15,7 +15,7 @@ export type UiState = {
   input?: string;
   plan: PlanStep[];
   steps: StepView[];
-  question?: { question: string; quick_replies: string[] };
+  question?: { question: string; quick_replies: string[]; kind?: "ten" | "ngan_sach" | "nhu_cau" };
   result?: AnyResult;
   error?: { code: ErrorCode | string; message: string };
 };
@@ -30,7 +30,7 @@ export type ViewLike = {
   status: "running" | "ask" | "done" | "error";
   plan?: PlanStep[];
   steps: StepView[];
-  question?: { question: string; quick_replies: string[] };
+  question?: { question: string; quick_replies: string[]; kind?: "ten" | "ngan_sach" | "nhu_cau" };
   result?: AnyResult;
   error?: { code: string; message: string };
 };

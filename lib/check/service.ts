@@ -8,6 +8,7 @@ import { OwnerKey } from "@/lib/family/service";
 import { Platform } from "@/lib/schema/check";
 import { scanPii } from "@/lib/services/pii";
 import { getDb } from "@/lib/db";
+import { ProfileSchema } from "@/lib/personal/profile";
 import { IMAGE_ONLY_INPUT } from "@/lib/ui/image";
 import { env } from "@/lib/env";
 import { dbLimitStore, gate, memoryLimitStore, type Client, type LimitConfig, type LimitStore } from "@/lib/limits";
@@ -53,9 +54,11 @@ export const CheckRequest = z.union([
       qr: z.array(z.string().trim().min(1).max(1000)).max(3).optional(),
       hints: CaseHintsSchema.optional(),
       image: ImageDataUri.optional(),
+      /** Hồ sơ trên máy (F6), chỉ gửi kèm câu tư vấn; chỉ truyền cho agent, không lưu, không log. */
+      profile: ProfileSchema.optional(),
     })
     .refine((v) => v.input.length > 0 || (v.qr?.length ?? 0) > 0 || Boolean(v.image), { message: "Cần chữ, mã QR hoặc ảnh" }),
-  z.object({ check_id: z.uuid(), answer: z.string().trim().min(1).max(200) }),
+  z.object({ check_id: z.uuid(), answer: z.string().trim().min(1).max(200), profile: ProfileSchema.optional() }),
 ]);
 export type CheckRequest = z.infer<typeof CheckRequest>;
 
@@ -74,6 +77,8 @@ export type StartDeps = {
   /** Service cho các agent chế độ bảo vệ (test thay được). Bỏ trống = theo biến môi trường. */
   services?: AgentServices;
   runCase?: typeof runCase;
+  /** Chế độ tư vấn (test thay được). */
+  advise?: typeof runAdvice;
 };
 
 /** Service xác định mà các agent được gọi, cấu hình theo biến môi trường (Data Strategy mục 15). */
@@ -163,7 +168,9 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
             })
         : undefined;
       // Câu tư vấn ("cần mua X khoảng Y tiền", SAA-33) và lượt bảo vệ: không có cache, nên hết lượt thì báo luôn.
-      const advice = !image && !r.answer && isAdviceRequest(r.input);
+      // Câu tư vấn chỉ đi qua runAdvice, nên câu trả lời của lượt tư vấn luôn là trả lời câu TuTin hỏi lại (F6).
+      const advice = !image && isAdviceRequest(r.input);
+      const answers = r.answer ? r.answer.split("\n") : [];
       const caseRoute = route?.kind === "case" || route?.kind === "ambiguous" ? route : undefined;
       if ((advice || caseRoute) && gated?.cacheOnly) {
         emit({ event: "error", data: gated.cacheOnly });
@@ -175,11 +182,11 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
           emit,
           { ...deps.runDeps, llm, cache, services: deps.services ?? defaultServices() },
         );
-      } else if (advice) out = await runAdvice(r.input, emit, { ...deps.runDeps, llm });
+      } else if (advice) out = await (deps.advise ?? runAdvice)(r.input, emit, { ...deps.runDeps, llm }, { answers, profile: req.profile });
       else {
         // Có ảnh: runner nhận chữ người dùng gõ (có thể rỗng) và ảnh; ảnh hết tồn tại khi lượt chạy xong.
         const text = image && "input" in req ? req.input : r.input;
-        out = await (deps.run ?? runCheck)({ text, nameHint: r.answer, image }, emit, { cache, cacheOnly: gated?.cacheOnly, ...deps.runDeps, llm });
+        out = await (deps.run ?? runCheck)({ text, nameHint: answers.at(-1), image }, emit, { cache, cacheOnly: gated?.cacheOnly, ...deps.runDeps, llm });
       }
       if (out?.cached && !out.evidence && cachedFrom) out.evidence = (await getCheckEvidence(cachedFrom, { repo: repo ?? null })) ?? undefined;
       if (out) log(r.id, out, gated?.cacheOnly?.code);

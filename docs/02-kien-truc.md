@@ -284,7 +284,7 @@ Câu chữ hiển thị luôn là **"dấu hiệu"**, không kết tội shop. K
 | `accepted` | `{check_id, cached}` | Ngay khi nhận (≤ 2 giây). `cached` hiện luôn `false`: cache tra sau khi đọc link, trúng thì thấy qua `step` + `result` ngay |
 | `plan` | `{steps: [{id, label}]}` | Runner phát ngay sau khi đọc link (kế hoạch cố định 4 bước) |
 | `step` | `{id, plan_step_id?, status: "running" \| "done" \| "skipped" \| "error", label, detail?}` | Mỗi lần gọi công cụ, cùng `id` cho running → done |
-| `ask` | `{question, quick_replies: string[]}` | Cần hỏi lại (tối đa 1 lần). Sau `ask` là `done`; server lưu trạng thái hội thoại vào `checks.state` |
+| `ask` | `{question, quick_replies: string[], kind?: "ten" \| "ngan_sach" \| "nhu_cau"}` | Cần hỏi lại: thẩm định hỏi tên mẫu tối đa 1 lần; tư vấn (F6) hỏi ngân sách / mục đích tối đa 2 lần, câu trả lời nối nhau trong `checks.answer`. Sau `ask` là `done` |
 | `result` | `CheckResult` hoặc `AdviceResult` | Sau kiểm chứng (có thể `partial: true`) |
 | `error` | `{code, message}` | `code` ∈ `link_khong_ho_tro`, `khong_tim_thay`, `het_luot`, `qua_tai`, `loi_he_thong` |
 | `done` | `{}` | Kết thúc luồng |
