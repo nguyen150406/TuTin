@@ -1,19 +1,18 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/lib/db";
 import { ban_hang_costs, ban_hang_fee_versions } from "@/lib/db/schema-ban-hang-lai";
 import { loadShopData, vnDayStart, type ShopData } from "./analytics";
 import { BhError } from "./auth";
-import { CHANNEL_KEYS, isChannel, type FeeSchedule } from "./channels";
+import { CHANNEL_KEYS, isChannel } from "./channels";
 import { COST_KINDS, type Cost, type CostKind } from "./costs";
-import { currentSchedules, toHistory, type FeeHistory } from "./fee-versions";
+import { currentSchedules, type FeeHistory } from "./fee-versions";
 
 // Nạp dữ liệu cho phần "lãi thật": đơn hàng + sản phẩm (analytics), các mốc đổi phí, chi phí người bán khai.
 // Mức phí gốc trong ban_hang_channel_fees được coi là áp dụng từ trước mọi mốc.
 
 const DAY = 86_400_000;
-const EPOCH = new Date(0);
 
 export type InsightData = { data: ShopData; history: FeeHistory; costs: Cost[] };
 
@@ -23,15 +22,9 @@ export async function loadInsightData(db: Db, accountId: string, opts: { days?: 
   const vn = new Date(now.getTime() + 7 * 3600_000);
   const sinceJan1 = Math.ceil((now.getTime() - (Date.UTC(vn.getUTCFullYear(), 0, 1) - 7 * 3600_000)) / DAY) + 1;
   const days = Math.max(opts.days ?? 180, opts.ytd ? sinceJan1 : 0);
-  const [data, versions, costRows] = await Promise.all([
-    loadShopData(db, accountId, { days, now }),
-    db.select().from(ban_hang_fee_versions).where(eq(ban_hang_fee_versions.account_id, accountId)).orderBy(asc(ban_hang_fee_versions.effective_from)),
-    db.select().from(ban_hang_costs).where(eq(ban_hang_costs.account_id, accountId)),
-  ]);
-  const base = (Object.entries(data.fees) as [string, FeeSchedule][]).map(([channel, f]) => ({ ...f, channel, effective_from: EPOCH }));
-  const history = toHistory([...base, ...versions]);
-  // Mọi phép tính trong analytics dùng mốc phí theo ngày đặt; chỗ chỉ biết một mức phí thì dùng mức đang áp dụng hôm nay.
-  data.feeHistory = history;
+  const [data, costRows] = await Promise.all([loadShopData(db, accountId, { days, now }), db.select().from(ban_hang_costs).where(eq(ban_hang_costs.account_id, accountId))]);
+  // loadShopData đã gắn mốc phí (mọi phép tính dùng mốc theo ngày đặt); chỗ chỉ biết một mức phí thì dùng mức đang áp dụng hôm nay.
+  const history = data.feeHistory ?? {};
   data.fees = { ...data.fees, ...currentSchedules(history, now) };
   const costs: Cost[] = costRows.map((c) => ({ id: c.id, channel: isChannel(c.channel) ? c.channel : null, kind: (COST_KINDS as readonly string[]).includes(c.kind) ? (c.kind as CostKind) : "khac", from: c.period_from, to: c.period_to, amount_vnd: c.amount_vnd, note: c.note }));
   return { data, history, costs };

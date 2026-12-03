@@ -1,8 +1,8 @@
-import { and, eq, gte, lt } from "drizzle-orm";
+import { and, asc, eq, gte, lt } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { ban_hang_channel_fees, ban_hang_orders, ban_hang_products } from "@/lib/db/schema";
+import { ban_hang_channel_fees, ban_hang_fee_versions, ban_hang_orders, ban_hang_products } from "@/lib/db/schema";
 import { CHANNELS, isChannel, type Channel, type FeeSchedule, type OrderStatus } from "./channels";
-import { lineFeesAt, type FeeHistory } from "./fee-versions";
+import { lineFeesAt, toHistory, type FeeHistory } from "./fee-versions";
 
 // Phân tích bán hàng nhiều sàn. MỌI con số do code tính từ dữ liệu của shop; agent AI chỉ gọi các hàm này rồi giải thích.
 // Doanh thu = tiền hàng của dòng "hoàn thành" + "đang xử lý" (bỏ hủy / trả hàng). Phí lấy từ file nếu có,
@@ -34,23 +34,29 @@ const round = (n: number, k = 1) => Math.round(n * 10 ** k) / 10 ** k;
 const pct = (a: number, b: number) => (b ? round((a / b) * 100) : null);
 const change = (cur: number, prev: number) => (prev ? round(((cur - prev) / prev) * 100) : cur ? null : 0);
 
-/** Đọc dữ liệu shop trong `days` ngày gần nhất (gấp đôi để có kỳ trước). */
+/**
+ * Đọc dữ liệu shop trong `days` ngày gần nhất (gấp đôi để có kỳ trước), kèm các mốc đổi phí: mọi thẻ (Tổng quan, Sản phẩm,
+ * Trợ lý, Lãi thật) ước tính phí theo đúng mốc của ngày đặt. Mức phí gốc (ban_hang_channel_fees) áp dụng từ trước mọi mốc.
+ */
 export async function loadShopData(db: Db, accountId: string, opts: { days?: number; now?: Date } = {}): Promise<ShopData> {
   const now = opts.now ?? new Date();
   const from = new Date(now.getTime() - (opts.days ?? 180) * DAY);
-  const [rows, products, feeRows] = await Promise.all([
+  const [rows, products, feeRows, versions] = await Promise.all([
     db
       .select()
       .from(ban_hang_orders)
       .where(and(eq(ban_hang_orders.account_id, accountId), gte(ban_hang_orders.placed_at, from), lt(ban_hang_orders.placed_at, new Date(now.getTime() + DAY)))),
     db.select().from(ban_hang_products).where(eq(ban_hang_products.account_id, accountId)),
     db.select().from(ban_hang_channel_fees).where(eq(ban_hang_channel_fees.account_id, accountId)),
+    db.select().from(ban_hang_fee_versions).where(eq(ban_hang_fee_versions.account_id, accountId)).orderBy(asc(ban_hang_fee_versions.effective_from)),
   ]);
   const fees: ShopData["fees"] = {};
   for (const f of feeRows) if (isChannel(f.channel)) fees[f.channel] = f;
+  const base = (Object.entries(fees) as [Channel, FeeSchedule][]).map(([channel, f]) => ({ ...f, channel, effective_from: new Date(0) }));
   return {
     now,
     fees,
+    feeHistory: toHistory([...base, ...versions]),
     products: products.map((p) => ({ sku: p.sku, name: p.name, category: p.category, cost_vnd: p.cost_vnd, price_vnd: p.price_vnd, stock: p.stock })),
     lines: rows.filter((r) => isChannel(r.channel)).map((r) => ({ ...r, channel: r.channel as Channel, status: r.status as OrderStatus })),
   };
