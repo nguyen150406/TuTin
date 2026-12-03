@@ -8,10 +8,10 @@ import { searchWeb, type SearchHit } from "@/lib/tools/search-web";
 import { tikiSearch, type TikiReview, type TikiSearchItem } from "@/lib/tools/tiki";
 import { Ledger, type CheckEvidence } from "./ledger";
 import { matchProduct, normalize } from "./match";
-import { NUDGE_SUBMIT, SYSTEM_PROMPT, TIME_UP_MESSAGE } from "./prompt";
+import { NUDGE_SUBMIT, SYSTEM_PROMPT, TIME_UP_MESSAGE, TRIAGE_PROMPT } from "./prompt";
 import { scamRules, type RuleSignal } from "./scam-rules";
 import { attachReviewCheck, reviewItems, type ReviewItem } from "./review-check";
-import { compare, findTool, pricesInText, readPageTool, reviewQuery, stripNulls, tikiProductTool, toolDefs, toolErrorMessage, type ToolDeps, type ToolOutput } from "./tools";
+import { askUserTool, compare, findTool, pricesInText, readPageTool, reviewQuery, stripNulls, tikiProductTool, toolDefs, toolErrorMessage, type ToolDeps, type ToolOutput } from "./tools";
 import { sanitizeSubmit, verify, type SubmitInput, type VerifyNote } from "./verify";
 
 // Vòng agent (SAA-22, docs/02 mục 3; agent-first từ 03/12, spec mục 4.1).
@@ -163,7 +163,12 @@ function fewReviews<T extends { rating?: number; review_count?: number }>(o: T):
 /** Món khớp nhất trên Tiki khi link không phải Tiki: thêm nơi so giá + dữ liệu phân tích món. */
 type TikiRead = { offer?: OfferBrief; data?: unknown; reviews?: TikiReview[] };
 
-export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Promise<RunOutcome> {
+export async function runCheck(input: RunInput, emitRaw: Emit, deps: RunDeps): Promise<RunOutcome> {
+  // Sau khi đã trả câu hỏi lại (lọc tên), việc chạy nền còn dở không được phát thêm sự kiện.
+  let closed = false;
+  const emit: Emit = (e) => {
+    if (!closed) emitRaw(e);
+  };
   const limits = { ...DEFAULT_LIMITS, ...deps.limits };
   const now = deps.now ?? Date.now;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -312,16 +317,22 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   const offers: OfferBrief[] = [];
   let tiki: TikiRead = {};
   let reviewsEarly: Promise<SearchHit[]> | undefined;
+  // Gõ tên chưa trả lời câu hỏi lại: lượt "lọc tên" (ask_user) chạy song song với tìm kiếm, chờ trước khi đọc trang bán lẻ.
+  const typed = link.name_only && !nameHint ? productName : undefined;
+  let triage: Promise<Triage> | undefined;
   if (productName) {
     // Tiki song song (API JSON, không bị chặn như trang bán lẻ): món khớp nhất là thêm một nơi để so giá, và cho
     // điểm đánh giá, đã bán, thông số, đánh giá thật để phân tích món (khi không có trang gốc đọc được).
     const name = productName;
+    const tikiItems: Promise<TikiSearchItem[]> =
+      link.platform === "tiki" ? Promise.resolve([]) : withTimeout((deps.tools?.tikiSearch ?? tikiSearch)(name), limits.toolMs).catch(() => [] as TikiSearchItem[]);
+    if (typed) triage = tikiItems.then((items) => triageName(typed, items, deps.llm, TRIAGE_MS));
     const tikiRead: Promise<TikiRead> =
       link.platform === "tiki"
         ? Promise.resolve({})
-        : withTimeout((deps.tools?.tikiSearch ?? tikiSearch)(name), limits.toolMs)
-            .catch(() => [] as TikiSearchItem[])
+        : tikiItems
             .then(async (items) => {
+              if (closed) return {};
               for (const it of items) ledger.addUrl(it.url, it.name);
               const best = pickTiki(items, name);
               if (!best) return {};
@@ -372,6 +383,24 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
     const q2 = shortQuery(q1);
     if (picks.length === 0 && q2 !== q1) picks = pickRetailers((hits = await search(q2, LOCAL_SEARCH_DOMAINS)), link.canonical_url, limits.prefetchOffers);
     searchDone("done", picks.length ? picks.map((h) => h.seller ?? h.domain).join(", ") : "Chưa thấy nhà bán lẻ lớn bán món này");
+
+    if (triage) {
+      const t = await triage;
+      if (t.usage) {
+        usage.input_tokens += t.usage.input_tokens;
+        usage.output_tokens += t.usage.output_tokens;
+        const m = (usageByModel[t.model ?? "?"] ??= { input_tokens: 0, output_tokens: 0 });
+        m.input_tokens += t.usage.input_tokens;
+        m.output_tokens += t.usage.output_tokens;
+      }
+      trace.push(`lọc tên (${t.model ?? "?"}): ${t.ask ? "hỏi lại" : t.error ? `lỗi – ${clip(t.error, 120)}` : "tiếp tục"}`);
+      if (t.ask) {
+        emit({ event: "ask", data: t.ask });
+        emit({ event: "done", data: {} });
+        closed = true;
+        return outcome("ask");
+      }
+    }
 
     const readAll = (list: SearchHit[]) =>
       Promise.all(list.map((h) => runTool(readPageTool.label({ url: h.url }), "p2", () => readPageTool.run({ url: h.url }, toolDeps)).then((out) => ({ h, out }))));
@@ -760,9 +789,44 @@ function repairMessage(notes: VerifyNote[]): string {
   ].join("\n");
 }
 
+/** Thời gian tối đa cho lượt "lọc tên": quá thì kiểm tiếp theo tên đã gõ. */
+const TRIAGE_MS = 6_000;
+
+type Triage = { ask?: { question: string; quick_replies: string[] }; usage?: Usage; model?: string; error?: string };
+
+/**
+ * Lượt "lọc tên" (spec 03/12 mục 4.1, thay vague.ts): agent xem tên người dùng gõ + kết quả tìm Tiki, quyết có cần hỏi lại không.
+ * Gợi ý bấm nhanh chỉ giữ tên có trong kết quả Tiki (không cho bịa mẫu). Lỗi / quá giờ → không hỏi.
+ */
+async function triageName(name: string, items: TikiSearchItem[], llm: LlmClient, ms: number): Promise<Triage> {
+  const candidates = items.slice(0, 6).map((it) => ({ name: searchQuery(it.name), price_vnd: it.price_vnd, rating: it.rating, review_count: it.review_count }));
+  const content = [`Tên người dùng gõ: ${clip(name, 200)}`, `Kết quả tìm trên Tiki: ${JSON.stringify(candidates)}`].join("\n");
+  try {
+    const res = await withTimeout(
+      llm.chat({ system: TRIAGE_PROMPT, messages: [{ role: "user", content }], tools: toolDefs([askUserTool]), toolChoice: "auto", maxTokens: llm.provider === "groq" ? 512 : undefined, effort: "low" }),
+      ms,
+    );
+    const base = { usage: res.usage, model: res.model };
+    const c = res.message.tool_calls?.find((t) => t.name === askUserTool.name);
+    if (!c) return base;
+    const parsed = askUserTool.schema.safeParse(stripNulls(JSON.parse(c.arguments || "{}")));
+    if (!parsed.success) return { ...base, error: "ask_user sai mẫu" };
+    const real = items.map((it) => normalize(it.name));
+    const replies: string[] = [];
+    for (const r of parsed.data.quick_replies.map((x) => x.trim())) {
+      const n = normalize(r);
+      if (n.length >= 4 && real.some((x) => x.includes(n)) && !replies.some((y) => normalize(y) === n)) replies.push(r);
+    }
+    return { ...base, ask: { question: parsed.data.question.trim(), quick_replies: replies.slice(0, 3) } };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 /** Khóa cache: sàn + mã sản phẩm (hoặc URL chuẩn); kèm tên người dùng gõ khi link không có tên. */
 export function cacheKeyOf(link: ParsedLink, nameHint?: string): string {
-  if (link.name_only) return `${CACHE_VERSION}ten:${normalize(link.name_guess ?? "")}`;
+  // Gõ tên rồi chọn một mẫu khi được hỏi lại: lưu theo mẫu đã chọn (không để "tai nghe bluetooth" trả kết quả Redmi cho người sau).
+  if (link.name_only) return `${CACHE_VERSION}ten:${normalize(nameHint ?? link.name_guess ?? "")}`;
   const base = `${CACHE_VERSION}${link.platform}:${link.item_id ?? Ledger.key(link.canonical_url)}`;
   return nameHint ? `${base}:${normalize(nameHint)}` : base;
 }
