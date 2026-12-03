@@ -281,11 +281,13 @@ const ClassifySchema = z.object({
   max_price: z.number().optional(),
   min_price: z.number().optional(),
   reply: z.string().max(800).optional().describe("Chỉ khi intent = tro_chuyen: câu trả lời ngắn, thân thiện, kéo về việc mua sắm"),
+  item: z.number().int().min(1).max(12).optional().describe("Người mua nói về một món trong danh sách đang hiển thị ('món 2', 'cái đầu', 'nó'): số thứ tự món đó"),
+  standalone: z.string().max(300).optional().describe("Câu của người mua viết lại cho đủ ý, tự hiểu được khi không có hội thoại trước (thay 'nó', 'cái đó', 'còn … thì sao' bằng tên món / nhu cầu / ngân sách cụ thể). Bỏ trống nếu câu đã đủ ý"),
 });
 export type Classified = z.infer<typeof ClassifySchema>;
 
-export async function classify(message: string, history: { role: string; text: string }[], page: string, meter: Meter): Promise<Classified | undefined> {
-  const k = keyOf("cls", `${page}|${history.slice(-2).map((h) => h.text).join("|")}|${message}`);
+export async function classify(message: string, history: { role: string; text: string }[], page: string, meter: Meter, seen = ""): Promise<Classified | undefined> {
+  const k = keyOf("cls", `${page}|${seen}|${history.slice(-2).map((h) => h.text).join("|")}|${message}`);
   const hit = getCached<Classified>(k);
   if (hit) {
     meter.cached = true;
@@ -297,7 +299,7 @@ export async function classify(message: string, history: { role: string; text: s
     schema: ClassifySchema,
     system: SYSTEM,
     prompt: `Trang đang xem: ${page}.
-${history.length ? `Hội thoại trước:\n${history.slice(-4).map((h) => `${h.role === "user" ? "Người mua" : "TuTin"}: ${h.text.slice(0, 200)}`).join("\n")}\n` : ""}Người mua vừa nói: """${message.slice(0, 500)}"""
+${seen ? `Đang hiển thị cho người mua (lượt trước):\n${seen}\n` : ""}${history.length ? `Hội thoại trước:\n${history.slice(-4).map((h) => `${h.role === "user" ? "Người mua" : "TuTin"}: ${h.text.slice(0, 200)}`).join("\n")}\n` : ""}Người mua vừa nói: """${message.slice(0, 500)}"""
 intent: tim_hang (tìm một loại hàng) | soan_gio (cần nhiều món cho một nhu cầu/dịp) | hoi_mon (hỏi về món đang xem) | so_sanh | don_hang (hỏi đơn đã đặt) | tra_hang (đổi trả, hàng lỗi) | huy_don | chuyen_tien (bị đòi chuyển khoản, nghi lừa đảo) | ngan_sach (chi tiêu, ngân sách) | size | tro_chuyen (khác).`,
     timeoutMs: 12_000,
     maxTokens: 400,

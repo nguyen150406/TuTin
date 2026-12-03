@@ -1384,6 +1384,7 @@ function refine(req: AssistantRequest, t: string, mem: Memory): Out | undefined 
   const q = mem.query!;
   const rest = t
     .replace(/^(the |con |vay |the con )?(co )?(cai|loai|mon|chiec|hang|mau) (nao|gi) (co |la |thi )?/, "")
+    .replace(/^co (mau|size|co|loai) /, "$1 ")
     .replace(/\b(thi sao|duoc khong|khong|ko|nhi|nhe|vay|the|a|di|giup minh|cho minh|xem)\b/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -1409,7 +1410,14 @@ function refine(req: AssistantRequest, t: string, mem: Memory): Out | undefined 
   // Màu: tên món hoặc bảng phân loại có màu đó.
   const color = rest.match(COLOR)?.[1];
   if (color) {
-    const shownColor = req.message.normalize("NFC").replace(/^.*?(?:màu\s+)?/iu, "").trim() || color;
+    // Lấy lại đúng chữ màu người dùng gõ (có dấu): "có màu trắng không" → "trắng".
+    const words = req.message.normalize("NFC").split(/\s+/);
+    const nw = color.split(" ").length;
+    let shownColor = color;
+    for (let i = 0; i + nw <= words.length; i++) {
+      const w = words.slice(i, i + nw).join(" ").replace(/[^\p{L} ]/gu, "");
+      if (fold(w) === color) { shownColor = w; break; }
+    }
     const re = new RegExp(`(^|[^a-z0-9])${color}([^a-z0-9]|$)`);
     const has = pool.filter((x) => re.test(fold(x.p.name)) || x.p.options.some((o) => /màu/iu.test(o.name) && o.values.some((v) => re.test(fold(v.label)))));
     return has.length
@@ -1462,6 +1470,80 @@ function namesOtherType(msg: string, query?: string): boolean {
   return !kw.some((w) => q.has(w));
 }
 
+const ORD: Record<string, number> = { mot: 1, "dau tien": 1, dau: 1, hai: 2, ba: 3, bon: 4, tu: 4, nam: 5, sau: 6, bay: 7, tam: 8 };
+const ORD_RE = /(?<![\p{L}\p{N}])(?:cái|món|số|loại|chiếc|sản phẩm|con|cai|mon|so|loai|chiec|san pham)\s*(?:thứ\s*|thu\s*)?(\d{1,2}|một|hai|ba|bốn|tư|năm|sáu|bảy|tám|đầu tiên|đầu|cuối cùng|cuối|mot|bon|tu|sau|bay|tam|dau tien|dau|cuoi cung|cuoi)(?![\p{L}\p{N}])/iu;
+const PRONOUN_RE = /(?<![\p{L}])(nó|món này|cái này|món đó|cái đó|món ấy|cái ấy|sản phẩm này|sản phẩm đó|no|mon nay|cai nay|mon do|cai do|san pham nay|san pham do)(?![\p{L}])/iu;
+/** Câu hỏi về món (không phải lệnh mua / sửa giỏ / so sánh / mở trang). */
+const asksAbout = (t: string) =>
+  !/^(mua|dat|chot|them|bo|xoa|doi|thay|lay|mo|xem chi tiet|xem trang)\b|so sanh|\b(vao|vo) gio\b/.test(t) &&
+  // "sao không có kính râm" hỏi về giỏ (thiếu món), không phải về một món.
+  !/^(sao|tai sao|vi sao|sao lai) (khong|chua|ko) (co|them|chon)\b|^(khong|chua|ko) co\b/.test(t) &&
+  (has(RE.qa, t) || has(RE.worth, t) || /\bco\b.{1,40}\b(khong|ko|chua)\W*$|\b(thi sao|ra sao|the nao|sao|ok khong|on khong|uy tin|chinh hang|that khong|gia that|giam gia|mau|size|co so|ship|giao)\b/.test(t)) &&
+  !/\b(cai|mon|loai) nao\b/.test(t);
+
+/**
+ * Câu hỏi tiếp trỏ vào một món vừa đưa ra: "món 1 bảo hành bao lâu", "cái thứ 2 thì sao", "nó có chống nước không",
+ * "cái mũ có màu khác không" (món trong giỏ vừa soạn). Trả lại câu hỏi như đang đứng ở trang món đó.
+ */
+function withReferent(req: AssistantRequest, t: string): AssistantRequest | undefined {
+  const mem = req.memory;
+  const ids = mem?.shown ?? [];
+  if (!ids.length || !asksAbout(t)) return undefined;
+  const msg = req.message.normalize("NFC");
+  let p: Product | undefined;
+  let rest = msg;
+  const om = msg.match(ORD_RE);
+  if (om) {
+    const w = fold(om[1]);
+    // "món nam" (đồ nam) không phải "món năm".
+    if (w === "nam" && !/năm/iu.test(om[1])) return undefined;
+    const k = /\d/.test(w) ? Number(w) : w.startsWith("cuoi") ? ids.length : ORD[w];
+    p = k ? productById(ids[k - 1] ?? "") : undefined;
+    if (!p) return undefined;
+    rest = msg.replace(ORD_RE, " ");
+  } else if (PRONOUN_RE.test(msg) && (ids.length === 1 || mem?.intent === "hoi_mon" || mem?.intent === "size")) {
+    p = productById(ids[0]);
+    rest = msg.replace(PRONOUN_RE, " món này ");
+  } else if (mem?.intent === "soan_gio" && mem.slots?.length) {
+    // Gọi tên một vị trí trong giỏ vừa soạn ("cái mũ", "kem chống nắng", "dép").
+    const k = mem.slots.findIndex((name) => {
+      const alts = name.split("/").map((x) => fold(x).trim()).filter(Boolean);
+      const heads = [...alts, alts[0]?.split(" ")[0] ?? ""].filter((x) => x.length >= 2 && !/^(do|bo|mon|cai)$/.test(x));
+      return heads.some((h) => new RegExp(`(^|[^a-z0-9])${h}([^a-z0-9]|$)`).test(t));
+    });
+    if (k >= 0) p = productById(ids[k] ?? "");
+  }
+  if (!p || (req.context.page === "product" && req.context.product_id === p.id)) return undefined;
+  rest = rest.replace(/\s+/g, " ").trim();
+  // "cái thứ 2 thì sao", "món 1 sao" → đánh giá nhanh món đó.
+  if (!rest || /^(thì |thi )?(sao|thế nào|the nao|ra sao|ok không|ok khong|ổn không|on khong|được không|duoc khong)\s*\??$/iu.test(rest)) rest = "món này có đáng mua không";
+  return { ...req, message: rest, context: { ...req.context, page: "product", product_id: p.id } };
+}
+
+/** "vậy còn loa thì sao", "thế còn bố thì sao": đổi đối tượng của câu trước, giữ ràng buộc cũ (giá, người nhận). */
+function swapSubject(req: AssistantRequest, t: string): AssistantRequest | undefined {
+  const mem = req.memory;
+  if (!mem?.intent) return undefined;
+  const m = t.match(/^(?:vay |the |the thi |vay thi |con )*con (.+?)(?: thi sao| thi the nao| thi| nua| sao)\s*\??$/) ?? t.match(/^(?:vay |the )(.+?) thi sao\s*\??$/);
+  const x = m?.[1]?.trim();
+  if (!x || x.split(" ").length > 5 || /^(hang|khong|gi|bao nhieu)\b/.test(x)) return undefined;
+  const raw = req.message.normalize("NFC").replace(/^\s*(vậy|thế|vay|the)?\s*(thì|thi)?\s*(còn|con)\s+/iu, "").replace(/\s+(thì sao|thì thế nào|thì|nữa|sao|thi sao|thi the nao|thi|nua)\s*\??\s*$/iu, "").trim();
+  if (!raw) return undefined;
+  const rcp = parseRecipient(`cho ${raw}`);
+  if (rcp && (rcp.group || rcp.gender) && !namesType(keywords(raw)) && !findProducts({ query: raw }, 3).some((h) => h.rel >= 10)) {
+    if (mem.intent === "soan_gio" && (mem.plan as Plan | undefined)?.recipient) return { ...req, message: `cho ${raw}` };
+    if (mem.intent === "tim_hang" && mem.query) return { ...req, message: `${mem.query} cho ${raw}`, memory: undefined };
+    return undefined;
+  }
+  const isType = namesType(keywords(raw)) || isTypeWord(raw) || findProducts({ query: raw }, 3).some((h) => h.rel >= 10);
+  if (isType && (mem.intent === "tim_hang" || mem.intent === "danh_muc")) {
+    const price = mem.max ? ` dưới ${vndShort(mem.max + 1)}` : mem.min ? ` trên ${vndShort(mem.min)}` : "";
+    return { ...req, message: `tìm ${raw}${price}`, memory: undefined };
+  }
+  if (isType && mem.intent === "soan_gio") return { ...req, message: `sao không có ${raw}` };
+  return undefined;
+}
+
 function followUp(req: AssistantRequest, deps: Deps, t: string, meter: Meter): Promise<Out> | Out | undefined {
   const mem = req.memory;
   if (!mem?.intent) return undefined;
@@ -1490,6 +1572,34 @@ function followUp(req: AssistantRequest, deps: Deps, t: string, meter: Meter): P
     if (bare && has(RE.cheaper, t) && mem.budget) return doCompose(req, deps, t, meter, { plan, budget: Math.round((mem.budget * 0.7) / 10_000) * 10_000 });
     if (bare && has(RE.better, t) && mem.budget) return doCompose(req, deps, t, meter, { plan, budget: Math.round((mem.budget * 1.5) / 10_000) * 10_000 });
     if (bare && has(/khong gioi han|loai tot(?! hon)|thoai mai|bao nhieu cung duoc/, t)) return doCompose(req, deps, t, meter, { plan, budget: 50_000_000 });
+
+    // Hỏi về chính giỏ vừa soạn: tổng tiền, vì sao thiếu một món, đi mấy người.
+    const lines = (mem.lines ?? []).map((l) => ({ p: productById(l.product_id), q: l.quantity })).filter((x): x is { p: Product; q: number } => Boolean(x.p));
+    if (short && lines.length && /\b(tong|het|ca gio|tat ca)\b.*\b(bao nhieu|nhieu tien|may tien)\b|^bao nhieu tien\b|\bhet bao nhieu\b/.test(t)) {
+      const total = lines.reduce((sum, x) => sum + x.p.price * x.q, 0);
+      return { route: "luat:soan_gio", memory: mem, blocks: [text(`Giỏ “${plan.need}” ${lines.length} món, tổng ${v(total)}${mem.budget ? ` / ngân sách ${v(mem.budget)} (còn ${v(Math.max(0, mem.budget - total))})` : ""}. Phí giao và mã giảm tính ở phiếu đặt hàng.`), suggest("Đặt luôn giỏ này", "Rẻ hơn nữa")] };
+    }
+    const miss = t.match(/^(?:sao|tai sao|sao lai|vi sao)\s+(?:khong|chua|ko)\s+(?:co|them|chon)\s+(.+?)(?:\s+(?:vay|the|a|nhi|ha))?\s*\??$/)?.[1] ?? t.match(/^(?:khong|chua|ko)\s+co\s+(.+?)\s+(?:a|ha|sao|vay)\s*\??$/)?.[1];
+    if (short && miss && keywords(miss).length) {
+      const said = req.message.normalize("NFC").replace(/^.*?(?:có|co|thêm|them|chọn|chon)\s+/iu, "").replace(/\s+(vậy|thế|à|nhỉ|hả|vay|the|a|nhi|ha)?\s*\??\s*$/iu, "").trim() || miss;
+      const at = (mem.slots ?? []).findIndex((name) => fold(name).split("/").some((alt) => alt.trim() && (hasPhraseFold(miss, alt.trim()) || hasPhraseFold(alt, miss))));
+      if (at >= 0) {
+        const inSlot = productById(mem.shown?.[at] ?? "");
+        return { route: "luat:soan_gio", memory: mem, blocks: [text(`Giỏ có “${mem.slots![at].toLowerCase()}” rồi${inSlot ? `: “${inSlot.name.slice(0, 50)}${inSlot.name.length > 50 ? "…" : ""}” (${v(inSlot.price)})` : ""}.`), suggest(`Đổi ${said} khác`, "Đặt luôn giỏ này")] };
+      }
+      const left = mem.budget ? mem.budget - lines.reduce((sum, x) => sum + x.p.price * x.q, 0) : undefined;
+      return { route: "luat:soan_gio", memory: mem, blocks: [text(`Giỏ vừa soạn chưa có “${said}”: ${left !== undefined && left < 150_000 ? `ngân sách chỉ còn ${v(Math.max(0, left))}, mình ưu tiên các món cần hơn` : "mình chưa xếp món này vào nhu cầu bạn nói"}. Muốn có thì nói “thêm ${said}”${mem.budget ? `, hoặc tăng ngân sách` : ""}.`), suggest(`Thêm ${said}`, ...(mem.budget ? [`Tăng lên ${vndShort(Math.round((mem.budget * 1.5) / 10_000) * 10_000)}`] : []))] };
+    }
+    const people = t.match(/^(?:cho |di |gom |danh cho )?(\d{1,2}|hai|ba|bon|nam|sau) (nguoi|nguoi lon|ban|dua)\b/)?.[1];
+    if (short && people && lines.length) {
+      const n = /\d/.test(people) ? Number(people) : ({ hai: 2, ba: 3, bon: 4, nam: 5, sau: 6 } as Record<string, number>)[people];
+      const total = lines.reduce((sum, x) => sum + x.p.price * x.q, 0);
+      return { route: "luat:soan_gio", memory: mem, blocks: [text(`Giỏ soạn theo từng món cho 1 người. Đi ${n} người thì món dùng riêng (mũ, dép, kem chống nắng…) tăng số lượng trong phiếu đặt hàng; nhân ${n} cả giỏ khoảng ${v(total * n)}.`), suggest("Đặt luôn giỏ này", ...(mem.budget ? [`Tăng lên ${vndShort(Math.round((mem.budget * n) / 10_000) * 10_000)}`] : []))] };
+    }
+    // Giỏ quà: kể thêm sở thích người nhận ("mẹ thích nấu ăn") → soạn lại theo sở thích, giữ ngân sách.
+    if (short && plan.recipient && mem.query && /\b(thich|me|ghien|hay|dam me|so thich)\b/.test(t) && /\bthich|ghien|hay (nau|doc|di|choi|tap|uong|lam)|dam me|so thich\b/.test(t)) {
+      return doCompose({ ...req, message: `${mem.query} ${req.message}`, memory: undefined }, deps, t, meter, { budget: budgetOf(req.message) ?? mem.budget });
+    }
 
     // Sửa giỏ vừa soạn bằng lời: "bỏ ghế", "đổi lều khác", "thêm đèn pin".
     // Gõ có dấu thì xét đúng dấu: "bộ nồi" không phải "bỏ nồi", "đôi giày" không phải "đổi giày".
@@ -1751,6 +1861,19 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
     return { route: "kiem_chung:link", blocks: [text("Mình sẽ đọc link này, đối chiếu giá ở nơi bán uy tín và soi dấu hiệu đáng ngờ."), { type: "check", input: msg, label: "Kiểm tra link sản phẩm" }] };
   }
 
+  // Câu hỏi tiếp dựa vào lượt trước: trỏ vào một món vừa đưa ("món 2 bảo hành bao lâu"), hay đổi đối tượng ("vậy còn loa thì sao").
+  const ref = withReferent(req, t);
+  if (ref) {
+    const out = await dispatch(ref, deps, meter);
+    const p = productById(ref.context.product_id ?? "");
+    const first = out.blocks[0];
+    // Nói rõ đang trả lời về món nào trong danh sách vừa đưa; giữ danh sách cũ để hỏi tiếp món khác.
+    if (p && first?.type === "text") out.blocks[0] = { ...first, text: `Về “${p.name.slice(0, 60)}${p.name.length > 60 ? "…" : ""}”:\n${first.text}` };
+    return { ...out, memory: out.memory?.intent && out.memory.intent !== "hoi_mon" ? out.memory : { ...req.memory, ...(out.memory ?? {}), shown: req.memory?.shown, slots: req.memory?.slots, intent: req.memory?.intent } };
+  }
+  const swapped = swapSubject(req, t);
+  if (swapped) return dispatch(swapped, deps, meter);
+
   // 2. Đơn hàng: trả hàng / hủy / đã nhận / trạng thái.
   const code = orderCodeOf(msg);
   // Vừa hỏi "trả hàng cho đơn nào?" → người dùng đưa mã đơn: tiếp tục trả hàng, kèm vấn đề đã kể ở lượt trước.
@@ -1956,7 +2079,7 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
 
   // 10. Luật không hiểu → model phân loại (1 lượt nhỏ), rồi xử lý bằng luật.
   if (deps.llmReady && (await deps.allowLlm())) {
-    const c = await classify(msg, req.history, req.context.page, meter);
+    const c = await classify(msg, req.history, req.context.page, meter, seenOf(req.memory));
     if (c) return fromClassified(c, req, deps, meter);
   }
   if (hits.length) return doSearch(req, t);
@@ -1972,9 +2095,35 @@ function fallback(req: AssistantRequest, p?: Product): Out {
   };
 }
 
+/** Tóm tắt thứ đang hiện trên màn hình từ lượt trước – để model hiểu "món 2", "nó", "còn … thì sao". */
+function seenOf(mem: Memory | undefined): string {
+  if (!mem) return "";
+  const names = (mem.shown ?? []).slice(0, 8).map((id, i) => {
+    const p = productById(id);
+    return p ? `${i + 1}) ${p.name.slice(0, 70)} – ${v(p.price)}${mem.slots?.[i] ? ` [${mem.slots[i]}]` : ""}` : "";
+  }).filter(Boolean);
+  const plan = mem.plan as Plan | undefined;
+  return [
+    mem.intent === "soan_gio" && plan ? `Giỏ vừa soạn: “${plan.need}”${plan.recipient ? ` cho ${plan.recipient}` : ""}${mem.budget ? `, ngân sách ${v(mem.budget)}` : ""}` : "",
+    mem.query && mem.intent !== "soan_gio" ? `Câu tìm trước: “${mem.query}”${mem.max ? ` dưới ${v(mem.max)}` : ""}` : "",
+    names.length ? `Danh sách món:\n${names.join("\n")}` : "",
+  ].filter(Boolean).join("\n").slice(0, 1200);
+}
+
 async function fromClassified(c: Classified, req: AssistantRequest, deps: Deps, meter: Meter): Promise<Out> {
   const t = fold(req.message);
   const tag = (o: Out): Out => ({ ...o, route: `${meter.cached ? "cache" : "model"}:phan_loai>${o.route}` });
+  // Model chỉ ra món trong danh sách vừa đưa ("món 2", "nó") → hỏi như đang ở trang món đó.
+  const picked = c.item ? productById(req.memory?.shown?.[c.item - 1] ?? "") : undefined;
+  if (picked && (c.intent === "hoi_mon" || c.intent === "size")) {
+    const q = { ...req, message: c.standalone || req.message, context: { ...req.context, page: "product" as const, product_id: picked.id } };
+    return tag(c.intent === "size" ? doSize(q, fold(q.message), picked) : await productQA(q, deps, picked, meter));
+  }
+  // Model viết lại câu cho đủ ý → luật xử lý câu đó (không gọi model thêm).
+  if (c.standalone && fold(c.standalone) !== t && c.intent !== "tro_chuyen") {
+    const again = await dispatch({ ...req, message: c.standalone.slice(0, 300) }, { ...deps, llmReady: false }, meter);
+    if (again.route !== "luat:chua_hieu") return tag(again);
+  }
   switch (c.intent) {
     case "tim_hang": {
       // Model nói "tìm hàng" mà không chỉ ra được món nào ("hôm nay trời đẹp ghê") → coi như trò chuyện.
