@@ -65,12 +65,15 @@ export function Home({
   onCase,
   initial = "",
   initialTab = "mua",
+  initialOrder,
   header,
 }: {
   onSubmit: (input: string) => void;
   onCase?: (input: string, extra: CaseExtra) => void;
   initial?: string;
   initialTab?: HomeTab;
+  /** Mã đơn Chợ Mẫu mở sẵn ở tab Đổi trả (link "Nhờ TuTin xử lý" từ sàn mô phỏng). */
+  initialOrder?: string;
   /** Logo + nút chữ lớn, hiển thị trên nền xanh đậm. */
   header?: ReactNode;
 }) {
@@ -125,7 +128,7 @@ export function Home({
                 ) : effectiveTab === "chuyen_tien" ? (
                   <PaymentForm onSubmit={onCase} />
                 ) : (
-                  <AfterSalesForm onSubmit={onCase} />
+                  <AfterSalesForm onSubmit={onCase} initialOrder={initialOrder} />
                 )}
               </div>
             </div>

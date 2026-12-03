@@ -134,3 +134,43 @@ export const family_alerts = pgTable(
 
 export type CheckRow = typeof checks.$inferSelect;
 export type NewCheckRow = typeof checks.$inferInsert;
+
+/**
+ * Yêu cầu trả hàng trên Chợ Mẫu – sàn MÔ PHỎNG (lib/cho-mau). Mỗi máy (khóa thiết bị, chỉ lưu HMAC) có bộ đơn mẫu riêng.
+ * Trạng thái (đã gửi → shop xem → shop đồng ý) tính theo thời gian từ created_at, không cần cron.
+ */
+export const cho_mau_returns = pgTable(
+  "cho_mau_returns",
+  {
+    id: uuid("id").primaryKey(),
+    /** Mã hiển thị "TH-482913". */
+    code: text("code").notNull().unique(),
+    buyer_hash: text("buyer_hash").notNull(),
+    order_id: text("order_id").notNull(),
+    reason: text("reason").notNull(),
+    resolution: text("resolution").notNull(),
+    description: text("description").notNull(),
+    evidence: jsonb("evidence").$type<string[]>().notNull().default([]),
+    /** Lượt kiểm TuTin đã soạn yêu cầu (null = người dùng tự gửi). */
+    check_id: uuid("check_id"),
+    created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    cancelled_at: timestamp("cancelled_at", { withTimezone: true }),
+  },
+  (t) => [index("cho_mau_returns_buyer_idx").on(t.buyer_hash, t.order_id)],
+);
+
+/** Đơn người dùng tự đặt trên Chợ Mẫu (sàn mô phỏng, không thanh toán thật). Hàng lấy từ data/cho-mau/products.json. */
+export const cho_mau_orders = pgTable(
+  "cho_mau_orders",
+  {
+    id: uuid("id").primaryKey(),
+    /** Mã hiển thị "CM482913"; mã đơn dùng trong URL / API là chữ thường "cm482913". */
+    code: text("code").notNull().unique(),
+    buyer_hash: text("buyer_hash").notNull(),
+    product_id: text("product_id").notNull(),
+    variant: jsonb("variant").$type<[string, string][]>().notNull().default([]),
+    price_vnd: integer("price_vnd").notNull(),
+    created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("cho_mau_orders_buyer_idx").on(t.buyer_hash, t.created_at)],
+);

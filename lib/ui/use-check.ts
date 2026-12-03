@@ -25,6 +25,8 @@ export type CaseExtra = {
     received_at?: string;
     return_days?: number;
     family_owner?: string;
+    /** Mã đơn Chợ Mẫu (sàn mô phỏng). */
+    cho_mau_order?: string;
   };
 };
 

@@ -44,6 +44,27 @@ Canh giá chạy theo lịch bằng workflow GitHub Actions `dinh-ky.yml`. Workf
 
 Chi tiết: [docs/02-kien-truc.md](docs/02-kien-truc.md).
 
+### Chợ Mẫu: sàn mô phỏng để agent làm thay người mua
+
+`/cho-mau` là một sàn thương mại điện tử **mô phỏng**: không thanh toán, không giao hàng thật. Hàng bày bán là dữ liệu sản phẩm thật lấy từ Tiki (tên, giá lúc lấy, ảnh, phân loại, thông số) bằng `node scripts/cho-mau/crawl-tiki.mjs`, lưu ở `data/cho-mau/products.json`. Ảnh không tải về mà dùng thẳng CDN của Tiki (cho phép nhúng, cache dài hạn). Tên người bán thật không hiển thị: mỗi món gán một shop hư cấu. Mục đích là cho thấy hai agent của TuTin làm việc với một sàn có API:
+
+- **Trước khi mua:** trang sản phẩm có nút "Nhờ TuTin kiểm tra món này". TuTin đọc món gốc trên Tiki, so giá nơi khác, soi dấu hiệu đáng ngờ.
+- **Sau khi mua:** người dùng đặt hàng (không trừ tiền, sàn "giao ngay") hoặc dùng đơn mẫu có sẵn, rồi nhờ TuTin xử lý trả hàng:
+
+1. Người dùng mở đơn trên Chợ Mẫu, bấm "Nhờ TuTin xử lý trả hàng" (hoặc chọn đơn ngay trong tab Đổi trả), rồi kể đã nhận được gì.
+2. Agent đổi trả đọc đơn qua API (phân loại đã đặt, ngày giao, hạn trả), đối chiếu với lời kể, tính hạn và soạn sẵn yêu cầu trả hàng (lý do, hướng xử lý, mô tả, bằng chứng).
+3. Người dùng đọc lại, sửa nếu cần và tự bấm "Gửi yêu cầu lên Chợ Mẫu". Agent không tự gửi.
+4. Yêu cầu hiện trên trang đơn của Chợ Mẫu kèm nhãn "Gửi qua TuTin". Shop mô phỏng tự phản hồi sau 1–3 phút. Kiểm lại cùng đơn thì TuTin báo đã có yêu cầu thay vì soạn trùng.
+
+API (POST, `Cache-Control: no-store`; người mua nhận diện bằng khóa thiết bị, server chỉ lưu HMAC):
+
+| Route | Vào | Ra |
+|---|---|---|
+| `/api/cho-mau/don` | `{buyer_key}` | đơn của máy này (tự đặt + đơn mẫu) kèm yêu cầu trả hàng |
+| `/api/cho-mau/dat-hang` | `{buyer_key, product_id, options}` | `201 {order}`; thiếu / sai phân loại `khong_hop_le` 400 |
+| `/api/cho-mau/tra-hang` | `{buyer_key, order_id, reason, resolution, description, evidence[], check_id?}` | `201 {return}`; lỗi `khong_thay` 404, `qua_han` / `da_co_yeu_cau` 409, `qua_nhieu` 429 |
+| `/api/cho-mau/tra-hang/huy` | `{buyer_key, return_id}` | hủy được khi shop chưa đồng ý |
+
 ## Đánh giá
 
 Bộ đánh giá gồm sản phẩm thật kèm kết quả kỳ vọng, chạy bằng `pnpm eval` ([eval/README.md](eval/README.md), cách đo ở [docs/04-danh-gia.md](docs/04-danh-gia.md)). Bộ hiện có 9 món, nhãn còn là nháp. Số liệu chính thức sẽ lấy từ báo cáo đánh giá khi đủ 30 món.
@@ -96,6 +117,7 @@ Deploy: Render (gói free) theo `render.yaml`. Quy trình nhánh, CI, deploy: [d
 | `lib/llm/` | Lớp LLM không gắn nhà cung cấp (Groq / Anthropic), chuyển model khi 429 |
 | `lib/check/` | Chạy lượt kiểm nền, kho sự kiện, lưu Postgres, cache 24 giờ, bằng chứng cho thử đồ |
 | `lib/limits/` | Giới hạn lượt, trần chi phí, ước tính chi phí |
+| `lib/cho-mau/`, `app/cho-mau/`, `app/api/cho-mau/` | Chợ Mẫu: đơn mẫu, API sàn mô phỏng, trang sàn |
 | `lib/watch/`, `lib/mail.ts` | Canh giá: chọn nơi canh, đọc lại giá, gửi email (Resend) |
 | `lib/db/`, `drizzle/` | Schema Drizzle và migration |
 | `eval/`, `lib/eval/`, `scripts/eval/` | Bộ đánh giá |

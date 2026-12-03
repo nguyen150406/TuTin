@@ -3,6 +3,8 @@ import { isAdviceRequest, runAdvice } from "@/lib/agent/advice";
 import { runCheck, type RunDeps, type RunOutcome } from "@/lib/agent/runner";
 import { routeByRules, runCase, type Route } from "@/lib/agents/orchestrator";
 import type { AgentServices } from "@/lib/agents/types";
+import { choMauDeps } from "@/lib/cho-mau";
+import { getOrderView } from "@/lib/cho-mau/service";
 import { countActive, familyEnabled, familyStore, serverSecret } from "@/lib/family";
 import { OwnerKey } from "@/lib/family/service";
 import { Platform } from "@/lib/schema/check";
@@ -32,6 +34,7 @@ export const CaseHintsSchema = z.object({
   received_at: z.iso.date().optional(),
   return_days: z.number().int().min(1).max(365).optional(),
   family_owner: OwnerKey.optional(),
+  cho_mau_order: z.string().regex(/^cm\d{5,6}$/).optional(),
 });
 
 export const CheckRequest = z.union([
@@ -75,6 +78,7 @@ export function defaultServices(): AgentServices {
     searchCredits: e.SEARCH_MAX_CREDITS_PER_SESSION,
     searchRounds: e.SEARCH_MAX_ROUNDS,
     familyActiveLinks: familyEnabled() ? (key) => countActive(key, { store: familyStore(), secret: serverSecret() }) : undefined,
+    choMauOrder: (key, id) => getOrderView(key, id, choMauDeps()),
   };
 }
 

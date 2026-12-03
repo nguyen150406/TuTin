@@ -239,6 +239,33 @@ export const AfterSalesSummary = z.object({
   complaint_draft: z.string().optional(),
   deadline: z.object({ date: z.iso.date(), basis: z.string() }).optional(),
   policy_notes: z.array(z.object({ text: z.string(), evidence_ids: z.array(z.string()) })),
+  /** Đơn TuTin đã đọc qua API của sàn (hiện chỉ Chợ Mẫu – sàn mô phỏng). */
+  order: z
+    .object({
+      store: z.literal("cho_mau"),
+      id: z.string(),
+      code: z.string(),
+      product: z.string(),
+      /** Ảnh sản phẩm (đường dẫn CDN, xem lib/cho-mau/img). */
+      image: z.string().optional(),
+      shop: z.string(),
+      variant: z.array(z.tuple([z.string(), z.string()])),
+      delivered_at: z.iso.date(),
+      return_until: z.iso.date(),
+    })
+    .optional(),
+  /** Yêu cầu trả hàng TuTin soạn sẵn, chỉ gửi lên sàn khi người dùng bấm (human-in-the-loop). */
+  return_request: z
+    .object({
+      reason: z.enum(["giao_sai", "hang_loi", "thieu_hang", "khac_mo_ta", "khac"]),
+      reason_label: z.string(),
+      resolution: z.enum(["doi_hang", "hoan_tien"]),
+      description: z.string(),
+      evidence: z.array(z.string()),
+    })
+    .optional(),
+  /** Đơn đã có yêu cầu trả hàng trên sàn lúc TuTin kiểm (không soạn trùng). */
+  existing_return: z.object({ id: z.string(), code: z.string(), status_label: z.string() }).optional(),
 });
 export type AfterSalesSummary = z.infer<typeof AfterSalesSummary>;
 
