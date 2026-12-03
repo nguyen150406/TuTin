@@ -25,6 +25,12 @@ export function getDb(): Db | undefined {
   return g.__tutinDb?.db;
 }
 
+/** Client postgres của pool chung (để lib/db/migrate.ts kiểm migration bằng chính kết nối request sẽ dùng). */
+export function getSql(): postgres.Sql | undefined {
+  getDb();
+  return g.__tutinDb?.client;
+}
+
 /** Kiểm DB cho /api/health: true / false, hoặc undefined nếu không cấu hình DB. */
 export async function pingDb(timeoutMs = 2000): Promise<boolean | undefined> {
   const db = getDb();
