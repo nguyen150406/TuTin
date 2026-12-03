@@ -1,5 +1,5 @@
 {
-  "id": "4ffe8da4-b48e-4cfa-832a-cb1fd995241c",
+  "id": "fb53d716-a465-4202-8572-02bf855fc8e4",
   "prevId": "f4a07684-64fb-4738-ab3a-1bfdd5664266",
   "version": "7",
   "dialect": "postgresql",
@@ -186,11 +186,58 @@
           "notNull": true,
           "default": "'[]'::jsonb"
         },
+        "quantity": {
+          "name": "quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
         "price_vnd": {
           "name": "price_vnd",
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "shipping_vnd": {
+          "name": "shipping_vnd",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "discount_vnd": {
+          "name": "discount_vnd",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "shipping_method": {
+          "name": "shipping_method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'tieu_chuan'"
+        },
+        "payment_method": {
+          "name": "payment_method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'vi_mo_phong'"
+        },
+        "voucher": {
+          "name": "voucher",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "checkout_id": {
+          "name": "checkout_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -198,6 +245,24 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancel_reason": {
+          "name": "cancel_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {

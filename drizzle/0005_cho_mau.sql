@@ -4,8 +4,18 @@ CREATE TABLE "cho_mau_orders" (
 	"buyer_hash" text NOT NULL,
 	"product_id" text NOT NULL,
 	"variant" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"quantity" integer DEFAULT 1 NOT NULL,
 	"price_vnd" integer NOT NULL,
+	"shipping_vnd" integer DEFAULT 0 NOT NULL,
+	"discount_vnd" integer DEFAULT 0 NOT NULL,
+	"shipping_method" text DEFAULT 'tieu_chuan' NOT NULL,
+	"payment_method" text DEFAULT 'vi_mo_phong' NOT NULL,
+	"voucher" text,
+	"checkout_id" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"cancelled_at" timestamp with time zone,
+	"cancel_reason" text,
+	"received_at" timestamp with time zone,
 	CONSTRAINT "cho_mau_orders_code_unique" UNIQUE("code")
 );
 --> statement-breakpoint

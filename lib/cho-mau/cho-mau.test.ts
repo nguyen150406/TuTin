@@ -23,6 +23,9 @@ const base = { buyer_key: KEY, order_id: "cm24051", reason: "giao_sai" as const,
 const sample = (id: string) => sampleOrderAt(SAMPLE_ORDERS.find((s) => s.id === id)!, T0);
 
 describe("Chợ Mẫu – hàng và đơn mẫu", () => {
+  it("chữ trong dữ liệu ở dạng NFC (dấu dựng sẵn) để luật đọc đúng “nữ”, “bé”", () => {
+    for (const p of PRODUCTS) expect(p.name).toBe(p.name.normalize("NFC"));
+  });
   it("dữ liệu hàng hợp lệ: đủ danh mục, có ảnh, phân loại không rỗng; đơn mẫu trỏ đúng hàng và phân loại có thật", () => {
     expect(PRODUCTS.length).toBeGreaterThan(200);
     for (const c of CATEGORIES) expect(PRODUCTS.some((p) => p.cat === c.key)).toBe(true);
@@ -61,10 +64,17 @@ describe("Chợ Mẫu – đặt hàng (mô phỏng)", () => {
     await expect(createOrder({ buyer_key: KEY, product_id: "1", options: {} }, d)).rejects.toMatchObject({ code: "khong_thay" });
   });
 
-  it("đặt xong: giao ngay, còn hạn trả, hiện đầu danh sách của đúng máy đó, trả hàng được", async () => {
+  it("đặt xong: chờ xác nhận, hủy được; sau ít phút giao xong, còn hạn trả, chỉ máy đó thấy, trả hàng được", async () => {
     const d = deps();
-    const o = await createOrder({ buyer_key: KEY, product_id: withOpts.id, options: opts }, d);
-    expect(o.id).toMatch(/^cm\d{6}$/);
+    const placed = await createOrder({ buyer_key: KEY, product_id: withOpts.id, options: opts }, d);
+    expect(placed.id).toMatch(/^cm\d{6}$/);
+    expect(placed.status).toBe("cho_xac_nhan");
+    expect(placed.can_cancel).toBe(true);
+    expect(placed.returnable).toBe(false);
+    d.at(new Date(T0.getTime() + 2 * 60_000));
+    const o = (await getOrderView(KEY, placed.id, d))!;
+    expect(o.status).toBe("da_giao");
+    expect(o.can_cancel).toBe(false);
     expect(o.delivered_at).toBe("2026-12-03");
     expect(o.returnable).toBe(true);
     expect(o.variant).toEqual(withOpts.options.map((x) => [x.name, x.values[0].label]));
@@ -198,5 +208,12 @@ describe("After-Sales + Chợ Mẫu", () => {
     const r = await runWithOrder("Nhận áo trắng size M", d, { family_owner: OTHER });
     expect(r.after_sales?.existing_return).toBeUndefined();
     expect(r.after_sales?.return_request).toBeDefined();
+  });
+});
+
+describe("Nhãn danh mục dùng ở trình duyệt", () => {
+  it("CAT_NAMES khớp đúng danh mục trong dữ liệu hàng", async () => {
+    const { CAT_NAMES } = await import("./labels");
+    expect(CAT_NAMES).toEqual(Object.fromEntries(CATEGORIES.map((c) => [c.key, c.name])));
   });
 });

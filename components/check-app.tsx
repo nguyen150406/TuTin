@@ -169,7 +169,7 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
     const sp = new URLSearchParams(window.location.search);
     const order = sp.get("doi_tra")?.trim();
     if (order && /^cm\d{5,6}$/.test(order)) {
-      window.history.replaceState(null, "", "/");
+      window.history.replaceState(null, "", "/kiem-tra");
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setTab("doi_tra");
       setOrderLink(order);
@@ -177,7 +177,7 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
     }
     const q = sp.get("q")?.trim();
     if (!q) return;
-    window.history.replaceState(null, "", "/");
+    window.history.replaceState(null, "", "/kiem-tra");
     begin(q);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

@@ -230,3 +230,100 @@ export const IconBasket = ({ className }: P) => (
     <path d="M5 10h14l-1.5 9.2a1 1 0 0 1-1 .8h-9a1 1 0 0 1-1-.8zM9 10l3-6 3 6M3 10h18" />
   </svg>
 );
+
+export const IconCart = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <circle cx="9" cy="20" r="1.4" />
+    <circle cx="18" cy="20" r="1.4" />
+    <path d="M2.5 3.5h2.6l2.4 11.2a1.6 1.6 0 0 0 1.6 1.3h8.6a1.6 1.6 0 0 0 1.6-1.2L21 8H6.1" />
+  </svg>
+);
+
+export const IconHeart = ({ className, filled }: P & { filled?: boolean }) => (
+  <svg {...base} fill={filled ? "currentColor" : "none"} className={className}>
+    <path d="M19.5 12.6 12 20l-7.5-7.4A4.8 4.8 0 0 1 12 6.4a4.8 4.8 0 0 1 7.5 6.2z" />
+  </svg>
+);
+
+export const IconTrash = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M4 7h16M10 11v6M14 11v6M5.5 7l1 12.2A2 2 0 0 0 8.5 21h7a2 2 0 0 0 2-1.8l1-12.2M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7" />
+  </svg>
+);
+
+export const IconStore = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M3.5 9.5 5 4h14l1.5 5.5M3.5 9.5a2.8 2.8 0 0 0 5.6 0 2.8 2.8 0 0 0 5.8 0 2.8 2.8 0 0 0 5.6 0M5 12.5V20h14v-7.5M10 20v-4.5h4V20" />
+  </svg>
+);
+
+export const IconFilter = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M3 5h18M6.5 12h11M10 19h4" />
+  </svg>
+);
+
+export const IconUser = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21a8 8 0 0 1 16 0" />
+  </svg>
+);
+
+export const IconSparkle = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M12 3.5 13.8 9l5.7 1.8-5.7 1.9L12 18.5l-1.8-5.8L4.5 10.8 10.2 9z" />
+    <path d="M19 3v4M17 5h4" />
+  </svg>
+);
+
+export const IconChat = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z" />
+    <path d="M8.5 8.5h7M8.5 12h4.5" />
+  </svg>
+);
+
+export const IconWallet = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3" />
+    <path d="M21 11h-5a2 2 0 0 0 0 4h5a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1z" />
+    <path d="M3 7h16" />
+  </svg>
+);
+
+export const IconHome = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M3 10.5 12 3l9 7.5" />
+    <path d="M5 9v11a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9" />
+  </svg>
+);
+
+export const IconX = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M18 6 6 18M6 6l12 12" />
+  </svg>
+);
+
+export const IconTruck = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M1 4h13v12H1z" />
+    <path d="M14 8h4l4 4v4h-8" />
+    <circle cx="6" cy="18" r="2" />
+    <circle cx="18" cy="18" r="2" />
+  </svg>
+);
+
+export const IconTicket = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z" />
+    <path d="M13 6v2M13 11v2M13 16v2" />
+  </svg>
+);
+
+export const IconMapPin = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" />
+    <circle cx="12" cy="9.5" r="2.5" />
+  </svg>
+);
