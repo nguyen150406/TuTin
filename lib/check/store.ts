@@ -1,5 +1,6 @@
 import { PaymentSummary, type AnyResult, type CaseResult } from "@/lib/schema/check";
 import type { CheckEvent, PlanStep, StepStatus } from "@/lib/schema/events";
+import { planChanged } from "@/lib/ui/check-state";
 
 // Kho lượt kiểm trong bộ nhớ (SAA-26). Đủ cho một instance Render free; SAA-13 thay bằng Postgres
 // (bảng checks / check_steps) với cùng giao diện CheckStore.
@@ -139,8 +140,11 @@ export function toView(r: CheckRecord): CheckView {
   const view: CheckView = { id: r.id, status: r.status, steps: [] };
   let legacyQr = false;
   for (const e of r.events) {
-    if (e.event === "plan") view.plan = e.data.steps;
-    else if (e.event === "step") steps.set(e.data.id, { ...steps.get(e.data.id), ...e.data });
+    if (e.event === "plan") {
+      // Kiểm một món chuyển sang tư vấn giữa chừng: bước của kế hoạch cũ không thuộc kế hoạch mới.
+      if (planChanged(view.plan, e.data.steps)) steps.clear();
+      view.plan = e.data.steps;
+    } else if (e.event === "step") steps.set(e.data.id, { ...steps.get(e.data.id), ...e.data });
     else if (e.event === "ask") view.question = e.data;
     else if (e.event === "result") {
       if (e.data.mode === "bao_ve") {
@@ -154,6 +158,19 @@ export function toView(r: CheckRecord): CheckView {
     ? { ...step, detail: redactLegacyAccountTail(step.detail) }
     : step);
   return view;
+}
+
+/** Không lượt nào chạy quá chừng này: runner tự dừng ~90 giây, Vercel cắt hàm sau 300 giây. */
+export const STALE_RUNNING_MS = 6 * 60_000;
+
+/**
+ * View cho client hỏi lại (GET /api/check/[id]). Bản "đang chạy" lâu không cập nhật nghĩa là máy chủ chạy nó đã bị cắt /
+ * khởi động lại giữa chừng → báo "lâu quá" (có nút Thử lại) thay vì để màn tiến trình quay mãi.
+ */
+export function pollView(r: CheckRecord, now = Date.now()): CheckView {
+  const view = toView(r);
+  if (view.status !== "running" || now - r.updated_at <= STALE_RUNNING_MS) return view;
+  return { ...view, status: "error", error: { code: "lau_qua", message: "Lượt kiểm bị gián đoạn" } };
 }
 
 /** Một kho cho cả tiến trình (giữ qua hot reload khi chạy dev). */

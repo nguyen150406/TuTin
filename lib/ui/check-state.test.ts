@@ -32,6 +32,33 @@ describe("reduce", () => {
     ]);
   });
 
+  it("kiểm một món chuyển sang tư vấn giữa chừng (kế hoạch mới) → bỏ bước của kế hoạch cũ, vòng tiến độ không nhảy 100% khi tư vấn mới bắt đầu", () => {
+    const ADVICE = [
+      { id: "p1", label: "Hiểu nhu cầu" },
+      { id: "p2", label: "Tìm các lựa chọn" },
+      { id: "p3", label: "Thẩm định từng món" },
+    ];
+    const s = feed([
+      { event: "accepted", data: { check_id: "c1", cached: false } },
+      { event: "step", data: { id: "t1", plan_step_id: "p1", status: "done", label: "Đọc link sản phẩm", detail: "Tìm theo tên bạn gõ" } },
+      { event: "plan", data: { steps: PLAN } },
+      { event: "step", data: { id: "t2", plan_step_id: "p2", status: "done", label: "Tìm giá ở nhà bán lẻ lớn", detail: "Chưa thấy nhà bán lẻ lớn bán món này" } },
+      { event: "step", data: { id: "t3", plan_step_id: "p3", status: "done", label: "Phân tích và kết luận" } },
+      { event: "plan", data: { steps: ADVICE } },
+      { event: "step", data: { id: "at1", plan_step_id: "p1", status: "running", label: "Đọc nhu cầu của bạn" } },
+    ]);
+    expect(s.steps.map((x) => x.id)).toEqual(["at1"]);
+    expect(planStatus(s).map((r) => r.status)).toEqual(["running", "pending", "pending"]);
+    // Cùng kế hoạch phát lại (trả lời câu hỏi rồi chạy tiếp) → giữ bước cũ, kể cả bước trước sự kiện plan.
+    const again = feed([{ event: "plan", data: { steps: ADVICE } }], s);
+    expect(again.steps.map((x) => x.id)).toEqual(["at1"]);
+    const first = feed([
+      { event: "step", data: { id: "t1", plan_step_id: "p1", status: "done", label: "Đọc link sản phẩm" } },
+      { event: "plan", data: { steps: PLAN } },
+    ]);
+    expect(first.steps.map((x) => x.id)).toEqual(["t1"]);
+  });
+
   it("hỏi lại → trả lời: accepted cùng id đưa về running, giữ bước cũ", () => {
     let s = feed([
       { event: "accepted", data: { check_id: "c1", cached: false } },

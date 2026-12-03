@@ -5,6 +5,7 @@ import type { Db } from "@/lib/db";
 import { family_alerts, family_links } from "@/lib/db/schema";
 import { escapeHtml, type Mailer } from "@/lib/mail";
 import { CASE_VERDICT_LABEL, type CaseResult } from "@/lib/schema/check";
+import { errorText } from "@/lib/log";
 
 // Consent Service + Notification Service cho Family Guardian (Architecture mục 4.5, 11 "Human-in-the-loop";
 // Data Strategy mục 7.3, 9 notify_family). Đây là logic XÁC ĐỊNH, không giao cho LLM:
@@ -177,7 +178,7 @@ export async function sendAlert(
     try {
       await d.store.finishAlert(key, sent);
     } catch (e) {
-      console.error(JSON.stringify({ msg: "family_alert_finish_failed", error: e instanceof Error ? e.message : String(e) }));
+      console.error(JSON.stringify({ msg: "family_alert_finish_failed", error: errorText(e) }));
     }
     if (sent) out.sent++;
   }

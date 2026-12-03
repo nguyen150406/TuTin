@@ -36,6 +36,8 @@ export function useCheck(opts: { syncUrl?: boolean; resumeId?: string } = {}) {
   const streaming = useRef(false);
   const polling = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const idRef = useRef<string | undefined>(undefined);
+  /** Câu trả lời đang gửi (chặn chạm hai lần); lượt mới / về trang chủ thì bỏ. */
+  const answering = useRef<symbol | undefined>(undefined);
   const phaseRef = useRef(state.phase);
   phaseRef.current = state.phase;
   idRef.current = state.checkId;
@@ -124,6 +126,7 @@ export function useCheck(opts: { syncUrl?: boolean; resumeId?: string } = {}) {
    */
   const start = useCallback(
     (input: string, extra?: CaseExtra, image?: string, profile?: Profile) => {
+      answering.current = undefined;
       dispatch({ type: "start", input });
       void run({ input, ...(extra?.qr?.length ? { qr: extra.qr } : {}), ...(extra?.hints ? { hints: extra.hints } : {}), ...(image ? { image } : {}), ...(profile ? { profile } : {}) });
     },
@@ -133,13 +136,19 @@ export function useCheck(opts: { syncUrl?: boolean; resumeId?: string } = {}) {
   /** profile: hồ sơ trên máy, gửi lại khi trả lời câu tư vấn hỏi lại (máy chủ không giữ hồ sơ giữa hai lần gọi). */
   const answer = useCallback(
     (text: string, profile?: Profile) => {
-      if (!idRef.current) return;
-      void run({ check_id: idRef.current, answer: text, ...(profile ? { profile } : {}) });
+      // Chạm hai lần vào gợi ý trước khi máy chủ kịp trả lời (màn câu hỏi còn hiện): chỉ gửi một câu trả lời.
+      if (!idRef.current || answering.current) return;
+      const token = Symbol();
+      answering.current = token;
+      void run({ check_id: idRef.current, answer: text, ...(profile ? { profile } : {}) }).finally(() => {
+        if (answering.current === token) answering.current = undefined;
+      });
     },
     [run],
   );
 
   const reset = useCallback(() => {
+    answering.current = undefined;
     stopPolling();
     if (syncUrl) setUrlId(undefined);
     dispatch({ type: "reset" });

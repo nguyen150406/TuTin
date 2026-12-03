@@ -132,6 +132,37 @@ describe("startCheck + checkStream (SAA-26)", () => {
     expect("error" in none && none.error.status).toBe(404);
   });
 
+  it("bấm trả lời hai lần liền (lượt đang chạy, DB còn ghi 'chờ trả lời') → không chạy lượt thứ hai, theo dõi lượt đang chạy", async () => {
+    const store = new CheckStore();
+    let saved: ReturnType<CheckStore["get"]>;
+    const repo = {
+      // DB chỉ được lưu lúc lượt dừng: trong lúc lượt trả lời đang chạy, bản trong DB vẫn là "ask".
+      save: async (r: NonNullable<typeof saved>) => void (saved = { ...r, events: [...r.events] }),
+      load: async () => (saved ? { ...saved, events: [...saved.events] } : undefined),
+      findCached: async () => undefined,
+      loadEvidence: async () => undefined,
+      purgeEvidence: async () => 0,
+    };
+    let runs = 0;
+    const run: typeof runCheck = async (input, emit, deps) => {
+      runs++;
+      return fakeRun(input, emit, deps);
+    };
+    const deps = { store, repo, llm: fakeLlm, run, limits: null };
+    const s1 = await startCheck({ input: "https://vt.tiktok.com/abc" }, deps);
+    if ("error" in s1) throw new Error("x");
+    await s1.done;
+    expect(saved?.status).toBe("ask");
+    const s2 = await startCheck({ check_id: s1.record.id, answer: "Redmi Buds 6 Play" }, deps);
+    const s3 = await startCheck({ check_id: s1.record.id, answer: "Redmi Buds 6 Play" }, deps);
+    if ("error" in s2 || "error" in s3) throw new Error("lượt bấm lần hai bị lỗi");
+    const second = await readAll(checkStream(store, s1.record.id));
+    await Promise.all([s2.done, s3.done]);
+    expect(runs).toBe(2); // lượt hỏi + một lượt trả lời
+    expect(second.filter((e) => e.event === "result")).toHaveLength(1);
+    expect(store.get(s1.record.id)?.answer).toBe("Redmi Buds 6 Play");
+  });
+
   it("runner ném lỗi bất ngờ → error loi_he_thong + done", async () => {
     const store = new CheckStore();
     const boom: typeof runCheck = async () => {
@@ -142,6 +173,45 @@ describe("startCheck + checkStream (SAA-26)", () => {
     const events = await readAll(checkStream(store, started.record.id));
     expect(events.map((e) => e.event)).toEqual(["accepted", "error", "done"]);
     expect(store.view(started.record.id)?.status).toBe("error");
+  });
+
+  it("luồng chỉ gửi 'done' khi bản ghi cuối đã nằm trong DB (Vercel: bấm tiếp rơi vào máy khác vẫn đọc được)", async () => {
+    const store = new CheckStore();
+    let db: string | undefined;
+    const repo = {
+      save: async (r: { status: string }) => {
+        const status = r.status;
+        await new Promise((ok) => setTimeout(ok, 15));
+        db = status;
+      },
+      load: async () => undefined,
+      findCached: async () => undefined,
+      loadEvidence: async () => undefined,
+      purgeEvidence: async () => 0,
+    };
+    const started = await startCheck({ input: "https://tiki.vn/x-p1.html" }, { store, repo, llm: fakeLlm, run: fakeRun, limits: null });
+    if ("error" in started) throw new Error("x");
+    const events = await readAll(checkStream(store, started.record.id, { holdDone: started.saved }));
+    expect(events.at(-1)?.event).toBe("done");
+    expect(db).toBe("done");
+  });
+
+  it("DB treo thì vẫn gửi 'done' sau một lúc, không giữ luồng mãi", async () => {
+    const store = new CheckStore();
+    const r = store.create("x");
+    const stream = checkStream(store, r.id, { holdDone: new Promise(() => {}), holdMaxMs: 20 });
+    store.append(r.id, { event: "result", data: SAMPLE_NEN_MUA });
+    store.append(r.id, { event: "done", data: {} });
+    expect((await readAll(stream)).map((e) => e.event)).toEqual(["result", "done"]);
+  });
+
+  it("lượt dừng ở câu hỏi → gửi 'done' ngay (người dùng bấm trả lời sớm thì 'done' cũ tới muộn sẽ bị coi là luồng mới kết thúc sớm)", async () => {
+    const store = new CheckStore();
+    const r = store.create("x");
+    const stream = checkStream(store, r.id, { holdDone: new Promise(() => {}), holdMaxMs: 60_000 });
+    store.append(r.id, { event: "ask", data: { question: "Tên?", quick_replies: [] } });
+    store.append(r.id, { event: "done", data: {} });
+    expect((await readAll(stream)).map((e) => e.event)).toEqual(["ask", "done"]);
   });
 
   it("lượt không tồn tại → luồng đóng ngay, view undefined", async () => {
@@ -198,6 +268,18 @@ describe("CheckStore", () => {
     });
     expect(store.get(ids[0])).toBeUndefined();
     expect(store.get(ids[3])).toBeTruthy();
+  });
+
+  it("toView: kiểm một món chuyển sang tư vấn (kế hoạch mới) → chỉ giữ bước sau kế hoạch mới (tải lại trang không thấy bước cũ)", () => {
+    const store = new CheckStore();
+    const r = store.create("áo thun nam");
+    store.append(r.id, { event: "step", data: { id: "t1", plan_step_id: "p1", status: "done", label: "Đọc link sản phẩm" } });
+    store.append(r.id, { event: "plan", data: { steps: [{ id: "p1", label: "Đọc thông tin sản phẩm" }] } });
+    store.append(r.id, { event: "step", data: { id: "t2", plan_step_id: "p1", status: "done", label: "Tìm giá" } });
+    store.append(r.id, { event: "plan", data: { steps: [{ id: "p1", label: "Hiểu nhu cầu" }] } });
+    store.append(r.id, { event: "step", data: { id: "at1", plan_step_id: "p1", status: "running", label: "Đọc nhu cầu của bạn" } });
+    store.append(r.id, { event: "plan", data: { steps: [{ id: "p1", label: "Hiểu nhu cầu" }] } });
+    expect(toView(r).steps.map((x) => x.id)).toEqual(["at1"]);
   });
 
   it("toView gộp running → done theo id bước", () => {

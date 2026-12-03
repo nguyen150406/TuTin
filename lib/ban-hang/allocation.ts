@@ -57,6 +57,8 @@ export type ItemPlan = {
 
 const name = (c: AllocChannel | null) => (c ? CHANNELS[c].name : "kho");
 const coverText = (q: number, v: number) => (v > 0 ? `đủ ${Math.floor(q / v)} ngày` : "chưa bán được");
+/** Số thập phân kiểu Việt (0,8): dấu chấm ở tiếng Việt là phân cách nghìn. */
+const num = (n: number) => n.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
 
 /** Chia `total` theo trọng số (phần dư lớn nhất), mọi phần là số nguyên ≥ 0 và tổng đúng bằng `total`. */
 export function apportion(total: number, weights: number[]): number[] {
@@ -224,7 +226,7 @@ export function planAllocation(d: ShopData, rows: AllocRow[], settings: Partial<
       if (main) {
         const to = channels.find((x) => x.channel === main.to)!;
         const from = channels.find((x) => x.channel === main.from)!;
-        reason = `${to.name} bán ${to.velocity} món/ngày nhưng chỉ còn ${to.current ?? 0} món (${coverText(to.current ?? 0, to.velocity)}); ${from.name} bán ${from.velocity} món/ngày còn ${from.current ?? 0} món (${coverText(from.current ?? 0, from.velocity)}).`;
+        reason = `${to.name} bán ${num(to.velocity)} món/ngày nhưng chỉ còn ${to.current ?? 0} món (${coverText(to.current ?? 0, to.velocity)}); ${from.name} bán ${num(from.velocity)} món/ngày còn ${from.current ?? 0} món (${coverText(from.current ?? 0, from.velocity)}).`;
       } else if (moves.some((m) => m.from === null)) reason = `Kho có thêm hàng: chia ${moves.filter((m) => m.from === null).reduce((t, m) => t + m.qty, 0)} món ra các sàn theo tốc độ bán.`;
       else reason = `Kho còn ${stock} món, ít hơn tổng đang mở bán trên các sàn – thu bớt về để không bán quá số hàng có.`;
     }

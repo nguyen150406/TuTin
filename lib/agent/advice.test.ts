@@ -131,11 +131,11 @@ describe("runAdvice", () => {
     expect(out.trace.join("\n")).toContain("code tự đọc");
   });
 
-  it("không có món hợp → lỗi khong_tim_thay", async () => {
+  it("không có món hợp → lỗi khong_co_lua_chon (tư vấn, không phải 'không tìm thấy món này')", async () => {
     const events: CheckEvent[] = [];
     const out = await runAdvice("cần mua máy lọc không khí dưới 100k", (e) => events.push(e), { llm: fakeLlm({}), tools });
     expect(out.status).toBe("error");
-    expect(events.some((e) => e.event === "error" && e.data.code === "khong_tim_thay")).toBe(true);
+    expect(events.some((e) => e.event === "error" && e.data.code === "khong_co_lua_chon")).toBe(true);
   });
 });
 

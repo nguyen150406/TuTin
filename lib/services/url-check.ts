@@ -21,7 +21,7 @@ export type UrlCheck = {
 
 /** Thương hiệu hay bị giả mạo → tên miền chính thức. */
 const BRANDS: { token: string; domains: string[]; name: string }[] = [
-  { token: "shopee", domains: ["shopee.vn", "shopee.com", "shp.ee", "shope.ee"], name: "Shopee" },
+  { token: "shopee", domains: ["shopee.vn", "shopee.com", "shp.ee", "shope.ee", "shopeefood.vn", "shopeepay.vn"], name: "Shopee" },
   { token: "lazada", domains: ["lazada.vn", "lazada.com"], name: "Lazada" },
   { token: "tiki", domains: ["tiki.vn", "ti.ki"], name: "Tiki" },
   { token: "tiktok", domains: ["tiktok.com"], name: "TikTok" },

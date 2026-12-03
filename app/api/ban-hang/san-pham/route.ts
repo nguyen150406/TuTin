@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { z } from "zod";
 import { loadShopData, productPerformance } from "@/lib/ban-hang/analytics";
+import { productImageUrls } from "@/lib/ban-hang/catalog";
 import { isChannel } from "@/lib/ban-hang/channels";
 import { bhError, noStore, parseBody, requireAccount } from "@/lib/ban-hang/http";
 import { upsertProduct } from "@/lib/ban-hang/store";
@@ -16,8 +17,8 @@ export async function GET(req: Request) {
     const days = Math.min(90, Math.max(7, Number(q.get("days")) || 30));
     const channel = q.get("channel");
     const sort = SORTS.find((s) => s === q.get("sort")) ?? "revenue";
-    const data = await loadShopData(db, account.id, { days: days + 1 });
-    return Response.json(productPerformance(data, { days, channel: isChannel(channel) ? channel : undefined, sort, limit: 200 }), { headers: noStore });
+    const [data, images] = await Promise.all([loadShopData(db, account.id, { days: days + 1 }), productImageUrls(db, account.id)]);
+    return Response.json({ ...productPerformance(data, { days, channel: isChannel(channel) ? channel : undefined, sort, limit: 200 }), images }, { headers: noStore });
   } catch (e) {
     return bhError(e, "products");
   }

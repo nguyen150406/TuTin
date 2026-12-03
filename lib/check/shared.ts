@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { cache } from "react";
 import type { CaseResult, CheckResult } from "@/lib/schema/check";
+import { latestRecord } from "./repo";
 import { defaultRepo } from "./service";
 import { checkStore, toView } from "./store";
 
@@ -30,7 +31,7 @@ export const loadSharedCase = cache(async (id: string): Promise<SharedCase | und
 
 export async function loadFinishedCase(id: string): Promise<SharedCase | undefined> {
   if (!UUID.test(id)) return undefined;
-  const record = checkStore.get(id) ?? (await defaultRepo()?.load(id).catch(() => undefined));
+  const record = await latestRecord(id, checkStore, defaultRepo());
   if (!record) return undefined;
   const view = toView(record);
   if (view.status !== "done" || view.result?.mode !== "bao_ve") return undefined;
@@ -40,11 +41,8 @@ export async function loadFinishedCase(id: string): Promise<SharedCase | undefin
 /** Kết quả thẩm định đã xong của một lượt (bộ nhớ trước, rồi DB). Dùng chung cho trang chia sẻ và canh giá. */
 export async function loadFinished(id: string): Promise<SharedResult | undefined> {
   if (!UUID.test(id)) return undefined;
-  const record =
-    checkStore.get(id) ??
-    (await defaultRepo()
-      ?.load(id)
-      .catch(() => undefined));
+  // Lượt hỏi tên ở máy chủ này nhưng trả lời xong ở máy khác (Vercel) → bản trong DB mới hơn bản trong bộ nhớ.
+  const record = await latestRecord(id, checkStore, defaultRepo());
   if (!record) return undefined;
   const view = toView(record);
   const result = view.result;

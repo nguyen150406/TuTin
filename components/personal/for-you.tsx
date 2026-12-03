@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
-import { fitText, parseMoney, priceFit, vnd, vnMonth, type Budget, type Level, type Purchase } from "@/lib/personal/budget";
+import { fitText, parseMoney, priceFit, remainText, vnd, vnMonth, type Budget, type Level, type Purchase } from "@/lib/personal/budget";
 import type { Profile } from "@/lib/personal/profile";
 import { sizeForProduct } from "@/lib/personal/size";
 import { addPurchase, removePurchase, useBudget, usePurchases } from "@/lib/ui/budget";
+import { STORAGE_BLOCKED } from "@/lib/ui/local-store";
 import { useProfile } from "@/lib/ui/profile";
 import { IconCheckCircle, IconTag, IconUser, IconWallet } from "../icons";
 import { btn, cardFlat, field } from "../ui";
@@ -32,11 +33,12 @@ export function ForYouView({ name, price, category, checkId, url, budget, purcha
   const [open, setOpen] = useState(false);
   const [raw, setRaw] = useState(price ? price.toLocaleString("de-DE") : "");
   const [err, setErr] = useState<string>();
-  const fit = priceFit(budget, purchases, price ?? 0, now);
   const bought = checkId ? purchases.find((p) => p.check_id === checkId) : undefined;
+  // Đã ghi món này (khoản đã nằm trong chi tiêu) hoặc không biết giá: chỉ nói tháng này còn bao nhiêu, không trừ thêm.
+  const status = Boolean(bought) || !price;
+  const fit = priceFit(budget, purchases, status ? 0 : (price ?? 0), now);
   const wear = category === "quan_ao" || category === "giay";
   const size = wear ? sizeForProduct(profile, { name, category }) : undefined;
-  const month = Number(vnMonth(now).slice(5));
 
   return (
     <section aria-labelledby="cho-ban" className={`${cardFlat} flex flex-col gap-4 p-5`}>
@@ -57,8 +59,8 @@ export function ForYouView({ name, price, category, checkId, url, budget, purcha
               để TuTin nói món này còn vừa túi tiền không.
             </p>
           ) : (
-            <p className={`text-lg font-semibold leading-relaxed ${TONE[price ? fit.level : "none"]}`}>
-              {price ? fitText(fit, price) : `Tháng ${month} còn ${vnd(fit.remaining ?? 0)}.`}{" "}
+            <p className={`text-lg font-semibold leading-relaxed ${TONE[fit.level]}`}>
+              {status || !price ? remainText(fit) : fitText(fit, price)}{" "}
               <Link href="/ngan-sach" className="whitespace-nowrap text-base font-bold text-brand-ink underline decoration-brand/30 underline-offset-4 hover:decoration-brand">
                 Xem ngân sách
               </Link>
@@ -82,7 +84,7 @@ export function ForYouView({ name, price, category, checkId, url, budget, purcha
                 e.preventDefault();
                 const v = parseMoney(raw);
                 if (!v || v < 1_000) return setErr("Ghi giá bạn đã trả, như 297.000 hoặc 300k.");
-                addPurchase({ name: name.slice(0, 200), price_vnd: v, check_id: checkId, url });
+                if (!addPurchase({ name: name.slice(0, 200), price_vnd: v, check_id: checkId, url })) return setErr(STORAGE_BLOCKED);
                 setOpen(false);
                 setErr(undefined);
               }}

@@ -33,7 +33,24 @@ describe("Thẻ Cho bạn trên kết quả kiểm", () => {
     expect(out).toContain("Đã ghi vào chi tiêu tháng 12: 297.000 đ");
     expect(out).toContain("Bỏ ghi");
     expect(out).not.toContain("Tôi đã mua món này");
+    // Khoản vừa ghi đã nằm trong chi tiêu: không trừ giá món thêm lần nữa.
+    expect(out).toContain("Tháng 12 còn 953.000 đ.");
+    expect(out).not.toContain("Mua món này");
+    expect(out).not.toContain("656.000");
   });
+
+  it("đã ghi mà làm vượt ngân sách → nói đã vượt bao nhiêu, không nói \"Mua món này sẽ vượt\"", () => {
+    const out = html({ budget: { monthly: 1_000_000 }, purchases: [spent, { id: "b", name: base.name, price_vnd: 297_000, at: "2026-12-15T02:00:00.000Z", check_id: CHECK }] });
+    expect(out).toContain("Tháng 12 đã vượt ngân sách 47.000 đ.");
+    expect(out).not.toContain("Mua món này");
+  });
+
+  it("không biết giá món, ngân sách đã vượt → nói đã vượt, không ghi số âm", () => {
+    const out = html({ price: undefined, budget: { monthly: 500_000 } });
+    expect(out).toContain("Tháng 12 đã vượt ngân sách 250.000 đ.");
+    expect(out).not.toContain("-250.000");
+  });
+
 
   it("quần áo: có số đo → size gợi ý; chưa có → mời thêm số đo (link /ho-so); món khác → không nói size", () => {
     const shirt = { name: "Áo polo nam", category: "quan_ao" };

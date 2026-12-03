@@ -39,6 +39,11 @@ export function FamilyConsent({ token }: { token: string }) {
             <p className="text-lg leading-relaxed text-ink-2">
               Khi người thân dùng TuTin và thấy rủi ro (ví dụ bị đòi chuyển tiền, xin mã OTP), họ có thể bấm gửi cho bạn một email ngắn kèm phiếu kiểm đã che số tài khoản, số điện thoại. TuTin không gửi gì nếu họ không bấm.
             </p>
+            {!token && (
+              <p role="alert" className="text-lg font-semibold text-stop">
+                Link này thiếu mã xác nhận. Bạn mở lại đúng link trong email TuTin gửi nhé.
+              </p>
+            )}
             {state.phase === "error" && (
               <p role="alert" className="text-lg font-semibold text-stop">
                 {state.text}

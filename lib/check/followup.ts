@@ -6,9 +6,10 @@ import { vnDay, type Client, type LimitConfig, type LimitStore } from "@/lib/lim
 import { estimateCost } from "@/lib/limits/cost";
 import { createLlm, type LlmClient } from "@/lib/llm";
 import { getCheckEvidence } from "./evidence";
-import { defaultRepo, type CheckRepo } from "./repo";
+import { defaultRepo, latestRecord, type CheckRepo } from "./repo";
 import { defaultLimitStore } from "./service";
 import { checkStore, toView, type CheckStore } from "./store";
+import { errorText } from "@/lib/log";
 
 // POST /api/check/[id]/hoi (F2, spec 03/12 mục 5): hỏi tiếp về món vừa kiểm.
 // Không ghi câu hỏi / câu trả lời vào DB hay log (chỉ ghi số token, số lần tìm, thời gian).
@@ -41,12 +42,8 @@ export async function askFollowup(id: string, raw: unknown, deps: FollowupDeps =
 
   const store = deps.store ?? checkStore;
   const repo = deps.repo === null ? undefined : (deps.repo ?? defaultRepo());
-  let view = store.view(id);
-  if (!view && repo) {
-    const saved = await repo.load(id).catch(() => undefined);
-    if (saved) view = toView(saved);
-  }
-  const result = view?.result;
+  const record = await latestRecord(id, store, repo);
+  const result = record && toView(record).result;
   if (!result || result.mode !== "tham_dinh") return fail(404, "khong_tim_thay", "Không tìm thấy kết quả để hỏi tiếp");
 
   const evidence = await (deps.evidence ?? getCheckEvidence)(id, { repo: repo ?? null });
@@ -69,14 +66,14 @@ export async function askFollowup(id: string, raw: unknown, deps: FollowupDeps =
     out = await answerFollowup({ result, evidence, question: parsed.data.question, history: parsed.data.history }, (deps.llm ?? createLlm)(), { impl: deps.impl });
   } catch (e) {
     if (limits && key) await limits.refund(key, day).catch(() => {});
-    console.error(JSON.stringify({ msg: "followup_failed", check_id: id, error: e instanceof Error ? e.message.slice(0, 200) : String(e) }));
+    console.error(JSON.stringify({ msg: "followup_failed", check_id: id, error: errorText(e, 200) }));
     return fail(503, "qua_tai", "TuTin đang bận, bạn hỏi lại sau ít phút nhé.");
   }
   const costUsd = estimateCost(out.usageByModel, out.searches);
   if (limits) {
     await limits
       .record(day, { checks: 0, cachedChecks: 0, tokensIn: out.usage.input_tokens, tokensOut: out.usage.output_tokens, searches: out.searches, costUsd })
-      .catch((e) => console.error(JSON.stringify({ msg: "usage_record_failed", error: e instanceof Error ? e.message : String(e) })));
+      .catch((e) => console.error(JSON.stringify({ msg: "usage_record_failed", error: errorText(e) })));
   }
   // Một dòng log, không có chữ người dùng.
   console.log(JSON.stringify({ msg: "followup_done", check_id: id, ms: Date.now() - started, model: out.model, tokens_in: out.usage.input_tokens, tokens_out: out.usage.output_tokens, searches: out.searches, dropped: out.dropped, cost_usd: Number(costUsd.toFixed(5)) }));

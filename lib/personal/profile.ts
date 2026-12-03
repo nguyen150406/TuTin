@@ -28,6 +28,27 @@ export function ageGroup(p: Profile, now = new Date()): AgeGroup | undefined {
   return a < 14 ? "tre_em" : a < 35 ? "thanh_nien" : a < 55 ? "trung_nien" : "lon_tuoi";
 }
 
+type MeasureKey = "birth_year" | "height_cm" | "weight_kg" | "chest_cm" | "waist_cm" | "hip_cm" | "foot_cm";
+
+/**
+ * Ô số đo: "24,5", "24.5 cm", "65kg", chiều cao kiểu Việt Nam "1m70" / "1m7" / "1,7" (mét) → cm.
+ * Không hiểu → NaN để ô báo nhập lại.
+ */
+export function parseMeasure(raw: string, key: MeasureKey): number {
+  let t = raw.trim().toLowerCase().replace(/\s+/g, "");
+  if (key === "height_cm") {
+    const m = t.match(/^(\d)m(\d{0,2})$/);
+    if (m) return Number(m[1]) * 100 + (m[2] ? Number(m[2].padEnd(2, "0")) : 0);
+    t = t.replace(/(cm|m)$/, "");
+  } else if (key === "weight_kg") t = t.replace(/(kg|kí|ký)$/u, "");
+  else if (key !== "birth_year") t = t.replace(/cm$/, "");
+  if (!/^\d+(?:[.,]\d+)?$/.test(t)) return NaN;
+  const n = Number(t.replace(",", "."));
+  return key === "height_cm" && n > 0 && n < 3 ? Math.round(n * 100) : n;
+}
+
+const num = (n: number) => String(n).replace(".", ",");
+
 const FIT = { om: "thích mặc ôm", vua: "mặc vừa", rong: "thích mặc rộng" } as const;
 
 /** "nam, 28 tuổi, cao 1m70, 65 kg, chân 25 cm, mặc vừa" – đưa cho model / hiện cho người dùng. */
@@ -37,11 +58,11 @@ export function profileSummary(p: Profile, now = new Date()): string {
     p.gender === "nam" ? "nam" : p.gender === "nu" ? "nữ" : undefined,
     a !== undefined ? `${a} tuổi` : undefined,
     p.height_cm ? `cao ${(p.height_cm / 100).toFixed(2).replace(".", "m").replace(/0$/, "")}` : undefined,
-    p.weight_kg ? `${p.weight_kg} kg` : undefined,
-    p.chest_cm ? `ngực ${p.chest_cm}` : undefined,
-    p.waist_cm ? `eo ${p.waist_cm}` : undefined,
-    p.hip_cm ? `mông ${p.hip_cm}` : undefined,
-    p.foot_cm ? `chân dài ${p.foot_cm} cm` : undefined,
+    p.weight_kg ? `${num(p.weight_kg)} kg` : undefined,
+    p.chest_cm ? `ngực ${num(p.chest_cm)}` : undefined,
+    p.waist_cm ? `eo ${num(p.waist_cm)}` : undefined,
+    p.hip_cm ? `mông ${num(p.hip_cm)}` : undefined,
+    p.foot_cm ? `chân dài ${num(p.foot_cm)} cm` : undefined,
     p.fit ? FIT[p.fit] : undefined,
     p.interests?.length ? `quan tâm ${p.interests.join(", ").toLowerCase()}` : undefined,
   ]

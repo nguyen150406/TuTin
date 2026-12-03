@@ -23,4 +23,8 @@ describe("ModeSwitch", () => {
     expect(link(h, "Người mua")).not.toContain("aria-current");
     expect(link(h, "Người mua")).toMatch(/href="\/"/);
   });
+
+  it("vùng chạm mỗi bên ≥ 48px (min-h-12)", () => {
+    for (const label of ["Người mua", "Người bán"]) expect(link(html("mua"), label)).toContain("min-h-12");
+  });
 });

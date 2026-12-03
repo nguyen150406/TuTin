@@ -219,6 +219,27 @@ describe("loại shop (F7)", () => {
     expect(verify(lazInput("nha_ban_le_lon"), l, { platform: "lazada", productUrl: LAZ }).result.shop?.type).toBe("khong_ro");
   });
 
+  it("gõ tên: nên mua mà không còn nơi mua nào đã kiểm (phiếu không có nút mua, bản thật 03/12) → hạ cân nhắc, headline trung tính", () => {
+    const named = { name: "Tai nghe Sony", platform: "khac" as const, category: "khac" as const };
+    const tikiOnly = input({
+      product: named,
+      headline: "Đáng mua ở Tiki Trading: 302.000 đ, tai nghe chính hãng",
+      reasons: [{ text: "Tiki Trading bán giá 302.000 đ", source_ids: ["s1"] }],
+      cheaper: [],
+      sources: [{ id: "s1", title: "Tiki", url: TIKI, kind: "san" }],
+    });
+    const { result, notes } = verify(tikiOnly, ledger(), { platform: "khac", nameOnly: true });
+    expect(result.verdict).toBe("can_nhac");
+    expect(result.headline).not.toContain("Đáng mua");
+    expect(result.reasons).toHaveLength(1);
+    expect(notes.map((n) => n.rule)).toContain("ket_luan");
+    // Còn nơi mua đã kiểm (cùng món, giá có nguồn) → giữ nên mua.
+    const withShop = input({ product: named, cheaper: [input().cheaper[0]] });
+    expect(verify(withShop, ledger(), { platform: "khac", nameOnly: true }).result.verdict).toBe("nen_mua");
+    // Có link sản phẩm gốc (nút "Mở trang sản phẩm") → không hạ.
+    expect(verify(input({ cheaper: [] }), ledger(), { platform: "tiki", productUrl: TIKI }).result.verdict).toBe("nen_mua");
+  });
+
   it("shop_thuong giữ nguyên; nguồn bịa bị bỏ; gõ tên → không có shop", () => {
     const r = verify(input({ shop: shop("shop_thuong", ["s1", "s9"]) }), ledger(), { productUrl: TIKI }).result;
     expect(r.shop).toEqual({ type: "shop_thuong", reason: "Lý do có nguồn", source_ids: ["s1"] });

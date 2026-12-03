@@ -41,7 +41,7 @@ const PLAN_LABEL: Record<string, string> = {
 };
 const AGENT_PLAN: Partial<Record<AgentName, string>> = { shopping: "p_shop", payment_scam: "p_pay", after_sales: "p_after", family_guardian: "p_family" };
 
-const AFTER_RE = /(?<![\p{L}])(nhận (được )?hàng|giao (sai|nhầm|thiếu)|nhận (sai|nhầm)|bị lỗi(?!\s*(?:hệ thống|thanh toán|giao dịch|tài khoản|kỹ thuật))|bị hỏng|hàng lỗi(?!\s*(?:hệ thống|thanh toán|giao dịch))|đổi trả|trả hàng|đổi hàng|khiếu nại|hoàn hàng|khác mô tả|không giống (hình|mô tả))(?![\p{L}])|(?<![\p{L}])(đặt|order|mua)(?![\p{L}])[^.\n]{0,80}(nhưng|mà|lại|thì)\s+(lại\s+)?(nhận|giao|ship|gửi)(?![\p{L}])/iu;
+const AFTER_RE = /(?<![\p{L}])(nhận (được )?hàng|giao (sai|nhầm|thiếu)|nhận (sai|nhầm)|(?<!đơn(?: hàng)?(?: của (?:bạn|chị|anh|em|quý khách|mình))? (?:đã )?)bị lỗi(?!\s*(?:hệ thống|thanh toán|giao dịch|tài khoản|kỹ thuật))|bị hỏng|(?<!đơn )hàng lỗi(?!\s*(?:hệ thống|thanh toán|giao dịch))|đổi trả|trả hàng|đổi hàng|khiếu nại|hoàn hàng|khác mô tả|không giống (hình|mô tả))(?![\p{L}])|(?<![\p{L}])(đặt|order|mua)(?![\p{L}])[^.\n]{0,80}(nhưng|mà|lại|thì)\s+(?:(?:lại|shop|bên bán|người bán|họ|chỉ|được|em|mình|tôi)\s+){0,3}(nhận|giao|ship|gửi)(?![\p{L}])/iu;
 const MESSAGE_RE = /\n|(?<![\p{L}])(?:chao (?:anh|chi|em|ban)|(?:anh|chi|em|ban|con|chau) oi|(?:toi|tui|minh|to) (?:co|da|dang|vua|nhan|muon|thay|mua|bi)|(?:shop|ho) (?:bao|noi|keu|nhan|gui|yeu cau)|hom (?:qua|truoc)|nhan tin|vui long|kinh gui|quy khach|giup (?:em|minh|anh|chi))(?![\p{L}])/iu;
 const MESSAGE_END_RE = /(?<![\p{L}])(?:nhé|nha|ạ)\s*[.!?]?$/iu;
 
@@ -93,10 +93,17 @@ export type CaseRequest = { raw: string; qrs: string[]; hints: CaseHints; route:
 
 export type CaseDeps = RunDeps & { services: AgentServices };
 
-const clip = (s: string, n: number) => ([...s].length > n ? `${[...s].slice(0, n - 1).join("").trimEnd()}…` : s);
+/** Cắt chuỗi dài ở ranh giới từ (không để "trang c…"); từ đầu quá dài thì mới cắt giữa từ. */
+const clip = (s: string, n: number) => {
+  const chars = [...s];
+  if (chars.length <= n) return s;
+  const head = chars.slice(0, n - 1).join(""); // chừa 1 ký tự cho "…"
+  const cut = chars[n - 1] === " " ? head.length : head.lastIndexOf(" ");
+  return `${(cut > n * 0.6 ? head.slice(0, cut) : head).replace(/[\s,;:–-]+$/u, "")}…`;
+};
 const lowerFirst = (s: string) => (s ? s[0].toLowerCase() + s.slice(1) : s);
 
-function headlineFor(verdict: CaseVerdict, findings: Finding[], diff?: string): string {
+function headlineFor(verdict: CaseVerdict, findings: Finding[], diff?: string, issue?: string): string {
   const top = findings.find((f) => f.severity === "nang") ?? findings.find((f) => f.severity === "vua");
   switch (verdict) {
     case "rui_ro_cao":
@@ -108,7 +115,7 @@ function headlineFor(verdict: CaseVerdict, findings: Finding[], diff?: string): 
     case "co_co_so":
       return clip(diff ? `Hàng nhận khác đơn: ${diff}` : "Hàng nhận có vấn đề, đủ bằng chứng để gửi yêu cầu", 90);
     case "can_bo_sung":
-      return "Nên bổ sung bằng chứng rồi gửi yêu cầu đổi trả trong ứng dụng";
+      return issue === "chua_giao" ? "Đơn chưa giao tới – hỏi shop và gửi yêu cầu hỗ trợ trong ứng dụng" : "Nên bổ sung bằng chứng rồi gửi yêu cầu đổi trả trong ứng dụng";
     case "chua_xac_dinh":
       return "Chưa xác định được vấn đề của đơn hàng – bạn mô tả thêm nhé";
     default:
@@ -177,7 +184,8 @@ export async function runCase(req: CaseRequest, emit: (e: CheckEvent) => void, d
     trace.push(`route LLM: ${intent}${res.data ? "" : ` (lỗi: ${res.error}, mặc định ${intent})`}`);
     doneRoute("done", { kiem_mon_hang: "Kiểm món hàng", thanh_toan: "Kiểm yêu cầu thanh toán", sau_mua: "Hỗ trợ sau mua", tu_van: "Tư vấn chọn mua", khac: "Kiểm dấu hiệu lừa đảo" }[intent]);
     if (intent === "kiem_mon_hang" || intent === "tu_van") {
-      const out = intent === "tu_van" ? await runAdvice(req.raw, emit, deps) : await runCheck({ text: req.raw }, emit, deps);
+      // Bản ghi lượt này đã lưu chữ đã che; model và tìm kiếm của luồng món hàng / tư vấn cũng chỉ nhận bản đã che.
+      const out = intent === "tu_van" ? await runAdvice(pii.masked, emit, deps) : await runCheck({ text: pii.masked }, emit, deps);
       return { ...out, rounds: out.rounds + rounds, usage: { input_tokens: out.usage.input_tokens + usage.input_tokens, output_tokens: out.usage.output_tokens + usage.output_tokens }, trace: [...trace, ...out.trace] };
     }
     route = { kind: "case", task: intent === "sau_mua" ? "sau_mua" : "thanh_toan", agents: intent === "sau_mua" ? ["after_sales"] : ["payment_scam"] };
@@ -210,22 +218,41 @@ export async function runCase(req: CaseRequest, emit: (e: CheckEvent) => void, d
     });
     return Promise.race([p.catch((e) => failed(a, e)), timeout]).finally(() => clearTimeout(timer));
   };
+  // After-Sales chạy kèm kiểm thanh toán (tin có chữ "nhận hàng", "hoàn tiền"…) mà chữ không tả món hàng nào bị sai / lỗi:
+  // không đưa vào phiếu, tránh bảng bằng chứng mở hộp và bản nháp khiếu nại đổi trả vô cớ. Chỉ model đoán (không có câu
+  // trích) cũng không tính. Người dùng chọn mục Đổi trả (task sau_mua) thì luôn giữ.
+  // "Chưa nhận hàng" trong tin đòi tiền là bối cảnh của yêu cầu thanh toán, không phải khiếu nại giao chậm.
+  const noProductProblem = (r: AgentReport) => r.agent === "after_sales" && route.task !== "sau_mua" && !r.after_sales?.differences.length && !r.findings.some((f) => f.code.startsWith("issue_") && f.code !== "issue_chua_giao");
+  // Bằng chứng của agent bị bỏ (chính sách đổi trả, luật người tiêu dùng…) cũng bỏ, trừ khi agent khác dùng chung.
+  const evidenceIds = (r: AgentReport) => [...r.findings.flatMap((f) => f.evidence_ids), ...(r.after_sales?.policy_notes.flatMap((p) => p.evidence_ids) ?? []), ...(r.after_sales?.differences.flatMap((d) => d.evidence_ids) ?? [])];
+  const droppedEvidence = new Set<string>();
+  const dropReport = (r: AgentReport) => evidenceIds(r).forEach((id) => droppedEvidence.add(id));
   const wave1 = route.agents.filter((a) => a !== "family_guardian");
-  reports.push(...(await Promise.all(wave1.map(runAgent))));
+  for (const r of await Promise.all(wave1.map(runAgent))) {
+    if (noProductProblem(r) && wave1.includes("payment_scam")) {
+      trace.push("after_sales: không thấy món hàng bị sai / lỗi, bỏ khỏi phiếu kiểm thanh toán");
+      dropReport(r);
+      continue;
+    }
+    reports.push(r);
+  }
 
   // Agent đề nghị nghiệp vụ khác (vd Payment thấy "hoàn tiền" → After-Sales đối chiếu chính sách): Orchestrator gọi thêm 1 đợt.
-  const requested = [...new Set(reports.flatMap((r) => r.requests ?? []))].filter((a) => !reports.some((r) => r.agent === a) && a !== "family_guardian" && a !== "shopping");
+  const requested = [...new Set(reports.flatMap((r) => r.requests ?? []))].filter((a) => a !== "family_guardian" && a !== "shopping" && !wave1.includes(a) && !reports.some((r) => r.agent === a));
   if (requested.length && deadline - nowMs() > 10_000) {
     trace.push(`orchestrator: gọi thêm ${requested.join(", ")} theo đề nghị của agent`);
     for (const r of await Promise.all(requested.map(runAgent))) {
-      // After-Sales gọi thêm (vd tin lừa "hoàn tiền") mà chữ không tả món hàng nào bị sai / lỗi: không đưa vào phiếu,
-      // tránh bảng bằng chứng mở hộp và bản nháp khiếu nại đổi trả vô cớ. Chỉ model đoán (không có câu trích) cũng không tính.
-      if (r.agent === "after_sales" && !r.after_sales?.differences.length && !r.findings.some((f) => f.code.startsWith("issue_"))) {
+      if (noProductProblem(r)) {
         trace.push("after_sales (gọi thêm): không thấy món hàng bị sai / lỗi, bỏ khỏi phiếu");
+        dropReport(r);
         continue;
       }
       reports.push(r);
     }
+  }
+  if (droppedEvidence.size) {
+    for (const r of reports) evidenceIds(r).forEach((id) => droppedEvidence.delete(id));
+    evidence.remove(droppedEvidence);
   }
 
   // 4. Vòng xác minh bổ sung (có ngân sách) – tìm cảnh báo / chính sách ở nguồn chính thức được phép.
@@ -291,7 +318,7 @@ export async function runCase(req: CaseRequest, emit: (e: CheckEvent) => void, d
     task,
     verdict,
     risk_level: risk,
-    headline: headlineFor(verdict, kept, diff),
+    headline: headlineFor(verdict, kept, diff, after?.after_sales?.issue),
     agents: ["orchestrator", ...reports.map((r) => r.agent)].filter((a, i, arr) => arr.indexOf(a) === i).map((a) => AgentNameSchema.parse(a)),
     findings: kept.sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity]),
     evidence: evidence.items as EvidenceItem[],

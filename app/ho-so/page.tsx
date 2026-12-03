@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ProfilePage } from "@/components/personal/profile-page";
+import { env } from "@/lib/env";
 
 export const metadata: Metadata = { title: "TuTin – Hồ sơ của tôi", robots: { index: false } };
 
@@ -7,7 +8,7 @@ export const metadata: Metadata = { title: "TuTin – Hồ sơ của tôi", robo
 export default function Page() {
   return (
     <main className="flex flex-1 flex-col">
-      <ProfilePage />
+      <ProfilePage gemini={env().LLM_PROVIDER === "gemini"} />
     </main>
   );
 }

@@ -65,6 +65,42 @@ describe("đọc file đơn hàng", () => {
     expect(p.sample[0]).toMatchObject({ order_code: "2611010001", gross: 350000, status: "hoan_thanh", quantity: 1 });
   });
 
+  it("chỉ bỏ dòng tổng thật; sản phẩm tên \"Công tắc…\", \"Cổng…\", \"Tổng đài…\" không bị bỏ mất", async () => {
+    const products = [
+      "Tên sản phẩm,SKU,Giá vốn,Giá bán,Tồn kho",
+      "Công tắc thông minh wifi,CT-01,120.000,219.000,40",
+      "Cổng chuyển USB-C 7 in 1,UC-01,150.000,299.000,25",
+      "Tổng đài điện thoại mini,TD-01,300.000,590.000,5",
+      "Total Care bàn chải,TC-01,20.000,45.000,100",
+      "Tổng cộng,,590.000,,170",
+      "Tổng: 4 sản phẩm,,,,",
+      "Total,,,,170",
+    ].join("\n");
+    const p = await analyzeFile("san_pham", csv(products, "san-pham.csv"), noAi);
+    expect(p.total_rows).toBe(4);
+    expect(p.sample.map((r) => r.sku)).toEqual(["CT-01", "UC-01", "TD-01", "TC-01"]);
+  });
+
+  it("gửi Gemini để nhận diện cột: ẩn tên, số điện thoại, địa chỉ người mua; giữ tiêu đề và số tiền", async () => {
+    let sent = "";
+    const spy: AiProvider = {
+      configured: true,
+      model: "f",
+      generate: async (req) => {
+        sent = JSON.stringify(req.contents);
+        throw new SyntaxError("không cần trả lời");
+      },
+    };
+    const file = [
+      "Mã đơn hàng,Ngày đặt hàng,Trạng Thái Đơn Hàng,SKU phân loại hàng,Số lượng,Tổng giá bán (sản phẩm),Tên Người nhận,Số điện thoại,Địa chỉ nhận hàng,Người Mua,Ghi chú từ người mua,Phí vận chuyển mà người mua trả",
+      '2611010001,01/11/2026 09:15,Hoàn thành,GOM-01,1,"350.000",Nguyễn Thị Hoa,0912345678,"12 Lý Thường Kiệt, Hà Nội",hoa.nguyen88,Gọi trước khi giao,"30.000"',
+    ].join("\n");
+    const p = await analyzeFile("don_hang", csv(file), spy);
+    expect(p.mapping_source).toBe("luat");
+    for (const secret of ["Nguyễn Thị Hoa", "0912345678", "Lý Thường Kiệt", "hoa.nguyen88", "Gọi trước"]) expect(sent).not.toContain(secret);
+    for (const kept of ["Tên Người nhận", "Số điện thoại", "350.000", "30.000", "GOM-01", "2611010001"]) expect(sent).toContain(kept);
+  });
+
   it("đọc được file Excel", async () => {
     const grid = ORDERS_CSV.split("\n").map((l) => l.match(/("[^"]*"|[^,]*)(,|$)/g)!.map((c) => c.replace(/,$/, "").replace(/^"|"$/g, "")));
     const ws = XLSX.utils.aoa_to_sheet(grid);

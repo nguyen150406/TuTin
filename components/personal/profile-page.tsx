@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
-import { INTERESTS, profileSummary, type Profile } from "@/lib/personal/profile";
+import { INTERESTS, parseMeasure, profileSummary, type Profile } from "@/lib/personal/profile";
 import { sizeForProduct } from "@/lib/personal/size";
 import { clearBudgetData } from "@/lib/ui/budget";
+import { STORAGE_BLOCKED } from "@/lib/ui/local-store";
 import { clearProfile, saveProfile, setPersonalize, usePersonalize, useProfile } from "@/lib/ui/profile";
 import { AppHeader } from "../app-header";
 import { IconUser, IconWallet } from "../icons";
@@ -26,14 +27,16 @@ const FIELDS: [Num, string, string, number, number][] = [
 const choice = (on: boolean) =>
   `min-h-12 flex-1 whitespace-nowrap rounded-full border-2 px-2 text-lg font-semibold transition-colors ${on ? "border-brand bg-brand-soft text-brand-ink" : "border-line bg-surface text-ink hover:border-brand"}`;
 
-function ProfileForm({ p }: { p?: Profile }) {
+type Msg = { ok: boolean; text: string };
+
+// Câu báo nằm ở ProfileView: lưu lần đầu / xóa làm form dựng lại (key) mà câu "Đã lưu" vẫn còn.
+function ProfileForm({ p, msg, onMsg: setMsg }: { p?: Profile; msg?: Msg; onMsg: (m: Msg | undefined) => void }) {
   const [gender, setGender] = useState(p?.gender);
   const [vals, setVals] = useState<Record<Num, string>>(
     () => Object.fromEntries((["birth_year", ...FIELDS.map((f) => f[0])] as Num[]).map((k) => [k, p?.[k] ? String(p[k]).replace(".", ",") : ""])) as Record<Num, string>,
   );
   const [fit, setFit] = useState(p?.fit);
   const [interests, setInterests] = useState<Profile["interests"]>(p?.interests ?? []);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string }>();
   const year = new Date().getFullYear();
 
   const draft = (): Profile | string => {
@@ -41,7 +44,7 @@ function ProfileForm({ p }: { p?: Profile }) {
     const limits = { birth_year: [1930, year - 5, "Năm sinh"], ...Object.fromEntries(FIELDS.map((f) => [f[0], [f[3], f[4], f[1]]])) } as Record<Num, [number, number, string]>;
     for (const [k, raw] of Object.entries(vals) as [Num, string][]) {
       if (!raw.trim()) continue;
-      const n = Number(raw.replace(",", "."));
+      const n = parseMeasure(raw, k);
       const [lo, hi, label] = limits[k];
       if (!Number.isFinite(n) || n < lo || n > hi) return `${label.replace(/ \(.*\)/, "")} nên trong khoảng ${lo}–${hi}`;
       out[k] = k === "birth_year" ? Math.round(n) : n;
@@ -60,8 +63,8 @@ function ProfileForm({ p }: { p?: Profile }) {
         e.preventDefault();
         const v = draft();
         if (typeof v === "string") return setMsg({ ok: false, text: v });
-        saveProfile(Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined)) as Profile);
-        setMsg({ ok: true, text: "Đã lưu trên máy này." });
+        const ok = saveProfile(Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined)) as Profile);
+        setMsg(ok ? { ok: true, text: "Đã lưu trên máy này." } : { ok: false, text: STORAGE_BLOCKED });
       }}
     >
       <fieldset className="flex flex-col gap-2">
@@ -146,7 +149,7 @@ function ProfileForm({ p }: { p?: Profile }) {
   );
 }
 
-export function PersonalizeSwitch({ on, onChange }: { on: boolean; onChange?: (v: boolean) => void }) {
+export function PersonalizeSwitch({ on, onChange, gemini = false }: { on: boolean; onChange?: (v: boolean) => void; gemini?: boolean }) {
   return (
     <div className="flex items-start gap-4">
       <div className="min-w-0 flex-1">
@@ -154,7 +157,7 @@ export function PersonalizeSwitch({ on, onChange }: { on: boolean; onChange?: (v
           Dùng hồ sơ khi tư vấn
         </p>
         <p className="mt-0.5 text-base leading-relaxed text-ink-2">
-          Khi bạn hỏi kiểu “cần mua tai nghe dưới 1 triệu”, TuTin gửi kèm giới tính, tuổi, số đo, sở thích để chọn món hợp hơn. Hồ sơ không lưu trên máy chủ và
+          Khi bạn hỏi kiểu “cần mua tai nghe dưới 1 triệu”, TuTin gửi kèm giới tính, tuổi, số đo, sở thích cho {gemini ? "Google Gemini" : "mô hình AI"} để chọn món hợp hơn. Hồ sơ không lưu trên máy chủ và
           không nằm trong kết quả chia sẻ.
         </p>
       </div>
@@ -164,16 +167,20 @@ export function PersonalizeSwitch({ on, onChange }: { on: boolean; onChange?: (v
         aria-checked={on}
         aria-labelledby="dung-ho-so"
         onClick={() => onChange?.(!on)}
-        className={`relative mt-1 h-8 w-14 shrink-0 rounded-full transition-colors ${on ? "bg-brand" : "bg-line-strong"}`}
+        className="-mt-1 flex h-12 w-16 shrink-0 items-center justify-center rounded-full"
       >
-        <span className={`absolute top-1 size-6 rounded-full bg-white shadow transition-[left] ${on ? "left-7" : "left-1"}`} />
+        {/* Vùng chạm 48px, công tắc vẽ bên trong 32px. */}
+        <span aria-hidden className={`relative h-8 w-14 rounded-full transition-colors ${on ? "bg-brand" : "bg-line-strong"}`}>
+          <span className={`absolute top-1 size-6 rounded-full bg-white shadow transition-[left] ${on ? "left-7" : "left-1"}`} />
+        </span>
       </button>
     </div>
   );
 }
 
-export function ProfileView({ profile, personalize }: { profile: Profile | undefined; personalize: boolean }) {
+export function ProfileView({ profile, personalize, gemini = false }: { profile: Profile | undefined; personalize: boolean; gemini?: boolean }) {
   const [cleared, setCleared] = useState(false);
+  const [msg, setMsg] = useState<Msg>();
   const summary = profile ? profileSummary(profile) : "";
   return (
     <div className="flex flex-col gap-6">
@@ -194,11 +201,11 @@ export function ProfileView({ profile, personalize }: { profile: Profile | undef
           </h2>
           <p className="mt-1 text-base leading-relaxed text-ink-3">Chỉ lưu trên máy này. Bỏ trống ô nào cũng được.</p>
         </div>
-        <ProfileForm p={profile} />
+        <ProfileForm key={profile ? "co" : "chua"} p={profile} msg={msg} onMsg={setMsg} />
       </section>
 
       <section className={`${card} p-5 sm:p-7`}>
-        <PersonalizeSwitch on={personalize} onChange={setPersonalize} />
+        <PersonalizeSwitch on={personalize} onChange={setPersonalize} gemini={gemini} />
       </section>
 
       <Link href="/ngan-sach" className={`${card} group flex items-center gap-4 p-5 transition-shadow hover:shadow-lg`}>
@@ -214,7 +221,7 @@ export function ProfileView({ profile, personalize }: { profile: Profile | undef
       <section className="flex flex-col gap-3 rounded-lg border-2 border-stop-line p-5">
         <h2 className="text-lg font-extrabold text-ink">Dữ liệu trên máy này</h2>
         <p className="text-base leading-relaxed text-ink-2">Hồ sơ, ngân sách và các khoản đã mua chỉ nằm trong trình duyệt này. Đổi máy hay xóa dữ liệu trình duyệt thì mất.</p>
-        {cleared ? (
+        {cleared && !profile ? (
           <p role="status" className="text-base font-semibold text-go">
             Đã xóa dữ liệu trên máy.
           </p>
@@ -225,6 +232,7 @@ export function ProfileView({ profile, personalize }: { profile: Profile | undef
               if (!window.confirm("Xóa hồ sơ, ngân sách và các khoản đã mua trên máy này?")) return;
               clearProfile();
               clearBudgetData();
+              setMsg(undefined);
               setCleared(true);
             }}
             className="inline-flex min-h-12 items-center self-start rounded-full border-2 border-stop-line px-5 text-base font-bold text-stop transition-colors hover:bg-stop-soft"
@@ -239,13 +247,14 @@ export function ProfileView({ profile, personalize }: { profile: Profile | undef
 
 const subscribeNoop = () => () => {};
 
-export function ProfilePage() {
+/** gemini: máy chủ chạy Gemini – ghi rõ hồ sơ gửi cho Google khi tư vấn. */
+export function ProfilePage({ gemini = false }: { gemini?: boolean }) {
   const profile = useProfile();
   const personalize = usePersonalize();
   const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
   return (
     <Shell header={<AppHeader mode="mua" />}>
-      {mounted ? <ProfileView key={profile ? "co" : "chua"} profile={profile} personalize={personalize} /> : <p className="py-16 text-center text-lg text-ink-3">Đang mở hồ sơ…</p>}
+      {mounted ? <ProfileView profile={profile} personalize={personalize} gemini={gemini} /> : <p className="py-16 text-center text-lg text-ink-3">Đang mở hồ sơ…</p>}
     </Shell>
   );
 }

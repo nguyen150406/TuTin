@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { isAdviceRequest } from "@/lib/agent/advice-text";
 import { ProfileSchema, type Profile } from "@/lib/personal/profile";
+import { lsGet, lsRemove, lsSet } from "./local-store";
 
 // Hồ sơ cá nhân trên máy (localStorage). Không có tài khoản, không lưu ở server.
 
@@ -12,7 +13,7 @@ let cache: { raw: string | null; p: Profile | undefined } = { raw: null, p: unde
 
 export function readProfile(): Profile | undefined {
   if (typeof window === "undefined") return undefined;
-  const raw = localStorage.getItem(KEY);
+  const raw = lsGet(KEY);
   if (raw === cache.raw) return cache.p;
   let p: Profile | undefined;
   try {
@@ -25,10 +26,11 @@ export function readProfile(): Profile | undefined {
   return p;
 }
 
-export function saveProfile(p: Profile | undefined): void {
-  if (p && Object.keys(p).length) localStorage.setItem(KEY, JSON.stringify(ProfileSchema.parse(p)));
-  else localStorage.removeItem(KEY);
+/** false = trình duyệt không cho lưu (chặn lưu trữ / đầy bộ nhớ). */
+export function saveProfile(p: Profile | undefined): boolean {
+  const ok = p && Object.keys(p).length ? lsSet(KEY, JSON.stringify(ProfileSchema.parse(p))) : lsRemove(KEY);
   window.dispatchEvent(new Event(EVENT));
+  return ok;
 }
 
 function subscribe(cb: () => void) {
@@ -49,12 +51,12 @@ const KEY_USE = "tutin:dung-ho-so";
 
 export function readPersonalize(): boolean {
   if (typeof window === "undefined") return true;
-  return localStorage.getItem(KEY_USE) !== "0";
+  return lsGet(KEY_USE) !== "0";
 }
 
 export function setPersonalize(on: boolean): void {
-  if (on) localStorage.removeItem(KEY_USE);
-  else localStorage.setItem(KEY_USE, "0");
+  if (on) lsRemove(KEY_USE);
+  else lsSet(KEY_USE, "0");
   window.dispatchEvent(new Event(EVENT));
 }
 
@@ -65,6 +67,15 @@ export function usePersonalize(): boolean {
 /** Hồ sơ gửi kèm lượt kiểm: chỉ khi là câu tư vấn, đã có hồ sơ và công tắc đang bật. */
 export function profileForRequest(input: string): Profile | undefined {
   if (!input || !isAdviceRequest(input) || !readPersonalize()) return undefined;
+  return readProfile();
+}
+
+/**
+ * Hồ sơ gửi kèm câu trả lời cho câu tư vấn hỏi lại (ngân sách / nhu cầu). Câu gốc có thể không giống câu tư vấn ("áo khoác
+ * nữ") nhưng máy chủ đã chuyển sang tư vấn: lúc đó mới biết là tư vấn, nên gửi hồ sơ ở lượt trả lời (nếu công tắc bật).
+ */
+export function profileForAnswer(kind: string | undefined): Profile | undefined {
+  if ((kind !== "ngan_sach" && kind !== "nhu_cau") || !readPersonalize()) return undefined;
   return readProfile();
 }
 

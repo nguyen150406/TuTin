@@ -42,6 +42,14 @@ describe("budgetState", () => {
     expect(budgetState({ monthly: 800_000 }, s, NOW).level).toBe("over");
     expect(budgetState({ monthly: 1_000_000, warn_pct: 95 }, s, NOW).level).toBe("ok");
   });
+
+  it("vượt chút ít (100,4% làm tròn thành 100%) vẫn là vượt, không nói \"còn -4.000 đ\"", () => {
+    const s2 = spendingOf([buy("a", 1_004_000, "2026-12-02T03:00:00.000Z")], "2026-12");
+    const st = budgetState({ monthly: 1_000_000 }, s2, NOW);
+    expect(st.level).toBe("over");
+    expect(budgetTips(st, s2)[0]).toBe("Đã vượt ngân sách 4.000 đ.");
+    expect(budgetTips(st, s2).join(" ")).not.toContain("-");
+  });
 });
 
 describe("priceFit + fitText", () => {
@@ -114,5 +122,56 @@ describe("parseMoney (ô nhập số tiền)", () => {
     expect(parseMoney("297000")).toBe(297_000);
     expect(parseMoney("abc")).toBeUndefined();
     expect(parseMoney("")).toBeUndefined();
+  });
+
+  it("\"1.200k\" là 1.200 nghìn (1,2 triệu), không phải 1.200 đ", async () => {
+    const { parseMoney } = await import("./budget");
+    expect(parseMoney("1.200k")).toBe(1_200_000);
+    expect(parseMoney("1,200k")).toBe(1_200_000);
+    expect(parseMoney("1.500 nghìn")).toBe(1_500_000);
+    expect(parseMoney("1,5k")).toBe(1_500);
+    expect(parseMoney("2.5k")).toBe(2_500);
+    expect(parseMoney("1k5")).toBe(1_500);
+  });
+
+  it("cách viết hay gặp: 1tr25, 1tr250, 1 triệu rưỡi, ₫, cách nghìn bằng dấu cách", async () => {
+    const { parseMoney } = await import("./budget");
+    expect(parseMoney("1tr25")).toBe(1_250_000);
+    expect(parseMoney("1tr250")).toBe(1_250_000);
+    expect(parseMoney("2tr05")).toBe(2_050_000);
+    expect(parseMoney("1 triệu rưỡi")).toBe(1_500_000);
+    expect(parseMoney("1tr rưỡi")).toBe(1_500_000);
+    expect(parseMoney("3.000.000₫")).toBe(3_000_000);
+    expect(parseMoney("3.000.000 ₫")).toBe(3_000_000);
+    expect(parseMoney("3 000 000")).toBe(3_000_000);
+    expect(parseMoney("3 000 000 đ")).toBe(3_000_000);
+    expect(parseMoney("2 triệu đồng")).toBe(2_000_000);
+    expect(parseMoney("500 ngàn đ")).toBe(500_000);
+    expect(parseMoney("3 TRIỆU")).toBe(3_000_000);
+    expect(parseMoney("297,000 VND")).toBe(297_000);
+  });
+
+  it("số âm, số 0, số lẻ không đơn vị, quá lớn → không nhận (báo nhập lại, không vỡ khi lưu)", async () => {
+    const { parseMoney } = await import("./budget");
+    expect(parseMoney("-500k")).toBeUndefined();
+    expect(parseMoney("0")).toBeUndefined();
+    expect(parseMoney("0đ")).toBeUndefined();
+    expect(parseMoney("1.5")).toBeUndefined();
+    expect(parseMoney("1,5")).toBeUndefined();
+    expect(parseMoney("5000tr")).toBeUndefined();
+    expect(parseMoney("1.000.000.000.000")).toBeUndefined();
+    expect(parseMoney("3tr abc")).toBeUndefined();
+  });
+});
+
+describe("purchaseDayError (ô Ngày mua khi tự thêm khoản)", () => {
+  it("trong 6 tháng gần đây (gồm tháng này), không sau hôm nay; bỏ trống = hôm nay", async () => {
+    const { purchaseDayError } = await import("./budget");
+    expect(purchaseDayError("2026-12-15", NOW)).toBeUndefined();
+    expect(purchaseDayError("2026-07-01", NOW)).toBeUndefined();
+    expect(purchaseDayError("", NOW)).toBeUndefined();
+    expect(purchaseDayError("2026-12-16", NOW)).toBe("Ngày mua nên trong 6 tháng gần đây và không sau hôm nay.");
+    expect(purchaseDayError("2026-06-30", NOW)).toBe("Ngày mua nên trong 6 tháng gần đây và không sau hôm nay.");
+    expect(purchaseDayError("0001-01-01", NOW)).toBeDefined();
   });
 });

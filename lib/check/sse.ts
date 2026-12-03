@@ -11,7 +11,19 @@ export const SSE_HEADERS = {
   Connection: "keep-alive",
 } as const;
 
-export function checkStream(store: CheckStore, id: string, opts: { signal?: AbortSignal; pingMs?: number } = {}): ReadableStream<Uint8Array> {
+/** Chờ bản ghi lưu DB tối đa chừng này trước khi gửi "done" (DB treo thì vẫn kết thúc luồng). */
+const HOLD_MAX_MS = 5_000;
+
+/**
+ * holdDone: mốc bản ghi cuối đã lưu DB (startCheck().saved). Vercel nhiều máy chủ: luồng đứt sau kết quả thì client hỏi lại,
+ * rồi hỏi tiếp / chia sẻ / canh giá – các request đó có thể rơi vào máy khác chỉ đọc được DB → chỉ gửi "done" khi DB đã có
+ * bản cuối (trừ lượt dừng ở câu hỏi, xem bên dưới).
+ */
+export function checkStream(
+  store: CheckStore,
+  id: string,
+  opts: { signal?: AbortSignal; pingMs?: number; holdDone?: Promise<unknown>; holdMaxMs?: number } = {},
+): ReadableStream<Uint8Array> {
   const enc = new TextEncoder();
   let cleanup = () => {};
   return new ReadableStream<Uint8Array>({
@@ -27,8 +39,23 @@ export function checkStream(store: CheckStore, id: string, opts: { signal?: Abor
           /* đã đóng */
         }
       };
+      let finishing = false;
       const send = (e: CheckEvent) => {
-        if (closed) return;
+        if (closed || finishing) return;
+        // Dừng ở câu hỏi thì không chờ: giao diện coi "done" tới sau khi người dùng đã bấm trả lời là luồng mới kết thúc
+        // sớm; câu trả lời rơi vào máy khác đã có bước đọc lại DB (lib/check/service.ts).
+        if (e.event === "done" && opts.holdDone && store.get(id)?.status !== "ask") {
+          finishing = true;
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          const cap = new Promise((ok) => (timer = setTimeout(ok, opts.holdMaxMs ?? HOLD_MAX_MS)));
+          void Promise.race([opts.holdDone.catch(() => {}), cap]).then(() => {
+            clearTimeout(timer);
+            if (closed) return;
+            controller.enqueue(enc.encode(encodeEvent(e)));
+            close();
+          });
+          return;
+        }
         controller.enqueue(enc.encode(encodeEvent(e)));
         if (e.event === "done") close();
       };

@@ -60,6 +60,15 @@ export const envSchema = z.object({
   GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
   // Model đọc ảnh (ảnh → niêm yết). Để trống = dùng GEMINI_MODEL.
   GEMINI_MODEL_VISION: z.string().min(1).optional(),
+  // Video quảng cáo AI: lồng tiếng (TTS) và ảnh cảnh dựng từ ảnh sản phẩm. Model tạo ảnh cần khóa đã bật thanh toán.
+  // Khóa riêng cho lồng tiếng + ảnh cảnh của video (một hoặc nhiều, cách nhau dấu phẩy). Có thì dùng trước, hết lượt mới
+  // quay về GEMINI_API_KEY(S). Hạn mức Gemini tính theo dự án Google Cloud: khóa mới phải ở dự án khác mới có lượt riêng.
+  GEMINI_MEDIA_API_KEYS: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : [])),
+  GEMINI_TTS_MODEL: z.string().min(1).default("gemini-2.5-flash-preview-tts"),
+  GEMINI_IMAGE_MODEL: z.string().min(1).default("gemini-2.5-flash-image"),
   // Thu tiền đơn ngoài sàn qua cổng thanh toán MoMo (lib/ban-hang/momo.ts). Thiếu khóa thì tính năng tắt.
   // Mặc định môi trường thử nghiệm của MoMo; chạy thật đổi MOMO_API_URL sang https://payment.momo.vn + khóa production.
   MOMO_PARTNER_CODE: z.string().min(1).optional(),
@@ -116,9 +125,40 @@ export function llmFallbackModels(e: Env): string[] {
   return [...new Set(raw.split(",").map((m) => m.trim()).filter((m) => m && m !== main))];
 }
 
+/**
+ * Như parseEnv nhưng không ném lỗi: biến đặt sai (vd APP_URL thiếu https://, CRON_SECRET < 16 ký tự) bị bỏ như chưa đặt –
+ * tính năng cần biến đó tự tắt, phần còn lại của app vẫn chạy. Trả về tên các biến bị bỏ (không có giá trị).
+ */
+export function parseEnvLenient(source: Record<string, string | undefined>): { env: Env; invalid: string[] } {
+  const invalid: string[] = [];
+  let src = { ...source };
+  for (;;) {
+    try {
+      return { env: parseEnv(src), invalid };
+    } catch {
+      const r = envSchema.safeParse(Object.fromEntries(Object.entries(src).filter(([, v]) => v !== undefined && v !== "")));
+      const bad = r.success ? [] : [...new Set(r.error.issues.map((i) => String(i.path[0])))].filter((k) => k in src && !invalid.includes(k));
+      // Lỗi không gắn được với biến nào (không nên xảy ra) → báo như cũ.
+      if (!bad.length) return { env: parseEnv(src), invalid };
+      invalid.push(...bad);
+      src = Object.fromEntries(Object.entries(src).filter(([k]) => !bad.includes(k)));
+    }
+  }
+}
+
+/** Mã commit đang chạy (cho /api/health): Render hoặc Vercel tự đặt biến này. */
+export function deployCommit(source: Record<string, string | undefined> = process.env): string {
+  return (source.RENDER_GIT_COMMIT ?? source.VERCEL_GIT_COMMIT_SHA)?.slice(0, 7) ?? "local";
+}
+
 let cached: Env | undefined;
 
 export function env(): Env {
-  cached ??= parseEnv(process.env);
+  if (!cached) {
+    // Một biến đặt sai trên Vercel / Render không được làm mọi trang báo lỗi 500: bỏ biến đó, ghi tên vào log.
+    const { env: parsed, invalid } = parseEnvLenient(process.env);
+    if (invalid.length) console.error(JSON.stringify({ msg: "env_invalid", vars: invalid }));
+    cached = parsed;
+  }
   return cached;
 }

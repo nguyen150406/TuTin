@@ -11,6 +11,7 @@ import { parseProductUrl } from "@/lib/tools/parse-link";
 import { readPage } from "@/lib/tools/read-page";
 import { tikiProduct } from "@/lib/tools/tiki";
 import { lowestPrice, watchTargets } from "./targets";
+import { errorText } from "@/lib/log";
 
 // Canh giá (SAA-34, docs/02 mục 10): người dùng đặt giá mong muốn + email → mỗi 6 giờ đọc lại giá ở các nơi uy tín
 // đã tìm được lúc kiểm (Tiki API / trang nhà bán lẻ – không chạy lại cả vòng agent). Có giá ≤ mục tiêu và so khớp
@@ -128,7 +129,7 @@ export async function createWatch(req: WatchRequest, deps: WatchDeps): Promise<{
   } catch (e) {
     await deps.db.delete(watches).where(eq(watches.id, id));
     if (deps.limits && deps.ipHash) await deps.limits.refund(`watch:${deps.ipHash}`, vnDay(now)).catch(() => undefined);
-    console.error(JSON.stringify({ msg: "watch_mail_failed", error: e instanceof Error ? e.message : String(e) }));
+    console.error(JSON.stringify({ msg: "watch_mail_failed", error: errorText(e) }));
     const badAddress = e instanceof MailError && e.status === 422; // Resend: địa chỉ không hợp lệ
     throw new WatchError(badAddress ? "Chưa gửi được email xác nhận, bạn kiểm tra lại địa chỉ email nhé" : "Chưa gửi được email xác nhận, bạn thử lại sau ít phút nhé", "loi_gui_mail", 502);
   }
@@ -200,7 +201,7 @@ export async function runWatches(deps: { db: Db; mailer: Mailer; read?: PriceRea
           return { t, r: await read(t.url) };
         } catch (e) {
           summary.errors++;
-          console.error(JSON.stringify({ msg: "watch_read_failed", watch_id: w.id, url: t.url, error: e instanceof Error ? e.message : String(e) }));
+          console.error(JSON.stringify({ msg: "watch_read_failed", watch_id: w.id, url: t.url, error: errorText(e) }));
           return { t, r: undefined };
         }
       }),
@@ -220,7 +221,7 @@ export async function runWatches(deps: { db: Db; mailer: Mailer; read?: PriceRea
         return;
       } catch (e) {
         summary.errors++;
-        console.error(JSON.stringify({ msg: "watch_mail_failed", watch_id: w.id, error: e instanceof Error ? e.message : String(e) }));
+        console.error(JSON.stringify({ msg: "watch_mail_failed", watch_id: w.id, error: errorText(e) }));
       }
     }
     await deps.db.update(watches).set({ targets }).where(eq(watches.id, w.id));

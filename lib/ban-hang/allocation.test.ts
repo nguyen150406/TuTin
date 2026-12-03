@@ -61,6 +61,20 @@ describe("planAllocation", () => {
     expect(it.channels.reduce((t, c) => t + c.target, 0)).toBeLessThanOrEqual(it.stock - it.reserve);
   });
 
+  it("lý do chia lại viết số thập phân kiểu Việt (0,8 món/ngày), không viết 0.8", () => {
+    const setAt = new Date(now.getTime() - 2 * DAY);
+    const rows: AllocRow[] = [
+      { sku: "A", channel: "shopee", qty: 12, set_at: setAt },
+      { sku: "A", channel: "tiktok", qty: 78, set_at: setAt },
+    ];
+    const s = shop({ shopee: 3, tiktok: 1 }, 92);
+    // TikTok chỉ bán trong 14 ngày gần nhất → tốc độ 0,6 × 1 + 0,4 × 0,5 = 0,8 món/ngày.
+    s.lines = s.lines.filter((l) => l.channel !== "tiktok" || now.getTime() - l.placed_at.getTime() < 14 * DAY);
+    const it = planAllocation(s, rows).items[0];
+    expect(it.reason).toMatch(/TikTok Shop bán 0,8 món\/ngày/);
+    expect(it.reason).not.toMatch(/\d\.\d{1,2}(?!\d)/);
+  });
+
   it("lệch ít thì không bắt người bán sửa số trên sàn", () => {
     const setAt = new Date(now.getTime() - 3600_000 / 2);
     const rows: AllocRow[] = [
