@@ -484,6 +484,25 @@ describe("LLM chỉ được thêm tín hiệu có trích dẫn thật", () => {
     expect(result.verdict).toBe("rui_ro_cao");
   });
 
+  it("định tuyến mơ hồ chuyển sang kiểm món hàng: chữ gửi tiếp cho model vẫn là bản đã che", async () => {
+    const seen: string[] = [];
+    const llm: LlmClient = {
+      provider: "groq",
+      model: "fake",
+      parallelTools: false,
+      chat: async (req: ChatRequest): Promise<ChatResponse> => {
+        seen.push(JSON.stringify(req.messages));
+        const name = req.tools[0]?.name;
+        if (name !== "route_request") throw new LlmError("dừng", "loi_api");
+        return { message: { role: "assistant", content: "", tool_calls: [{ id: "1", name, arguments: JSON.stringify({ intent: "kiem_mon_hang" }) }] }, stop: "tool_calls", usage: { input_tokens: 1, output_tokens: 1 }, model: "fake", ms: 1 };
+      },
+    };
+    const text = "Chào shop, mình muốn hỏi nồi chiên Philips HD9252 còn hàng không, mình ở gần, sđt mình 0912345678 nhé";
+    await run(text, { llm });
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen.join("\n")).not.toContain("0912345678");
+  });
+
   it("định tuyến mơ hồ: LLM chọn sau_mua", async () => {
     const llm = scripted({ route_request: { intent: "sau_mua" }, report_order_facts: { issue: "hang_loi", differences: [], platform: "khong_ro" } });
     const { result } = await run("Hôm trước mình có mua một cái quạt để bàn, dùng được hai hôm thì thấy kêu to bất thường và nóng ran cả thân máy", { llm });

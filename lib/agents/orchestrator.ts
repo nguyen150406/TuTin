@@ -177,7 +177,8 @@ export async function runCase(req: CaseRequest, emit: (e: CheckEvent) => void, d
     trace.push(`route LLM: ${intent}${res.data ? "" : ` (lỗi: ${res.error}, mặc định ${intent})`}`);
     doneRoute("done", { kiem_mon_hang: "Kiểm món hàng", thanh_toan: "Kiểm yêu cầu thanh toán", sau_mua: "Hỗ trợ sau mua", tu_van: "Tư vấn chọn mua", khac: "Kiểm dấu hiệu lừa đảo" }[intent]);
     if (intent === "kiem_mon_hang" || intent === "tu_van") {
-      const out = intent === "tu_van" ? await runAdvice(req.raw, emit, deps) : await runCheck({ text: req.raw }, emit, deps);
+      // Bản ghi lượt này đã lưu chữ đã che; model và tìm kiếm của luồng món hàng / tư vấn cũng chỉ nhận bản đã che.
+      const out = intent === "tu_van" ? await runAdvice(pii.masked, emit, deps) : await runCheck({ text: pii.masked }, emit, deps);
       return { ...out, rounds: out.rounds + rounds, usage: { input_tokens: out.usage.input_tokens + usage.input_tokens, output_tokens: out.usage.output_tokens + usage.output_tokens }, trace: [...trace, ...out.trace] };
     }
     route = { kind: "case", task: intent === "sau_mua" ? "sau_mua" : "thanh_toan", agents: intent === "sau_mua" ? ["after_sales"] : ["payment_scam"] };
