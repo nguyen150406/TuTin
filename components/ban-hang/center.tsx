@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowRight, BadgeCheck, BellRing, Bot, Boxes, Calculator, Coins, FileUp, LayoutDashboard, Package, Pencil, Percent, Plus, QrCode, Receipt, Sparkles, Store, TrendingUp, Wallet, Wand2 } from "lucide-react";
-import { useRef, useState, type ComponentType } from "react";
+import { ArrowRight, BadgeCheck, BellRing, Bot, Boxes, Calculator, ChevronDown, ChevronUp, Coins, FileUp, HandCoins, LayoutDashboard, Package, Pencil, Percent, Plus, QrCode, Receipt, Shuffle, Sparkles, Store, TrendingUp, Wallet, Wand2 } from "lucide-react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { InventoryItem, InventoryRes, OverviewRes, ProductsRes } from "@/lib/ban-hang/api-types";
 import { AlertsPanel } from "./alerts-panel";
 import { ProductCatalog } from "./catalog";
@@ -11,14 +11,15 @@ import { FundingPanel } from "./funding-panel";
 import { MomoPanel } from "./momo-panel";
 import { StockAllocPanel } from "./stock-alloc-panel";
 import { ProfitTax } from "./profit";
-import { ImportData, ProductForm } from "./import";
+import { DataGaps, revealLater, type GapPage, type GapTarget } from "./data-gaps";
+import { ImportData, ProductForm, type KindKey } from "./import";
 import { ListingStudio } from "./listing";
 import { Reconcile } from "./reconcile";
 import { VideoStudio } from "./video";
 import { Sourcing, StockCardView, StockDocs } from "./warehouse";
 import { TrendChart } from "./charts";
 import type { Account } from "./seller-app";
-import { ChannelChip, dateTimeVi, dec, Delta, ErrorBox, Kpi, ProductThumb, Spinner, StockBadge, vnd, vndShort } from "./ui";
+import { ChannelChip, dateTimeVi, dec, Delta, ErrorBox, Fold, FOLD_BTN, Kpi, ProductThumb, Spinner, StockBadge, TONE, openFold, useFold, vnd, vndShort } from "./ui";
 
 // Khung Kênh người bán: menu dọc bên trái (3 nhóm), nội dung ở giữa, Trợ lý AI (agent) cố định bên phải mọi trang
 // (màn hẹp: ngăn kéo trượt ra từ nút "Trợ lý AI"). Trang đầu "Việc hôm nay": cảnh báo do code quét, mỗi việc giao được
@@ -122,10 +123,31 @@ export function SellerCenter({ account }: { account: Account }) {
   const [studioSub, setStudioSub] = useState<"listing" | "video">("listing");
   const [invSub, setInvSub] = useState<"ton" | "phieu" | "the_kho" | "nguon">("ton");
   const [videoSku, setVideoSku] = useState<string | null>(null);
+  const [importKind, setImportKind] = useState<KindKey>("don_hang");
   const [ver, setVer] = useState(0);
   const agent = useRef<AssistantHandle>(null);
   // Màn rộng: trợ lý mở sẵn bên phải. Màn hẹp: đóng, bấm nút "Trợ lý AI" mới trượt ra (khỏi che nội dung).
   const [open, setOpen] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 1280px)").matches);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1279px)");
+    const sync = () => setNarrow(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  // Màn hẹp: trợ lý che trang → Esc để đóng, khóa cuộn trang phía sau.
+  useEffect(() => {
+    if (!open || !narrow) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [open, narrow]);
   const give = (text: string, send = true) => {
     setOpen(true);
     agent.current?.run(text, send);
@@ -135,22 +157,51 @@ export function SellerCenter({ account }: { account: Account }) {
     setSection(s);
     window.scrollTo({ top: 0 });
   };
+  // Dải tab cuộn ngang (màn hẹp): đưa tab đang chọn vào giữa tầm nhìn.
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    const btn = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !btn || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollTo({ left: btn.offsetLeft - (nav.clientWidth - btn.offsetWidth) / 2, behavior: "smooth" });
+  }, [section]);
   const changed = () => setVer((v) => v + 1);
+  // Nút trong thẻ "Dữ liệu còn thiếu" → tới đúng chỗ bổ sung (chọn sẵn loại file / mở khung / cuộn tới form).
+  const fixGap = (t: GapTarget) => {
+    if (t === "import_orders" || t === "import_products" || t === "import_payouts") {
+      setImportKind(t === "import_orders" ? "don_hang" : t === "import_products" ? "san_pham" : "quyet_toan");
+      go("import");
+    } else if (t === "fees") {
+      go("import");
+      revealLater(null, "fee-settings", (el) => ((el as HTMLDetailsElement).open = true));
+    } else if (t === "costs") {
+      setMoneySub("lai");
+      go("money");
+      revealLater("costs-fees", "cost-panel");
+    } else {
+      setInvSub("nguon");
+      go("inventory");
+      revealLater("suppliers", "sup-panel");
+    }
+  };
+  const gapPage: GapPage | null = (["today", "overview", "products", "money", "inventory"] as const).find((k) => k === section) ?? null;
   const cur = ITEMS.find((i) => i.key === section)!;
   const INV_SUB = { ton: "Tồn kho & dự báo", phieu: "Phiếu nhập/xuất", the_kho: "Thẻ kho", nguon: "Nhà cung cấp & so sánh giá" } as const;
   const page = section === "money" ? (moneySub === "lai" ? "Lãi thật & thuế" : "Đối soát tiền sàn") : section === "studio" ? (studioSub === "listing" ? "Đăng sản phẩm" : "Video quảng cáo") : section === "inventory" ? `Kho – ${INV_SUB[invSub]}` : cur.label;
 
   return (
     <>
-      <div className={`grid gap-5 lg:grid-cols-[250px_minmax(0,1fr)] ${open ? "xl:grid-cols-[250px_minmax(0,1fr)_400px]" : ""}`}>
-        <aside className="lg:sticky lg:top-[84px] lg:self-start">
-          <div className="card p-3">
-            <div className="flex items-center gap-3 rounded-xl bg-cream p-3">
+      <div className={`grid grid-cols-[minmax(0,1fr)] gap-4 sm:gap-5 lg:grid-cols-[250px_minmax(0,1fr)] ${open ? "xl:grid-cols-[250px_minmax(0,1fr)_400px]" : "mx-auto max-w-[1080px]"}`}>
+        {/* Đóng trợ lý: menu + nội dung gói trong 1080px, canh giữa, để trang không bị kéo dài ra hết màn hình. */}
+        {/* Điện thoại / máy tính bảng: dải tab cuộn ngang dính dưới thanh đầu trang. Màn rộng: menu dọc bên trái. */}
+        <aside className="sticky top-16 z-20 -mx-4 min-w-0 bg-paper/95 px-4 py-2 backdrop-blur lg:top-[84px] lg:z-auto lg:mx-0 lg:self-start lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+          <div className="lg:rounded-2xl lg:bg-white lg:p-3 lg:shadow-card">
+            <div className="hidden items-center gap-3 rounded-xl bg-cream p-3 lg:flex">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#123a6b] to-[#0b74c4] text-white">
                 <Store size={20} aria-hidden />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold" title={account.shop_name}>
+                <p className="line-clamp-2 text-sm leading-snug font-bold" title={account.shop_name}>
                   {account.shop_name}
                 </p>
                 <p className="flex items-center gap-1 text-[11px] text-ink-mute">
@@ -164,7 +215,7 @@ export function SellerCenter({ account }: { account: Account }) {
                 </p>
               </div>
             </div>
-            <nav className="mt-2 grid grid-cols-2 gap-1 sm:grid-cols-4 lg:block" aria-label="Các mục quản lý">
+            <nav ref={navRef} className="no-scrollbar flex gap-1.5 overflow-x-auto lg:mt-2 lg:block lg:overflow-visible" aria-label="Các mục quản lý">
               {NAV.map((g) => (
                 <div key={g.group} className="contents lg:mt-3 lg:block">
                   <p className="hidden px-3 pb-1 text-[11px] font-bold tracking-wider text-ink-mute uppercase lg:block">{g.group}</p>
@@ -172,12 +223,15 @@ export function SellerCenter({ account }: { account: Account }) {
                     <button
                       key={key}
                       type="button"
-                      onClick={() => go(key)}
+                      onClick={() => {
+                        if (key === "import") setImportKind("don_hang");
+                        go(key);
+                      }}
                       aria-current={section === key ? "page" : undefined}
-                      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${section === key ? "bg-brand-soft text-brand" : "text-ink-soft hover:bg-cream hover:text-ink"}`}
+                      className={`flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-left text-sm font-semibold whitespace-nowrap transition lg:w-full lg:gap-2.5 lg:rounded-xl lg:border-0 lg:px-3 lg:py-2.5 lg:whitespace-normal ${section === key ? "border-brand bg-brand text-white lg:bg-brand-soft lg:text-brand" : "border-line bg-white text-ink-soft hover:text-ink lg:bg-transparent lg:hover:bg-cream"}`}
                     >
                       <Icon size={17} aria-hidden />
-                      <span className="min-w-0 flex-1 leading-tight">{label}</span>
+                      <span className="min-w-0 leading-tight lg:flex-1">{label}</span>
                       {ai && <AiBadge />}
                     </button>
                   ))}
@@ -187,10 +241,10 @@ export function SellerCenter({ account }: { account: Account }) {
           </div>
         </aside>
 
-        <div className="min-w-0 space-y-5">
+        <div className="@container min-w-0 space-y-5">
           <div className="space-y-3">
             <div>
-              <h1 className="text-2xl font-extrabold tracking-tight">{cur.label}</h1>
+              <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">{cur.label}</h1>
               <p className="mt-0.5 text-sm text-ink-soft">{cur.desc}</p>
             </div>
             {section === "money" && (
@@ -217,12 +271,17 @@ export function SellerCenter({ account }: { account: Account }) {
             {cur.tasks && <AgentTasks tasks={cur.tasks} give={give} />}
           </div>
 
+          {gapPage && <DataGaps key={`g${ver}`} page={gapPage} onNav={fixGap} onSaved={changed} />}
           {section === "today" && <Today key={`t${ver}`} ask={ask} go={go} />}
           {section === "overview" && <Overview key={`o${ver}`} goImport={() => go("import")} goProducts={() => go("products")} />}
           {section === "products" && (
             <div key={`p${ver}`} className="space-y-5">
+              <Fold id="catalog" title="Tất cả sản phẩm" defaultOpen>
               <ProductCatalog />
+              </Fold>
+              <Fold id="products-table" title="Hiệu quả sản phẩm theo sàn" defaultOpen>
               <Products />
+              </Fold>
             </div>
           )}
           {section === "money" && (moneySub === "lai" ? <ProfitTax key={`l${ver}`} ask={ask} /> : <Reconcile key={`r${ver}`} ask={ask} goImport={() => go("import")} />)}
@@ -239,11 +298,17 @@ export function SellerCenter({ account }: { account: Account }) {
             ) : (
               <VideoStudio shopName={account.shop_name} initialSku={videoSku} />
             ))}
-          {section === "import" && <ImportData onSaved={changed} />}
+          {section === "import" && <ImportData key={importKind} initialKind={importKind} onSaved={changed} />}
         </div>
 
-        {open && <div className="fixed inset-0 z-30 bg-[#0b1f3a]/40 xl:hidden" onClick={() => setOpen(false)} aria-hidden />}
-        <div className={open ? "fixed inset-y-0 right-0 z-40 w-[min(100%,26rem)] p-2 xl:sticky xl:top-[84px] xl:right-auto xl:bottom-auto xl:z-auto xl:h-[calc(100dvh-104px)] xl:w-auto xl:self-start xl:p-0" : "hidden"}>
+        {open && <div className="fixed inset-0 z-30 hidden bg-[#0b1f3a]/40 sm:block xl:hidden" onClick={() => setOpen(false)} aria-hidden />}
+        {/* Điện thoại: toàn màn hình. Máy tính bảng: ngăn kéo bên phải. Màn rộng: cột cố định cạnh nội dung. */}
+        <div
+          role={narrow && open ? "dialog" : undefined}
+          aria-modal={narrow && open ? true : undefined}
+          aria-label={narrow && open ? "Trợ lý AI" : undefined}
+          className={open ? "fixed inset-0 z-40 sm:left-auto sm:w-[26rem] sm:p-2 xl:sticky xl:top-[84px] xl:bottom-auto xl:z-auto xl:h-[calc(100dvh-104px)] xl:w-auto xl:self-start xl:p-0" : "hidden"}
+        >
           <SellerAssistant
             accountId={account.id}
             shopName={account.shop_name}
@@ -269,7 +334,7 @@ export function SellerCenter({ account }: { account: Account }) {
 
 function SubTabs<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
   return (
-    <div className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1 text-sm font-semibold whitespace-nowrap shadow-sm" role="group">
+    <div className="no-scrollbar inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1 text-sm font-semibold whitespace-nowrap shadow-sm" role="group">
       {options.map(([k, l]) => (
         <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} className={`rounded-full px-4 py-1.5 transition ${value === k ? "bg-brand text-white" : "text-ink-soft hover:text-brand"}`}>
           {l}
@@ -281,16 +346,28 @@ function SubTabs<T extends string>({ value, onChange, options }: { value: T; onC
 
 /** Dải "Giao trợ lý" đầu mỗi trang: việc hợp ngữ cảnh, bấm là gửi cho agent (việc cần ảnh/tên cụ thể thì chỉ điền sẵn). */
 function AgentTasks({ tasks, give }: { tasks: Task[]; give: (text: string, send?: boolean) => void }) {
+  // Mặc định gập (trợ lý đã mở sẵn bên phải); bấm để xem các việc gợi ý. Nhớ lựa chọn cho mọi trang.
+  const [open, setOpen] = useFold("agent-tasks");
+  if (!open)
+    return (
+      <button type="button" aria-expanded={false} onClick={() => setOpen(true)} className={FOLD_BTN}>
+        <Bot size={15} aria-hidden /> Giao trợ lý · {tasks.length} việc gợi ý <ChevronDown size={16} aria-hidden />
+      </button>
+    );
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="flex items-center gap-1.5 text-xs font-bold text-ink-mute">
-        <Bot size={14} aria-hidden /> Giao trợ lý:
+    // Điện thoại: một hàng vuốt ngang (khỏi chiếm nửa màn hình). Màn rộng: xuống dòng bình thường.
+    <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+      <span className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-ink-soft">
+        <Bot size={14} className="text-brand" aria-hidden /> Giao trợ lý:
       </span>
       {tasks.map((t) => (
-        <button key={t.text} type="button" onClick={() => give(t.text, !t.fill)} title={t.fill ? "Điền sẵn vào ô lệnh của trợ lý để bạn sửa / kèm ảnh, file rồi gửi" : "Gửi ngay cho trợ lý"} className="inline-flex items-center gap-1.5 rounded-full border border-brand/25 bg-white px-3 py-1.5 text-left text-xs font-semibold text-brand transition hover:bg-brand-soft">
-          {t.fill ? <Pencil size={12} aria-hidden /> : <Sparkles size={12} aria-hidden />} {t.text}
+        <button key={t.text} type="button" onClick={() => give(t.text, !t.fill)} title={t.fill ? "Điền sẵn vào ô lệnh của trợ lý để bạn sửa / kèm ảnh, file rồi gửi" : "Gửi ngay cho trợ lý"} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-left text-xs font-semibold whitespace-nowrap text-ink shadow-sm transition hover:border-brand/50 hover:text-brand sm:shrink sm:whitespace-normal">
+          {t.fill ? <Pencil size={12} className="shrink-0 text-brand" aria-hidden /> : <Sparkles size={12} className="shrink-0 text-brand" aria-hidden />} {t.text}
         </button>
       ))}
+      <button type="button" aria-expanded onClick={() => setOpen(false)} className={FOLD_BTN}>
+        <ChevronUp size={16} aria-hidden /> Thu gọn
+      </button>
     </div>
   );
 }
@@ -299,7 +376,7 @@ function Onboarding({ goImport }: { goImport: () => void }) {
   return (
     <section className="card p-6">
       <h2 className="text-lg font-bold">Bắt đầu với shop của bạn – 3 bước</h2>
-      <ol className="mt-4 grid gap-3 md:grid-cols-3">
+      <ol className="mt-4 grid gap-3 @2xl:grid-cols-3">
         {[
           ["Xuất file từ từng sàn", "Trong trang quản lý người bán của Shopee, TikTok Shop, Lazada, Tiki: mục Đơn hàng → Xuất file (CSV hoặc Excel)."],
           ["Tải lên TuTin", "Mục Nhập dữ liệu, hoặc thả thẳng file vào khung Trợ lý AI. AI tự nhận ra các cột, bạn xem trước rồi lưu."],
@@ -331,6 +408,7 @@ function Today({ ask, go }: { ask: (q: string) => void; go: (s: Section) => void
   const o = q.data?.has_data ? q.data.overview : null;
   return (
     <div className="space-y-5">
+      <Fold id="today-hero" title="Trợ lý AI đang trông shop giúp bạn" defaultOpen>
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-center gap-4 bg-gradient-to-r from-[#123a6b] to-[#0b74c4] p-5 text-white">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/15">
@@ -350,24 +428,30 @@ function Today({ ask, go }: { ask: (q: string) => void; go: (s: Section) => void
           ))}
         </div>
       </section>
+      </Fold>
+      <Fold id="alerts" title="Việc cần làm hôm nay" defaultOpen>
       <AlertsPanel ask={ask} />
+      </Fold>
       {q.error ? (
         <ErrorBox error={q.error} onRetry={q.reload} />
       ) : o ? (
+        <Fold id="today-kpi" title="30 ngày qua" defaultOpen bare>
         <section>
-          <div className="mb-2 flex items-center justify-between gap-2">
+          {/* Chừa chỗ bên phải cho nút Thu gọn (Fold bare); link nằm ngay sau tiêu đề. */}
+          <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 pr-28">
             <h2 className="font-bold">30 ngày qua · gộp {o.channels.length} sàn</h2>
             <button type="button" className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline" onClick={() => go("overview")}>
               Xem tổng quan <ArrowRight size={14} aria-hidden />
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
             <Kpi label="Doanh thu (tiền hàng)" icon={<Coins size={13} aria-hidden />} value={vndShort(o.current.revenue_vnd)} sub={<Delta pct={o.change.revenue_pct} />} />
             <Kpi label="Đơn hàng" icon={<Receipt size={13} aria-hidden />} value={o.current.orders.toLocaleString("vi-VN")} sub={<Delta pct={o.change.orders_pct} />} />
             <Kpi label="Thực nhận sau phí sàn" icon={<Wallet size={13} aria-hidden />} value={vndShort(o.current.net_vnd)} sub={<span className="text-xs text-ink-mute">phí sàn {dec(o.current.fee_rate_pct)}%</span>} />
             <Kpi label="Lãi gộp" icon={<TrendingUp size={13} aria-hidden />} value={o.current.profit_vnd == null ? "—" : vndShort(o.current.profit_vnd)} sub={o.current.profit_vnd == null ? <span className="text-xs text-ink-mute">thiếu giá vốn</span> : <Delta pct={o.change.profit_pct} />} />
           </div>
         </section>
+        </Fold>
       ) : (
         <Spinner />
       )}
@@ -396,7 +480,10 @@ function Overview({ goImport, goProducts }: { goImport: () => void; goProducts: 
           ))}
         </div>
       </div>
+      <Fold id="trend" title="Biểu đồ doanh thu, đơn, lãi theo ngày" defaultOpen>
       <TrendChart trend={o.trend} channels={o.channels} days={days} />
+      </Fold>
+      <Fold id="channels-compare" title="So sánh các sàn" defaultOpen>
       <section className="card overflow-x-auto">
         <h3 className="flex items-center gap-2 p-5 pb-2 font-bold">
           <Percent size={16} aria-hidden /> So sánh các sàn
@@ -439,7 +526,9 @@ function Overview({ goImport, goProducts }: { goImport: () => void; goProducts: 
           </tbody>
         </table>
       </section>
-      <div className="grid gap-5 lg:grid-cols-2">
+      </Fold>
+      <div className="grid gap-5 @3xl:grid-cols-2">
+        <Fold id="need-reorder" title="Cần nhập hàng / sắp hết" defaultOpen>
         <section className="card p-5">
           <h3 className="mb-3 font-bold">Cần nhập hàng / sắp hết</h3>
           {d.inventory.items.length ? (
@@ -467,6 +556,8 @@ function Overview({ goImport, goProducts }: { goImport: () => void; goProducts: 
             <p className="text-sm text-ink-soft">Không có sản phẩm nào cần nhập gấp.</p>
           )}
         </section>
+        </Fold>
+        <Fold id="top-products" title="Bán chạy nhất" defaultOpen>
         <section className="card p-5">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="whitespace-nowrap font-bold">Bán chạy nhất</h3>
@@ -492,6 +583,7 @@ function Overview({ goImport, goProducts }: { goImport: () => void; goProducts: 
             ))}
           </ul>
         </section>
+        </Fold>
       </div>
       {d.last_import && <p className="text-xs text-ink-mute">Dữ liệu cập nhật lần cuối: {dateTimeVi(d.last_import.created_at)} ({d.last_import.file_name}).</p>}
     </div>
@@ -553,7 +645,7 @@ function Products() {
             <tbody>
               {q.data.items.map((p) => (
                 <tr key={p.sku} className="border-t border-line align-top">
-                  <td className="p-3">
+                  <td className="min-w-[240px] p-3">
                     <span className="flex items-start gap-3">
                       <ProductThumb src={images[p.sku]} />
                       <span className="min-w-0">
@@ -597,9 +689,15 @@ function Inventory() {
   const [lead, setLead] = useState(7);
   return (
     <div className="space-y-5">
+      <Fold id="forecast" title="Dự báo nhập hàng (gộp mọi sàn)" defaultOpen>
       <InventoryTable horizon={horizon} lead={lead} setHorizon={setHorizon} setLead={setLead} />
-      <StockAllocPanel />
+      </Fold>
+      <Fold id="funding" title="Vốn nhập hàng: đủ không, vay có lời không?" defaultOpen>
       <FundingPanel horizon={horizon} lead={lead} />
+      </Fold>
+      <Fold id="alloc" title="Chia tồn kho giữa các sàn" hint="Hạn mức bán của từng sàn, trợ lý chuyển từ sàn bán chậm sang sàn bán chạy" icon={<Shuffle size={18} aria-hidden />}>
+        <StockAllocPanel />
+      </Fold>
     </div>
   );
 }
@@ -607,7 +705,7 @@ function Inventory() {
 function InventoryTable({ horizon, lead, setHorizon, setLead }: { horizon: number; lead: number; setHorizon: (n: number) => void; setLead: (n: number) => void }) {
   const q = useApi<InventoryRes>(`/ton-kho?horizon=${horizon}&lead=${lead}`);
   const images = q.data?.images ?? {};
-  const [edit, setEdit] = useState<Pick<InventoryItem, "sku" | "name" | "stock" | "cost_vnd" | "price_vnd"> | null | undefined>(undefined);
+  const [edit, setEdit] = useState<(Pick<InventoryItem, "sku" | "name" | "cost_vnd" | "price_vnd"> & { stock: number | null }) | null | undefined>(undefined);
   const done = () => {
     setEdit(undefined);
     q.reload();
@@ -617,7 +715,7 @@ function InventoryTable({ horizon, lead, setHorizon, setLead }: { horizon: numbe
       <div className="flex flex-wrap items-end gap-3 p-5 pb-3">
         <div className="mr-auto">
           <h2 className="font-bold">Dự báo nhập hàng (gộp mọi sàn)</h2>
-          {q.data && <p className="mt-1 max-w-2xl text-xs text-ink-soft">{q.data.method}</p>}
+          {q.data && <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-ink-soft">{q.data.method}</p>}
         </div>
         <button type="button" className="btn-outline !py-2" onClick={() => setEdit(null)}>
           <Plus size={15} aria-hidden /> Thêm sản phẩm
@@ -661,12 +759,32 @@ function InventoryTable({ horizon, lead, setHorizon, setLead }: { horizon: numbe
             </div>
           )}
           {!q.data.items.length && <p className="px-5 pb-4 text-sm text-ink-soft">Chưa có sản phẩm. Bấm “Thêm sản phẩm” hoặc nhập file Sản phẩm & tồn kho ở tab Nhập dữ liệu.</p>}
-          <div className="grid grid-cols-2 gap-3 px-5 pb-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 px-5 pb-3 @2xl:grid-cols-4">
             <Kpi label="Hết hàng" value={q.data.totals.counts.het_hang} />
             <Kpi label="Sắp hết / nên nhập" value={q.data.totals.counts.sap_het + q.data.totals.counts.can_nhap} />
             <Kpi label="Vốn cần để nhập" value={vndShort(q.data.totals.reorder_cost_vnd)} />
             <Kpi label="Giá trị hàng tồn" value={vndShort(q.data.totals.stock_value_vnd)} />
           </div>
+          {q.data.totals.reorder_cost_vnd > 0 && (
+            <div className={`mx-5 mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 text-sm ${TONE.info}`}>
+              <p className="flex items-start gap-2 text-ink">
+                <HandCoins size={18} className="mt-0.5 shrink-0 text-info" aria-hidden />
+                <span>
+                  <b>Cần {vndShort(q.data.totals.reorder_cost_vnd)} để nhập hàng.</b> Shop đủ vốn chưa? Nếu thiếu, vay để nhập có còn lời không?
+                </span>
+              </p>
+              <button
+                type="button"
+                className="btn-primary !py-2 text-sm"
+                onClick={() => {
+                  openFold("funding", "fund-panel");
+                  setTimeout(() => document.getElementById("fund-cash")?.focus({ preventScroll: true }), 400);
+                }}
+              >
+                Kiểm tra vốn nhập <ArrowRight size={14} aria-hidden />
+              </button>
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-sm">
               <caption className="sr-only">Dự báo nhập hàng</caption>
@@ -682,7 +800,7 @@ function InventoryTable({ horizon, lead, setHorizon, setLead }: { horizon: numbe
               <tbody>
                 {q.data.items.map((i) => (
                   <tr key={i.sku} className="border-t border-line">
-                    <td className="p-3">
+                    <td className="min-w-[240px] p-3">
                       <span className="flex items-center gap-3">
                         <ProductThumb src={images[i.sku]} />
                         <span className="min-w-0">
@@ -694,7 +812,7 @@ function InventoryTable({ horizon, lead, setHorizon, setLead }: { horizon: numbe
                     <td className="p-3">
                       <StockBadge status={i.status} label={i.status_label} />
                     </td>
-                    <td className="p-3 text-right tabular-nums">{i.stock}</td>
+                    <td className="p-3 text-right tabular-nums">{i.stock_known ? i.stock : "—"}</td>
                     <td className="p-3 text-right tabular-nums">{dec(i.velocity_per_day)}</td>
                     <td className="p-3 text-right tabular-nums">{i.days_of_cover == null ? "—" : `${i.days_of_cover} ngày`}</td>
                     <td className="p-3 text-right tabular-nums">
@@ -707,7 +825,7 @@ function InventoryTable({ horizon, lead, setHorizon, setLead }: { horizon: numbe
                     <td className="p-3 text-right font-bold tabular-nums">{i.reorder_qty || "—"}</td>
                     <td className="p-3 text-right tabular-nums">{i.reorder_cost_vnd ? vnd(i.reorder_cost_vnd) : "—"}</td>
                     <td className="p-3 text-right">
-                      <button type="button" className="btn-ghost !p-2" aria-label={`Sửa ${i.name}`} onClick={() => setEdit({ sku: i.sku, name: i.name, stock: i.stock, cost_vnd: i.cost_vnd, price_vnd: i.price_vnd })}>
+                      <button type="button" className="btn-ghost !p-2" aria-label={`Sửa ${i.name}`} onClick={() => setEdit({ sku: i.sku, name: i.name, stock: i.stock_known ? i.stock : null, cost_vnd: i.cost_vnd, price_vnd: i.price_vnd })}>
                         <Pencil size={14} />
                       </button>
                     </td>

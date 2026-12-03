@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import type { CatalogRes, ListingsRes, VideoScriptRes } from "@/lib/ban-hang/api-types";
 import { api, useApi } from "./api";
 import { shrink } from "./listing";
-import { TONE } from "./ui";
+import { Fold, TONE } from "./ui";
 import { MUSIC_LABEL, PAL, SHOT_LABEL, type Scene, type Script } from "./video-engine";
 import { AiVideoPlayer } from "./video-player";
 
@@ -69,6 +69,7 @@ export function VideoStudio({ shopName, initialSku }: { shopName: string; initia
 
   return (
     <div className="space-y-5">
+      <Fold id="video-new" title="Video quảng cáo bằng AI" defaultOpen>
       <section className="card p-5">
         <div className="mb-4 flex flex-wrap items-start gap-4">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#0b74c4] to-[#7a4fa3] text-white">
@@ -79,7 +80,7 @@ export function VideoStudio({ shopName, initialSku }: { shopName: string; initia
             <p className="mt-1 text-sm text-ink-soft">Nói AI bạn muốn video thế nào (vui nhộn, sang trọng, nhấn mạnh quà Tết…). AI làm phân cảnh như một đạo diễn: chữ trên màn hình, lời đọc, góc máy; dựng ảnh từng cảnh từ ảnh sản phẩm thật, lồng tiếng tiếng Việt, soạn nhạc nền, thêm chuyển cảnh và phụ đề – rồi xuất MP4 dọc cho TikTok / Reels / Shopee Video.</p>
           </div>
         </div>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 @3xl:grid-cols-2">
           <div className="space-y-3">
             <div>
               <label className="label" htmlFor="v-sku">
@@ -105,8 +106,8 @@ export function VideoStudio({ shopName, initialSku }: { shopName: string; initia
               </select>
             </div>
             {!listing && !item && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="sm:col-span-2">
+              <div className="grid gap-3 @xl:grid-cols-2">
+                <div className="@xl:col-span-2">
                   <label className="label" htmlFor="v-name">
                     Tên sản phẩm *
                   </label>
@@ -118,7 +119,7 @@ export function VideoStudio({ shopName, initialSku }: { shopName: string; initia
                   </label>
                   <input id="v-price" className="input" inputMode="numeric" value={manual.price} onChange={(e) => setManual({ ...manual, price: e.target.value.replace(/\D/g, "") })} />
                 </div>
-                <div className="sm:col-span-2">
+                <div className="@xl:col-span-2">
                   <label className="label" htmlFor="v-hl">
                     Điểm nổi bật (mỗi dòng một ý)
                   </label>
@@ -202,8 +203,10 @@ export function VideoStudio({ shopName, initialSku }: { shopName: string; initia
           </div>
         </div>
       </section>
+      </Fold>
 
       {script && res && (
+        <Fold id="video-script" title="Phân cảnh video" defaultOpen>
         <section className="card space-y-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-bold">
@@ -232,7 +235,7 @@ export function VideoStudio({ shopName, initialSku }: { shopName: string; initia
               </ul>
             </div>
           )}
-          <ol className="grid gap-3 md:grid-cols-2">
+          <ol className="grid gap-3 @2xl:grid-cols-2">
             {script.scenes.map((s, i) => (
               <li key={i} className="rounded-2xl border border-line p-3">
                 <p className="mb-2 flex items-center justify-between text-xs text-ink-mute">
@@ -279,6 +282,7 @@ export function VideoStudio({ shopName, initialSku }: { shopName: string; initia
             </div>
           )}
         </section>
+        </Fold>
       )}
     </div>
   );

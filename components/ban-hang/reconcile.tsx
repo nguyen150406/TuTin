@@ -6,7 +6,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ReconRes, ReconRun } from "@/lib/ban-hang/api-types";
 import { api } from "./api";
-import { ChannelChip, TONE, vnd, vndShort } from "./ui";
+import { ChannelChip, Fold, TONE, vnd, vndShort } from "./ui";
 
 // Đối soát tiền sàn trả: so file quyết toán đã nhập với đơn hàng và biểu phí. Máy chủ tính; AI tóm tắt + soạn thư.
 
@@ -46,6 +46,7 @@ export function Reconcile({ ask, goImport }: { ask: (q: string) => void; goImpor
   };
   return (
     <div className="space-y-5">
+      <Fold id="recon-upload" title="Đối soát tiền các sàn trả" defaultOpen>
       <section className="card p-5">
         <div className="flex flex-wrap items-start gap-4">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#0b74c4] to-[#7a4fa3] text-white">
@@ -82,6 +83,7 @@ export function Reconcile({ ask, goImport }: { ask: (q: string) => void; goImpor
           </p>
         )}
       </section>
+      </Fold>
       {run && "empty" in run && (
         <section className="card p-6 text-center text-sm text-ink-soft">
           Shop chưa nhập file quyết toán nào. Vào <b>Nhập dữ liệu</b>, chọn loại <b>“Quyết toán / doanh thu”</b> và tải file tiền sàn trả của từng sàn.
@@ -120,7 +122,7 @@ function Result({ run, ask }: { run: ReconRun; ask: (q: string) => void }) {
   };
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
         {[
           ["Kỳ (ngày đặt đơn)", run.period.label, ""],
           ["Dòng quyết toán đã xét", run.total.payout_lines.toLocaleString("vi-VN"), ""],
@@ -134,6 +136,7 @@ function Result({ run, ask }: { run: ReconRun; ask: (q: string) => void }) {
         ))}
       </div>
       {run.ai?.summary && (
+        <Fold id="recon-summary" title="Tóm tắt đối soát" defaultOpen>
         <section className="card p-5">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h3 className="flex items-center gap-2 font-bold">
@@ -147,7 +150,9 @@ function Result({ run, ask }: { run: ReconRun; ask: (q: string) => void }) {
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{run.ai.summary}</ReactMarkdown>
           </div>
         </section>
+        </Fold>
       )}
+      <Fold id="recon-channels" title="Theo từng sàn" defaultOpen>
       <section className="card overflow-x-auto">
         <h3 className="p-5 pb-2 font-bold">Theo từng sàn</h3>
         <table className="w-full min-w-[820px] text-left text-sm">
@@ -181,6 +186,8 @@ function Result({ run, ask }: { run: ReconRun; ask: (q: string) => void }) {
           </tbody>
         </table>
       </section>
+      </Fold>
+      <Fold id="recon-diffs" title="Khoản lệch" defaultOpen>
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 p-5 pb-3">
           <h3 className="mr-auto font-bold">Khoản lệch ({rows.length})</h3>
@@ -255,7 +262,9 @@ function Result({ run, ask }: { run: ReconRun; ask: (q: string) => void }) {
         </div>
         <p className="border-t border-line px-5 py-2 text-xs text-ink-mute">+ = sàn còn nợ shop · − = sàn trả dư (có thể bị thu hồi) · bấm một dòng để xem giải thích.</p>
       </section>
+      </Fold>
       {run.ai.disputes.length > 0 && (
+        <Fold id="recon-letters" title="Thư khiếu nại soạn sẵn" defaultOpen>
         <section className="card space-y-4 p-5">
           <h3 className="font-bold">Thư khiếu nại soạn sẵn {run.ai.mode === "ai" ? "(AI)" : "(mẫu)"}</h3>
           {run.ai.disputes.map((x) => (
@@ -271,6 +280,7 @@ function Result({ run, ask }: { run: ReconRun; ask: (q: string) => void }) {
           ))}
           <p className="text-xs text-ink-mute">TuTin không tự gửi thư cho sàn – bạn kiểm tra rồi gửi qua kênh hỗ trợ người bán của sàn.</p>
         </section>
+        </Fold>
       )}
     </div>
   );

@@ -64,3 +64,4 @@ export type SourcingProduct = SourcingCompare["products"][number];
 export type SupplierStat = Jsonify<ReturnType<typeof supplierStats>[number]>;
 export type SupplierQuote = { supplier_id: string; sku: string; name: string; unit_cost_vnd: number; ship_per_unit_vnd: number; moq: number; lead_days: number; defect_pct: number; note: string | null; quoted_at: string };
 export type NguonHangRes = { suppliers: SupplierStat[]; quotes: SupplierQuote[]; compare: SourcingCompare };
+export type { DataHealth, GapProduct } from "./data-health";

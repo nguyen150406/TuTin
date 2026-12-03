@@ -4,7 +4,8 @@ import { ArrowDownToLine, ArrowUpFromLine, Bot, Check, ClipboardCheck, Clipboard
 import { useMemo, useState, type ChangeEvent } from "react";
 import type { KhoRes, NguonHangRes, SourcingProduct, StockCardRes, StockDoc } from "@/lib/ban-hang/api-types";
 import { api, useApi } from "./api";
-import { dateTimeVi, dec, ErrorBox, Kpi, Spinner, StockBadge, TONE, vnd, vndShort } from "./ui";
+import { useWidth } from "./charts";
+import { dateTimeVi, dec, ErrorBox, Fold, Kpi, Spinner, StockBadge, TONE, vnd, vndShort } from "./ui";
 
 // Kho hàng: phiếu nhập / xuất / kiểm kê (đặt hàng → nhận hàng có ghi số vỡ → hoàn tác), thẻ kho từng sản phẩm,
 // và nhà cung cấp + so sánh nguồn hàng (giá thực mỗi món bán được, giao chậm, MOQ) → lập đơn đặt hàng một chạm.
@@ -45,18 +46,19 @@ export function StockDocs({ onChanged }: { onChanged?: () => void }) {
   const shown = docs.filter((d) => (!filter ? true : filter === "cho_hang" ? d.status === "cho_hang" : d.kind === filter));
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
         <Kpi label="Đơn đặt đang chờ về" value={waiting.length} sub={<span className="text-xs text-ink-mute">{vnd(waiting.reduce((s, d) => s + d.total_vnd, 0))}</span>} icon={<Truck size={13} aria-hidden />} />
         <Kpi label="Tiền nhập hàng 30 ngày" value={vndShort(recentIn.reduce((s, d) => s + d.total_vnd, 0))} sub={<span className="text-xs text-ink-mute">{recentIn.length} phiếu nhập</span>} icon={<ArrowDownToLine size={13} aria-hidden />} />
         <Kpi label="Vỡ / lỗi khi nhận (30 ngày)" value={ordered ? `${dec((broken / ordered) * 100)}%` : "—"} sub={<span className="text-xs text-ink-mute">{broken} / {ordered} món</span>} icon={<PackageCheck size={13} aria-hidden />} />
         <Kpi label="Xuất ngoài bán sàn (30 ngày)" value={outs.reduce((s, d) => s + d.lines.reduce((a, l) => a - l.qty, 0), 0)} sub={<span className="text-xs text-ink-mute">hỏng, mẫu tặng, trả hàng…</span>} icon={<ArrowUpFromLine size={13} aria-hidden />} />
       </div>
 
+      <Fold id="stock-docs" title="Phiếu nhập · xuất · kiểm kê" defaultOpen>
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 p-5 pb-3">
           <div className="mr-auto">
             <h2 className="font-bold">Phiếu nhập · xuất · kiểm kê</h2>
-            <p className="mt-0.5 text-xs text-ink-soft">Mỗi lần tồn kho đổi ngoài đơn bán trên sàn đều có phiếu. Nhập hàng tự tính lại giá vốn bình quân (hàng vỡ làm giá mỗi món tốt cao lên).</p>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-ink-soft">Mỗi lần tồn kho đổi ngoài đơn bán trên sàn đều có phiếu. Nhập hàng tự tính lại giá vốn bình quân (hàng vỡ làm giá mỗi món tốt cao lên).</p>
           </div>
           <button type="button" className="btn-primary !py-2" onClick={() => setForm((v) => !v)}>
             {form ? <X size={15} aria-hidden /> : <Plus size={15} aria-hidden />} {form ? "Đóng" : "Tạo phiếu"}
@@ -98,6 +100,7 @@ export function StockDocs({ onChanged }: { onChanged?: () => void }) {
           </ul>
         )}
       </section>
+      </Fold>
     </div>
   );
 }
@@ -190,7 +193,7 @@ function DocRow({ d, now, onChanged }: { d: StockDoc; now: number; onChanged: ()
       {receiving && (
         <div className="mt-3 rounded-xl bg-cream p-3">
           <p className="text-xs font-semibold text-ink-soft">Đếm hàng khi mở thùng – ghi số vỡ / lỗi (không vào kho, giá vốn món tốt tự tăng tương ứng):</p>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <div className="mt-2 grid gap-2 @xl:grid-cols-2">
             {d.lines.map((l) => (
               <label key={l.sku} className="flex items-center gap-2 text-[13px]">
                 <span className="min-w-0 flex-1 truncate">
@@ -274,7 +277,7 @@ function DocForm({ data, onDone }: { data: KhoRes; onDone: () => void }) {
           </button>
         ))}
       </div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+      <div className="mt-3 grid gap-3 @xl:grid-cols-3">
         {isIn && (
           <div>
             <label className="label" htmlFor="doc-sup">
@@ -312,7 +315,7 @@ function DocForm({ data, onDone }: { data: KhoRes; onDone: () => void }) {
             </select>
           </div>
         )}
-        <div className={isIn || mode === "xuat" ? "" : "sm:col-span-3"}>
+        <div className={isIn || mode === "xuat" ? "" : "@xl:col-span-3"}>
           <label className="label" htmlFor="doc-note">
             Ghi chú
           </label>
@@ -320,7 +323,7 @@ function DocForm({ data, onDone }: { data: KhoRes; onDone: () => void }) {
         </div>
       </div>
       <div className="mt-3 space-y-2">
-        <div className="hidden gap-2 text-[11px] font-bold text-ink-mute uppercase sm:grid sm:grid-cols-[minmax(0,1fr)_90px_120px_80px_32px]">
+        <div className="hidden gap-2 text-[11px] font-bold text-ink-mute uppercase @xl:grid @xl:grid-cols-[minmax(0,1fr)_90px_120px_80px_32px]">
           <span>Sản phẩm</span>
           <span className="text-right">{mode === "kiem_ke" ? "Đếm được" : mode === "xuat" ? "Số xuất" : "Số đặt"}</span>
           <span className="text-right">{isIn ? "Giá nhập/món" : "Tồn hiện tại"}</span>
@@ -330,8 +333,8 @@ function DocForm({ data, onDone }: { data: KhoRes; onDone: () => void }) {
         {lines.map((l, i) => {
           const p = prod.get(l.sku);
           return (
-            <div key={i} className="grid grid-cols-[minmax(0,1fr)_80px] gap-2 sm:grid-cols-[minmax(0,1fr)_90px_120px_80px_32px]">
-              <select aria-label="Sản phẩm" className="input col-span-2 !py-1.5 sm:col-span-1" value={l.sku} onChange={(e) => setLine(i, { sku: e.target.value, unit: prod.get(e.target.value)?.quote_vnd ?? prod.get(e.target.value)?.cost_vnd ?? "" })}>
+            <div key={i} className="grid grid-cols-[minmax(0,1fr)_80px] gap-2 @xl:grid-cols-[minmax(0,1fr)_90px_120px_80px_32px]">
+              <select aria-label="Sản phẩm" className="input col-span-2 !py-1.5 @xl:col-span-1" value={l.sku} onChange={(e) => setLine(i, { sku: e.target.value, unit: prod.get(e.target.value)?.quote_vnd ?? prod.get(e.target.value)?.cost_vnd ?? "" })}>
                 <option value="">— Chọn sản phẩm —</option>
                 {data.products.map((x) => (
                   <option key={x.sku} value={x.sku}>
@@ -345,7 +348,7 @@ function DocForm({ data, onDone }: { data: KhoRes; onDone: () => void }) {
               ) : (
                 <span className="self-center text-right text-sm tabular-nums text-ink-soft">{p ? p.stock : "—"}</span>
               )}
-              {mode === "nhap" ? <input aria-label="Số vỡ" type="number" min={0} className="input !py-1.5 text-right" value={l.defect} onChange={(e) => setLine(i, { defect: Math.max(0, Number(e.target.value) || 0) })} /> : <span className="hidden sm:block" />}
+              {mode === "nhap" ? <input aria-label="Số vỡ" type="number" min={0} className="input !py-1.5 text-right" value={l.defect} onChange={(e) => setLine(i, { defect: Math.max(0, Number(e.target.value) || 0) })} /> : <span className="hidden @xl:block" />}
               <button type="button" className="btn-ghost !p-1.5" aria-label="Bỏ dòng" disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>
                 <X size={14} />
               </button>
@@ -387,11 +390,12 @@ export function StockCardView() {
   const tin = c ? c.entries.reduce((s, e) => s + e.in, 0) : 0;
   const tout = c ? c.entries.reduce((s, e) => s + e.out, 0) : 0;
   return (
+    <Fold id="stock-card" title="Thẻ kho" defaultOpen>
     <section className="card overflow-hidden">
       <div className="flex flex-wrap items-end gap-3 p-5 pb-3">
         <div className="mr-auto">
           <h2 className="font-bold">Thẻ kho</h2>
-          <p className="mt-0.5 text-xs text-ink-soft">Từng lần hàng vào / ra kho và tồn sau mỗi lần – đối chiếu khi số đếm thực tế lệch.</p>
+          <p className="mt-0.5 text-[13px] leading-relaxed text-ink-soft">Từng lần hàng vào / ra kho và tồn sau mỗi lần – đối chiếu khi số đếm thực tế lệch.</p>
         </div>
         <div>
           <label className="label" htmlFor="sc-sku">
@@ -426,7 +430,7 @@ export function StockCardView() {
         <Spinner />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 px-5 pb-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 px-5 pb-3 @2xl:grid-cols-4">
             <Kpi label={`Tồn đầu kỳ (${days} ngày trước)`} value={c.opening} />
             <Kpi label="Nhập trong kỳ" value={`+${tin}`} />
             <Kpi label="Xuất + bán trong kỳ" value={`−${tout}`} />
@@ -470,6 +474,7 @@ export function StockCardView() {
         </>
       )}
     </section>
+    </Fold>
   );
 }
 
@@ -477,8 +482,8 @@ export function StockCardView() {
 function BalanceChart({ entries, opening, days }: { entries: StockCardRes["entries"]; opening: number; days: number }) {
   const [hover, setHover] = useState<number | null>(null);
   const [end] = useState(() => Date.now());
-  const W = 720;
-  const H = 150;
+  const [box, W] = useWidth<HTMLDivElement>(720);
+  const H = 170;
   const P = { l: 34, r: 10, t: 10, b: 22 };
   const start = end - days * DAY;
   const pts = [{ t: start, v: opening, e: null as (typeof entries)[number] | null }, ...entries.map((e) => ({ t: new Date(e.at).getTime(), v: e.balance, e }))];
@@ -491,8 +496,8 @@ function BalanceChart({ entries, opening, days }: { entries: StockCardRes["entri
   const area = `${d} V${y(0)} H${x(start)} Z`;
   const h = hover == null ? null : pts[hover];
   return (
-    <div className="relative px-5 pb-3">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Tồn kho theo thời gian" onMouseLeave={() => setHover(null)}>
+    <div ref={box} className="relative px-5 pb-3">
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block" role="img" aria-label="Tồn kho theo thời gian" onMouseLeave={() => setHover(null)}>
         <defs>
           <linearGradient id="bal-wash" x1="0" x2="0" y1="0" y2="1">
             <stop offset="0" stopColor="#005a9c" stopOpacity="0.16" />
@@ -502,7 +507,7 @@ function BalanceChart({ entries, opening, days }: { entries: StockCardRes["entri
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
             <line x1={P.l} x2={W - P.r} y1={y(max * f)} y2={y(max * f)} stroke="#e6ebf1" />
-            <text x={P.l - 6} y={y(max * f) + 4} textAnchor="end" fontSize="10" fill="#7b8791">
+            <text x={P.l - 6} y={y(max * f) + 4} textAnchor="end" fontSize="10" fill="#66727c">
               {Math.round(max * f)}
             </text>
           </g>
@@ -517,15 +522,15 @@ function BalanceChart({ entries, opening, days }: { entries: StockCardRes["entri
           return <rect key={`h${i}`} x={x(p.t)} y={P.t} width={Math.max(3, nx - x(p.t))} height={H - P.t - P.b} fill="transparent" onMouseEnter={() => setHover(i)} />;
         })}
         {h && <line x1={x(h.t)} x2={x(h.t)} y1={P.t} y2={H - P.b} stroke="#a9b6c6" strokeDasharray="3 3" />}
-        <text x={P.l} y={H - 6} fontSize="10" fill="#7b8791">
+        <text x={P.l} y={H - 6} fontSize="10" fill="#66727c">
           {dayVi(new Date(start).toISOString())}
         </text>
-        <text x={W - P.r} y={H - 6} fontSize="10" fill="#7b8791" textAnchor="end">
+        <text x={W - P.r} y={H - 6} fontSize="10" fill="#66727c" textAnchor="end">
           Hôm nay
         </text>
       </svg>
       {h && (
-        <div className="pointer-events-none absolute top-1 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs shadow-md" style={{ left: `calc(${(x(h.t) / W) * 100}% + 8px)`, transform: x(h.t) > W * 0.7 ? "translateX(calc(-100% - 16px))" : undefined }}>
+        <div className="pointer-events-none absolute top-1 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs shadow-md" style={{ left: x(h.t) + 28 /* lề px-5 + 8 */, transform: x(h.t) > W * 0.7 ? "translateX(calc(-100% - 16px))" : undefined }}>
           <b>{dayVi(new Date(h.t).toISOString())}</b> · tồn <b className="tabular-nums">{h.v}</b>
           {h.e && (
             <span className="block text-ink-soft">
@@ -571,7 +576,7 @@ export function Sourcing({ ask, onChanged }: { ask: (q: string) => void; onChang
   };
   if (!suppliers.length)
     return (
-      <div className="space-y-4">
+      <div id="sup-panel" className="scroll-mt-24 space-y-4">
         <div className="card p-6 text-sm text-ink-soft">
           <p className="font-bold text-ink">Chưa có nhà cung cấp nào.</p>
           <p className="mt-1">Thêm nơi bạn lấy hàng và báo giá của họ – trợ lý sẽ so sánh giá thực mỗi món bán được (tính cả hàng vỡ, giao chậm, số lượng tối thiểu) và đề xuất nên nhập ở đâu.</p>
@@ -581,7 +586,7 @@ export function Sourcing({ ask, onChanged }: { ask: (q: string) => void; onChang
     );
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
         <Kpi label="Món cần nhập" value={compare.products.length} icon={<Scale size={13} aria-hidden />} />
         <Kpi label="Tiết kiệm được mỗi tháng" value={vndShort(compare.total_monthly_saving_vnd)} sub={<span className="text-xs text-ink-mute">nếu chuyển sang nguồn tốt nhất</span>} />
         <Kpi label="Vốn cho đợt nhập đề xuất" value={vndShort(planCash)} sub={<span className="text-xs text-ink-mute">{compare.plan.length} nhà cung cấp</span>} />
@@ -589,17 +594,18 @@ export function Sourcing({ ask, onChanged }: { ask: (q: string) => void; onChang
       </div>
 
       {compare.plan.length > 0 && !pick.sku && (
+        <Fold id="restock-plan" title="Đề xuất đợt nhập hàng – gộp theo nhà cung cấp" defaultOpen>
         <section className="card p-5">
           <div className="flex flex-wrap items-start gap-2">
             <div className="mr-auto">
               <h2 className="font-bold">Đề xuất đợt nhập hàng – gộp theo nhà cung cấp</h2>
-              <p className="mt-0.5 text-xs text-ink-soft">Mỗi món lấy ở nơi rẻ nhất tính trên món bán được; món sắp hết mà nơi rẻ giao chậm thì chia: phần gấp lấy nơi giao nhanh.</p>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-ink-soft">Mỗi món lấy ở nơi rẻ nhất tính trên món bán được; món sắp hết mà nơi rẻ giao chậm thì chia: phần gấp lấy nơi giao nhanh.</p>
             </div>
             <button type="button" className="btn-outline !py-1.5 text-sm" onClick={() => ask("So sánh nguồn hàng cho các món cần nhập và giải thích nên nhập ở đâu, bao nhiêu, tiết kiệm được bao nhiêu")}>
               <Bot size={14} aria-hidden /> Nhờ trợ lý giải thích
             </button>
           </div>
-          <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-3 grid gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3">
             {compare.plan.map((p) => (
               <div key={p.supplier_id} className="flex flex-col rounded-2xl border border-line p-4">
                 <p className="font-bold">{p.supplier}</p>
@@ -634,13 +640,15 @@ export function Sourcing({ ask, onChanged }: { ask: (q: string) => void; onChang
             </div>
           )}
         </section>
+        </Fold>
       )}
 
+      <Fold id="source-compare" title="So sánh nguồn hàng từng sản phẩm" defaultOpen>
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-end gap-3 p-5 pb-3">
           <div className="mr-auto">
             <h2 className="font-bold">So sánh nguồn hàng từng sản phẩm</h2>
-            <p className="mt-0.5 max-w-3xl text-xs text-ink-soft">{compare.method}</p>
+            <p className="mt-0.5 max-w-3xl text-[13px] leading-relaxed text-ink-soft">{compare.method}</p>
           </div>
           <div>
             <label className="label" htmlFor="src-sku">
@@ -681,12 +689,14 @@ export function Sourcing({ ask, onChanged }: { ask: (q: string) => void; onChang
           </>
         )}
       </section>
+      </Fold>
 
-      <section className="card overflow-hidden">
+      <Fold id="suppliers" title="Nhà cung cấp" hint="Tỉ lệ vỡ, thời gian giao, đúng hẹn; ghi báo giá, thêm nhà cung cấp" icon={<Truck size={18} aria-hidden />}>
+      <section id="sup-panel" className="card scroll-mt-24 overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 p-5 pb-3">
           <div className="mr-auto">
             <h2 className="font-bold">Nhà cung cấp</h2>
-            <p className="mt-0.5 text-xs text-ink-soft">Tỉ lệ vỡ, thời gian giao, đúng hẹn tính từ các phiếu nhập đã nhận – không phải lời hứa trong báo giá.</p>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-ink-soft">Tỉ lệ vỡ, thời gian giao, đúng hẹn tính từ các phiếu nhập đã nhận – không phải lời hứa trong báo giá.</p>
           </div>
           <button type="button" className="btn-outline !py-1.5 text-sm" onClick={() => setAddQuote((v) => !v)}>
             <Plus size={14} aria-hidden /> Ghi báo giá
@@ -752,6 +762,7 @@ export function Sourcing({ ask, onChanged }: { ask: (q: string) => void; onChang
           </table>
         </div>
       </section>
+      </Fold>
     </div>
   );
 }
@@ -862,7 +873,7 @@ function SupplierForm({ onDone }: { onDone: () => void }) {
   };
   return (
     <div className="rounded-2xl border border-line bg-cream/60 p-4">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 @xl:grid-cols-2">
         {(
           [
             ["name", "Tên nhà cung cấp *", "VD: Xưởng gốm Hạ Lam"],
@@ -910,8 +921,8 @@ function QuoteForm({ suppliers, skus, onDone }: { suppliers: NguonHangRes["suppl
   };
   return (
     <div className="rounded-2xl border border-line bg-cream/60 p-4">
-      <div className="grid gap-3 sm:grid-cols-4">
-        <div className="sm:col-span-2">
+      <div className="grid gap-3 @xl:grid-cols-4">
+        <div className="@xl:col-span-2">
           <label className="label" htmlFor="qt-sup">
             Nhà cung cấp
           </label>
@@ -923,7 +934,7 @@ function QuoteForm({ suppliers, skus, onDone }: { suppliers: NguonHangRes["suppl
             ))}
           </select>
         </div>
-        <div className="sm:col-span-2">
+        <div className="@xl:col-span-2">
           <label className="label" htmlFor="qt-sku">
             Sản phẩm
           </label>
@@ -951,7 +962,7 @@ function QuoteForm({ suppliers, skus, onDone }: { suppliers: NguonHangRes["suppl
             <input id={`qt-${k}`} type="number" min={0} className="input !py-1.5 text-right" value={f[k]} onChange={num(k)} />
           </div>
         ))}
-        <div className="sm:col-span-3">
+        <div className="@xl:col-span-3">
           <label className="label" htmlFor="qt-note">
             Ghi chú
           </label>

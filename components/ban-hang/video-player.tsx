@@ -279,6 +279,14 @@ export function AiVideoPlayer({
           );
         })}
       </ol>
+      {!busy && steps.giong_doc.state === "loi" && (
+        <p className="flex max-w-sm items-start gap-2 rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-ink" role="status">
+          <AlertTriangle size={14} className="mt-px shrink-0 text-warn" aria-hidden />
+          <span>
+            <b>Video {assets?.voiceDur.some(Boolean) ? "thiếu một phần lời đọc" : "chưa có lời đọc"}.</b> {steps.giong_doc.note}
+          </span>
+        </p>
+      )}
       {busy && <p className="text-center text-xs text-ink-mute">Giữ tab này mở trong lúc dựng{busy === "render" ? ` (khoảng ${Math.round(total)} giây)` : ""}.</p>}
       {err && (
         <p className="text-xs text-danger" role="alert">

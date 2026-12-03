@@ -6,7 +6,7 @@ import ReactMarkdown from "react-markdown";
 import { checkListing, TITLE_MAX } from "@/lib/ban-hang/listing-rules";
 import type { ListingsRes } from "@/lib/ban-hang/api-types";
 import { api, useApi } from "./api";
-import { channelColor, ErrorBox, Spinner, TONE, vnd } from "./ui";
+import { channelColor, ErrorBox, Fold, Spinner, TONE, vnd } from "./ui";
 
 // Đăng sản phẩm mới: ảnh + vài thông tin → AI soạn niêm yết và bản riêng từng sàn → người bán sửa, lưu → xuất Excel
 // đăng hàng loạt. AI không tự đăng lên sàn: người bán tải file vào công cụ đăng hàng loạt của sàn.
@@ -138,6 +138,7 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
 
   return (
     <div className="space-y-5">
+      <Fold id="listing-new" title="Đăng sản phẩm mới bằng AI" defaultOpen>
       <section className="card p-5">
         <div className="mb-4 flex flex-wrap items-start gap-4">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#0b74c4] to-[#7a4fa3] text-white">
@@ -148,7 +149,7 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
             <p className="mt-1 text-sm text-ink-soft">Chụp ảnh sản phẩm, nhập vài thông tin. AI viết tiêu đề, mô tả, thuộc tính, hướng dẫn dùng – <b>mỗi sàn một bản đúng văn phong</b> – và kiểm từ ngữ dễ bị sàn phạt. Bạn sửa, lưu, rồi tải file Excel để đăng hàng loạt lên từng sàn.</p>
           </div>
         </div>
-        <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
+        <div className="grid gap-5 @3xl:grid-cols-[280px_1fr]">
           <div>
             <button
               type="button"
@@ -180,7 +181,7 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
             )}
           </div>
           <div className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 @xl:grid-cols-2">
               {(
                 [
                   ["name", "Tên / loại sản phẩm", "VD: Bình gốm men lam vẽ tay 30cm"],
@@ -195,7 +196,7 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
                 </div>
               ))}
             </div>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 @xl:grid-cols-3">
               {(
                 [
                   ["price", "Giá bán (đ)"],
@@ -242,8 +243,10 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
           </p>
         )}
       </section>
+      </Fold>
 
       {draft && res && (
+        <Fold id="listing-draft" title="Bản nháp sản phẩm" defaultOpen>
         <section className="card space-y-4 p-5" aria-labelledby="draft-h">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 id="draft-h" className="font-bold">
@@ -262,7 +265,7 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
               </ul>
             </div>
           )}
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 @xl:grid-cols-3">
             <div>
               <label className="label" htmlFor="d-sku">
                 SKU (mã sản phẩm của shop) *
@@ -291,7 +294,7 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
             ))}
           </nav>
           {v && (
-            <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+            <div className="grid gap-4 @3xl:grid-cols-[1fr_320px]">
               <div className="space-y-3">
                 <div>
                   <div className="flex items-center justify-between">
@@ -388,8 +391,10 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
             )}
           </div>
         </section>
+        </Fold>
       )}
 
+      <Fold id="listing-done" title="Sản phẩm đã soạn" defaultOpen>
       <section className="card p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-bold">Sản phẩm đã soạn</h3>
@@ -448,6 +453,7 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
           <Info size={13} className="mt-0.5 shrink-0" aria-hidden /> File Excel gồm các cột phổ biến (SKU, tên, mô tả, giá, tồn kho, thuộc tính…). Mỗi sàn có mẫu đăng hàng loạt riêng trong trang quản lý người bán: tải mẫu của sàn rồi dán các cột tương ứng. Đăng trực tiếp qua API của sàn cần sàn duyệt đối tác – chưa bật.
         </p>
       </section>
+      </Fold>
       {draft?.description && res?.mode === "ai" && (
         <details className="card p-5 text-sm">
           <summary className="cursor-pointer font-bold">Bản mô tả chung (xem trước)</summary>

@@ -125,7 +125,10 @@ export async function runSellerAgent(input: AgentInput, ai: AiProvider): Promise
     ...input.history.slice(-10).map((h) => ({ role: h.role === "user" ? ("user" as const) : ("model" as const), parts: [{ text: h.content }] })),
     { role: "user", parts: [{ text: input.message + contextNote(input) }] },
   ];
-  const system = SYSTEM(input.shopName, vnDate(input.data.now));
+  const asOf = input.data.as_of;
+  const system = SYSTEM(input.shopName, vnDate(asOf?.anchored ? new Date() : input.data.now)) + (asOf?.anchored && asOf.latest_order_at ? `
+
+LƯU Ý DỮ LIỆU: đơn hàng mới nhất shop đã nhập là ngày ${vnDate(asOf.latest_order_at)}. Mọi số "N ngày qua", tốc độ bán, dự báo nhập hàng đang tính lùi từ ngày đó (không phải từ hôm nay). Khi nêu số liệu theo kỳ, nói rõ "tính tới ngày ..." và gợi ý nhập file đơn hàng mới để cập nhật.` : "");
   const usage = { input: 0, output: 0 };
   try {
     for (let round = 1; round <= MAX_ROUNDS; round++) {

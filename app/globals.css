@@ -60,7 +60,7 @@
   --color-brand-dark: #1b365d;
   --color-aqua: #a0e0ef;
   --color-ink-soft: #4a5a66;
-  --color-ink-mute: #7b8791;
+  --color-ink-mute: #66727c; /* tối hơn bản cũ #7b8791 để chữ nhỏ đạt tương phản 4.5:1 */
   --color-trust: #005a9c;
   --color-trust-dark: #1b365d;
   --color-trust-soft: #e6f6fb;
@@ -228,6 +228,22 @@ h3 {
 }
 .tm .label {
   @apply mb-1.5 block text-xs font-semibold text-ink-soft;
+}
+/* Bảng: tiêu đề cột và ô số (căn phải) không xuống dòng – bảng rộng thì cuộn ngang thay vì bẻ "Tồn / kho", "0 / ngày". */
+.tm thead th,
+.tm td.text-right {
+  white-space: nowrap;
+}
+/* Phần tử absolute bên trong vùng cuộn ngang (vd nhãn sr-only trong bảng) phải bám vào vùng cuộn, không đẩy cả trang rộng ra trên điện thoại. */
+.tm .overflow-x-auto {
+  position: relative;
+}
+/* Dải cuộn ngang (menu, tab con trên điện thoại): ẩn thanh cuộn, vẫn vuốt được. */
+.tm .no-scrollbar {
+  scrollbar-width: none;
+}
+.tm .no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 .tm .chip {
   @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold;

@@ -3,7 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/lib/db";
 import { ban_hang_costs, ban_hang_fee_versions } from "@/lib/db/schema-ban-hang-lai";
-import { loadShopData, vnDayStart, type ShopData } from "./analytics";
+import { loadShopData, resolveAsOf, vnDayStart, type ShopData } from "./analytics";
 import { BhError } from "./auth";
 import { CHANNEL_KEYS, isChannel, type FeeSchedule } from "./channels";
 import { COST_KINDS, type Cost, type CostKind } from "./costs";
@@ -19,7 +19,9 @@ export type InsightData = { data: ShopData; history: FeeHistory; costs: Cost[] }
 
 /** `ytd` = nạp đủ từ đầu năm (cho phần thuế). */
 export async function loadInsightData(db: Db, accountId: string, opts: { days?: number; now?: Date; ytd?: boolean } = {}): Promise<InsightData> {
-  const now = opts.now ?? new Date();
+  // Không truyền `now` → cùng mốc với loadShopData (đơn mới nhất đã cũ thì tính tới ngày đó).
+  const asOf = opts.now ? null : await resolveAsOf(db, accountId);
+  const now = opts.now ?? asOf!.now;
   const vn = new Date(now.getTime() + 7 * 3600_000);
   const sinceJan1 = Math.ceil((now.getTime() - (Date.UTC(vn.getUTCFullYear(), 0, 1) - 7 * 3600_000)) / DAY) + 1;
   const days = Math.max(opts.days ?? 180, opts.ytd ? sinceJan1 : 0);
@@ -31,6 +33,7 @@ export async function loadInsightData(db: Db, accountId: string, opts: { days?: 
   const base = (Object.entries(data.fees) as [string, FeeSchedule][]).map(([channel, f]) => ({ ...f, channel, effective_from: EPOCH }));
   const history = toHistory([...base, ...versions]);
   // Mọi phép tính trong analytics dùng mốc phí theo ngày đặt; chỗ chỉ biết một mức phí thì dùng mức đang áp dụng hôm nay.
+  if (asOf) data.as_of = { anchored: asOf.anchored, latest_order_at: asOf.latest_order_at };
   data.feeHistory = history;
   data.fees = { ...data.fees, ...currentSchedules(history, now) };
   const costs: Cost[] = costRows.map((c) => ({ id: c.id, channel: isChannel(c.channel) ? c.channel : null, kind: (COST_KINDS as readonly string[]).includes(c.kind) ? (c.kind as CostKind) : "khac", from: c.period_from, to: c.period_to, amount_vnd: c.amount_vnd, note: c.note }));

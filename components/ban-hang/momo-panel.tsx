@@ -4,7 +4,7 @@ import { CheckCircle2, ClipboardCopy, ExternalLink, Info, Loader2, Plus, QrCode,
 import { useEffect, useRef, useState } from "react";
 import type { InventoryRes, MomoListRes, MomoPaymentRow } from "@/lib/ban-hang/api-types";
 import { api, useApi } from "./api";
-import { dateTimeVi, ErrorBox, Spinner, TONE, vnd } from "./ui";
+import { dateTimeVi, ErrorBox, Fold, Spinner, TONE, vnd } from "./ui";
 
 // Thu tiền đơn bán ngoài sàn (Facebook, Zalo, tại chỗ) qua MoMo: chọn món → mã QR / link thanh toán → khách trả →
 // đơn tự vào kênh "QR MoMo", trừ tồn kho, trợ lý chia lại tồn kho giữa các sàn. Trạng thái tự hỏi lại MoMo mỗi vài giây.
@@ -160,12 +160,13 @@ export function MomoPanel({ onChanged }: { onChanged?: () => void }) {
   };
   return (
     <div className="space-y-5">
+      <Fold id="momo-create" title="Thu tiền đơn ngoài sàn qua MoMo" defaultOpen>
       <section className="card p-5" aria-labelledby="momo-title">
         <h2 id="momo-title" className="flex items-center gap-2 font-bold">
           <QrCode size={18} aria-hidden /> Thu tiền đơn ngoài sàn qua MoMo
           {q.data.env === "sandbox" && <span className={`chip border ${TONE.info}`}>Thử nghiệm</span>}
         </h2>
-        <p className="mt-1 max-w-3xl text-xs text-ink-soft">
+        <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-ink-soft">
           Khách chốt đơn qua Facebook, Zalo hay mua tại chỗ: chọn món, TuTin tạo mã QR và link thanh toán MoMo đúng số tiền. Khách trả xong, MoMo báo về TuTin: đơn tự vào kênh <b>QR MoMo</b> (tính vào lãi thật, thuế), tồn kho tự trừ và trợ lý chia lại tồn kho giữa các sàn nếu cần – không cần nhập file.
         </p>
         {!q.data.configured ? (
@@ -232,8 +233,10 @@ export function MomoPanel({ onChanged }: { onChanged?: () => void }) {
           </div>
         )}
       </section>
+      </Fold>
       {created && <MomoPaymentCard key={created.id} initial={created} onPaid={paid} />}
       {q.data.items.filter((p) => p.id !== created?.id).length > 0 && (
+        <Fold id="momo-recent" title="Thanh toán gần đây" defaultOpen>
         <section className="card overflow-hidden">
           <h3 className="px-5 pt-4 pb-2 text-sm font-bold">Thanh toán gần đây</h3>
           <div className="space-y-3 px-5 pb-5">
@@ -255,6 +258,7 @@ export function MomoPanel({ onChanged }: { onChanged?: () => void }) {
               )}
           </div>
         </section>
+        </Fold>
       )}
     </div>
   );

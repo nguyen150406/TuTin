@@ -1,8 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { OverviewData } from "@/lib/ban-hang/api-types";
 import { Delta, dm, vndShort } from "./ui";
+
+/** Chiều rộng thật (px) của khung chứa biểu đồ: vẽ SVG đúng số px này để chữ và chiều cao không phóng to khi khung giãn ra
+ *  (vd. đóng trợ lý AI), chỉ có chiều ngang dài thêm. */
+export function useWidth<T extends HTMLElement>(fallback: number) {
+  const ref = useRef<T>(null);
+  const [w, setW] = useState(fallback);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(280, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w] as const;
+}
 
 // Biểu đồ xu hướng kiểu trang phân tích của Seller Center: hàng ô chỉ số (bấm để đổi chỉ số), lọc theo sàn,
 // một đường cong màu thương hiệu cho kỳ này + nét đứt xám cho kỳ trước; rê chuột → đường dọc + so sánh hai kỳ.
@@ -21,7 +36,7 @@ const METRICS: { key: Metric; label: string; money: boolean }[] = [
 const BRAND = "#005a9c";
 const PREV = "#a9b6c6";
 const GRID = "#eef1f5";
-const MUTED = "#7b8791";
+const MUTED = "#66727c"; // = --color-ink-mute
 
 const niceMax = (max: number) => {
   const p = 10 ** Math.floor(Math.log10(Math.max(1, max)));
@@ -76,7 +91,7 @@ export function TrendChart({ trend, channels, days }: { trend: Trend; channels: 
   const [hover, setHover] = useState<number | null>(null);
   const fmt = (v: number) => (METRICS.find((x) => x.key === metric)!.money ? vndShort(v) : v.toLocaleString("vi-VN"));
 
-  const W = 760;
+  const [box, W] = useWidth<HTMLElement>(760);
   const H = 260;
   const padL = 50;
   const padR = 12;
@@ -103,7 +118,7 @@ export function TrendChart({ trend, channels, days }: { trend: Trend; channels: 
 
   return (
     <section className="card overflow-hidden">
-      <div className="grid grid-cols-2 border-b border-line lg:grid-cols-4" role="tablist" aria-label="Chọn chỉ số">
+      <div className="grid grid-cols-2 border-b border-line @3xl:grid-cols-4" role="tablist" aria-label="Chọn chỉ số">
         {METRICS.map((m) => {
           const a = total(trend, ch, false, m.key);
           const b = total(trend, ch, true, m.key);
@@ -152,8 +167,8 @@ export function TrendChart({ trend, channels, days }: { trend: Trend; channels: 
           </div>
         </div>
 
-        <figure className="relative" onMouseLeave={() => setHover(null)}>
-          <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`${METRICS.find((m) => m.key === metric)!.label} theo ngày${chName ? ` trên ${chName}` : ""}, so với kỳ trước`}>
+        <figure ref={box} className="relative" onMouseLeave={() => setHover(null)}>
+          <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block" role="img" aria-label={`${METRICS.find((m) => m.key === metric)!.label} theo ngày${chName ? ` trên ${chName}` : ""}, so với kỳ trước`}>
             <defs>
               <linearGradient id="trend-wash" x1="0" x2="0" y1="0" y2="1">
                 <stop offset="0" stopColor={BRAND} stopOpacity="0.16" />

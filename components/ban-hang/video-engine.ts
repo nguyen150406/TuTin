@@ -746,9 +746,11 @@ export async function prepareVideo(script: Script, photos: string[], o: PrepOpts
   if (o.voice) {
     step("giong_doc", "dang");
     let fail: string | null = null;
+    let blocked = false; // hết hạn mức → thôi gửi các câu còn lại (gửi thêm chỉ nhận lỗi y hệt)
     const lines = script.scenes.map((s, i) => ({ text: (s.voice ?? "").trim(), i })).filter((x) => x.text);
-    await pool(lines, 3, async ({ text, i }) => {
+    await pool(lines, 2, async ({ text, i }) => {
       const key = `${o.voiceStyle}|${text}`;
+      if (blocked && !voiceCache.has(key)) return;
       try {
         let buf = voiceCache.get(key);
         if (!buf) {
@@ -759,10 +761,14 @@ export async function prepareVideo(script: Script, photos: string[], o: PrepOpts
         voiceBufs[i] = buf;
       } catch (e) {
         fail = (e as Error).message;
+        if ((e as HttpError).status === 429) blocked = true;
       }
     });
     const ok = voiceBufs.filter(Boolean).length;
-    step("giong_doc", ok ? "xong" : "loi", ok ? `${ok} câu · giọng ${VOICE_LABEL[o.voiceStyle] ?? o.voiceStyle}${fail ? ` (thiếu ${lines.length - ok} câu)` : ""}` : (fail ?? "Kịch bản chưa có lời đọc"));
+    const label = `giọng ${VOICE_LABEL[o.voiceStyle] ?? o.voiceStyle}`;
+    if (!lines.length) step("giong_doc", "bo_qua", "Kịch bản chưa có lời đọc");
+    else if (ok === lines.length) step("giong_doc", "xong", `${ok} câu · ${label}`);
+    else step("giong_doc", "loi", ok ? `Chỉ đọc được ${ok}/${lines.length} câu (${label}). ${fail ?? ""}` : `Không lồng tiếng được (${label}). ${fail ?? ""}`);
   } else step("giong_doc", "bo_qua", "Đã tắt");
 
   // Cảnh nào lời đọc dài hơn thời lượng thì kéo dài cảnh cho đủ.

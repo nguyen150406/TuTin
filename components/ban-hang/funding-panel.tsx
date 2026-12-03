@@ -47,13 +47,13 @@ export function FundingPanel({ horizon, lead }: { horizon: number; lead: number 
   const [applied, setApplied] = useState<{ cash: number | null; rate: number }>({ cash: null, rate: 2 });
   const q = useApi<FundingRes>(`/von-nhap?horizon=${horizon}&lead=${lead}&rate=${applied.rate}${applied.cash != null ? `&cash=${applied.cash}` : ""}`);
   return (
-    <section className="card overflow-hidden" aria-labelledby="fund-title">
+    <section id="fund-panel" className="card scroll-mt-4 overflow-hidden ring-2 ring-info/30" aria-labelledby="fund-title">
       <div className="flex flex-wrap items-end gap-3 p-5 pb-3">
         <div className="mr-auto">
           <h2 id="fund-title" className="flex items-center gap-2 font-bold">
-            <HandCoins size={18} aria-hidden /> Vốn nhập hàng: đủ không, vay có lời không?
+            <HandCoins size={18} className="text-info" aria-hidden /> Vốn nhập hàng: đủ không, vay có lời không?
           </h2>
-          <p className="mt-1 max-w-2xl text-xs text-ink-soft">So lãi dự kiến của từng lô (thực nhận sau phí sàn − giá vốn, theo 28 ngày gần nhất) với tiền lãi vay trong thời gian bán hết lô.</p>
+          <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-ink-soft">So lãi dự kiến của từng lô (thực nhận sau phí sàn − giá vốn, theo 28 ngày gần nhất) với tiền lãi vay trong thời gian bán hết lô.</p>
         </div>
         <form
           className="flex flex-wrap items-end gap-2"
@@ -96,7 +96,7 @@ function FundingBody({ d }: { d: FundingRes }) {
   const p = d.plan;
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 px-5 pb-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 px-5 pb-3 @2xl:grid-cols-4">
         <Kpi label="Vốn cần cho lô đáng nhập" value={vndShort(p.need_vnd)} />
         <Kpi label="Còn thiếu" value={p.shortfall_vnd == null ? "—" : vndShort(p.shortfall_vnd)} sub={p.shortfall_vnd == null ? <span className="text-xs text-ink-mute">nhập số tiền đang có</span> : undefined} />
         <Kpi label={`Tiền lãi nếu vay (${d.rate_monthly_pct}%/tháng)`} value={p.borrow_vnd ? vndShort(p.loan_interest_vnd) : "—"} />

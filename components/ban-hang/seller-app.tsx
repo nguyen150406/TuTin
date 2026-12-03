@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, Bot, ChevronDown, FileSpreadsheet, Loader2, LogOut, Play, Scale, ShieldCheck, Sparkles, Store, UserRound, Warehouse } from "lucide-react";
+import { ArrowLeft, BarChart3, Bot, ChevronDown, FileSpreadsheet, Loader2, LogOut, Play, Scale, ShieldCheck, Sparkles, Store, UserRound, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "./api";
@@ -41,29 +41,30 @@ export function SellerApp() {
     await api("/dang-xuat", { method: "POST" }).catch(() => {});
     setAccount(null);
   };
-  const top = "flex items-center gap-1.5 px-1 py-1 text-sm text-white/95 hover:text-white";
-  // Đã đăng nhập: khung 3 cột (menu – nội dung – trợ lý) cần rộng hơn màn chào.
-  const wide = account ? "max-w-[1760px]" : "max-w-7xl";
+  const top = "flex items-center gap-1.5 px-1 py-1 text-sm whitespace-nowrap text-white/95 hover:text-white";
+  // Đã đăng nhập: khung 3 cột (menu – nội dung – trợ lý) cần rộng hơn màn chào, nhưng vẫn chừa lề hai bên trên màn lớn.
+  const wide = account ? "max-w-[1536px] sm:px-6 lg:px-8" : "max-w-7xl";
   return (
     <div className="tm flex min-h-dvh flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:p-2">
         Bỏ qua điều hướng
       </a>
       <header className="sticky top-0 z-30 bg-gradient-to-r from-[#123a6b] via-[#005A9C] to-[#0b74c4] text-white shadow-[0_6px_20px_-12px_rgba(0,40,90,.6)]">
-        <div className={`mx-auto flex h-16 items-center gap-4 px-4 ${wide}`}>
+        <div className={`mx-auto flex h-16 items-center gap-3 px-4 sm:gap-4 ${wide}`}>
           <Link href="/ban-hang" aria-label="Kênh người bán TuTin" className="shrink-0">
             <Logo light />
           </Link>
           <span className="hidden h-6 w-px bg-white/30 sm:block" aria-hidden />
           <p className="hidden font-semibold text-white/95 sm:block">Kênh người bán</p>
-          <nav className="ml-auto flex items-center gap-4" aria-label="Liên kết phụ">
-            <Link href="/" className={top}>
-              ← Trang người mua
+          <nav className="ml-auto flex min-w-0 items-center gap-2 sm:gap-4" aria-label="Liên kết phụ">
+            {/* Điện thoại: chỉ mũi tên (đủ chỗ cho tên shop); từ sm hiện cả chữ. */}
+            <Link href="/" className={`${top} shrink-0`} aria-label="Về trang người mua" title="Về trang người mua">
+              <ArrowLeft size={16} aria-hidden /> <span className="hidden sm:inline">Trang người mua</span>
             </Link>
             {account && (
-              <div className="relative">
-                <button type="button" className={`${top} rounded-full bg-white/15 !px-3 !py-1.5`} onClick={() => setMenu(!menu)} aria-expanded={menu} aria-haspopup="menu">
-                  <UserRound size={14} aria-hidden /> <span className="max-w-[160px] truncate">{account.shop_name}</span> <ChevronDown size={12} aria-hidden />
+              <div className="relative min-w-0">
+                <button type="button" className={`${top} max-w-full rounded-full bg-white/15 !px-3 !py-1.5`} onClick={() => setMenu(!menu)} aria-expanded={menu} aria-haspopup="menu">
+                  <UserRound size={14} aria-hidden /> <span className="max-w-[130px] truncate sm:max-w-[180px]">{account.shop_name}</span> <ChevronDown size={12} aria-hidden />
                 </button>
                 {menu && (
                   <div role="menu" className="absolute top-full right-0 z-40 mt-2 w-60 overflow-hidden rounded-2xl bg-white p-1.5 text-sm text-ink shadow-xl ring-1 ring-black/5">
@@ -78,7 +79,7 @@ export function SellerApp() {
           </nav>
         </div>
       </header>
-      <main id="main" className={`mx-auto w-full flex-1 px-4 py-5 ${wide}`}>
+      <main id="main" className={`mx-auto w-full flex-1 px-4 pt-4 sm:pt-5 ${account ? "pb-24 xl:pb-6" : "pb-5"} ${wide}`}>
         {account === undefined ? <Spinner /> : error && !account ? <ErrorBox
             error={error}
             onRetry={() => {

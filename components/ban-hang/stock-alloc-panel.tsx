@@ -66,7 +66,7 @@ export function StockAllocPanel({ onChanged }: { onChanged?: () => void }) {
             <Shuffle size={18} aria-hidden /> Chia tồn kho giữa các sàn
             <span className="rounded-full bg-gradient-to-r from-[#0b74c4] to-[#7a4fa3] px-1.5 text-[10px] text-white">Trợ lý</span>
           </h2>
-          <p className="mt-1 text-xs text-ink-soft">
+          <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
             Kho thật chỉ có một nhưng mỗi sàn hiện một con số và số liệu từ sàn về chậm, nên mỗi sàn có một <b>hạn mức</b> để không bán quá số hàng có. Trợ lý chuyển hạn mức từ sàn bán chậm sang sàn bán chạy trước khi hết hàng. {plan.method}
           </p>
         </div>
@@ -77,7 +77,7 @@ export function StockAllocPanel({ onChanged }: { onChanged?: () => void }) {
 
       <SettingsBar key={JSON.stringify(plan.settings)} settings={plan.settings} channels={plan.channels} busy={busy === "settings"} onSave={saveSettings} />
 
-      <div className="grid grid-cols-2 gap-3 px-5 py-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 px-5 py-3 @2xl:grid-cols-4">
         <Kpi label="Sản phẩm đang chia" value={plan.summary.skus} />
         <Kpi label="Cần chia lại" value={plan.summary.changed} />
         <Kpi label="Món cần chuyển giữa các sàn" value={plan.summary.moved_units} />
@@ -114,9 +114,6 @@ export function StockAllocPanel({ onChanged }: { onChanged?: () => void }) {
                 </th>
               ))}
               <th scope="col" className="p-3">
-                Lý do
-              </th>
-              <th scope="col" className="p-3">
                 <span className="sr-only">Khóa</span>
               </th>
             </tr>
@@ -124,9 +121,10 @@ export function StockAllocPanel({ onChanged }: { onChanged?: () => void }) {
           <tbody>
             {items.slice(0, 80).map((i) => (
               <tr key={i.sku} className={`border-t border-line align-top ${i.change ? "bg-[#fffaf0]" : ""}`}>
-                <td className="p-3">
+                <td className="min-w-[240px] p-3">
                   <b>{i.name}</b>
                   <span className="block font-mono text-xs text-ink-mute">{i.sku}</span>
+                  {i.reason && <span className="mt-1.5 block max-w-[320px] text-xs leading-relaxed text-ink-soft">{i.reason}</span>}
                 </td>
                 <td className="p-3 text-right tabular-nums">
                   {i.stock}
@@ -154,7 +152,6 @@ export function StockAllocPanel({ onChanged }: { onChanged?: () => void }) {
                     </td>
                   );
                 })}
-                <td className="max-w-[300px] p-3 text-xs text-ink-soft">{i.reason}</td>
                 <td className="p-3">
                   <button
                     type="button"
@@ -269,10 +266,10 @@ function ExportBlock({ plan }: { plan: AllocPlanRes }) {
       <h3 className="flex items-center gap-2 text-sm font-bold">
         <FileSpreadsheet size={16} aria-hidden /> Đưa số mới lên từng sàn
       </h3>
-      <p className="mt-1 text-xs text-ink-soft">
+      <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
         TuTin chưa được sàn cấp quyền ghi thẳng vào gian hàng. Cách nhanh nhất: tải <b>file mẫu cập nhật hàng loạt</b> từ trang quản lý người bán của sàn, tải lên đây – TuTin điền số tồn mới vào đúng cột, đúng dòng SKU và giữ nguyên mọi thứ khác. Chưa có file mẫu thì tải file đơn giản (SKU + số mới).
       </p>
-      <div className="mt-3 grid gap-2 md:grid-cols-2">
+      <div className="mt-3 grid gap-2 @2xl:grid-cols-2">
         {plan.channels.map((c) => (
           <div key={c.channel} className="flex flex-wrap items-center gap-2 rounded-2xl border border-line p-3">
             <ChannelChip channel={c.channel} name={c.name} />

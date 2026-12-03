@@ -1,4 +1,4 @@
-import { and, eq, gte, lt } from "drizzle-orm";
+import { and, eq, gte, lt, max } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import { ban_hang_channel_fees, ban_hang_orders, ban_hang_products } from "@/lib/db/schema";
 import { CHANNELS, isChannel, type Channel, type FeeSchedule, type OrderStatus } from "./channels";
@@ -26,7 +26,9 @@ export type Line = {
 };
 export type Product = { sku: string; name: string; category: string | null; cost_vnd: number | null; price_vnd: number | null; stock: number | null };
 /** `fees` = mức phí đang áp dụng của mỗi sàn; `feeHistory` (nếu có) = các mốc đổi phí theo ngày, ưu tiên hơn `fees`. */
-export type ShopData = { lines: Line[]; products: Product[]; fees: Partial<Record<Channel, FeeSchedule>>; feeHistory?: FeeHistory; now: Date };
+/** `as_of.anchored` = đơn mới nhất đã cũ (file xuất từ lâu) → mọi kỳ "N ngày qua" tính lùi từ ngày đơn mới nhất, không từ hôm nay. */
+export type AsOf = { anchored: boolean; latest_order_at: Date | null };
+export type ShopData = { lines: Line[]; products: Product[]; fees: Partial<Record<Channel, FeeSchedule>>; feeHistory?: FeeHistory; now: Date; as_of?: AsOf };
 
 export const vnDayKey = (d: Date) => new Date(d.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
 const counts = (s: OrderStatus) => s === "hoan_thanh" || s === "dang_xu_ly";
@@ -34,9 +36,30 @@ const round = (n: number, k = 1) => Math.round(n * 10 ** k) / 10 ** k;
 const pct = (a: number, b: number) => (b ? round((a / b) * 100) : null);
 const change = (cur: number, prev: number) => (prev ? round(((cur - prev) / prev) * 100) : cur ? null : 0);
 
-/** Đọc dữ liệu shop trong `days` ngày gần nhất (gấp đôi để có kỳ trước). */
+/** Đơn mới nhất cũ hơn ngần này ngày (tính theo ngày lịch VN) thì lấy ngày đó làm mốc tính thay cho hôm nay. */
+export const STALE_DAYS = 3;
+
+/**
+ * Mốc "hôm nay" để tính số liệu. Shop nhập file xuất từ lâu (đơn mới nhất cách đây ≥ STALE_DAYS ngày) mà tính theo hôm nay thì
+ * các kỳ 14/28/30 ngày gần như trống → tốc độ bán 0, dự báo rỗng. Khi đó lấy cuối ngày của đơn mới nhất làm mốc.
+ */
+export function pickAsOf(latest: Date | null, today = new Date()): { now: Date } & AsOf {
+  if (!latest || latest.getTime() >= vnDayStart(today.getTime()) - (STALE_DAYS - 1) * DAY) return { now: today, anchored: false, latest_order_at: latest };
+  return { now: new Date(vnDayStart(latest.getTime()) + DAY - 1), anchored: true, latest_order_at: latest };
+}
+
+export async function resolveAsOf(db: Db, accountId: string, today = new Date()) {
+  const [r] = await db
+    .select({ latest: max(ban_hang_orders.placed_at) })
+    .from(ban_hang_orders)
+    .where(and(eq(ban_hang_orders.account_id, accountId), lt(ban_hang_orders.placed_at, new Date(today.getTime() + DAY))));
+  return pickAsOf(r?.latest ? new Date(r.latest) : null, today);
+}
+
+/** Đọc dữ liệu shop trong `days` ngày gần nhất (gấp đôi để có kỳ trước). Không truyền `now` → mốc theo `resolveAsOf`. */
 export async function loadShopData(db: Db, accountId: string, opts: { days?: number; now?: Date } = {}): Promise<ShopData> {
-  const now = opts.now ?? new Date();
+  const asOf = opts.now ? null : await resolveAsOf(db, accountId);
+  const now = opts.now ?? asOf!.now;
   const from = new Date(now.getTime() - (opts.days ?? 180) * DAY);
   const [rows, products, feeRows] = await Promise.all([
     db
@@ -50,6 +73,7 @@ export async function loadShopData(db: Db, accountId: string, opts: { days?: num
   for (const f of feeRows) if (isChannel(f.channel)) fees[f.channel] = f;
   return {
     now,
+    ...(asOf ? { as_of: { anchored: asOf.anchored, latest_order_at: asOf.latest_order_at } } : {}),
     fees,
     products: products.map((p) => ({ sku: p.sku, name: p.name, category: p.category, cost_vnd: p.cost_vnd, price_vnd: p.price_vnd, stock: p.stock })),
     lines: rows.filter((r) => isChannel(r.channel)).map((r) => ({ ...r, channel: r.channel as Channel, status: r.status as OrderStatus })),
@@ -226,8 +250,8 @@ export function productPerformance(d: ShopData, opts: { days?: number; channel?:
   return { days, channel: opts.channel ?? null, items: items.slice(0, opts.limit ?? 50), total: items.length };
 }
 
-export type StockStatus = "het_hang" | "sap_het" | "can_nhap" | "du_hang" | "ton_nhieu" | "khong_ban";
-export const STOCK_LABEL: Record<StockStatus, string> = { het_hang: "Hết hàng", sap_het: "Sắp hết", can_nhap: "Nên nhập thêm", du_hang: "Đủ hàng", ton_nhieu: "Tồn nhiều", khong_ban: "Không bán được" };
+export type StockStatus = "het_hang" | "sap_het" | "can_nhap" | "chua_co_ton" | "du_hang" | "ton_nhieu" | "khong_ban";
+export const STOCK_LABEL: Record<StockStatus, string> = { het_hang: "Hết hàng", sap_het: "Sắp hết", can_nhap: "Nên nhập thêm", chua_co_ton: "Chưa có số tồn", du_hang: "Đủ hàng", ton_nhieu: "Tồn nhiều", khong_ban: "Không bán được" };
 
 /**
  * Dự báo nhập hàng gộp mọi sàn: tốc độ bán = 60% trung bình 14 ngày + 40% trung bình 28 ngày (đơn hoàn thành + đang xử lý).
@@ -254,11 +278,14 @@ export function inventoryForecast(d: ShopData, opts: { horizonDays?: number; lea
   const items = d.products.map((p) => {
     const u = units.get(p.sku) ?? { d14: 0, d28: 0, prev28: 0, byCh: {} };
     const velocity = round(0.6 * (u.d14 / 14) + 0.4 * (u.d28 / 28), 2);
+    // Chưa biết tồn kho (vd chỉ mới nhập file đơn hàng) → không đoán là hết hàng, không đề xuất số nhập; báo cần bổ sung.
+    const unknown = p.stock == null;
     const stock = p.stock ?? 0;
-    const cover = velocity > 0 ? Math.floor(stock / velocity) : null;
-    const need = Math.max(0, Math.ceil(velocity * (horizon + lead + safety) - stock));
+    const cover = velocity > 0 && !unknown ? Math.floor(stock / velocity) : null;
+    const need = unknown ? 0 : Math.max(0, Math.ceil(velocity * (horizon + lead + safety) - stock));
     let status: StockStatus;
-    if (velocity === 0) status = stock > 0 ? "khong_ban" : "du_hang";
+    if (unknown && velocity > 0) status = "chua_co_ton";
+    else if (velocity === 0) status = stock > 0 ? "khong_ban" : "du_hang";
     else if (stock <= 0) status = "het_hang";
     else if (cover! <= lead) status = "sap_het";
     else if (need > 0) status = "can_nhap";
@@ -269,6 +296,7 @@ export function inventoryForecast(d: ShopData, opts: { horizonDays?: number; lea
       sku: p.sku,
       name: p.name,
       stock,
+      stock_known: !unknown,
       units_14d: u.d14,
       units_28d: u.d28,
       units_prev_28d: u.prev28,
@@ -286,7 +314,7 @@ export function inventoryForecast(d: ShopData, opts: { horizonDays?: number; lea
       units_28d_by_channel: u.byCh,
     };
   });
-  const order: StockStatus[] = ["het_hang", "sap_het", "can_nhap", "ton_nhieu", "khong_ban", "du_hang"];
+  const order: StockStatus[] = ["het_hang", "sap_het", "can_nhap", "chua_co_ton", "ton_nhieu", "khong_ban", "du_hang"];
   items.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || b.velocity_per_day - a.velocity_per_day);
   return {
     horizon_days: horizon,

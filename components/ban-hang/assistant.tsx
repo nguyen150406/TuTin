@@ -95,8 +95,8 @@ export function SellerAssistant({ accountId, shopName, page, handle, onChanged, 
 
   useEffect(() => {
     persist(key, msgs);
-    // cuộn trong khung chat, không kéo cả trang
-    list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" });
+    // cuộn trong khung chat, không kéo cả trang. Chưa có tin nhắn → giữ ở đầu (lời chào + gợi ý), khỏi bị cắt chữ phía trên.
+    list.current?.scrollTo({ top: msgs.length ? list.current.scrollHeight : 0, behavior: "smooth" });
   }, [msgs, busy, key]);
 
   const addFiles = async (list: FileList | null) => {
@@ -160,7 +160,7 @@ export function SellerAssistant({ accountId, shopName, page, handle, onChanged, 
 
   return (
     <section
-      className="card flex h-full min-h-0 flex-col overflow-hidden"
+      className="card flex h-full min-h-0 flex-col overflow-hidden max-sm:rounded-none max-sm:shadow-none"
       aria-label="Trợ lý AI người bán"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -168,7 +168,7 @@ export function SellerAssistant({ accountId, shopName, page, handle, onChanged, 
         void addFiles(e.dataTransfer.files);
       }}
     >
-      <div className="flex items-center gap-3 border-b border-line px-4 py-3">
+      <div className="flex items-center gap-3 border-b border-line px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:px-4">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#0b74c4] to-[#7a4fa3] text-white">
           <Bot size={20} aria-hidden />
         </span>
@@ -182,17 +182,18 @@ export function SellerAssistant({ accountId, shopName, page, handle, onChanged, 
           <p className="truncate text-xs text-ink-soft">{page ? `Đang xem: ${page}` : "Giao việc bằng lời, trợ lý tự làm"}</p>
         </div>
         {msgs.length > 0 && (
-          <button type="button" className="btn-ghost shrink-0 !p-2" onClick={() => setMsgs([])} aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới">
-            <RotateCcw size={14} aria-hidden />
+          <button type="button" className="btn-ghost h-10 w-10 shrink-0 !p-0" onClick={() => setMsgs([])} aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới">
+            <RotateCcw size={16} aria-hidden />
           </button>
         )}
         {onClose && (
-          <button type="button" className="btn-ghost shrink-0 !p-2" onClick={onClose} aria-label="Thu gọn trợ lý" title="Thu gọn trợ lý">
-            <PanelRightClose size={15} aria-hidden />
+          <button type="button" className="btn-ghost h-10 w-10 shrink-0 !p-0" onClick={onClose} aria-label="Đóng trợ lý" title="Đóng trợ lý (Esc)">
+            <X size={18} className="xl:hidden" aria-hidden />
+            <PanelRightClose size={16} className="hidden xl:block" aria-hidden />
           </button>
         )}
       </div>
-      <div ref={list} className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-cream/60 p-4" aria-live="polite">
+      <div ref={list} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-cream/60 p-3 sm:p-4" aria-live="polite">
         {msgs.length === 0 && (
           <div className="py-2">
             <p className="font-bold">Giao việc bằng lời, trợ lý tự làm</p>
@@ -231,7 +232,7 @@ export function SellerAssistant({ accountId, shopName, page, handle, onChanged, 
           </p>
         )}
       </div>
-      <form onSubmit={submit} className="border-t border-line bg-white p-3">
+      <form onSubmit={submit} className="border-t border-line bg-white px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {atts.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-2">
             {atts.map((a, i) => (
@@ -263,7 +264,7 @@ export function SellerAssistant({ accountId, shopName, page, handle, onChanged, 
             id="bh-ask"
             ref={textIn}
             rows={1}
-            className="input max-h-40 min-h-11 resize-y"
+            className="input max-h-40 min-h-11 resize-none [field-sizing:content]"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onPaste={(e) => {
@@ -294,7 +295,7 @@ function Bubble({ m, shopName, onUndone, onChanged, goTab }: { m: Msg; shopName:
   if (m.role === "user")
     return (
       <div className="flex justify-end gap-2">
-        <div className="flex max-w-[80%] flex-col items-end gap-1.5">
+        <div className="flex max-w-[85%] flex-col items-end gap-1.5 sm:max-w-[80%]">
           {m.atts && m.atts.length > 0 && (
             <div className="flex flex-wrap justify-end gap-1.5">
               {m.atts.map((a, i) =>
@@ -311,7 +312,7 @@ function Bubble({ m, shopName, onUndone, onChanged, goTab }: { m: Msg; shopName:
           )}
           <p className="rounded-2xl rounded-tr-md bg-brand px-4 py-2.5 text-sm whitespace-pre-wrap text-white">{m.content}</p>
         </div>
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-ink-soft shadow-sm">
+        <span className="hidden h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-ink-soft shadow-sm sm:grid">
           <UserRound size={15} aria-hidden />
         </span>
       </div>
@@ -319,10 +320,10 @@ function Bubble({ m, shopName, onUndone, onChanged, goTab }: { m: Msg; shopName:
   const reads = (m.used ?? []).filter((u) => !(m.done ?? []).includes(u));
   return (
     <div className="flex gap-2">
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#0b74c4] to-[#7a4fa3] text-white">
+      <span className="hidden h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#0b74c4] to-[#7a4fa3] text-white sm:grid">
         <Bot size={15} aria-hidden />
       </span>
-      <div className="min-w-0 max-w-[88%] space-y-2">
+      <div className="min-w-0 flex-1 space-y-2 sm:max-w-[88%] sm:flex-none">
         {m.done && m.done.length > 0 && (
           <p className="flex flex-wrap items-center gap-1.5 text-xs text-ink-mute">
             <CheckCircle2 size={12} className="text-trust-dark" aria-hidden /> Đã làm:
@@ -343,7 +344,7 @@ function Bubble({ m, shopName, onUndone, onChanged, goTab }: { m: Msg; shopName:
             ))}
           </p>
         )}
-        <div className="prose-chat prose-seller rounded-2xl rounded-tl-md bg-white px-4 py-3 text-sm leading-relaxed shadow-sm">
+        <div className="prose-chat prose-seller rounded-2xl rounded-tl-md bg-white px-3.5 py-3 text-sm leading-relaxed shadow-sm sm:px-4">
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
           {m.mode === "tu_dong" && <p className="mt-2 text-xs text-warn">Chế độ tự động (AI tạm không dùng được).</p>}
         </div>

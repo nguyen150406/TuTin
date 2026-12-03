@@ -67,7 +67,7 @@ export function ProductCatalog({ onChanged }: { onChanged?: () => void }) {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
         <Kpi label="Sản phẩm" icon={<Package size={13} aria-hidden />} value={all.length} sub={<span className="text-xs text-ink-mute">{q.data.categories.length} danh mục</span>} />
         <Kpi label="Có đơn 30 ngày qua" value={all.length - count("khong_ban")} sub={<span className="text-xs text-ink-mute">{vndShort(all.reduce((s, p) => s + p.revenue_vnd, 0))} doanh thu</span>} />
         <Kpi label="Hết / sắp hết hàng" value={count("can_nhap")} sub={<span className="text-xs text-ink-mute">cần nhập thêm</span>} />
@@ -127,7 +127,7 @@ export function ProductCatalog({ onChanged }: { onChanged?: () => void }) {
         ) : !items.length ? (
           <p className="mt-6 text-sm text-ink-soft">Không có sản phẩm nào khớp bộ lọc.</p>
         ) : (
-          <ul className="mt-4 grid grid-cols-1 gap-3 min-[460px]:grid-cols-2 md:grid-cols-3 2xl:grid-cols-4">
+          <ul className="mt-4 grid grid-cols-1 gap-3 min-[460px]:grid-cols-2 @2xl:grid-cols-3 @6xl:grid-cols-4">
             {items.map((p) => (
               <ProductCard key={p.sku} p={p} onEdit={() => openForm(p)} onImage={q.reload} />
             ))}
