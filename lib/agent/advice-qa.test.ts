@@ -193,6 +193,39 @@ describe("lỗi khi tư vấn nói đúng nguyên nhân", () => {
   });
 });
 
+describe("hồ sơ (giới tính) khi câu hỏi quần áo / giày không nói người mặc", () => {
+  const JACKETS = [
+    item("41", "Áo Khoác Nam Áo Khoác Dù Dày Nam Trơn Cao Cấp", 199_000, 4.5, 539),
+    item("42", "Áo Khoác Nam Dù Hai Lớp Lót Nỉ", 189_000, 4.5, 251),
+    item("43", "Áo khoác nữ dù BUECLION GIRL đẹp phong cách", 220_750, 4.5, 30),
+    item("44", "ÁO KHOÁC DÙ NỮ 2 LỚP CÓ NÓN", 226_000, 5, 21),
+  ];
+
+  it("hồ sơ nữ + 'cần mua áo khoác' → tìm áo khoác nữ, không ra đồ nam (kể cả khi model lỗi)", async () => {
+    const tools = toolsFor(JACKETS);
+    const out = await runAdvice("cần mua áo khoác dưới 500k", () => {}, { llm: fakeLlm({}), tools }, { profile: { gender: "nu" } });
+    expect(tools.queries[0]).toMatch(/nữ/);
+    const names = out.advice!.options.map((o) => o.product.name);
+    expect(names.length).toBeGreaterThan(0);
+    for (const n of names) expect(n).not.toMatch(/Nam/);
+    // Hồ sơ không lộ ra tóm tắt (kết quả chia sẻ được) hay trace.
+    expect(out.advice!.need_summary).not.toMatch(/nữ/);
+    expect(out.trace.join("\n")).not.toMatch(/nữ/);
+  });
+
+  it("mua cho người khác ('cho bố') thì theo câu hỏi, không theo hồ sơ", async () => {
+    const tools = toolsFor(JACKETS);
+    await runAdvice("cần mua áo khoác cho bố dưới 500k", () => {}, { llm: fakeLlm({}), tools }, { profile: { gender: "nu" } });
+    expect(tools.queries[0]).not.toMatch(/nữ/);
+  });
+
+  it("món không phải quần áo / giày (tai nghe) không thêm giới tính vào câu tìm", async () => {
+    const tools = toolsFor([item("1", "Tai nghe QCY T13", 299_000)]);
+    await runAdvice("cần mua tai nghe dưới 1 triệu", () => {}, { llm: fakeLlm({}), tools }, { profile: { gender: "nu" } });
+    expect(tools.queries[0]).toBe("tai nghe");
+  });
+});
+
 describe("không ghi chữ người dùng gõ vào trace (trace vào log check_done và DB)", () => {
   it("câu tìm / tìm rộng không có trong trace", async () => {
     const tools = toolsFor([item("1", "Que thử thai Quickstick", 25_000, 4.8, 900)]);

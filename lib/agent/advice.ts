@@ -106,10 +106,25 @@ function wrongWho(name: string, who: string | undefined): boolean {
   return false;
 }
 
-export function rankCandidates(items: TikiSearchItem[], query: string, budget?: Budget): TikiSearchItem[] {
+/** Người dùng món nêu trong chữ, viết có dấu ("nu" → "nữ"). */
+function whoOf(text: string): string | undefined {
+  const raw = text.normalize("NFC").match(WHO)?.[1];
+  return raw ? (WHO_VI[normalize(raw)] ?? raw.toLowerCase()) : undefined;
+}
+
+/** Mua cho người khác ("cho bố", "tặng mẹ", "quà"): theo câu hỏi, không theo hồ sơ người hỏi. "cho em / cho mình" là cho mình. */
+const RECIPIENT =
+  /(?<![\p{L}])(cho|tặng|biếu|tang|bieu)\s+(mẹ|má|bố|ba|bà|cha|vợ|chồng|con|bé|ông|bạn|người yêu|cô|chú|dì|cậu|sếp|me|bo|vo|chong|be|ong|ban|nguoi yeu|co|chu|di|cau|sep)(?![\p{L}])|(?<![\p{L}])(quà|qua tang|làm quà)(?![\p{L}])/iu;
+
+/** Câu hỏi quần áo / giày không nói người mặc, không mua cho ai khác: tìm theo giới tính trong hồ sơ (chỉ cho câu tìm Tiki,
+ * không vào tóm tắt / kết quả / trace). Không có thì "áo khoác" ra toàn đồ nam dù hồ sơ là nữ. */
+export function profileWho(text: string, query: string, profile?: Profile): string {
+  if (!profile?.gender || whoOf(query) || RECIPIENT.test(text.normalize("NFC")) || wearCategory(query) === "khac") return query;
+  return `${query} ${profile.gender === "nam" ? "nam" : "nữ"}`;
+}
+
+export function rankCandidates(items: TikiSearchItem[], query: string, budget?: Budget, who = whoOf(query)): TikiSearchItem[] {
   const wantsAccessory = ACCESSORY.test(query);
-  const raw = query.normalize("NFC").match(WHO)?.[1];
-  const who = raw ? (WHO_VI[normalize(raw)] ?? raw.toLowerCase()) : undefined;
   const seen = new Set<string>();
   const kept = items
     .filter((it) => it.price_vnd > 0)
@@ -266,7 +281,11 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
   );
   rounds++;
   // Model hay ghi cả giá vào câu tìm ("máy lọc không khí 3 triệu") làm Tiki trả sai món → bỏ phần tiền bằng code.
-  const query = keepWho([text, ...answers].join(" "), stripMoney(understood?.search_query ?? "") || fallbackQuery(text, budget));
+  const asked = [text, ...answers].join(" ");
+  const query = keepWho(asked, stripMoney(understood?.search_query ?? "") || fallbackQuery(text, budget));
+  // Câu tìm Tiki (có thể thêm giới tính trong hồ sơ). Tóm tắt, chữ trên màn tiến trình và trace dùng `query`.
+  const searchQuery = profileWho(asked, query, opts.profile);
+  const who = whoOf(searchQuery);
   const summary = understood?.need_summary?.trim() || [query, budget && budgetText(budget)].filter(Boolean).join(", ");
   // Trace vào log check_done và DB: không ghi câu tìm (dựng từ chữ người dùng gõ), chỉ số chữ và ngân sách.
   trace.push(`nhu cầu: ${query.split(" ").length} chữ${budget ? ` · ngân sách ${budget.min ?? 0}–${budget.max ?? "?"}` : ""}${understood ? "" : " (model không trả lời, code tự đọc)"}`);
@@ -300,11 +319,11 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
     emit({ event: "done", data: {} });
     return outcome("error");
   };
-  let ranked = rankCandidates(await find(query), query, budget);
+  let ranked = rankCandidates(await find(searchQuery), searchQuery, budget, who);
   // Câu tìm có thông số ("máy lọc không khí 20m2") thường ra ít món → tìm thêm bằng câu ngắn (bỏ số), gộp lại.
-  const broad = query.replace(/[\p{L}]*\d[\p{L}\d²]*/gu, " ").replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ");
-  if (ranked.length < 3 && broad && broad !== query) {
-    const more = rankCandidates(await find(broad), broad, budget);
+  const broad = searchQuery.replace(/[\p{L}]*\d[\p{L}\d²]*/gu, " ").replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ");
+  if (ranked.length < 3 && broad && broad !== searchQuery) {
+    const more = rankCandidates(await find(broad), broad, budget, who);
     const ids = new Set(ranked.map((r) => r.id));
     ranked = [...ranked, ...more.filter((m) => !ids.has(m.id))];
     trace.push(`tìm rộng: ${broad.split(" ").length} chữ`);
@@ -323,7 +342,7 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
     // Tiki chặn / quá giờ: lỗi phía TuTin (có nút Thử lại), không bảo người dùng sửa câu.
     if (!found.length && searchFailed) return fail("loi_he_thong", "Tiki đang không trả lời nên TuTin chưa tìm được lựa chọn. Bạn thử lại sau ít phút nhé.");
     // Có món đúng loại nhưng ngoài mức giá ("dưới 10k", "1 tỷ"): nói rõ là do ngân sách.
-    if (budget && rankCandidates(found, query).length)
+    if (budget && rankCandidates(found, searchQuery, undefined, who).length)
       return fail("khong_co_lua_chon", `Trên Tiki chưa có món hợp nhu cầu này ở mức ${budgetText(budget)}. Bạn thử nới ngân sách nhé.`);
     return fail("khong_co_lua_chon", "TuTin chưa tìm thấy món hợp nhu cầu này. Bạn thử ghi rõ loại sản phẩm hơn, hoặc dán link một món cụ thể nhé.");
   }
