@@ -91,6 +91,21 @@ describe("ResultCard", () => {
     expect(out).toContain("20 đánh giá đã đọc: 4,3★ → 4,2★ sau lọc");
     expect(out).not.toContain("Sau lọc: 4,2★");
   });
+  it("ô Đánh giá: lọc xong điểm làm tròn không đổi → không in \"4,3★ → 4,3★\" (bản thật 03/12)", () => {
+    const out = html({
+      ...base,
+      product: { ...base.product, rating: 4.7, rating_count: 1657 },
+      review_insight: { checked: "x", read: 20, suspicious: 1, avg_all: 4.32, adjusted_rating: 4.28, source_ids: ["s1"] },
+    });
+    expect(out).not.toContain("4,3★ → 4,3★");
+  });
+  it("nơi mua: lý do tin được trùng nhãn mức người bán (\"Nhà bán lẻ lớn\" / \"Nhà bán lẻ lớn uy tín\") → không in lặp", () => {
+    const r = { ...base, cheaper: [{ seller: "CellphoneS", tier: 2 as const, price: { vnd: 265000 }, url: "https://cellphones.com.vn/x", trust_reason: "Nhà bán lẻ lớn uy tín", source_id: "s1" }] };
+    const out = html(r);
+    expect(out).not.toContain("Nhà bán lẻ lớn uy tín");
+    const rated = { ...base, cheaper: [{ ...r.cheaper[0], trust_reason: "Nhà bán lẻ lớn, 4,9★ / 300 đánh giá" }] };
+    expect(html(rated)).toContain("4,9★ / 300 đánh giá");
+  });
   it("nguồn 'Ảnh bạn gửi' (F4): có nhãn, không thành link", () => {
     const out = html({ ...base, sources: [...base.sources, { id: "s2", title: "Ảnh bạn gửi", url: "tutin:anh-chup", kind: "anh_chup", fetched_at: AT }] });
     expect(out).toContain("Ảnh bạn gửi");

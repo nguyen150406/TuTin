@@ -99,6 +99,9 @@ describe("reviewSummaryText", () => {
   it("không có đánh giá đáng ngờ: không in điểm của mẫu", () => {
     expect(reviewSummaryText({ read: 5, suspicious: 0, avg_all: 4.6, adjusted_rating: 4.6, flagged: [], by: "agent" })).toBe("Đọc 5 đánh giá trên Tiki · chưa thấy đánh giá đáng ngờ");
   });
+  it("bỏ đánh giá đáng ngờ mà điểm không đổi (bản thật 03/12: \"từ 4,3★ còn 4,3★\") → nói điểm vẫn vậy", () => {
+    expect(reviewSummaryText({ read: 20, suspicious: 1, avg_all: 4.32, adjusted_rating: 4.28, flagged: [], by: "agent" })).toBe("Đọc 20 đánh giá trên Tiki · 1 đáng ngờ · bỏ ra thì điểm của 20 đánh giá này vẫn 4,3★");
+  });
   it("không đủ đánh giá sạch để tính điểm mới", () => {
     expect(reviewSummaryText({ read: 5, suspicious: 4, avg_all: 4.6, flagged: [], by: "agent" })).toBe("Đọc 5 đánh giá trên Tiki · 4 đáng ngờ");
   });

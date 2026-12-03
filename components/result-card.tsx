@@ -282,7 +282,7 @@ export function ResultCard({
                 </p>
                 {p.rating_count ? <p className="mt-1.5 text-base text-ink-3">{p.rating_count.toLocaleString("de-DE")} lượt</p> : null}
                 {/* Điểm của mẫu đã đọc có thể khác điểm sàn: luôn in cả hai số của mẫu để không tưởng lọc làm tụt điểm sàn */}
-                {ri?.adjusted_rating !== undefined && ri.avg_all !== undefined && ri.read && ri.suspicious ? (
+                {ri?.adjusted_rating !== undefined && ri.avg_all !== undefined && ri.read && ri.suspicious && star1(ri.avg_all) !== star1(ri.adjusted_rating) ? (
                   <p className="mt-1 text-base font-semibold text-ink-2">
                     {ri.read} đánh giá đã đọc: {star1(ri.avg_all)} → {star1(ri.adjusted_rating)} sau lọc
                   </p>
@@ -443,7 +443,7 @@ export function ResultCard({
               <ul className="-mx-3 flex flex-col gap-1">
                 {result.cheaper.map((c) => {
                   const save = p.price && p.price.vnd > c.price.vnd ? p.price.vnd - c.price.vnd : 0;
-                  const note = [c.trust_reason.toLowerCase() !== TIER_LABEL[c.tier].toLowerCase() && c.trust_reason, at(c.source_id) && `giá lúc ${at(c.source_id)}`, c.price.variant]
+                  const note = [trustNote(c.trust_reason, TIER_LABEL[c.tier]), at(c.source_id) && `giá lúc ${at(c.source_id)}`, c.price.variant]
                     .filter(Boolean)
                     .join(" · ");
                   return (
@@ -553,6 +553,15 @@ export function ResultCard({
       </p>
     </article>
   );
+}
+
+/** Lý do tin được bỏ phần trùng nhãn mức người bán in ngay trên ("Nhà bán lẻ lớn uy tín" dưới "Nhà bán lẻ lớn"). */
+function trustNote(reason: string, tierLabel: string): string | undefined {
+  const r = reason.trim();
+  if (!r.toLowerCase().startsWith(tierLabel.toLowerCase())) return r || undefined;
+  const rest = r.slice(tierLabel.length).replace(/^[\s,.;:–-]+/, "");
+  // Phần còn lại chỉ là chữ đệm ("uy tín", "lớn") → bỏ; còn chi tiết ("4,9★ / 300 đánh giá") thì giữ cả câu.
+  return rest.length >= 8 ? r : undefined;
 }
 
 function stripLabel(headline: string, label: string): string {

@@ -94,7 +94,10 @@ export function reviewSummaryText(s: ReviewSummary): string {
   const head = `Đọc ${s.read} đánh giá trên Tiki`;
   if (!s.suspicious) return `${head} · chưa thấy đánh giá đáng ngờ`;
   const base = `${head} · ${s.suspicious} đáng ngờ`;
-  return s.adjusted_rating !== undefined ? `${base} · bỏ ra thì ${s.read} đánh giá này từ ${star(s.avg_all)} còn ${star(s.adjusted_rating)}` : base;
+  if (s.adjusted_rating === undefined) return base;
+  // Làm tròn ra cùng một số ("từ 4,3★ còn 4,3★", bản thật 03/12) → nói thẳng là điểm không đổi.
+  if (star(s.avg_all) === star(s.adjusted_rating)) return `${base} · bỏ ra thì điểm của ${s.read} đánh giá này vẫn ${star(s.avg_all)}`;
+  return `${base} · bỏ ra thì ${s.read} đánh giá này từ ${star(s.avg_all)} còn ${star(s.adjusted_rating)}`;
 }
 
 const FEW = (n: number) => `Mới đọc được ${n} đánh giá trên Tiki, chưa đủ để lọc đánh giá ảo.`;
