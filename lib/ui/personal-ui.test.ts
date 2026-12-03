@@ -21,6 +21,16 @@ describe("Trang Ngân sách", () => {
     expect(out).toContain("Chỉ lưu trên máy này");
   });
 
+  it("khoản của tháng trước (ghi nhầm ngày, bấm Tôi đã mua cuối tháng) vẫn xem và xóa được", () => {
+    const old = { id: "o", name: "Quạt điện Senko", price_vnd: 450_000, at: "2026-11-28T03:00:00.000Z" };
+    const out = renderToStaticMarkup(createElement(BudgetView, { budget: { monthly: 2_000_000 }, purchases: [buy, old], now: NOW }));
+    const past = out.slice(out.indexOf("Các tháng trước"));
+    expect(past).toContain("tháng 11/2026");
+    expect(past).toContain("450.000 đ");
+    expect(past).toContain("Quạt điện Senko");
+    expect(past).toContain('aria-label="Xóa khoản Quạt điện Senko"');
+  });
+
   it("chưa đặt hạn mức: mời đặt, vẫn cho ghi khoản đã mua", () => {
     const out = renderToStaticMarkup(createElement(BudgetView, { budget: undefined, purchases: [], now: NOW }));
     expect(out).toContain("Hạn mức mỗi tháng");

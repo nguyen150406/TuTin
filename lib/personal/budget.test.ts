@@ -163,3 +163,15 @@ describe("parseMoney (ô nhập số tiền)", () => {
     expect(parseMoney("3tr abc")).toBeUndefined();
   });
 });
+
+describe("purchaseDayError (ô Ngày mua khi tự thêm khoản)", () => {
+  it("trong 6 tháng gần đây (gồm tháng này), không sau hôm nay; bỏ trống = hôm nay", async () => {
+    const { purchaseDayError } = await import("./budget");
+    expect(purchaseDayError("2026-12-15", NOW)).toBeUndefined();
+    expect(purchaseDayError("2026-07-01", NOW)).toBeUndefined();
+    expect(purchaseDayError("", NOW)).toBeUndefined();
+    expect(purchaseDayError("2026-12-16", NOW)).toBe("Ngày mua nên trong 6 tháng gần đây và không sau hôm nay.");
+    expect(purchaseDayError("2026-06-30", NOW)).toBe("Ngày mua nên trong 6 tháng gần đây và không sau hôm nay.");
+    expect(purchaseDayError("0001-01-01", NOW)).toBeDefined();
+  });
+});

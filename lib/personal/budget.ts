@@ -188,6 +188,17 @@ export function remainText(f: PriceFit): string {
   return f.remaining >= 0 ? `${m} còn ${vnd(f.remaining)}.` : `${m} đã vượt ngân sách ${vnd(-f.remaining)}.`;
 }
 
+/** Trang Ngân sách hiện tháng này + 5 tháng trước: khoản tự thêm phải nằm trong đó (xem / xóa được), không sau hôm nay. */
+export const PAST_MONTHS = 5;
+export function oldestPurchaseDay(now: Date): string {
+  return `${prevMonth(vnMonth(now), PAST_MONTHS)}-01`;
+}
+export function purchaseDayError(day: string, now: Date): string | undefined {
+  if (!day) return undefined;
+  const today = new Date(now.getTime() + VN).toISOString().slice(0, 10);
+  return day > today || day < oldestPurchaseDay(now) ? "Ngày mua nên trong 6 tháng gần đây và không sau hôm nay." : undefined;
+}
+
 /** Giữ khoản trong 13 tháng gần nhất (gồm tháng này), tối đa 300 khoản mới nhất. */
 export function trimPurchases(list: Purchase[], now: Date): Purchase[] {
   const oldest = prevMonth(vnMonth(now), KEEP_MONTHS - 1);
