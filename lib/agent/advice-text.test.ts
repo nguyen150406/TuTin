@@ -30,3 +30,26 @@ describe("câu không dấu vẫn là câu tư vấn, đọc được ngân sác
     expect(parseBudget(nfd)).toMatchObject({ max: 1_000_000 });
   });
 });
+
+describe("cách nói tiền kiểu Việt Nam", () => {
+  it("'rưỡi' cộng nửa đơn vị", () => {
+    expect(parseBudget("tầm 2 triệu rưỡi")).toMatchObject({ around: 2_500_000 });
+    expect(parseBudget("dưới 1 triệu rưỡi")).toMatchObject({ max: 1_500_000 });
+    expect(parseBudget("laptop 15 củ rưỡi")).toMatchObject({ around: 15_500_000 });
+    expect(parseBudget("tam 2 trieu ruoi")).toMatchObject({ around: 2_500_000 });
+  });
+
+  it("'trăm' là trăm nghìn", () => {
+    expect(parseBudget("khoảng 3 trăm")).toMatchObject({ around: 300_000 });
+    expect(parseBudget("dưới 5 trăm rưỡi")).toMatchObject({ max: 550_000 });
+  });
+
+  it("'tỷ' được đọc (để báo ngân sách vô lý thay vì hỏi lại)", () => {
+    expect(parseBudget("cần mua laptop dưới 1 tỷ")).toMatchObject({ max: 1_000_000_000 });
+  });
+
+  it("'16,7 triệu màu', '1 tỷ màu' (thông số màn hình) không phải ngân sách", () => {
+    expect(parseBudget("cần mua màn hình 16,7 triệu màu dưới 5 triệu")).toMatchObject({ max: 5_000_000 });
+    expect(parseBudget("màn hình 1 tỷ màu khoảng 8 triệu")).toMatchObject({ around: 8_000_000 });
+  });
+});

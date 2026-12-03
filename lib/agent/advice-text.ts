@@ -2,17 +2,28 @@
 // trình duyệt dùng cùng hàm để chỉ gửi hồ sơ cá nhân kèm câu tư vấn (spec cá nhân hóa 03/12).
 
 // Đơn vị / từ chỉ giá viết có dấu và không dấu ("duoi 1 trieu"). Không nhận "cu" (không dấu): "iphone 11 cu" là máy cũ.
-export const NUM = String.raw`(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(triệu|trieu|tr|củ|k|nghìn|nghin|ngàn|ngan|vnđ|vnd|đ)?(\d)?(?![\p{L}²])`;
+// "2 triệu rưỡi" = 2,5 triệu; "3 trăm" = 300 nghìn; "tỷ" để nhận ra ngân sách vô lý. "16,7 triệu màu" là thông số màn hình.
+export const NUM = String.raw`(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(triệu|trieu|tr|củ|trăm|tram|tỷ|tỉ|ty|k|nghìn|nghin|ngàn|ngan|vnđ|vnd|đ)?(\d)?(\s*(?:rưỡi|ruoi))?(?![\p{L}²])(?!\s*(?:màu|mau)(?![\p{L}]))`;
 const KW = String.raw`dưới|duoi|tối đa|toi da|không quá|khong qua|max|<=?|trên|tren|hơn|hon|khoảng|khoang|tầm|tam|cỡ|chừng|chung|~|ngân sách|ngan sach|giá|gia`;
 /** "dưới 2 triệu", "duoi 2 trieu": chỉ có mức tối đa. */
 export const UP_TO = /^(dưới|duoi|tối đa|toi da|không quá|khong qua|max|<)/;
 const AT_LEAST = /^(trên|tren|hơn|hon)/;
 
-/** "3 triệu" → 3.000.000; "500k" → 500.000; "1tr5" → 1.500.000; "2.500.000đ" → 2.500.000. */
-function toVnd(num: string, unit: string | undefined, tail: string | undefined): number | undefined {
+const UNIT_VND: [RegExp, number][] = [
+  [/^(tỷ|tỉ|ty)$/, 1_000_000_000],
+  [/^(triệu|trieu|tr|củ)$/, 1_000_000],
+  [/^(trăm|tram)$/, 100_000],
+  [/^(k|nghìn|nghin|ngàn|ngan)$/, 1000],
+];
+
+/** "3 triệu" → 3.000.000; "500k" → 500.000; "1tr5" → 1.500.000; "2 triệu rưỡi" → 2.500.000; "2.500.000đ" → 2.500.000. */
+function toVnd(num: string, unit: string | undefined, tail: string | undefined, half?: string): number | undefined {
   const u = (unit ?? "").toLowerCase();
-  if (/^(triệu|trieu|tr|củ)$/.test(u)) return Math.round((parseFloat(num.replace(",", ".")) + (tail ? Number(tail) / 10 : 0)) * 1_000_000);
-  if (/^(k|nghìn|nghin|ngàn|ngan)$/.test(u)) return Math.round(parseFloat(num.replace(",", ".")) * 1000);
+  const mul = UNIT_VND.find(([re]) => re.test(u))?.[1];
+  if (mul) {
+    const extra = (mul >= 1_000_000 && tail ? Number(tail) / 10 : 0) + (half ? 0.5 : 0);
+    return Math.round((parseFloat(num.replace(",", ".")) + extra) * mul);
+  }
   const plain = Number(num.replace(/[.,]/g, ""));
   return plain >= 10_000 ? plain : undefined; // số trần nhỏ (20m², 4 lít) không phải tiền
 }
@@ -24,14 +35,14 @@ export function parseBudget(text: string): Budget | undefined {
   const t = text.normalize("NFC").toLowerCase();
   const range = t.match(new RegExp(String.raw`(?:(?:từ|tu)\s*)?${NUM}\s*(?:-|–|đến|den|tới|toi)\s*${NUM}`, "u"));
   if (range) {
-    const a = toVnd(range[1], range[2] ?? range[5], range[3]);
-    const b = toVnd(range[4], range[5], range[6]);
+    const a = toVnd(range[1], range[2] ?? range[6], range[3], range[4]);
+    const b = toVnd(range[5], range[6], range[7], range[8]);
     if (a && b && b > a) return { min: a, max: b, text: range[0].trim() };
   }
   const m = t.match(new RegExp(String.raw`(?:(?<![\p{L}])(${KW}))?\s*${NUM}`, "gu"));
   for (const hit of m ?? []) {
     const p = hit.match(new RegExp(String.raw`(?:(?<![\p{L}])(${KW}))?\s*${NUM}`, "u"))!;
-    const v = toVnd(p[2], p[3], p[4]);
+    const v = toVnd(p[2], p[3], p[4], p[5]);
     if (!v || (!p[3] && !p[1])) continue; // "20" trần không đơn vị, không từ chỉ giá → bỏ
     if (v < 20_000 && !p[1]) continue; // "4K 60Hz" (độ phân giải) không phải ngân sách 4.000 đ
     // "dưới 2 triệu": người hỏi thường muốn món gần mức đó → bỏ món quá rẻ (< 25%), thường là hàng không tên.
