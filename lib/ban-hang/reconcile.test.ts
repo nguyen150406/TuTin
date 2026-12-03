@@ -56,3 +56,32 @@ describe("đối soát nhiều sàn", () => {
     expect(r2.channels.find((c) => c.channel === "shopee")!.schedule_source).toBe("suy_tu_file");
   });
 });
+
+describe("đối soát theo mốc đổi phí", () => {
+  // TikTok Shop tăng hoa hồng 6% → 8% từ 01/11/2026 và người bán đã khai mốc này: đơn đặt sau mốc bị thu 8% là ĐÚNG phí,
+  // không được báo "thu dư" (trước đây đối soát chỉ dùng một mức phí gốc cho mọi đơn → báo sai, soạn thư khiếu nại sai).
+  const change = new Date("2026-11-01T00:00:00+07:00");
+  const placed = new Map(data.lines.filter((l) => l.channel === "tiktok").map((l) => [l.order_code, l.placed_at]));
+  const after = (p: Payout) => p.channel === "tiktok" && (placed.get(p.order_code)?.getTime() ?? 0) >= change.getTime() && p.gross_vnd > 0 && p.commission_vnd > 0;
+  const payouts2 = payouts.map((p) => {
+    if (!after(p)) return p;
+    const commission = Math.round(p.gross_vnd * 0.08);
+    return { ...p, commission_vnd: commission, net_vnd: p.net_vnd - (commission - p.commission_vnd) };
+  });
+  const data2: ShopData = { ...data, feeHistory: { tiktok: [{ ...DEMO_FEES.tiktok, effective_from: new Date(0) }, { ...DEMO_FEES.tiktok, commission_pct: 0.08, effective_from: change }] } };
+
+  it("đơn sau mốc thu đúng phí mới → không báo thu dư hoa hồng; lỗi khác vẫn bắt được", () => {
+    expect(payouts2.filter(after).length).toBeGreaterThan(5);
+    const r = reconcile(data2, payouts2, defaultPeriod(now));
+    const tk = r.issues.filter((i) => i.channel === "tiktok").map((i) => i.type);
+    expect(tk.filter((t) => t === "COMMISSION_OVERCHARGE")).toHaveLength(0);
+    expect(tk.filter((t) => t === "REFUND_FEE")).toHaveLength(2);
+  });
+
+  it("đơn sau mốc bị thu cao hơn cả mức mới thì vẫn báo thu dư", () => {
+    const first = payouts2.find(after)!.order_code;
+    const over = payouts2.map((p) => (p.channel === "tiktok" && p.order_code === first ? { ...p, commission_vnd: Math.round(p.gross_vnd * 0.12) } : p));
+    const r = reconcile(data2, over, defaultPeriod(now));
+    expect(r.issues.filter((i) => i.channel === "tiktok" && i.type === "COMMISSION_OVERCHARGE").map((i) => i.order_code)).toEqual([first]);
+  });
+});

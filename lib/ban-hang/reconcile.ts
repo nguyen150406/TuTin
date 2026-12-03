@@ -4,6 +4,7 @@ import { ban_hang_payouts } from "@/lib/db/schema";
 import { AiError, type AiProvider } from "./ai/gemini";
 import { vnDayStart, type Line, type ShopData } from "./analytics";
 import { CHANNELS, isChannel, type Channel, type FeeSchedule } from "./channels";
+import { scheduleAt } from "./fee-versions";
 
 // Đối soát tiền sàn trả (file quyết toán) với đơn hàng và biểu phí. Code làm TOÀN BỘ việc khớp đơn và tính tiền
 // (tất định, kiểm lại được); AI chỉ tóm tắt và soạn thư khiếu nại từ kết quả đã tính, không tự tính.
@@ -128,8 +129,15 @@ export function reconcile(data: ShopData, payouts: Payout[], period: { from: Dat
   const summaries = [];
   for (const ch of channels) {
     const lines = payouts.filter((p) => p.channel === ch);
-    const eff = effectiveSchedule(data.fees[ch], lines);
-    const s = eff.schedule;
+    // Biểu phí theo NGÀY ĐẶT của từng đơn (mốc đổi phí người bán khai); không có mốc thì dùng mức gốc.
+    const effBy = new Map<FeeSchedule | undefined, ReturnType<typeof effectiveSchedule>>();
+    const effAt = (at: Date) => {
+      const declared = scheduleAt(data.feeHistory?.[ch], at) ?? data.fees[ch];
+      let e = effBy.get(declared);
+      if (!e) effBy.set(declared, (e = effectiveSchedule(declared, lines)));
+      return e;
+    };
+    const eff = effAt(period.to);
     const orders = ordersOf(data.lines, ch);
     const inPeriod = [...orders.values()].filter((o) => o.placed_at.getTime() >= from && o.placed_at.getTime() <= to);
     const periodIds = new Set(inPeriod.map((o) => normId(o.code)));
@@ -162,21 +170,23 @@ export function reconcile(data: ShopData, payouts: Payout[], period: { from: Dat
         continue;
       }
       if (Math.abs(p.gross_vnd - o.gross) > tol(o.gross)) add("GROSS_MISMATCH", p, o.gross - p.gross_vnd, `Đơn ${p.order_code}: đơn hàng ghi tiền hàng ${vnd(o.gross)} nhưng sàn chỉ tính ${vnd(p.gross_vnd)} (chênh ${vnd(o.gross - p.gross_vnd)}). Thường do voucher của sàn bị tính vào tiền của shop, hoặc giá bị đổi sau khi đặt.`);
-      const e = expected(s, p.gross_vnd);
+      const ef = effAt(o.placed_at);
+      const e = expected(ef.schedule, p.gross_vnd);
       const fee = (type: IssueType, actual: number, exp: number, label: string) => {
         const d = actual - exp;
-        if (d > tol(p.gross_vnd)) add(type, p, d, `Đơn ${p.order_code}: ${label} bị thu ${vnd(actual)} (${pctS(actual, p.gross_vnd)} tiền hàng) trong khi biểu phí${eff.source === "suy_tu_file" ? " (mức phổ biến trong file)" : ""} là ${vnd(exp)} → thu dư ${vnd(d)}.`);
+        if (d > tol(p.gross_vnd)) add(type, p, d, `Đơn ${p.order_code}: ${label} bị thu ${vnd(actual)} (${pctS(actual, p.gross_vnd)} tiền hàng) trong khi biểu phí${ef.source === "suy_tu_file" ? " (mức phổ biến trong file)" : ""} là ${vnd(exp)} → thu dư ${vnd(d)}.`);
       };
       fee("COMMISSION_OVERCHARGE", p.commission_vnd, e.commission, "hoa hồng");
       fee("PAYMENT_FEE_OVERCHARGE", p.payment_fee_vnd, e.payment, "phí thanh toán");
       fee("SERVICE_FEE_OVERCHARGE", p.service_fee_vnd, e.service, "phí dịch vụ");
-      if (!s.seller_pays_shipping && p.shipping_fee_vnd > 1000) add("SHIPPING_FEE_WRONG", p, p.shipping_fee_vnd, `Đơn ${p.order_code} bị trừ ${vnd(p.shipping_fee_vnd)} phí vận chuyển dù shop không đăng ký chương trình người bán trả phí ship trên ${name}.`);
+      if (!ef.schedule.seller_pays_shipping && p.shipping_fee_vnd > 1000) add("SHIPPING_FEE_WRONG", p, p.shipping_fee_vnd, `Đơn ${p.order_code} bị trừ ${vnd(p.shipping_fee_vnd)} phí vận chuyển dù shop không đăng ký chương trình người bán trả phí ship trên ${name}.`);
       const computed = p.gross_vnd + p.adjustment_vnd - fees;
       if (computed - p.net_vnd > 1000) add("NET_MATH", p, computed - p.net_vnd, `Đơn ${p.order_code}: theo chính các cột trong file, thực nhận phải là ${vnd(computed)} (tiền hàng − phí ± điều chỉnh) nhưng sàn ghi ${vnd(p.net_vnd)} → thiếu ${vnd(computed - p.net_vnd)} không rõ lý do.`);
     }
     for (const o of inPeriod) {
       if (o.status !== "hoan_thanh" || o.placed_at.getTime() > due || seen.has(normId(o.code))) continue;
-      add("MISSING_PAYOUT", { order_code: o.code, line_no: null }, expected(s, o.gross).net, `Đơn ${o.code} (đặt ${o.placed_at.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}, tiền hàng ${vnd(o.gross)}) đã hoàn thành hơn ${PAYOUT_LAG_DAYS} ngày nhưng không có trong file quyết toán nào → sàn còn nợ khoảng ${vnd(expected(s, o.gross).net)} (sau phí).`);
+      const owed = expected(effAt(o.placed_at).schedule, o.gross).net;
+      add("MISSING_PAYOUT", { order_code: o.code, line_no: null }, owed, `Đơn ${o.code} (đặt ${o.placed_at.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}, tiền hàng ${vnd(o.gross)}) đã hoàn thành hơn ${PAYOUT_LAG_DAYS} ngày nhưng không có trong file quyết toán nào → sàn còn nợ khoảng ${vnd(owed)} (sau phí).`);
     }
     const mine = issues.filter((i) => i.channel === ch);
     const completed = inPeriod.filter((o) => o.status === "hoan_thanh" && o.placed_at.getTime() <= due);
@@ -185,13 +195,13 @@ export function reconcile(data: ShopData, payouts: Payout[], period: { from: Dat
     summaries.push({
       channel: ch,
       name,
-      schedule_note: eff.note,
+      schedule_note: effBy.size > 1 ? `${eff.note} Trong kỳ có mốc đổi phí: mỗi đơn đối chiếu theo phí của ngày đặt.` : eff.note,
       schedule_source: eff.source,
       orders_in_period: inPeriod.length,
       completed_due: completed.length,
       payout_lines: relevant.length,
       matched,
-      expected_net_vnd: completed.reduce((sum, o) => sum + expected(s, o.gross).net, 0),
+      expected_net_vnd: completed.reduce((sum, o) => sum + expected(effAt(o.placed_at).schedule, o.gross).net, 0),
       actual_net_vnd: relevant.reduce((sum, p) => sum + p.net_vnd, 0),
       owed_vnd: mine.filter((i) => i.amount_vnd > 0).reduce((sum, i) => sum + i.amount_vnd, 0),
       overpaid_vnd: -mine.filter((i) => i.amount_vnd < 0).reduce((sum, i) => sum + i.amount_vnd, 0),
