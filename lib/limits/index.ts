@@ -3,6 +3,7 @@ import { eq, sql, type Column } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import { rate_limits, usage_daily } from "@/lib/db/schema";
 import type { ErrorCode } from "@/lib/schema/events";
+import { errorText } from "@/lib/log";
 
 // Giới hạn lượt và hạn mức chi mỗi ngày (SAA-46, docs/02 mục 11).
 // - Mỗi IP 15 lượt / ngày; giám khảo (cookie mã mời) có hạn riêng theo mã, không chung với IP (nhiều giám khảo chung một mạng).
@@ -48,12 +49,17 @@ export function hashIp(ip: string, salt = ""): string {
 }
 
 /**
- * IP người dùng. Render nối thêm vào X-Forwarded-For chứ không xóa giá trị client gửi, và IP thật đứng đầu
- * (theo nhân viên Render). Client giả được header này để né giới hạn theo IP – chấp nhận: hạn mức chi mỗi ngày vẫn chặn.
+ * IP người dùng.
+ * - Vercel ghi đè X-Forwarded-For / X-Real-IP bằng IP thật (chống giả mạo) nhưng để nguyên các header lạ client tự gửi
+ *   như True-Client-IP → trên Vercel chỉ tin X-Forwarded-For / X-Real-IP, nếu không ai cũng gửi True-Client-IP ngẫu nhiên
+ *   để vượt hạn lượt và đốt hết ngân sách ngày của mọi người.
+ * - Nơi khác (máy mình, Render): Render nối thêm vào X-Forwarded-For chứ không xóa giá trị client gửi, IP thật đứng đầu.
+ *   Test local gửi True-Client-IP để có hạn lượt riêng.
  */
-export function clientIp(h: Headers): string | undefined {
+export function clientIp(h: Headers, opts: { vercel?: boolean } = {}): string | undefined {
+  const first = h.get("x-forwarded-for")?.split(",")[0]?.trim();
+  if (opts.vercel ?? process.env.VERCEL === "1") return first || h.get("x-real-ip")?.trim() || undefined;
   const direct = h.get("true-client-ip") ?? h.get("cf-connecting-ip") ?? h.get("x-real-ip");
-  const first = h.get("x-forwarded-for")?.split(",")[0];
   return (direct ?? first)?.trim() || undefined;
 }
 
@@ -64,7 +70,7 @@ export async function gate(store: LimitStore, client: Client, cfg: LimitConfig, 
     try {
       return await p;
     } catch (e) {
-      console.error(JSON.stringify({ msg: "limit_store_failed", what, error: e instanceof Error ? e.message : String(e) }));
+      console.error(JSON.stringify({ msg: "limit_store_failed", what, error: errorText(e) }));
       return fallback;
     }
   };

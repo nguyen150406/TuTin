@@ -7,6 +7,7 @@ import { clientIp, hashIp, vnDay } from "@/lib/limits";
 import { AiError } from "./ai/gemini";
 import { accountFromToken, BhError, SESSION_DAYS, type Account } from "./auth";
 import { NoDbError, sellerDb } from "./db";
+import { errorText } from "@/lib/log";
 
 // Hàm dùng chung cho /api/ban-hang/*: phiên đăng nhập trong cookie, lỗi chuẩn {code, message}, giới hạn lượt theo IP.
 
@@ -66,6 +67,6 @@ export function bhError(e: unknown, op: string): Response {
   if (e instanceof AiError) return Response.json({ code: `ai_${e.code}`, message: e.message }, { status: e.code === "het_han_muc" ? 429 : 503, headers: noStore });
   if (e instanceof ZodError) return Response.json({ code: "loi_dau_vao", message: e.issues[0]?.message ?? "Dữ liệu chưa hợp lệ" }, { status: 400, headers: noStore });
   const cause = e instanceof Error && e.cause instanceof Error ? e.cause.message : undefined;
-  console.error(JSON.stringify({ msg: `ban_hang_${op}_failed`, error: e instanceof Error ? e.message : String(e), cause }));
+  console.error(JSON.stringify({ msg: `ban_hang_${op}_failed`, error: errorText(e), cause }));
   return Response.json({ code: "loi_he_thong", message: "Có lỗi phía máy chủ, bạn thử lại nhé." }, { status: 500, headers: noStore });
 }

@@ -5,6 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { describe, expect, it } from "vitest";
+import { migrationsUpToDate } from "./migrate";
 
 // DB chính thức (03/12): PR #48 áp 0005_cho_mau (when 1796234629394, bảng cho_mau_orders thiếu 10 cột),
 // rồi PR #49 tạo lại 0005 với when mới hơn → Drizzle chạy lại 0005, CREATE TABLE trùng → lỗi,
@@ -50,6 +51,22 @@ describe("migration (drizzle/)", () => {
     await migrate(drizzle(pg), { migrationsFolder: DRIZZLE });
     expect(await columns(pg, "cho_mau_orders")).toContain("received_at");
     expect(await columns(pg, "ban_hang_accounts")).not.toHaveLength(0);
+    await pg.close();
+  }, 60_000);
+
+  it("khởi động máy chủ (Vercel mỗi lần cold start): bản mới nhất đã áp → chỉ cần một truy vấn, không chạy lại migrator", async () => {
+    const pg = new PGlite();
+    const last = async () => {
+      const r = await pg.query<{ created_at: string }>("select created_at from drizzle.__drizzle_migrations order by created_at desc limit 1");
+      return r.rows[0] ? Number(r.rows[0].created_at) : undefined;
+    };
+    // DB mới: chưa có bảng migration → truy vấn lỗi "không có bảng" → phải chạy migrator.
+    expect(await migrationsUpToDate(last, DRIZZLE).catch((e: { code?: string }) => e.code)).toBe("42P01");
+    await migrate(drizzle(pg), { migrationsFolder: DRIZZLE });
+    expect(await migrationsUpToDate(last, DRIZZLE)).toBe(true);
+    // Bản deploy có migration mới hơn bản đã áp → chưa mới nhất.
+    expect(await migrationsUpToDate(async () => PR48_WHEN, DRIZZLE)).toBe(false);
+    expect(await migrationsUpToDate(async () => undefined, DRIZZLE)).toBe(false);
     await pg.close();
   }, 60_000);
 

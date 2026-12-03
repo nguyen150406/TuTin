@@ -116,9 +116,40 @@ export function llmFallbackModels(e: Env): string[] {
   return [...new Set(raw.split(",").map((m) => m.trim()).filter((m) => m && m !== main))];
 }
 
+/**
+ * Như parseEnv nhưng không ném lỗi: biến đặt sai (vd APP_URL thiếu https://, CRON_SECRET < 16 ký tự) bị bỏ như chưa đặt –
+ * tính năng cần biến đó tự tắt, phần còn lại của app vẫn chạy. Trả về tên các biến bị bỏ (không có giá trị).
+ */
+export function parseEnvLenient(source: Record<string, string | undefined>): { env: Env; invalid: string[] } {
+  const invalid: string[] = [];
+  let src = { ...source };
+  for (;;) {
+    try {
+      return { env: parseEnv(src), invalid };
+    } catch {
+      const r = envSchema.safeParse(Object.fromEntries(Object.entries(src).filter(([, v]) => v !== undefined && v !== "")));
+      const bad = r.success ? [] : [...new Set(r.error.issues.map((i) => String(i.path[0])))].filter((k) => k in src && !invalid.includes(k));
+      // Lỗi không gắn được với biến nào (không nên xảy ra) → báo như cũ.
+      if (!bad.length) return { env: parseEnv(src), invalid };
+      invalid.push(...bad);
+      src = Object.fromEntries(Object.entries(src).filter(([k]) => !bad.includes(k)));
+    }
+  }
+}
+
+/** Mã commit đang chạy (cho /api/health): Render hoặc Vercel tự đặt biến này. */
+export function deployCommit(source: Record<string, string | undefined> = process.env): string {
+  return (source.RENDER_GIT_COMMIT ?? source.VERCEL_GIT_COMMIT_SHA)?.slice(0, 7) ?? "local";
+}
+
 let cached: Env | undefined;
 
 export function env(): Env {
-  cached ??= parseEnv(process.env);
+  if (!cached) {
+    // Một biến đặt sai trên Vercel / Render không được làm mọi trang báo lỗi 500: bỏ biến đó, ghi tên vào log.
+    const { env: parsed, invalid } = parseEnvLenient(process.env);
+    if (invalid.length) console.error(JSON.stringify({ msg: "env_invalid", vars: invalid }));
+    cached = parsed;
+  }
   return cached;
 }
