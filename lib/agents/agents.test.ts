@@ -281,6 +281,31 @@ describe("kịch bản demo", () => {
     expect(result.after_sales?.complaint_draft).toContain("Hàng giao không đúng đơn đã đặt");
   });
 
+  it("đơn chưa giao / giao chậm: không đòi ảnh hàng nhận, video mở hộp; bản nháp nói chưa nhận được hàng", async () => {
+    const { result } = await run("Mình đặt nồi cơm điện trên Lazada 10 ngày rồi mà vẫn chưa giao, nhắn shop không trả lời", { hints: { task: "sau_mua" } });
+    expect(result.after_sales?.issue).toBe("chua_giao");
+    expect(result.verdict).toBe("can_bo_sung");
+    expect(result.headline).not.toMatch(/đổi trả/);
+    expect(result.after_sales?.checklist.map((c) => c.item).join(" ")).not.toMatch(/mở hộp|sản phẩm nhận được/);
+    expect(result.missing_information.join(" ")).not.toMatch(/đã đặt gì|nhận được gì|ngày nhận hàng/);
+    expect(result.after_sales?.complaint_draft).toMatch(/chưa nhận được hàng/);
+    expect(result.after_sales?.complaint_draft).not.toMatch(/Tôi đã nhận đơn hàng/);
+  });
+
+  it("muốn trả hàng vì không vừa: có vấn đề và bản nháp, nhắc điều kiện tem mác", async () => {
+    const { result } = await run("Mình muốn trả hàng vì áo không vừa", { hints: { task: "sau_mua" } });
+    expect(result.after_sales?.issue).toBe("doi_y");
+    expect(result.verdict).toBe("can_bo_sung");
+    expect(result.after_sales?.complaint_draft).toMatch(/không vừa/);
+    expect(result.missing_information.join(" ")).toMatch(/tem mác/);
+  });
+
+  it("\"chưa nhận hàng\" trong tin shipper đòi tiền không thành khiếu nại giao chậm", async () => {
+    const { result } = await run("Chưa nhận hàng mà shipper bảo chuyển khoản 30k phí ship trước", { hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).toContain("shipper_payment_request");
+    expect(result.after_sales).toBeUndefined();
+  });
+
   it("D05b – thiếu ngày nhận: không tự đặt hạn", async () => {
     const { result } = await run("Mình đặt áo màu đen nhưng nhận áo trắng");
     expect(result.after_sales?.deadline).toBeUndefined();
