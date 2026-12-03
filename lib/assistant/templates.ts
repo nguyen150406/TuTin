@@ -141,8 +141,42 @@ const RAW: Template[] = [
     ],
   },
   {
+    id: "dau_lung",
+    match: /dau (lung|vai gay|co vai gay|co vai)|moi (lung|vai|vai gay|co vai gay)|ngoi (nhieu|lau) (bi )?(dau|moi)|thoai hoa cot song/,
+    need: "Đồ giảm mỏi lưng, cổ vai gáy",
+    slots: [
+      { slot: "Máy massage", heads: ["may massage"], cats: ["suc-khoe"], priority: 1, why: "xoa bóp vùng mỏi" },
+      { slot: "Gối tựa lưng", heads: ["goi tua lung", "tua lung", "goi tua"], priority: 2, why: "đỡ lưng khi ngồi lâu" },
+      { slot: "Túi chườm nóng lạnh", heads: ["tui chuom", "goi chuom", "tui suoi"], priority: 2, why: "chườm nóng giảm đau cơ" },
+      { slot: "Đai lưng", heads: ["dai lung"], priority: 3, why: "giữ thẳng lưng khi vận động" },
+    ],
+  },
+  {
+    id: "di_lam",
+    match: /(moi|bat dau|sap) di lam|nguoi (moi )?di lam|nhan vien van phong moi|sinh vien moi ra truong|di lam van phong|dan van phong moi/,
+    need: "Đồ cho người mới đi làm",
+    slots: [
+      { slot: "Balo", heads: ["balo laptop", "balo"], avoid: ["pickleball", "tennis", "cau long", "badminton", "the thao", "mam non", "chong gu", "doraemon", "bim", "sua", "ao", "robot", "tieu hoc", "tre em", "cho be"], cats: ["balo-tui"], priority: 1, why: "đựng laptop, giấy tờ" },
+      { slot: "Hộp cơm", heads: ["hop com"], cats: ["nha-bep"], priority: 1, why: "mang cơm trưa, đỡ tốn tiền ăn ngoài" },
+      { slot: "Áo sơ mi", heads: ["ao so mi"], cats: ["thoi-trang"], priority: 2, why: "mặc đi làm" },
+      { slot: "Sổ tay", heads: ["so bia da", "so da", "so"], cats: ["van-phong-pham"], priority: 2, why: "ghi chép công việc" },
+      { slot: "Chuột không dây", heads: ["chuot khong day"], priority: 3, why: "làm việc với laptop" },
+    ],
+  },
+  {
+    id: "qua_thay_co",
+    match: /(tang|qua|bieu|cho) (cac |cho )?(thay co|thay giao|co giao|giao vien|thay|co chu nhiem)\b|thay co giao|ngay nha giao|20\/11|tri an thay co/,
+    need: "Quà tặng thầy cô",
+    slots: [
+      { slot: "Sổ tay cao cấp", heads: ["so bia da", "so da", "so"], cats: ["van-phong-pham"], priority: 1, why: "món quà dùng hằng ngày" },
+      { slot: "Trà", heads: ["tra hoa", "tra"], cats: ["an-vat"], priority: 1, why: "quà sức khỏe, lịch sự" },
+      { slot: "Khăn lụa", heads: ["khan lua"], priority: 2, why: "quà tặng cô giáo" },
+      { slot: "Máy massage cầm tay", heads: ["may massage cam tay", "may massage"], priority: 3, why: "đỡ mỏi sau giờ đứng lớp" },
+    ],
+  },
+  {
     id: "nha_moi",
-    match: /nha moi|phong tro|chuyen nha|don nha|ra o rieng|(o )?ky tuc( xa)?|ktx|thue tro|can ho moi/,
+    match: /nha moi|phong tro|chuyen nha|don nha|ra o rieng|(o )?ky tuc( xa)?|ktx|thue tro|can ho moi|tan gia/,
     need: "Đồ cơ bản cho nhà mới / phòng trọ",
     slots: [
       { slot: "Nồi cơm điện", heads: ["noi com dien"], cats: ["nha-bep"], priority: 1 },
@@ -329,7 +363,7 @@ export function templatePlan(text: string, recipient?: Recipient): Plan | undefi
 }
 
 // Mẫu mà phần khớp chỉ là hoàn cảnh dùng ("đi học", "cắm trại"), không phải đối tượng / đặc tính của món ("cho mèo", "da dầu").
-const CONTEXT_ONLY = new Set(["nha_bep", "cam_trai", "gym", "tieu_hoc", "di_hoc", "lam_viec", "nha_moi", "di_bien", "di_lanh", "du_lich", "xe"]);
+const CONTEXT_ONLY = new Set(["di_lam", "nha_bep", "cam_trai", "gym", "tieu_hoc", "di_hoc", "lam_viec", "nha_moi", "di_bien", "di_lanh", "du_lich", "xe"]);
 
 /**
  * Các chữ còn lại của câu sau khi bỏ phần khớp mẫu giỏ, giữ nguyên dấu ("đồ chơi cho mèo" → ["đồ", "chơi"]).

@@ -1119,3 +1119,23 @@ describe("TuTin – giỏ soạn sẵn: thêm món đã có", () => {
     expect(block(c, "cart")!.cart.items.every((i) => !/điện thoại|máy tính/i.test(i.product.name) || i.slot !== "Kính râm")).toBe(true);
   });
 });
+
+describe("TuTin – nhu cầu đời thường, hỏi sàn", () => {
+  it("“tôi hay bị đau lưng”, “đồ cho người mới đi làm”, “tặng thầy cô 20/11”, “quà tân gia” → giỏ đúng nhu cầu", async () => {
+    expect(textOf(await ask("tôi hay bị đau lưng"))).toMatch(/giảm mỏi lưng/);
+    expect(textOf(await ask("đồ cho người mới đi làm"))).toMatch(/người mới đi làm/);
+    expect(textOf(await ask("có gì để tặng thầy cô 20/11 không"))).toMatch(/thầy cô/);
+    expect(textOf(await ask("mình muốn mua quà tân gia"))).toMatch(/nhà mới/);
+  });
+  it("“bếp từ loại nào tiết kiệm điện” không bị hiểu là ngân sách, đưa bếp từ đang bán", async () => {
+    const r = await ask("bếp từ loại nào tiết kiệm điện");
+    expect(r.usage.route).toBe("luat:tim_hang");
+    expect(block(r, "products")!.items.every((i) => /bếp/i.test(i.product.name))).toBe(true);
+  });
+  it("“mua hộ mẹ cái máy sấy tóc” tìm máy sấy tóc", async () => {
+    expect(block(await ask("mua hộ mẹ cái máy sấy tóc"), "products")!.items[0].product.name).toMatch(/máy sấy tóc/i);
+  });
+  it("hỏi sàn: sale, thanh toán thẻ, giao tỉnh, hàng giả – trả lời bằng luật", async () => {
+    for (const m of ["bao giờ có sale", "thanh toán bằng thẻ được không", "có giao ra Hà Nội không", "làm sao để biết hàng giả"]) expect((await ask(m)).usage.route).toBe("luat:hoi_san");
+  });
+});

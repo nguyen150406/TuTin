@@ -41,7 +41,7 @@ const RE = {
   url: /https?:\/\/\S+|www\.\S+|\b[\w-]+\.(?:vn|com|net|shop|store)\/\S*|shp\.ee\/\S+|vt\.tiktok\.com\/\S+/i,
   hello: /^(xin )?chao( ban| tutin| shop)?\W*$|^(hi|hello|alo|hey|ê|e)\b.{0,12}$|ban (la ai|lam (duoc )?gi|giup (duoc )?gi|co the lam gi)|^(help|tro giup|huong dan)\W*$/,
   thanks: /^(cam on|thank|thanks|tuyet|hay qua|good)\b.{0,20}$|^(ok|oke|okela|duoc)\b.{0,8}\b(cam on|thank|thanks)\b/,
-  budget: /ngan sach|chi tieu|tieu (bao nhieu|het|nhieu|qua)|da tieu|da mua (bao nhieu|het)|con (bao nhieu|lai bao nhieu)( tien)?|han muc|tiet kiem|qua tay|vuot (ngan sach|muc)|thang nay (mua|tieu|het)/,
+  budget: /ngan sach|chi tieu|tieu (bao nhieu|het|nhieu|qua)|da tieu|da mua (bao nhieu|het)|con (bao nhieu|lai bao nhieu)( tien)?|han muc|tiet kiem (tien|chi tieu|hon)|giup (toi|minh|em) tiet kiem|qua tay|vuot (ngan sach|muc)|thang nay (mua|tieu|het)/,
   setBudget: /(dat|dat lai|set|dieu chinh|doi|gioi han|dat muc|tang|giam).{0,24}(ngan sach|han muc)|(ngan sach|han muc).{0,16}(la|moi thang|mot thang|thang nay|thanh|xuong|len)\s*\d|(nhac|bao|canh bao)\b.{0,30}\b(tieu|chi|xai|dung)\b.{0,20}\d{2,3}\s*(%|phan tram)/,
   ret: /khong (tra|doi)( hang)? nua|huy yeu cau|tra hang|tra lai|doi hang|doi size|doi mau|doi sang|hoan tien|giao sai|sai (mau|size|co|mau ma|hang|phan loai)|bi loi|hang loi|hu hong|bi hu|bi vo|bi rach|bi moc|bi bung|thieu (hang|phu kien|mon|do)|khong giong (hinh|mo ta|anh)|khac mo ta|khieu nai|(muon|can|cho|duoc) tra( lai)?( hang| ve| shop)?$|(muon|can|xin) tra\b(?! (tien|gop|truoc|sau|bao nhieu|phi))|khong dung (hang|mau|size)/,
   cancel: /huy don|huy dat|huy mon|khong muon mua nua|dat nham|bo don|khong mua nua/,
@@ -131,9 +131,11 @@ function cleanQuery(msg: string): string {
     .replace(/(?<![\p{L}])(for\s+)?(women|women's|female|ladies)(?![\p{L}'])/giu, " nữ ")
     .replace(/(?<![\p{L}])(under|below|around|about|less than|up to|over|above|cheap|cheapest|best|good|please|for|people|persons?|million|thousand)(?![\p{L}])/giu, " ")
     .replace(/(?<![\p{L}])(để|de)\s+(học|làm|đi|dùng|tập|chơi|nấu|tặng|xài|mang|đọc|ngủ)(?![\p{L}]).*$/giu, " ")
+    // "balo đi làm", "giày đi học": hoàn cảnh dùng ở cuối câu, không phải tên hàng.
+    .replace(/(?<![\p{L}])(đi|di)\s+(làm|lam|học|hoc)(?![\p{L}])\s*[?.!]*\s*$/iu, " ")
     .replace(/(?<![\p{L}])(bán chạy|ban chay|phổ biến|pho bien|nhiều người mua|nhieu nguoi mua|đánh giá cao|danh gia cao|giá thấp|gia thap|giá rẻ|gia re)(?![\p{L}])/giu, " ")
     .replace(/(?<![\p{L}])(thông tin( về)?|thong tin( ve)?|so sánh|soạn giỏ|soạn|giỏ hàng|free ?ship|miễn phí (giao|ship)( hàng)?|mien phi (giao|ship)( hang)?|(đang )?(giảm giá|khuyến mãi|sale)|(dang )?(giam gia|khuyen mai))(?![\p{L}])/giu, " ")
-    .replace(/\b(cho|tặng|biếu|tang|bieu)\s+(mẹ|má|bố|ba|ông|bà|vợ|chồng|con|bé|bạn gái|bạn trai|bạn thân|bạn|người yêu|em gái|em trai|em|anh trai|anh|chị gái|chị|sếp|đồng nghiệp)(\s+(trai|gái))?(\s+\d{1,2}\s*tuổi)?/giu, " ")
+    .replace(/\b(cho|tặng|biếu|tang|bieu|hộ|giùm|giúp|ho|gium|giup)\s+(mẹ|má|bố|ba|ông|bà|vợ|chồng|con|bé|bạn gái|bạn trai|bạn thân|bạn|người yêu|em gái|em trai|em|anh trai|anh|chị gái|chị|sếp|đồng nghiệp)(\s+(trai|gái))?(\s+\d{1,2}\s*tuổi)?/giu, " ")
     // "bàn phím cơ cho dân văn phòng", "máy massage cho người già": phần "cho + người dùng" không phải tên hàng.
     .replace(/(?<![\p{L}])(cho|dành cho|danh cho)\s+(dân|người|sinh viên|học sinh|nhân viên|gia đình|game thủ|gamer|dan|nguoi|sinh vien|hoc sinh|nhan vien|gia dinh|game thu)(?![\p{L}]).*$/giu, " ")
     .replace(/(?<![\p{L}\d])\d{1,2}\s*(cái|chiếc|hộp|gói|đôi|bộ|cuộn|chai|lọ|túi|thùng|cặp|món|người|nguoi|cai|chiec|hop|goi|doi|bo|cuon|chai|lo|tui|thung|cap|mon)(?![\p{L}])/giu, " ")
@@ -1156,6 +1158,14 @@ function doSearch(req: AssistantRequest, t: string, opts: { reason?: string; f?:
     head = qw.slice(0, n).join(" ");
     near = findProducts({ ...f, query: head, min: undefined, max: undefined }, 12).filter((x) => x.rel >= 8);
   }
+  // "bếp từ tiết kiệm điện", "nồi cơm chính hãng": bỏ đặc tính ở cuối rồi tìm lại loại hàng.
+  if (!found.length && !near.length) {
+    const bare = q.replace(/(?<![\p{L}])(loại nào|loai nao|tiết kiệm (điện|nước|pin)|tiet kiem (dien|nuoc|pin)|chính hãng|chinh hang|giá rẻ|gia re|bền|ben|tốt nhất|tot nhat|tốt|tot|xịn|xin|cao cấp|cao cap)(?![\p{L}])/giu, " ").replace(/\s+/g, " ").trim();
+    if (bare && bare !== q && keywords(bare).length) {
+      head = bare;
+      near = findProducts({ ...f, query: bare, min: undefined, max: undefined }, 12).filter((x) => x.rel >= 8);
+    }
+  }
   // Hai chữ mà chữ sau chỉ là chất liệu / màu / cỡ ("nồi inox", "ghế gỗ", "áo đen") → đưa các món cùng loại đang bán.
   const attr2 = qw.length === 2 && /^(inox|go|nhua|thep|nhom|su|gom|thuy tinh|da|vai|cotton|len|mini|nho|lon|to|den|trang|do|xanh|vang|hong|tim|xam|nau|kem|bac)$/.test(fold(qw[1]));
   const sameKind = () => findProducts({ ...f, query: qw[0], min: undefined, max: undefined }, 12).filter((x) => x.rel >= 8 && phraseWordIndex(fold(x.p.name), fold(qw[0])) === 0);
@@ -1576,6 +1586,24 @@ function followUp(req: AssistantRequest, deps: Deps, t: string, meter: Meter): P
 /** Câu ngắn trùng câu gợi ý cũ: "Thôi giữ đơn". */
 /** Câu hỏi về chính sàn / TuTin (sàn thật không, dữ liệu lưu đâu, đặt hàng thế nào): trả lời bằng luật, 0 token. */
 function faq(t: string): Out | undefined {
+  // "bao giờ có sale": giá giảm hiện sẵn trên từng món, mã giảm dùng được mọi lúc.
+  if (/(bao gio|khi nao|luc nao|may gio) (co |thi co )?(sale|giam gia|khuyen mai|flash ?sale)|(co|dang) (chuong trinh|dot) (sale|giam gia|khuyen mai) (gi|nao|khong)/.test(t))
+    return { route: "luat:hoi_san", blocks: [text(`Giá giảm hiện sẵn trên từng món (giá gạch ngang), không cần chờ đợt sale. Mã giảm dùng được mọi lúc: ${VOUCHERS.map((vc) => `${vc.code} – ${vc.label.charAt(0).toLowerCase()}${vc.label.slice(1)}`).join("; ")}. Lúc thanh toán mình tự chọn mã lợi nhất.`), suggest("Món đang giảm giá sâu", "Tai nghe bluetooth dưới 500k")] };
+  // "thanh toán bằng thẻ được không": sàn mô phỏng chỉ có ví mô phỏng và trả khi nhận hàng.
+  if (/(thanh toan|tra tien|tra)( bang| qua)? (the|visa|master|atm|chuyen khoan|momo|zalopay|vnpay|qr)\b/.test(t))
+    return { route: "luat:hoi_san", blocks: [text("Chợ Mẫu là sàn mô phỏng nên có 2 cách trả tiền, đều không trừ tiền thật: Ví Chợ Mẫu (mô phỏng) và trả khi nhận hàng (COD). Chưa nhận thẻ ngân hàng. Dù ở sàn nào, đừng chuyển khoản riêng cho shop ngoài sàn."), suggest("Hướng dẫn đặt hàng", "Phí giao hàng bao nhiêu?")] };
+  // "có giao ra Hà Nội không", "giao tỉnh được không".
+  if (/(co )?giao (hang )?(ra|ve|toi|den|o|di|len|xuong|vao) .{2,25}(khong|duoc khong|chua)\W*$|giao (toan quoc|tinh|cac tinh|ngoai tinh|di tinh)/.test(t) && !/\bcm\s?\d{5,6}\b|don (hang )?(cua toi|nay|vua dat)/.test(t))
+    return { route: "luat:hoi_san", blocks: [text(`Chợ Mẫu giao (mô phỏng) toàn quốc, địa chỉ nào cũng đặt được. Giao tiêu chuẩn ${v(SHIPPING.tieu_chuan.fee)}, miễn phí cho đơn từ ${v(SHIPPING.tieu_chuan.freeFrom)}; có giao hỏa tốc. Đơn thử chạy hết các bước trong vài phút, không giao hàng thật.`), suggest("Phí giao hỏa tốc bao nhiêu?", "Hướng dẫn đặt hàng")] };
+  // "làm sao biết hàng giả": dấu hiệu cần soi + công cụ kiểm tra có sẵn.
+  if (/\b(hang|do|san pham) (gia|nhai|fake|kem chat luong)\b|hang that hay (gia|fake)\b|(phan biet|nhan biet|biet|tranh) (hang )?(gia|that|fake|nhai)\b/.test(t) && !/gia (bao nhieu|re|cao|tot)/.test(t))
+    return {
+      route: "luat:hoi_san",
+      blocks: [
+        text("Dấu hiệu nên cẩn thận:\n• Giá rẻ bất thường so với món cùng loại (rẻ hơn 40–50% trở lên)\n• Ít đánh giá, hoặc đánh giá toàn 5★ ngắn giống nhau; chê nhiều về “không giống ảnh”, “hàng nhái”\n• Tên ghi “loại 1”, “rep”, “like auth”, không có chữ “chính hãng”\n• Shop đòi chuyển khoản riêng ngoài sàn\nMở một món rồi hỏi “món này có đáng mua không?” – mình so giá với món cùng loại và đọc đánh giá chê giúp. Món ở sàn khác thì dán link vào trang Kiểm tra."),
+        suggest("Kiểm tra một link Tiki / Shopee", "Shop bảo chuyển khoản trước có sao không?"),
+      ],
+    };
   // "viết đánh giá ở đâu": sàn mô phỏng chưa có mục đánh giá; số sao trên trang lấy từ Tiki.
   if (/(viet|gui|de lai|cho|chấm|cham) (danh gia|review|sao)\b|danh gia (san pham|shop|don hang|don)( nay)? (the nao|o dau|sao|bang cach nao|kieu gi)|lam sao (de )?danh gia/.test(t))
     return { route: "luat:hoi_san", blocks: [text("Chợ Mẫu là sàn mô phỏng nên chưa có mục viết đánh giá. Số sao và lượt đánh giá trên trang sản phẩm lấy từ Tiki ngày 03/12/2026. Hàng có vấn đề thì nói mã đơn và lỗi – mình soạn sẵn yêu cầu trả hàng cho bạn."), suggest("Đơn của tôi tới đâu rồi")] };
@@ -1820,8 +1848,12 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
     const kw = keywords(q);
     const head = kw.slice(0, Math.min(3, kw.length)).join(" ");
     const headHits = kw.length >= 2 || (kw.length === 1 && !/^(do|qua|bo|set|mon)$/.test(kw[0])) ? findProducts({ query: head }, 40).filter((h) => h.rel >= 10).length : 0;
-    const strong = headHits >= 3 || hits.filter((h) => h.rel >= 8).length >= 2;
-    const named = namesType(templateRest(msg));
+    // "đồ cho người mới đi làm": chỉ còn chữ chung chung ("đồ", "món") → không coi là đang tìm một loại hàng.
+    const GENERIC = /^(đồ|do|dùng|dung|món|mon|thứ|thu|cho|các|cac|những|nhung|gì|gi|cần|can|mua|sắm|sam|hàng|hang|vài|vai|ít|it)$/iu;
+    const generic = keywords(q).every((k) => k.split(" ").every((w) => GENERIC.test(w)));
+    const strong = !generic && (headHits >= 3 || hits.filter((h) => h.rel >= 8).length >= 2);
+    const restW = templateRest(msg);
+    const named = namesType(restW) && !restW.every((w) => GENERIC.test(w));
     if (!named && (!strong || budgetOf(msg))) return doCompose(req, deps, t, meter);
     const plan = templatePlan(msg, recipient)!;
     let s: Out | undefined;
