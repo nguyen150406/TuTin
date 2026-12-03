@@ -40,3 +40,17 @@ describe("Home theo mục", () => {
     expect(h).toContain("Bản nháp do bạn tự đọc lại");
   });
 });
+
+describe("ô nhập ghi rõ nội dung gửi cho ai (luật: giao diện nói phần nào gửi cho Google)", () => {
+  const at = (section: HomeSection, gemini: boolean) => renderToStaticMarkup(createElement(Home, { section, onSubmit: () => {}, onCase: () => {}, imageInput: gemini }));
+
+  it("Kiểm một món: link hoặc tên món gửi cho Google Gemini khi máy chủ chạy Gemini", () => {
+    expect(at("kiem", true)).toContain("Link hoặc tên món được gửi cho Google Gemini để phân tích");
+    expect(at("kiem", false)).toContain("Link hoặc tên món được gửi cho mô hình AI để phân tích");
+  });
+
+  it("Tư vấn: câu hỏi (kèm hồ sơ khi đang dùng) gửi cho Google Gemini", () => {
+    expect(at("tu_van", true)).toContain("Câu hỏi của bạn (kèm hồ sơ khi đang dùng) được gửi cho Google Gemini để chọn món");
+    expect(at("tu_van", false)).toContain("được gửi cho mô hình AI để chọn món");
+  });
+});

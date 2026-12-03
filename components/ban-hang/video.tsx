@@ -178,7 +178,7 @@ export function VideoStudio({ shopName, initialSku }: { shopName: string; initia
             <button type="button" className="btn-primary" disabled={busy || (!listing && !item && manual.name.trim().length < 2)} onClick={writeScript}>
               {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Sparkles size={16} aria-hidden />} {busy ? "AI đang làm phân cảnh…" : script ? "Làm lại phân cảnh" : "AI làm phân cảnh"}
             </button>
-            <p className="text-sm text-ink-mute">Thông tin sản phẩm và yêu cầu của bạn được gửi cho Google Gemini để viết kịch bản; ảnh chỉ dùng trên máy bạn để dựng video.</p>
+            <p className="text-sm text-ink-mute">Thông tin sản phẩm và yêu cầu của bạn được gửi cho Google Gemini để viết kịch bản. Khi bật Ảnh cảnh AI, một ảnh sản phẩm cũng được gửi cho Google Gemini để vẽ cảnh; video được ghép ngay trên máy bạn.</p>
             {script?.note && (
               <p className={`flex gap-2 rounded-xl border p-3 text-sm ${TONE.info}`}>
                 <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden /> {script.note}
