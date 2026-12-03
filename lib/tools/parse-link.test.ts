@@ -71,6 +71,12 @@ describe("extractUrl", () => {
     expect(extractUrl("xem vt.tiktok.com/ZSabc/ nha")).toBe("https://vt.tiktok.com/ZSabc/");
     expect(extractUrl("tai nghe redmi buds 6")).toBeUndefined();
   });
+  it("link nhà bán lẻ dán thiếu https:// → vẫn là link, không bị tìm như một tên món", () => {
+    expect(extractUrl("fptshop.com.vn/dien-thoai/iphone-15")).toBe("https://fptshop.com.vn/dien-thoai/iphone-15");
+    expect(extractUrl("xem giúp www.dienmayxanh.com/noi-chien/philips-hd9252 nhé")).toBe("https://www.dienmayxanh.com/noi-chien/philips-hd9252");
+    expect(extractUrl("Redmi Buds 6.0 Play")).toBeUndefined();
+    expect(extractUrl("máy lọc 4.2 lít")).toBeUndefined();
+  });
 });
 
 describe("parseLink", () => {

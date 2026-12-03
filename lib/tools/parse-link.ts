@@ -39,7 +39,10 @@ const endsWith = (h: string, d: string) => h === d || h.endsWith(`.${d}`);
 export function extractUrl(text: string): string | undefined {
   const m = text.match(/https?:\/\/[^\s<>"'“”]+/i);
   if (m) return m[0].replace(/[),.;!?]+$/, "");
-  const bare = text.match(/\b((?:[a-z0-9-]+\.)*(?:shopee\.vn|shp\.ee|tiktok\.com|lazada\.vn|tiki\.vn|ti\.ki)\/[^\s<>"']*)/i);
+  // Link dán thiếu https:// (vd "fptshop.com.vn/dien-thoai/iphone-15"): trước 03/12 bị tìm như một tên món.
+  const bare =
+    text.match(/\b((?:[a-z0-9-]+\.)*(?:shopee\.vn|shp\.ee|tiktok\.com|lazada\.vn|tiki\.vn|ti\.ki)\/[^\s<>"']*)/i) ??
+    text.match(/(?<![\p{L}\d@.-])((?:[a-z0-9-]+\.)+(?:com\.vn|vn|com|net)\/[^\s<>"']*)/iu);
   return bare ? `https://${bare[1].replace(/[),.;!?]+$/, "")}` : undefined;
 }
 
