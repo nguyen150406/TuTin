@@ -56,7 +56,8 @@ function applyEvent(s: UiState, e: CheckEvent): UiState {
       // Trả lời câu hỏi: cùng check_id, giữ các bước cũ để màn không nháy.
       return { ...s, phase: "running", checkId: e.data.check_id, question: undefined, error: undefined };
     case "plan":
-      return { ...s, plan: e.data.steps };
+      // Kế hoạch khác (kiểm một món chuyển sang tư vấn giữa chừng): bước cũ không thuộc kế hoạch mới.
+      return { ...s, plan: e.data.steps, steps: planChanged(s.plan, e.data.steps) ? [] : s.steps };
     case "step": {
       const i = s.steps.findIndex((x) => x.id === e.data.id);
       const steps = i < 0 ? [...s.steps, e.data] : s.steps.map((x, j) => (j === i ? { ...x, ...e.data } : x));
@@ -72,6 +73,12 @@ function applyEvent(s: UiState, e: CheckEvent): UiState {
       // Luồng kết thúc mà chưa có kết quả / câu hỏi / lỗi → coi là lỗi hệ thống.
       return s.phase === "running" ? { ...s, phase: "error", error: { code: "loi_he_thong", message: "Luồng kết thúc sớm" } } : s;
   }
+}
+
+/** Hai kế hoạch khác nhau (lần đầu nhận kế hoạch thì không tính là đổi). Dùng chung cho kho trên máy chủ (store.ts). */
+export function planChanged(prev: PlanStep[] | undefined, next: PlanStep[]): boolean {
+  if (!prev?.length) return false;
+  return prev.map((p) => `${p.id}:${p.label}`).join("|") !== next.map((p) => `${p.id}:${p.label}`).join("|");
 }
 
 export function fromView(v: ViewLike, input?: string): UiState {

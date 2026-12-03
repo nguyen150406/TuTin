@@ -231,6 +231,18 @@ describe("CheckStore", () => {
     expect(store.get(ids[3])).toBeTruthy();
   });
 
+  it("toView: kiểm một món chuyển sang tư vấn (kế hoạch mới) → chỉ giữ bước sau kế hoạch mới (tải lại trang không thấy bước cũ)", () => {
+    const store = new CheckStore();
+    const r = store.create("áo thun nam");
+    store.append(r.id, { event: "step", data: { id: "t1", plan_step_id: "p1", status: "done", label: "Đọc link sản phẩm" } });
+    store.append(r.id, { event: "plan", data: { steps: [{ id: "p1", label: "Đọc thông tin sản phẩm" }] } });
+    store.append(r.id, { event: "step", data: { id: "t2", plan_step_id: "p1", status: "done", label: "Tìm giá" } });
+    store.append(r.id, { event: "plan", data: { steps: [{ id: "p1", label: "Hiểu nhu cầu" }] } });
+    store.append(r.id, { event: "step", data: { id: "at1", plan_step_id: "p1", status: "running", label: "Đọc nhu cầu của bạn" } });
+    store.append(r.id, { event: "plan", data: { steps: [{ id: "p1", label: "Hiểu nhu cầu" }] } });
+    expect(toView(r).steps.map((x) => x.id)).toEqual(["at1"]);
+  });
+
   it("toView gộp running → done theo id bước", () => {
     const store = new CheckStore();
     const r = store.create("x");
