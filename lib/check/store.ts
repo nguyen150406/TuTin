@@ -156,6 +156,19 @@ export function toView(r: CheckRecord): CheckView {
   return view;
 }
 
+/** Không lượt nào chạy quá chừng này: runner tự dừng ~90 giây, Vercel cắt hàm sau 300 giây. */
+export const STALE_RUNNING_MS = 6 * 60_000;
+
+/**
+ * View cho client hỏi lại (GET /api/check/[id]). Bản "đang chạy" lâu không cập nhật nghĩa là máy chủ chạy nó đã bị cắt /
+ * khởi động lại giữa chừng → báo "lâu quá" (có nút Thử lại) thay vì để màn tiến trình quay mãi.
+ */
+export function pollView(r: CheckRecord, now = Date.now()): CheckView {
+  const view = toView(r);
+  if (view.status !== "running" || now - r.updated_at <= STALE_RUNNING_MS) return view;
+  return { ...view, status: "error", error: { code: "lau_qua", message: "Lượt kiểm bị gián đoạn" } };
+}
+
 /** Một kho cho cả tiến trình (giữ qua hot reload khi chạy dev). */
 const g = globalThis as unknown as { __tutinCheckStore?: CheckStore };
 export const checkStore: CheckStore = (g.__tutinCheckStore ??= new CheckStore());

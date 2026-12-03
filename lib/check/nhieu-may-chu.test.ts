@@ -11,7 +11,7 @@ import { SAMPLE_NEN_MUA } from "@/lib/schema/fixtures";
 import { askFollowup } from "./followup";
 import { dbRepo, latestRecord, type CheckRepo } from "./repo";
 import { startCheck } from "./service";
-import { CheckStore, toView, type CheckRecord } from "./store";
+import { CheckStore, pollView, toView, type CheckRecord } from "./store";
 
 // Vercel chạy nhiều máy chủ serverless: mỗi máy chủ một kho bộ nhớ (CheckStore) riêng, chỉ Postgres là chung.
 // Giả lập hai máy chủ A, B bằng hai CheckStore dùng chung một DB (PGlite).
@@ -122,6 +122,15 @@ describe("nhiều máy chủ serverless (Vercel)", () => {
     await s3.done;
     expect(calls).toEqual([[], ["Dưới 400.000 đ"], ["Dưới 400.000 đ", "Chạy bộ"]]);
     expect((await repo.load(s1.record.id))?.status).toBe("done");
+  });
+
+  it("bản 'đang chạy' không cập nhật quá 6 phút (máy chủ chạy nó đã bị cắt / khởi động lại) → hỏi lại báo 'lâu quá', không quay mãi", () => {
+    const r = new CheckStore().create("https://tiki.vn/x-p1.html");
+    const t = r.updated_at;
+    expect(pollView(r, t + 5 * 60_000).status).toBe("running");
+    const stale = pollView(r, t + 7 * 60_000);
+    expect(stale.status).toBe("error");
+    expect(stale.error?.code).toBe("lau_qua");
   });
 
   it("lưu theo đúng thứ tự: bản lưu lúc bắt đầu chậm hơn bản lưu cuối vẫn không đè trạng thái 'xong'", async () => {
