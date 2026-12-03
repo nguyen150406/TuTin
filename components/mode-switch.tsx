@@ -21,7 +21,7 @@ export function ModeSwitch({ mode, light = false }: { mode: "mua" | "ban"; light
             key={m.id}
             href={m.href}
             aria-current={on ? "page" : undefined}
-            className={`flex min-h-11 items-center justify-center whitespace-nowrap rounded-full px-4 text-base font-bold transition-colors ${
+            className={`flex min-h-12 items-center justify-center whitespace-nowrap rounded-full px-4 text-base font-bold transition-colors ${
               on
                 ? light
                   ? "bg-sky text-navy"

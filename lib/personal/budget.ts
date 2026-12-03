@@ -47,17 +47,34 @@ export function daysInMonth(month: string): number {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
 
-/** Ô nhập số tiền: "2.000.000", "2tr", "2 triệu", "1tr5", "1,5 triệu", "500k", "500 nghìn". */
+const MONEY_MAX = 2_000_000_000;
+/** "1.200", "3.000.000", "297,000": dấu chấm / phẩy ngăn nghìn (mỗi nhóm đúng 3 chữ số). */
+const GROUPED = /^\d{1,3}(?:[.,]\d{3})+$/;
+
+/**
+ * Ô nhập số tiền: "2.000.000", "3 000 000 ₫", "2tr", "2 triệu", "1tr5", "1tr250", "1 triệu rưỡi", "1,5 triệu",
+ * "500k", "1.200k" (= 1,2 triệu), "500 nghìn". Không hiểu, ≤ 0 hoặc quá 2 tỷ → undefined (ô báo nhập lại).
+ */
 export function parseMoney(raw: string): number | undefined {
-  const t = raw.trim().toLowerCase().replace(/\s+/g, " ").replace(/\s*(đ|vnđ|vnd|đồng)$/, "");
-  const m = t.match(/^(\d+(?:[.,]\d+)*)\s*(triệu|tr|củ|k|nghìn|ngàn)?\s*(\d)?$/);
+  const t = raw
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/\s*(₫|đ|vnđ|vnd|đồng)$/u, "")
+    .replace(/(\d) (?=\d{3}(?!\d))/g, "$1") // "3 000 000"
+    .replace(/\s*rưỡi$/u, "5");
+  const m = t.match(/^(\d+(?:[.,]\d+)*)\s*(triệu|tr|củ|k|nghìn|ngàn)?\s*(\d{1,3})?$/u);
   if (!m) return undefined;
   const [, num, unit, tail] = m;
-  if (unit && /^(triệu|tr|củ)$/.test(unit)) return Math.round((parseFloat(num.replace(",", ".")) + (tail ? Number(tail) / 10 : 0)) * 1_000_000);
-  if (unit) return Math.round(parseFloat(num.replace(",", ".")) * 1000);
-  if (tail) return undefined;
-  const n = Number(num.replace(/[.,]/g, ""));
-  return Number.isFinite(n) && n > 0 ? n : undefined;
+  const frac = tail ? Number(`0.${tail}`) : 0;
+  const decimal = () => parseFloat(num.replace(",", "."));
+  let n: number;
+  if (unit && /^(triệu|tr|củ)$/u.test(unit)) n = (decimal() + frac) * 1_000_000;
+  else if (unit) n = ((GROUPED.test(num) ? Number(num.replace(/[.,]/g, "")) : decimal()) + frac) * 1000;
+  else if (tail || !/^\d+(?:[.,]\d{3})*$/.test(num)) return undefined; // "1.5" không đơn vị: không đoán
+  else n = Number(num.replace(/[.,]/g, ""));
+  n = Math.round(n);
+  return Number.isFinite(n) && n > 0 && n <= MONEY_MAX ? n : undefined;
 }
 
 export const vnd = (n: number) => `${Math.round(n).toLocaleString("de-DE")} đ`;
@@ -104,7 +121,8 @@ export function budgetState(b: Budget | undefined, s: Spending, now: Date): Budg
     spent: s.total,
     remaining,
     pct,
-    level: levelOf(pct, b.warn_pct ?? 80),
+    // % làm tròn: chi 100,4% hiện 100% nhưng đã âm tiền – vẫn là vượt.
+    level: remaining < 0 ? "over" : levelOf(pct, b.warn_pct ?? 80),
     daysLeft,
     perDay: daysLeft > 0 && remaining > 0 ? Math.floor(remaining / daysLeft / 1000) * 1000 : undefined,
     projected,
@@ -161,6 +179,24 @@ export function fitText(f: PriceFit, price: number): string {
   if (f.level === "over") return `${head} Mua món này sẽ vượt ngân sách ${vnd(-f.after)}.`;
   if (f.level === "warn") return `${head} Mua món này xong là đã dùng ${f.pct_after}% ngân sách tháng.`;
   return `${head} Mua món này xong còn ${vnd(f.after)}.`;
+}
+
+/** Ngân sách tháng này còn bao nhiêu (đã gồm mọi khoản đã ghi): "Tháng 12 còn 953.000 đ." / "Tháng 12 đã vượt ngân sách 47.000 đ.". */
+export function remainText(f: PriceFit): string {
+  const m = `Tháng ${Number(f.month.slice(5))}`;
+  if (f.remaining === undefined) return "";
+  return f.remaining >= 0 ? `${m} còn ${vnd(f.remaining)}.` : `${m} đã vượt ngân sách ${vnd(-f.remaining)}.`;
+}
+
+/** Trang Ngân sách hiện tháng này + 5 tháng trước: khoản tự thêm phải nằm trong đó (xem / xóa được), không sau hôm nay. */
+export const PAST_MONTHS = 5;
+export function oldestPurchaseDay(now: Date): string {
+  return `${prevMonth(vnMonth(now), PAST_MONTHS)}-01`;
+}
+export function purchaseDayError(day: string, now: Date): string | undefined {
+  if (!day) return undefined;
+  const today = new Date(now.getTime() + VN).toISOString().slice(0, 10);
+  return day > today || day < oldestPurchaseDay(now) ? "Ngày mua nên trong 6 tháng gần đây và không sau hôm nay." : undefined;
 }
 
 /** Giữ khoản trong 13 tháng gần nhất (gồm tháng này), tối đa 300 khoản mới nhất. */

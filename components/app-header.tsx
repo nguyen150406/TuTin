@@ -10,6 +10,8 @@ import { TextSizeToggle, Wordmark } from "./ui";
 // Đầu trang chung của mọi trang TuTin (spec khung chung, mục 1): Logo · công tắc Người mua | Người bán · Chữ lớn · Tài khoản.
 // Điện thoại: hàng 1 là logo + Chữ lớn + tài khoản, hàng 2 là công tắc. Máy tính: một hàng, công tắc ở giữa.
 // tone="dark": đặt trên dải xanh đậm (trang chủ, Kênh người bán); "light": trên nền giấy (kết quả, trang phụ).
+// Đầu trang giữ nguyên cỡ khi bật Chữ lớn (khoảng cách / cỡ chữ tính theo px, không theo rem): phóng 125% thì logo +
+// Chữ lớn + tài khoản không còn vừa một hàng trên điện thoại, đầu trang nhảy thành 3 hàng và nút vừa bấm chạy chỗ khác.
 
 export function AppHeader({ mode, tone = "light", onHome }: { mode: "mua" | "ban"; tone?: "dark" | "light"; onHome?: () => void }) {
   const [large, toggleLarge] = useLargeText();
@@ -17,7 +19,7 @@ export function AppHeader({ mode, tone = "light", onHome }: { mode: "mua" | "ban
   const onDark = tone === "dark";
   const home = mode === "ban" ? "/ban-hang" : "/";
   return (
-    <header className="flex flex-wrap items-center gap-x-2 gap-y-3">
+    <header className="flex flex-wrap items-center gap-x-2 gap-y-3 [--spacing:4px] [--text-base:16px] [--text-sm:14px]">
       <Wordmark light={onDark} href={onHome ? undefined : home} onClick={onHome} subtitle={mode === "ban" ? "Kênh người bán" : undefined} />
       <div className="order-last w-full sm:order-none sm:mx-auto sm:w-auto">
         <ModeSwitch mode={mode} light={onDark} />
@@ -46,7 +48,7 @@ function AccountLink({ account, next, onDark }: { account: Account | null | unde
       ) : (
         <IconUser className="size-5" />
       )}
-      <span className="hidden max-w-[10rem] truncate sm:inline">{name ?? "Đăng nhập"}</span>
+      <span className="hidden max-w-[160px] truncate sm:inline">{name ?? "Đăng nhập"}</span>
     </Link>
   );
 }

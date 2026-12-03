@@ -22,4 +22,11 @@ describe("AppHeader (đầu trang chung hai chế độ)", () => {
       expect(h).toContain("Đăng nhập");
     }
   });
+
+  it("giữ nguyên cỡ khi bật Chữ lớn (khoảng cách, cỡ chữ theo px) để không nhảy thành 3 hàng trên điện thoại", () => {
+    const h = html("mua", "light");
+    expect(h).toMatch(/<header[^>]*\[--spacing:4px\][^>]*\[--text-base:16px\]/);
+    expect(h).not.toContain("text-[1.5rem]");
+    expect(h).not.toContain("max-w-[10rem]");
+  });
 });
