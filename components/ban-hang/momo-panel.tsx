@@ -58,7 +58,7 @@ export function MomoPaymentCard({ initial, onPaid }: { initial: MomoPaymentRow; 
   return (
     <section className="card overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-        <b className="flex items-center gap-1.5 text-sm">
+        <b className="flex items-center gap-1.5 text-base">
           <QrCode size={15} aria-hidden /> Thanh toán MoMo · {vnd(p.amount_vnd)}
         </b>
         <span className={`chip border ${TONE[st.tone]}`}>
@@ -69,10 +69,10 @@ export function MomoPaymentCard({ initial, onPaid }: { initial: MomoPaymentRow; 
         {pending && svg && (
           <div className="w-44 shrink-0">
             <div className="rounded-2xl border border-line bg-white p-2 [&_svg]:h-auto [&_svg]:w-full" role="img" aria-label="Mã QR thanh toán MoMo" dangerouslySetInnerHTML={{ __html: svg }} />
-            <p className="mt-1 text-center text-xs text-ink-mute">Khách mở MoMo, quét mã</p>
+            <p className="mt-1 text-center text-sm text-ink-mute">Khách mở MoMo, quét mã</p>
           </div>
         )}
-        <div className="min-w-[220px] flex-1 text-sm">
+        <div className="min-w-[220px] flex-1 text-base">
           <ul className="space-y-0.5">
             {p.items.map((i) => (
               <li key={i.sku}>
@@ -80,17 +80,17 @@ export function MomoPaymentCard({ initial, onPaid }: { initial: MomoPaymentRow; 
               </li>
             ))}
           </ul>
-          {p.note && <p className="mt-1 text-xs text-ink-soft">Ghi chú: {p.note}</p>}
-          <p className="mt-2 font-mono text-xs text-ink-mute">
+          {p.note && <p className="mt-1 text-sm text-ink-soft">Ghi chú: {p.note}</p>}
+          <p className="mt-2 font-mono text-sm text-ink-mute">
             Mã đơn {p.order_id} · tạo {dateTimeVi(p.created_at)}
             {p.paid_at ? ` · trả ${dateTimeVi(p.paid_at)}` : ""}
           </p>
-          {p.status === "that_bai" && p.message && <p className="mt-1 text-xs text-danger">{p.message}</p>}
+          {p.status === "that_bai" && p.message && <p className="mt-1 text-sm text-danger">{p.message}</p>}
           {pending && p.pay_url && (
             <div className="mt-3 flex flex-wrap gap-2">
               <button
                 type="button"
-                className="btn-outline !py-1.5 text-xs"
+                className="btn-outline !py-1.5 text-sm"
                 onClick={async () => {
                   await navigator.clipboard.writeText(p.pay_url!).catch(() => {});
                   setCopied(true);
@@ -99,20 +99,20 @@ export function MomoPaymentCard({ initial, onPaid }: { initial: MomoPaymentRow; 
               >
                 <ClipboardCopy size={14} aria-hidden /> {copied ? "Đã chép link" : "Chép link gửi khách (Zalo, Messenger)"}
               </button>
-              <a className="btn-ghost !py-1.5 text-xs" href={p.pay_url} target="_blank" rel="noopener noreferrer">
+              <a className="btn-ghost !py-1.5 text-sm" href={p.pay_url} target="_blank" rel="noopener noreferrer">
                 <ExternalLink size={14} aria-hidden /> Mở trang thanh toán
               </a>
-              <button type="button" className="btn-ghost !py-1.5 text-xs" disabled={checking} onClick={() => check(true)}>
+              <button type="button" className="btn-ghost !py-1.5 text-sm" disabled={checking} onClick={() => check(true)}>
                 {checking ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <RefreshCw size={14} aria-hidden />} Kiểm tra ngay
               </button>
             </div>
           )}
           {note && (
-            <p className={`mt-3 rounded-xl border p-2 text-xs ${TONE[p.status === "da_thanh_toan" ? "trust" : "info"]}`} role="status">
+            <p className={`mt-3 rounded-xl border p-2 text-sm ${TONE[p.status === "da_thanh_toan" ? "trust" : "info"]}`} role="status">
               {note}
             </p>
           )}
-          {p.env === "sandbox" && <p className="mt-2 text-xs text-ink-mute">Môi trường thử nghiệm của MoMo – tiền không thật. Trả thử bằng ứng dụng MoMo thử nghiệm (MoMo UAT) theo hướng dẫn của MoMo.</p>}
+          {p.env === "sandbox" && <p className="mt-2 text-sm text-ink-mute">Môi trường thử nghiệm của MoMo – tiền không thật. Trả thử bằng ứng dụng MoMo thử nghiệm (MoMo UAT) theo hướng dẫn của MoMo.</p>}
         </div>
       </div>
     </section>
@@ -165,12 +165,12 @@ export function MomoPanel({ onChanged }: { onChanged?: () => void }) {
           <QrCode size={18} aria-hidden /> Thu tiền đơn ngoài sàn qua MoMo
           {q.data.env === "sandbox" && <span className={`chip border ${TONE.info}`}>Thử nghiệm</span>}
         </h2>
-        <p className="mt-1 max-w-3xl text-xs text-ink-soft">
+        <p className="mt-1 max-w-3xl text-sm text-ink-soft">
           Khách chốt đơn qua Facebook, Zalo hay mua tại chỗ: chọn món, TuTin tạo mã QR và link thanh toán MoMo đúng số tiền. Khách trả xong, MoMo báo về TuTin: đơn tự vào kênh <b>QR MoMo</b> (tính vào lãi thật, thuế), tồn kho tự trừ và trợ lý chia lại tồn kho giữa các sàn nếu cần – không cần nhập file.
         </p>
         {!q.data.configured ? (
-          <p className={`mt-4 flex items-start gap-2 rounded-2xl border p-3 text-sm ${TONE.warn}`}>
-            <Info size={16} className="mt-0.5 shrink-0" aria-hidden /> Máy chủ chưa cấu hình khóa cổng thanh toán MoMo (MOMO_PARTNER_CODE, MOMO_ACCESS_KEY, MOMO_SECRET_KEY) nên chưa tạo được thanh toán.
+          <p className={`mt-4 flex items-start gap-2 rounded-2xl border p-3 text-base ${TONE.warn}`}>
+            <Info size={16} className="mt-0.5 shrink-0" aria-hidden /> Thu tiền qua cổng thanh toán chưa bật trên bản này. Khi shop kết nối tài khoản cổng thanh toán, bạn tạo mã QR cho từng đơn ngay tại đây.
           </p>
         ) : (
           <div className="mt-4 space-y-2">
@@ -212,7 +212,7 @@ export function MomoPanel({ onChanged }: { onChanged?: () => void }) {
               );
             })}
             <div className="flex flex-wrap items-end gap-2 pt-1">
-              <button type="button" className="btn-ghost !py-1.5 text-xs" disabled={lines.length >= 20} onClick={() => setLines((ls) => [...ls, { sku: "", quantity: 1, price: "" }])}>
+              <button type="button" className="btn-ghost !py-1.5 text-sm" disabled={lines.length >= 20} onClick={() => setLines((ls) => [...ls, { sku: "", quantity: 1, price: "" }])}>
                 <Plus size={14} aria-hidden /> Thêm món
               </button>
               <div className="min-w-[200px] flex-1">
@@ -221,7 +221,7 @@ export function MomoPanel({ onChanged }: { onChanged?: () => void }) {
                 </label>
                 <input id="mm-note" className="input" maxLength={120} placeholder="VD: chị Lan – Zalo" value={note} onChange={(e) => setNote(e.target.value)} />
               </div>
-              <p className="text-sm">
+              <p className="text-base">
                 Tổng: <b className="text-lg tabular-nums">{vnd(total)}</b>
               </p>
               <button type="button" className="btn-primary !py-2" disabled={busy || !total} onClick={submit}>
@@ -235,7 +235,7 @@ export function MomoPanel({ onChanged }: { onChanged?: () => void }) {
       {created && <MomoPaymentCard key={created.id} initial={created} onPaid={paid} />}
       {q.data.items.filter((p) => p.id !== created?.id).length > 0 && (
         <section className="card overflow-hidden">
-          <h3 className="px-5 pt-4 pb-2 text-sm font-bold">Thanh toán gần đây</h3>
+          <h3 className="px-5 pt-4 pb-2 text-base font-bold">Thanh toán gần đây</h3>
           <div className="space-y-3 px-5 pb-5">
             {q.data.items
               .filter((p) => p.id !== created?.id)
@@ -243,11 +243,11 @@ export function MomoPanel({ onChanged }: { onChanged?: () => void }) {
                 p.status === "cho_thanh_toan" ? (
                   <MomoPaymentCard key={p.id} initial={p} onPaid={paid} />
                 ) : (
-                  <div key={p.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line p-3 text-sm">
+                  <div key={p.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line p-3 text-base">
                     <span className={`chip border ${TONE[(STATUS[p.status] ?? STATUS.that_bai).tone]}`}>{(STATUS[p.status] ?? STATUS.that_bai).label}</span>
                     <b className="tabular-nums">{vnd(p.amount_vnd)}</b>
                     <span className="min-w-[160px] flex-1 truncate text-ink-soft">{p.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</span>
-                    <span className="font-mono text-xs text-ink-mute">
+                    <span className="font-mono text-sm text-ink-mute">
                       {p.order_id} · {dateTimeVi(p.paid_at ?? p.created_at)}
                     </span>
                   </div>

@@ -156,7 +156,7 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
           </span>
           <div className="min-w-[260px] flex-1">
             <h2 className="text-lg font-bold">Nhập dữ liệu từ các sàn</h2>
-            <p className="mt-1 text-sm text-ink-soft">
+            <p className="mt-1 text-base text-ink-soft">
               Vào trang quản lý người bán của từng sàn, <b>xuất file</b> đơn hàng / doanh thu (CSV hoặc Excel) rồi tải lên đây. Mỗi sàn đặt tên cột một kiểu: <b>AI tự nhận ra cột nào là mã đơn, ngày, tiền hàng, phí…</b>, code kiểm lại trên chính dữ liệu của file, bạn xem trước rồi mới lưu.
             </p>
           </div>
@@ -165,13 +165,13 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
           <p className="label">1. Sàn của file này</p>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Chọn sàn">
             {CHANNELS.map(([key, name]) => (
-              <button key={key} type="button" role="radio" aria-checked={channel === key} onClick={() => setChannel(key)} className={`chip border !px-3.5 !py-2 text-sm ${channel === key ? "border-brand bg-brand-soft text-brand" : "border-line bg-white text-ink-soft hover:border-brand/40"}`}>
+              <button key={key} type="button" role="radio" aria-checked={channel === key} onClick={() => setChannel(key)} className={`chip border !px-3.5 !py-2 text-base ${channel === key ? "border-brand bg-brand-soft text-brand" : "border-line bg-white text-ink-soft hover:border-brand/40"}`}>
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: channelColor(key) }} aria-hidden /> {name}
               </button>
             ))}
           </div>
           {channel === "momo" && (
-            <p className="mt-2 flex items-start gap-1.5 text-xs text-ink-soft">
+            <p className="mt-2 flex items-start gap-1.5 text-sm text-ink-soft">
               <Info size={13} className="mt-0.5 shrink-0" aria-hidden /> Tiền khách trả thẳng qua mã QR MoMo của shop (bán qua Facebook, Zalo, tại chỗ). Chọn loại “Đơn hàng” và dùng file lịch sử nhận tiền / sổ bán hàng của bạn: cần mã giao dịch, thời gian, số tiền; có thêm SKU hoặc tên sản phẩm thì tính được lãi. Phần này được cộng vào doanh thu tính thuế và không có phí sàn.
             </p>
           )}
@@ -181,12 +181,12 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
           <div className="grid gap-2 md:grid-cols-3" role="radiogroup" aria-label="Chọn loại file">
             {KINDS.map((x) => (
               <button key={x.key} type="button" role="radio" aria-checked={kind === x.key} onClick={() => { setKind(x.key); setPreview(null); setFile(null); }} className={`rounded-2xl border p-3 text-left transition ${kind === x.key ? "border-brand bg-brand-soft" : "border-line bg-white hover:border-brand/40"}`}>
-                <b className={`text-sm ${kind === x.key ? "text-brand" : ""}`}>{x.title}</b>
-                <span className="mt-0.5 block text-xs text-ink-soft">{x.text}</span>
+                <b className={`text-base ${kind === x.key ? "text-brand" : ""}`}>{x.title}</b>
+                <span className="mt-0.5 block text-sm text-ink-soft">{x.text}</span>
               </button>
             ))}
           </div>
-          <p className="mt-2 flex items-start gap-1.5 text-xs text-ink-mute">
+          <p className="mt-2 flex items-start gap-1.5 text-sm text-ink-mute">
             <Info size={13} className="mt-0.5 shrink-0" aria-hidden /> Thường nằm ở: {k.where} (tên mục mỗi sàn có thể khác).
             <button type="button" className="ml-1 font-semibold text-brand underline" onClick={() => downloadCsv(`mau-${kind}.csv`, SAMPLE[kind])}>
               Tải file mẫu
@@ -201,7 +201,7 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
               e.preventDefault();
               void pick(e.dataTransfer.files);
             }}
-            className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-line bg-cream p-6 text-sm text-ink-soft"
+            className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-line bg-cream p-6 text-base text-ink-soft"
           >
             {busy === "preview" ? (
               <>
@@ -219,12 +219,12 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
           </div>
         </div>
         {err && (
-          <p className="text-sm text-danger" role="alert">
+          <p className="text-base text-danger" role="alert">
             {err}
           </p>
         )}
         {done && (
-          <p className="flex items-center gap-2 rounded-2xl bg-go-soft p-3 text-sm text-go" role="status">
+          <p className="flex items-center gap-2 rounded-2xl bg-go-soft p-3 text-base text-go" role="status">
             <CheckCircle2 size={17} aria-hidden /> Đã lưu <b>{done.saved.toLocaleString("vi-VN")}</b> dòng vào shop{done.skipped ? `, bỏ qua ${done.skipped} dòng thiếu thông tin` : ""}. Xem ở tab Tổng quan, hoặc hỏi Trợ lý AI.
           </p>
         )}
@@ -241,9 +241,9 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
               {preview.mapping_source === "ai" && <Bot size={12} aria-hidden />} {SRC_LABEL[preview.mapping_source]} · {Math.round(preview.quality * 100)}% dòng hợp lệ
             </span>
           </div>
-          {preview.notes && <p className="rounded-xl bg-info-soft p-3 text-sm text-info">AI lưu ý: {preview.notes}</p>}
+          {preview.notes && <p className="rounded-xl bg-info-soft p-3 text-base text-info">AI lưu ý: {preview.notes}</p>}
           {preview.missing_required.length > 0 && (
-            <p className="rounded-xl bg-warn-soft p-3 text-sm text-warn" role="alert">
+            <p className="rounded-xl bg-warn-soft p-3 text-base text-warn" role="alert">
               Chưa tìm thấy cột cho: <b>{preview.missing_required.join(", ")}</b>. Hãy chọn cột tương ứng bên dưới.
             </p>
           )}
@@ -265,7 +265,7 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
             ))}
           </div>
           <div className="overflow-x-auto rounded-xl border border-line">
-            <table className="w-full min-w-[720px] text-left text-xs">
+            <table className="w-full min-w-[720px] text-left text-sm">
               <caption className="sr-only">Vài dòng đầu sau khi đọc</caption>
               <thead className="bg-cream text-ink-mute">
                 <tr>
@@ -298,7 +298,7 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
             <button type="button" className="btn-primary" disabled={busy !== null || preview.missing_required.length > 0 || Boolean(dirty)} onClick={save}>
               {busy === "save" ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Save size={16} aria-hidden />} Lưu vào shop
             </button>
-            <p className="text-xs text-ink-mute">Nhập lại cùng file sẽ cập nhật đơn cũ, không bị nhân đôi. File gốc không được lưu.</p>
+            <p className="text-sm text-ink-mute">Nhập lại cùng file sẽ cập nhật đơn cũ, không bị nhân đôi. File gốc không được lưu.</p>
           </div>
         </section>
       )}
@@ -314,13 +314,13 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
         ) : hist.error || !hist.data ? (
           <ErrorBox error={hist.error ?? new Error("Chưa tải được lịch sử")} onRetry={hist.reload} />
         ) : hist.data.imports.length ? (
-          <ul className="divide-y divide-line text-sm">
+          <ul className="divide-y divide-line text-base">
             {hist.data.imports.map((h) => (
               <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: channelColor(h.channel) }} aria-hidden />
                   <b>{h.file_name}</b>
-                  <span className="text-xs text-ink-mute">
+                  <span className="text-sm text-ink-mute">
                     {KINDS.find((x) => x.key === h.kind)?.title} · {h.rows.toLocaleString("vi-VN")} dòng · {h.mapping_source === "du_lieu_mau" ? "dữ liệu mẫu" : SRC_LABEL[h.mapping_source] ?? h.mapping_source} · {dateTimeVi(h.created_at)}
                   </span>
                 </span>
@@ -333,7 +333,7 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-ink-soft">Chưa nhập file nào.</p>
+          <p className="text-base text-ink-soft">Chưa nhập file nào.</p>
         )}
       </section>
     </div>
@@ -373,7 +373,7 @@ function FeeSettings({ fees, onSaved }: { fees: FeeRow[]; onSaved: () => void })
   return (
     <details className="card p-5">
       <summary className="flex cursor-pointer items-center gap-2 font-bold">
-        <Percent size={16} aria-hidden /> Biểu phí từng sàn <span className="text-xs font-normal text-ink-mute">(dùng để ước tính phí khi file đơn hàng không có cột phí)</span>
+        <Percent size={16} aria-hidden /> Biểu phí từng sàn <span className="text-sm font-normal text-ink-mute">(dùng để ước tính phí khi file đơn hàng không có cột phí)</span>
       </summary>
       <div className="mt-3 flex flex-wrap gap-2">
         {CHANNELS.map(([key, name]) => (
@@ -403,10 +403,10 @@ function FeeSettings({ fees, onSaved }: { fees: FeeRow[]; onSaved: () => void })
         <button type="button" className="btn-primary !py-2" onClick={save}>
           <Save size={15} aria-hidden /> Lưu biểu phí {CHANNELS.find(([k]) => k === ch)?.[1]}
         </button>
-        <p className="text-xs text-ink-mute">Lấy theo hợp đồng / trang biểu phí của sàn mà shop bạn đang áp dụng. VD hoa hồng 8% → nhập 8.{cur?.updated_at ? ` Cập nhật ${dateTimeVi(cur.updated_at)}.` : ""}</p>
-        {msg && <span className="text-sm text-brand">{msg}</span>}
+        <p className="text-sm text-ink-mute">Lấy theo hợp đồng / trang biểu phí của sàn mà shop bạn đang áp dụng. VD hoa hồng 8% → nhập 8.{cur?.updated_at ? ` Cập nhật ${dateTimeVi(cur.updated_at)}.` : ""}</p>
+        {msg && <span className="text-base text-brand">{msg}</span>}
       </div>
-      <p className="mt-2 text-xs text-ink-mute">Ví dụ với đơn {vnd(300000)}: hoa hồng 8% = {vnd(24000)}.</p>
+      <p className="mt-2 text-sm text-ink-mute">Ví dụ với đơn {vnd(300000)}: hoa hồng 8% = {vnd(24000)}.</p>
     </details>
   );
 }
@@ -447,7 +447,7 @@ export function ProductForm({ initial, onDone }: { initial?: { sku: string; name
         {field("stock", "Tồn kho", { numeric: true })}
       </div>
       {err && (
-        <p className="text-sm text-danger" role="alert">
+        <p className="text-base text-danger" role="alert">
           {err}
         </p>
       )}

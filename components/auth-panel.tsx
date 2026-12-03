@@ -46,6 +46,15 @@ export function AuthPanel({ showDemo = false, onAuthed }: { showDemo?: boolean; 
 
   return (
     <div className="flex flex-col gap-5">
+      {showDemo && (
+        <div className="flex flex-col gap-2 border-b border-line pb-5">
+          <button type="button" disabled={Boolean(busy)} onClick={() => void run("demo", () => post("dung-thu"))} className={`${btn.primary} w-full`}>
+            <IconStore className="size-5" />
+            {busy === "demo" ? "Đang tạo shop mẫu…" : "Dùng thử với shop mẫu"}
+          </button>
+          <p className="text-sm leading-relaxed text-ink-3">Không cần đăng ký. Shop mẫu có 18 sản phẩm, 90 ngày đơn hàng trên 4 sàn, tự xóa sau 7 ngày.</p>
+        </div>
+      )}
       <div role="tablist" aria-label="Đăng nhập hoặc tạo tài khoản" className="grid grid-cols-2 gap-1 rounded-full bg-surface-alt p-1">
         {(["login", "register"] as const).map((m) => (
           <button
@@ -96,21 +105,13 @@ export function AuthPanel({ showDemo = false, onAuthed }: { showDemo?: boolean; 
             {err}
           </p>
         )}
-        <button type="submit" disabled={Boolean(busy)} className={`${btn.primary} w-full`}>
+        {/* Ở Kênh người bán, "Dùng thử" là nút chính; đăng nhập là nút phụ để không có hai nút chính. */}
+        <button type="submit" disabled={Boolean(busy)} className={`${showDemo ? btn.outline : btn.primary} w-full`}>
           <IconSparkle className="size-5" />
           {busy === "form" ? "Đang xử lý…" : mode === "login" ? "Đăng nhập" : "Tạo tài khoản"}
         </button>
       </form>
 
-      {showDemo && (
-        <div className="flex flex-col gap-2 border-t border-line pt-5">
-          <button type="button" disabled={Boolean(busy)} onClick={() => void run("demo", () => post("dung-thu"))} className={`${btn.outline} w-full`}>
-            <IconStore className="size-5" />
-            {busy === "demo" ? "Đang tạo shop mẫu…" : "Dùng thử với shop mẫu"}
-          </button>
-          <p className="text-sm leading-relaxed text-ink-3">Không cần đăng ký. Shop mẫu có 18 sản phẩm, 90 ngày đơn hàng trên 4 sàn, tự xóa sau 7 ngày.</p>
-        </div>
-      )}
     </div>
   );
 }

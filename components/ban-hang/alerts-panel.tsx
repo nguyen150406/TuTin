@@ -26,7 +26,7 @@ export function AlertsPanel({ ask }: { ask: (q: string) => void }) {
   const { alerts, counts } = q.data;
   if (!alerts.length)
     return (
-      <section className="card flex items-center gap-3 p-4 text-sm">
+      <section className="card flex items-center gap-3 p-4 text-base">
         <span className={`grid h-9 w-9 place-items-center rounded-xl border ${TONE.trust}`}>
           <BellRing size={17} aria-hidden />
         </span>
@@ -40,7 +40,7 @@ export function AlertsPanel({ ask }: { ask: (q: string) => void }) {
         <h2 id="alerts-title" className="flex items-center gap-2 text-lg font-bold">
           <BellRing size={18} aria-hidden /> Việc cần làm hôm nay
         </h2>
-        <div className="flex flex-wrap gap-1.5 text-xs">
+        <div className="flex flex-wrap gap-1.5 text-sm">
           {(["khan", "chu_y", "goi_y"] as const).map((l) =>
             counts[l] ? (
               <span key={l} className={`chip border ${TONE[LEVEL[l].tone]}`}>
@@ -60,15 +60,15 @@ export function AlertsPanel({ ask }: { ask: (q: string) => void }) {
                   <L.Icon size={17} className="mt-0.5 shrink-0" aria-hidden />
                   <span>{a.title}</span>
                 </p>
-                {a.impact_vnd ? <span className="shrink-0 text-xs font-bold tabular-nums">~{vndShort(a.impact_vnd)}/tháng</span> : null}
+                {a.impact_vnd ? <span className="shrink-0 text-sm font-bold tabular-nums">~{vndShort(a.impact_vnd)}/tháng</span> : null}
               </div>
-              <p className="text-sm text-ink-soft">{a.detail}</p>
-              <p className="text-sm text-ink">
+              <p className="text-base text-ink-soft">{a.detail}</p>
+              <p className="text-base text-ink">
                 <b>Nên làm:</b> {a.action}
               </p>
               <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
                 {a.channel ? <ChannelChip channel={a.channel} name={CH_NAME[a.channel] ?? a.channel} /> : <span />}
-                <button type="button" className="btn-ghost !px-2.5 !py-1.5 text-xs" onClick={() => ask(`Giải thích giúp tôi cảnh báo "${a.title}" và nên làm gì cụ thể?`)}>
+                <button type="button" className="btn-ghost !px-2.5 !py-1.5 text-sm" onClick={() => ask(`Giải thích giúp tôi cảnh báo "${a.title}" và nên làm gì cụ thể?`)}>
                   <MessageCircleQuestion size={14} aria-hidden /> Hỏi trợ lý
                 </button>
               </div>
@@ -77,7 +77,7 @@ export function AlertsPanel({ ask }: { ask: (q: string) => void }) {
         })}
       </ul>
       {alerts.length > 4 && (
-        <button type="button" className="btn-ghost mt-3 text-sm" onClick={() => setAll(!all)}>
+        <button type="button" className="btn-ghost mt-3 text-base" onClick={() => setAll(!all)}>
           {all ? "Thu gọn" : `Xem thêm ${alerts.length - 4} cảnh báo`}
         </button>
       )}

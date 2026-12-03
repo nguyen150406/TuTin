@@ -41,7 +41,7 @@ function AccountLink({ account, next, onDark }: { account: Account | null | unde
     >
       {name ? (
         <span aria-hidden className={`flex size-8 items-center justify-center rounded-full text-sm font-extrabold uppercase ${onDark ? "bg-sky text-navy" : "bg-navy text-white"}`}>
-          {name.trim().charAt(0) || "T"}
+          {account?.shop_name.trim().charAt(0) || "T"}
         </span>
       ) : (
         <IconUser className="size-5" />

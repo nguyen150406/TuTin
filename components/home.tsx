@@ -123,7 +123,7 @@ export function Home({
                             active ? "text-brand-ink" : "text-ink-3 hover:bg-surface-alt hover:text-ink"
                           }`}
                         >
-                          <t.icon className="size-5 shrink-0 max-[379px]:hidden" />
+                          <t.icon className="size-5 shrink-0 max-[429px]:hidden" />
                           <span className="whitespace-nowrap">{t.label}</span>
                           {active && <span aria-hidden className="absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-brand" />}
                         </button>
@@ -320,7 +320,7 @@ function ProductHome({ onSubmit, initial = "", imageInput = false }: { onSubmit:
             />
           </label>
         )}
-        <button type="submit" disabled={!ready} className={`${btn.primary} flex-1 max-sm:basis-full`}>
+        <button type="submit" disabled={!ready} className={`${btn.primary} flex-1 whitespace-nowrap max-sm:basis-full`}>
           Kiểm tra
           <IconArrowRight className="size-5" />
         </button>

@@ -77,9 +77,9 @@ function TrueProfit({ ask }: { ask: (q: string) => void }) {
           <h2 id="tp-title" className="flex items-center gap-2 text-lg font-bold">
             <TrendingUp size={18} aria-hidden /> Lãi thật {days} ngày gần nhất
           </h2>
-          <p className="mt-0.5 max-w-3xl text-xs text-ink-soft">{d.method}</p>
+          <p className="mt-0.5 max-w-3xl text-sm text-ink-soft">{d.method}</p>
         </div>
-        <div className="flex gap-1 rounded-full bg-cream p-1 text-xs font-semibold" role="group" aria-label="Chọn kỳ">
+        <div className="flex gap-1 rounded-full bg-cream p-1 text-sm font-semibold" role="group" aria-label="Chọn kỳ">
           {[7, 30, 90].map((n) => (
             <button key={n} type="button" aria-pressed={days === n} onClick={() => setDays(n)} className={`rounded-full px-3 py-1.5 ${days === n ? "bg-brand text-white" : "text-ink-soft hover:text-brand"}`}>
               {n} ngày
@@ -89,23 +89,23 @@ function TrueProfit({ ask }: { ask: (q: string) => void }) {
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Kpi label="Tiền hàng" icon={<Coins size={13} aria-hidden />} value={vndShort(d.revenue_vnd)} />
-        <Kpi label="Phí sàn" icon={<Receipt size={13} aria-hidden />} value={vndShort(d.fees_vnd)} sub={<span className="text-xs text-ink-mute">{d.revenue_vnd ? dec((d.fees_vnd / d.revenue_vnd) * 100) : "—"}% doanh thu{d.fees_estimated ? " · có ước tính" : ""}</span>} />
-        <Kpi label="Giá vốn" icon={<Wallet size={13} aria-hidden />} value={d.cogs_vnd == null ? "—" : vndShort(d.cogs_vnd)} sub={d.cogs_known ? undefined : <span className="text-xs text-warn">thiếu giá vốn một số SKU</span>} />
-        <Kpi label="Quảng cáo + vận hành" icon={<Megaphone size={13} aria-hidden />} value={vndShort(d.costs_vnd)} sub={<span className="text-xs text-ink-mute">quảng cáo {dec(d.ads_rate_pct)}% doanh thu</span>} />
+        <Kpi label="Phí sàn" icon={<Receipt size={13} aria-hidden />} value={vndShort(d.fees_vnd)} sub={<span className="text-sm text-ink-mute">{d.revenue_vnd ? dec((d.fees_vnd / d.revenue_vnd) * 100) : "—"}% doanh thu{d.fees_estimated ? " · có ước tính" : ""}</span>} />
+        <Kpi label="Giá vốn" icon={<Wallet size={13} aria-hidden />} value={d.cogs_vnd == null ? "—" : vndShort(d.cogs_vnd)} sub={d.cogs_known ? undefined : <span className="text-sm text-warn">thiếu giá vốn một số SKU</span>} />
+        <Kpi label="Quảng cáo + vận hành" icon={<Megaphone size={13} aria-hidden />} value={vndShort(d.costs_vnd)} sub={<span className="text-sm text-ink-mute">quảng cáo {dec(d.ads_rate_pct)}% doanh thu</span>} />
         <Kpi label="Lãi thật" icon={<TrendingUp size={13} aria-hidden />} value={<span className={d.true_profit_vnd < 0 ? "text-danger" : ""}>{vndShort(d.true_profit_vnd)}</span>} sub={<Delta pct={d.true_profit_change_pct} />} />
       </div>
       {!d.costs_declared && (
-        <p className={`mt-3 rounded-xl border p-3 text-sm ${TONE.warn}`}>Chưa khai chi phí quảng cáo / vận hành nên “lãi thật” đang bằng lãi sau phí và giá vốn. Thêm ở phần Chi phí bên dưới.</p>
+        <p className={`mt-3 rounded-xl border p-3 text-base ${TONE.warn}`}>Chưa khai chi phí quảng cáo / vận hành nên “lãi thật” đang bằng lãi sau phí và giá vốn. Thêm ở phần Chi phí bên dưới.</p>
       )}
       <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_1.4fr]">
         <div>
-          <h3 className="mb-2 text-sm font-bold">Từ doanh thu xuống lãi thật</h3>
-          <ul className="space-y-2 text-sm">
+          <h3 className="mb-2 text-base font-bold">Từ doanh thu xuống lãi thật</h3>
+          <ul className="space-y-2 text-base">
             {d.steps.map((s, i) => {
               const last = i === d.steps.length - 1;
               return (
                 <li key={s.label}>
-                  <div className="flex justify-between text-xs">
+                  <div className="flex justify-between text-sm">
                     <span className={last ? "font-bold" : ""}>{s.label}</span>
                     <span className={`tabular-nums ${s.vnd < 0 ? "text-danger" : ""} ${last ? "font-bold" : ""}`}>{vnd(s.vnd)}</span>
                   </div>
@@ -118,10 +118,10 @@ function TrueProfit({ ask }: { ask: (q: string) => void }) {
           </ul>
         </div>
         <div className="overflow-x-auto">
-          <h3 className="mb-2 text-sm font-bold">Lãi thật từng kênh</h3>
-          <table className="w-full min-w-[560px] text-left text-sm">
+          <h3 className="mb-2 text-base font-bold">Lãi thật từng kênh</h3>
+          <table className="w-full min-w-[560px] text-left text-base">
             <caption className="sr-only">Lãi thật theo kênh</caption>
-            <thead className="bg-cream text-xs text-ink-mute">
+            <thead className="bg-cream text-sm text-ink-mute">
               <tr>
                 {["Kênh", "Doanh thu", "Lãi sau phí, giá vốn", "Chi phí riêng", "Chi phí chung", "Lãi thật"].map((h, i) => (
                   <th key={h} scope="col" className={`p-2.5 ${i ? "text-right" : ""}`}>
@@ -142,14 +142,14 @@ function TrueProfit({ ask }: { ask: (q: string) => void }) {
                   <td className="p-2.5 text-right tabular-nums">{vnd(c.shared_costs_vnd)}</td>
                   <td className={`p-2.5 text-right font-bold tabular-nums ${c.true_profit_vnd < 0 ? "text-danger" : ""}`}>
                     {vnd(c.true_profit_vnd)}
-                    <span className="block text-xs font-normal text-ink-mute">{c.true_margin_pct == null ? "" : `biên ${dec(c.true_margin_pct)}%`}</span>
+                    <span className="block text-sm font-normal text-ink-mute">{c.true_margin_pct == null ? "" : `biên ${dec(c.true_margin_pct)}%`}</span>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
           {d.channels.some((c) => c.true_profit_vnd < 0 && c.revenue_vnd > 0) && (
-            <button type="button" className="btn-ghost mt-2 text-sm" onClick={() => ask("Kênh nào đang lỗ sau quảng cáo và chi phí? Tôi nên cắt giảm gì?")}>
+            <button type="button" className="btn-ghost mt-2 text-base" onClick={() => ask("Kênh nào đang lỗ sau quảng cáo và chi phí? Tôi nên cắt giảm gì?")}>
               Hỏi trợ lý vì sao kênh này lỗ
             </button>
           )}
@@ -192,7 +192,7 @@ function CostsEditor({ onChange }: { onChange: () => void }) {
       <h2 id="cost-title" className="flex items-center gap-2 font-bold">
         <Megaphone size={17} aria-hidden /> Chi phí ngoài phí sàn
       </h2>
-      <p className="mt-0.5 text-xs text-ink-soft">File của sàn không có tiền quảng cáo, nhân viên, đóng gói, thuê kho… Khai theo kỳ, TuTin chia đều theo ngày để tính lãi thật.</p>
+      <p className="mt-0.5 text-sm text-ink-soft">File của sàn không có tiền quảng cáo, nhân viên, đóng gói, thuê kho… Khai theo kỳ, TuTin chia đều theo ngày để tính lãi thật.</p>
       <form onSubmit={submit} className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3">
         <div>
           <label className="label" htmlFor="c-kind">
@@ -246,7 +246,7 @@ function CostsEditor({ onChange }: { onChange: () => void }) {
             <Plus size={15} aria-hidden /> Thêm khoản chi
           </button>
           {err && (
-            <p className="text-sm text-danger" role="alert">
+            <p className="text-base text-danger" role="alert">
               {err}
             </p>
           )}
@@ -257,12 +257,12 @@ function CostsEditor({ onChange }: { onChange: () => void }) {
           <ErrorBox error={q.error} onRetry={q.reload} />
         </div>
       ) : !q.data ? null : q.data.costs.length ? (
-        <ul className="mt-4 divide-y divide-line text-sm">
+        <ul className="mt-4 divide-y divide-line text-base">
           {q.data.costs.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span>
                 <b>{KIND_LABEL[c.kind] ?? c.kind}</b> · {c.channel ? CH_NAME[c.channel] ?? c.channel : "Chung"}
-                <span className="block text-xs text-ink-mute">
+                <span className="block text-sm text-ink-mute">
                   {dmy(c.from)} – {dmy(c.to)}
                   {c.note ? ` · ${c.note}` : ""}
                 </span>
@@ -277,7 +277,7 @@ function CostsEditor({ onChange }: { onChange: () => void }) {
           ))}
         </ul>
       ) : (
-        <p className="mt-3 text-sm text-ink-soft">Chưa có khoản chi nào.</p>
+        <p className="mt-3 text-base text-ink-soft">Chưa có khoản chi nào.</p>
       )}
     </section>
   );
@@ -320,9 +320,9 @@ function FeeVersions({ onChange }: { onChange: () => void }) {
       <h2 id="fee-title" className="flex items-center gap-2 font-bold">
         <CalendarClock size={17} aria-hidden /> Mốc đổi phí sàn
       </h2>
-      <p className="mt-0.5 text-xs text-ink-soft">Sàn đổi phí giữa chừng thì đơn cũ vẫn tính phí cũ. Khai mốc mới theo thông báo của sàn (đơn không có cột phí sẽ tính theo đúng mốc của ngày đặt).</p>
+      <p className="mt-0.5 text-sm text-ink-soft">Sàn đổi phí giữa chừng thì đơn cũ vẫn tính phí cũ. Khai mốc mới theo thông báo của sàn (đơn không có cột phí sẽ tính theo đúng mốc của ngày đặt).</p>
       {q.data?.changes.filter((c) => c.upcoming).map((c) => (
-        <p key={`${c.channel}${c.effective_from}`} className={`mt-2 rounded-xl border p-2.5 text-sm ${TONE.warn}`}>
+        <p key={`${c.channel}${c.effective_from}`} className={`mt-2 rounded-xl border p-2.5 text-base ${TONE.warn}`}>
           {c.name} đổi phí từ {dmy(c.effective_from)} — còn {c.days} ngày.
         </p>
       ))}
@@ -381,7 +381,7 @@ function FeeVersions({ onChange }: { onChange: () => void }) {
           </button>
         </div>
         {err && (
-          <p className="col-span-2 text-sm text-danger md:col-span-4" role="alert">
+          <p className="col-span-2 text-base text-danger md:col-span-4" role="alert">
             {err}
           </p>
         )}
@@ -395,19 +395,19 @@ function FeeVersions({ onChange }: { onChange: () => void }) {
           {q.data.channels.map((c) => (
             <div key={c.channel}>
               <ChannelChip channel={c.channel} name={c.name} />
-              <ul className="mt-1.5 divide-y divide-line text-sm">
+              <ul className="mt-1.5 divide-y divide-line text-base">
                 {c.versions.map((v) => (
                   <li key={v.effective_from} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                     <span>
                       <b>{v.base ? "Mức gốc" : `Từ ${dmy(v.effective_from)}`}</b>
-                      <span className="block text-xs text-ink-mute">
+                      <span className="block text-sm text-ink-mute">
                         Hoa hồng {pctTxt(v.commission_pct)} · thanh toán {pctTxt(v.payment_pct)}
                         {v.payment_fixed_vnd ? ` + ${vnd(v.payment_fixed_vnd)}` : ""} · dịch vụ {pctTxt(v.service_pct)}
                         {v.service_cap_vnd ? ` (tối đa ${vnd(v.service_cap_vnd)})` : ""}
                         {v.note ? ` · ${v.note}` : ""}
                       </span>
                     </span>
-                    <span className="flex items-center gap-2 text-xs">
+                    <span className="flex items-center gap-2 text-sm">
                       <span className="tabular-nums">≈ {dec(v.rate_on_200k_pct)}% trên đơn 200k</span>
                       {!v.base && (
                         <button type="button" className="btn-ghost !p-2" aria-label={`Xóa mốc phí ${c.name} từ ${dmy(v.effective_from)}`} onClick={() => void remove(c.channel, v.effective_from)}>
@@ -422,7 +422,7 @@ function FeeVersions({ onChange }: { onChange: () => void }) {
           ))}
         </div>
       ) : (
-        <p className="mt-3 text-sm text-ink-soft">Chưa khai biểu phí sàn nào. Mức gốc khai ở tab Nhập dữ liệu → Biểu phí.</p>
+        <p className="mt-3 text-base text-ink-soft">Chưa khai biểu phí sàn nào. Mức gốc khai ở tab Nhập dữ liệu → Biểu phí.</p>
       )}
     </section>
   );
@@ -460,7 +460,7 @@ function TaxCard() {
           <h2 id="tax-title" className="flex items-center gap-2 text-lg font-bold">
             <Landmark size={18} aria-hidden /> Thuế hộ kinh doanh (ước tính tham khảo)
           </h2>
-          <p className="mt-0.5 max-w-3xl text-xs text-ink-soft">Cộng doanh thu mọi kênh từ đầu năm — kể cả tiền khách trả qua QR MoMo — so với ngưỡng. Ngưỡng và tỉ lệ sửa được vì quy định 2026 các nguồn còn chưa thống nhất.</p>
+          <p className="mt-0.5 max-w-3xl text-sm text-ink-soft">Cộng doanh thu mọi kênh từ đầu năm — kể cả tiền khách trả qua QR MoMo — so với ngưỡng. Ngưỡng và tỉ lệ sửa được vì quy định 2026 các nguồn còn chưa thống nhất.</p>
         </div>
         <form
           className="flex flex-wrap items-end gap-2"
@@ -511,7 +511,7 @@ function TaxBody({ t }: { t: TaxRes }) {
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <span className={`chip border ${TONE[TAX_TONE[t.status]]}`}>{t.status_label}</span>
-          <span className="text-sm text-ink-soft">
+          <span className="text-base text-ink-soft">
             Năm {t.year}: đã bán <b className="text-ink">{vnd(t.ytd_revenue_vnd)}</b> · dự báo cả năm <b className="text-ink">{vnd(t.projected_revenue_vnd)}</b>
           </span>
         </div>
@@ -519,53 +519,53 @@ function TaxBody({ t }: { t: TaxRes }) {
           <div className="absolute inset-y-0 left-0 rounded-full bg-brand/30" style={{ width: `${proj}%` }} />
           <div className="absolute inset-y-0 left-0 rounded-full bg-brand" style={{ width: `${used}%` }} />
         </div>
-        <p className="mt-1 text-xs text-ink-mute">
+        <p className="mt-1 text-sm text-ink-mute">
           {dec(t.threshold_used_pct)}% ngưỡng {vnd(t.threshold_vnd)} (đậm = đã bán, nhạt = dự báo){t.cross_date ? ` · có thể chạm ngưỡng khoảng ${dmy(t.cross_date)}` : ""}
         </p>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {t.quarters.map((x) => (
             <div key={x.quarter} className="rounded-xl bg-cream p-3">
-              <p className="text-xs text-ink-mute">Quý {x.quarter}</p>
+              <p className="text-sm text-ink-mute">Quý {x.quarter}</p>
               <p className="font-bold tabular-nums">{vndShort(x.revenue_vnd)}</p>
             </div>
           ))}
         </div>
         {t.estimate && (
-          <div className={`mt-4 rounded-2xl border p-4 text-sm ${TONE.danger}`}>
+          <div className={`mt-4 rounded-2xl border p-4 text-base ${TONE.danger}`}>
             <p className="font-bold text-ink">Ước tính thô nếu tính trên doanh thu dự báo {vnd(t.estimate.on_revenue_vnd)}</p>
             <p className="mt-1">
               GTGT {t.settings.vat_pct}%: <b>{vnd(t.estimate.vat_vnd)}</b> · TNCN {t.settings.pit_pct}%: <b>{vnd(t.estimate.pit_vnd)}</b> · Tổng <b>{vnd(t.estimate.total_vnd)}</b>
             </p>
-            <p className="mt-1 text-xs text-ink-soft">Cách tính chính thức có thể thấp hơn (vd chỉ tính phần vượt ngưỡng) và trừ phần sàn đã khấu trừ thay.</p>
+            <p className="mt-1 text-sm text-ink-soft">Cách tính chính thức có thể thấp hơn (vd chỉ tính phần vượt ngưỡng) và trừ phần sàn đã khấu trừ thay.</p>
           </div>
         )}
       </div>
       <div>
-        <h3 className="mb-2 text-sm font-bold">Doanh thu theo kênh từ đầu năm</h3>
-        <ul className="divide-y divide-line text-sm">
+        <h3 className="mb-2 text-base font-bold">Doanh thu theo kênh từ đầu năm</h3>
+        <ul className="divide-y divide-line text-base">
           {t.channels.map((c) => (
             <li key={c.channel} className="flex items-center justify-between gap-2 py-2">
               <span className="flex flex-wrap items-center gap-2">
                 <ChannelChip channel={c.channel} name={c.name} />
-                <span className="text-xs text-ink-mute">{c.marketplace ? "sàn khấu trừ thuế thay" : "tự kê khai"}</span>
+                <span className="text-sm text-ink-mute">{c.marketplace ? "sàn khấu trừ thuế thay" : "tự kê khai"}</span>
               </span>
               <b className="tabular-nums">{vnd(c.revenue_vnd)}</b>
             </li>
           ))}
         </ul>
         {t.off_platform_revenue_vnd > 0 && (
-          <p className={`mt-3 rounded-xl border p-3 text-sm ${TONE.info}`}>
+          <p className={`mt-3 rounded-xl border p-3 text-base ${TONE.info}`}>
             <b>{vnd(t.off_platform_revenue_vnd)}</b> thu qua QR MoMo / kênh ngoài sàn: không ai khấu trừ thuế thay, bạn tự kê khai phần này.
           </p>
         )}
-        <ul className="mt-3 space-y-1.5 text-xs text-ink-soft">
+        <ul className="mt-3 space-y-1.5 text-sm text-ink-soft">
           {t.notes.map((n) => (
             <li key={n} className="flex gap-1.5">
               <Info size={13} className="mt-0.5 shrink-0" aria-hidden /> {n}
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-[11px] text-ink-mute">Căn cứ: {t.legal_basis} Đây không phải tư vấn thuế.</p>
+        <p className="mt-2 text-xs text-ink-mute">Căn cứ: {t.legal_basis} Đây không phải tư vấn thuế.</p>
       </div>
     </div>
   );

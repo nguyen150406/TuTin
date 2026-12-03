@@ -36,13 +36,13 @@ export function ActionCardView({ c, fresh, shopName, onUndone, onChanged, goTab 
   if (c.type === "momo") return <MomoPaymentCard initial={c.data.payment} onPaid={onChanged} />;
   if (c.type === "tai_file")
     return (
-      <div className="card flex flex-wrap items-center gap-3 p-4 text-sm">
+      <div className="card flex flex-wrap items-center gap-3 p-4 text-base">
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-trust-soft text-trust-dark">
           <FileSpreadsheet size={19} aria-hidden />
         </span>
         <div className="min-w-[200px] flex-1">
           <b>{c.title}</b>
-          {c.data.note && <p className="text-xs text-ink-soft">{c.data.note}</p>}
+          {c.data.note && <p className="text-sm text-ink-soft">{c.data.note}</p>}
         </div>
         <a className="btn-primary !py-2" href={c.data.url} download>
           <Download size={15} aria-hidden /> {c.data.label}
@@ -60,7 +60,7 @@ function ListingCard({ c, goTab }: { c: Extract<ActionCard, { type: "niem_yet" }
   const v = d.channels[tab as keyof typeof d.channels];
   const { copied, copy } = useCopy();
   return (
-    <section className="card overflow-hidden text-sm">
+    <section className="card overflow-hidden text-base">
       <div className="flex flex-wrap items-center gap-3 border-b border-line p-3">
         {c.data.image ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -72,7 +72,7 @@ function ListingCard({ c, goTab }: { c: Extract<ActionCard, { type: "niem_yet" }
         )}
         <div className="min-w-[180px] flex-1">
           <b>{c.title}</b>
-          <p className="text-xs text-ink-soft">
+          <p className="text-sm text-ink-soft">
             {[d.brand, d.category, `SKU gợi ý ${d.sku_suggestion}`].filter(Boolean).join(" · ")} · {c.data.mode === "ai" ? "AI soạn" : "mẫu tự động"}
           </p>
         </div>
@@ -96,7 +96,7 @@ function ListingCard({ c, goTab }: { c: Extract<ActionCard, { type: "niem_yet" }
           <div>
             <div className="mb-2 flex flex-wrap gap-1">
               {chs.map((ch) => (
-                <button key={ch} type="button" aria-pressed={tab === ch} onClick={() => setTab(ch)} className={`rounded-full px-3 py-1 text-xs font-semibold ${tab === ch ? "bg-brand text-white" : "bg-cream text-ink-soft"}`}>
+                <button key={ch} type="button" aria-pressed={tab === ch} onClick={() => setTab(ch)} className={`rounded-full px-3 py-1 text-sm font-semibold ${tab === ch ? "bg-brand text-white" : "bg-cream text-ink-soft"}`}>
                   {CH_NAME[ch] ?? ch}
                 </button>
               ))}
@@ -105,24 +105,24 @@ function ListingCard({ c, goTab }: { c: Extract<ActionCard, { type: "niem_yet" }
               <div className="rounded-2xl bg-cream p-3">
                 <div className="flex items-start justify-between gap-2">
                   <b>{v.title}</b>
-                  <button type="button" className="shrink-0 text-xs font-semibold text-brand" onClick={() => void copy(tab, `${v.title}\n\n${v.description.replace(/\*\*(.+?)\*\*/g, "$1")}${v.hashtags.length ? `\n\n${v.hashtags.join(" ")}` : ""}`)}>
+                  <button type="button" className="shrink-0 text-sm font-semibold text-brand" onClick={() => void copy(tab, `${v.title}\n\n${v.description.replace(/\*\*(.+?)\*\*/g, "$1")}${v.hashtags.length ? `\n\n${v.hashtags.join(" ")}` : ""}`)}>
                     <ClipboardCopy size={12} className="mr-1 inline" aria-hidden />
                     {copied === tab ? "Đã chép" : "Chép"}
                   </button>
                 </div>
                 <details className="mt-1">
-                  <summary className="cursor-pointer text-xs text-ink-mute">Xem mô tả</summary>
-                  <div className="prose-chat prose-seller mt-2 text-xs leading-relaxed">
+                  <summary className="cursor-pointer text-sm text-ink-mute">Xem mô tả</summary>
+                  <div className="prose-chat prose-seller mt-2 text-sm leading-relaxed">
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>{v.description}</ReactMarkdown>
                   </div>
-                  {v.hashtags.length > 0 && <p className="mt-1 text-xs text-brand">{v.hashtags.join(" ")}</p>}
+                  {v.hashtags.length > 0 && <p className="mt-1 text-sm text-brand">{v.hashtags.join(" ")}</p>}
                 </details>
               </div>
             )}
           </div>
         )}
         {(c.data.issues.length > 0 || d.needs_confirmation.length > 0) && (
-          <div className={`rounded-xl border p-2.5 text-xs ${TONE.warn}`}>
+          <div className={`rounded-xl border p-2.5 text-sm ${TONE.warn}`}>
             <b className="flex items-center gap-1">
               <AlertTriangle size={13} aria-hidden /> Nên xem lại
             </b>
@@ -139,7 +139,7 @@ function ListingCard({ c, goTab }: { c: Extract<ActionCard, { type: "niem_yet" }
             </ul>
           </div>
         )}
-        <button type="button" className="btn-ghost !py-1.5 text-xs" onClick={() => goTab("listing")}>
+        <button type="button" className="btn-ghost !py-1.5 text-sm" onClick={() => goTab("listing")}>
           <Wand2 size={13} aria-hidden /> Sửa chi tiết ở tab Đăng sản phẩm
         </button>
       </div>
@@ -166,14 +166,14 @@ function ChangeCard({ c, onUndone, onChanged }: { c: Extract<ActionCard, { type:
     }
   };
   return (
-    <section className={`card overflow-hidden text-xs ${undone ? "opacity-60" : ""}`}>
+    <section className={`card overflow-hidden text-sm ${undone ? "opacity-60" : ""}`}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-        <b className="flex items-center gap-1.5 text-sm">
+        <b className="flex items-center gap-1.5 text-base">
           <CheckCircle2 size={15} className="text-trust-dark" aria-hidden /> {c.title}
           {undone && <span className="font-normal text-ink-mute">· đã hoàn tác</span>}
         </b>
         {c.data.undo.length > 0 && !undone && (
-          <button type="button" className="btn-ghost !py-1 text-xs" disabled={busy} onClick={undo}>
+          <button type="button" className="btn-ghost !py-1 text-sm" disabled={busy} onClick={undo}>
             {busy ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Undo2 size={13} aria-hidden />} Hoàn tác
           </button>
         )}
@@ -306,22 +306,22 @@ export function VideoPlayer({ script, photos, shopName, format, file, autoRender
         <canvas ref={canvas} width={W} height={H} className="block h-auto w-full" aria-label="Xem trước video" />
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2">
-        <button type="button" className="btn-ghost !py-1.5 text-xs" disabled={busy} onClick={() => (playing ? stop() : play())}>
+        <button type="button" className="btn-ghost !py-1.5 text-sm" disabled={busy} onClick={() => (playing ? stop() : play())}>
           {playing ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />} {playing ? "Dừng" : "Xem trước"}
         </button>
         {out ? (
-          <a className="btn-primary !py-1.5 text-xs" href={out.url} download={`video-${file}.${out.ext}`}>
+          <a className="btn-primary !py-1.5 text-sm" href={out.url} download={`video-${file}.${out.ext}`}>
             <Download size={14} aria-hidden /> Tải video (.{out.ext})
           </a>
         ) : (
-          <button type="button" className="btn-primary !py-1.5 text-xs" disabled={busy || !ready} onClick={render}>
+          <button type="button" className="btn-primary !py-1.5 text-sm" disabled={busy || !ready} onClick={render}>
             {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Video size={14} aria-hidden />} {busy ? `Đang dựng… ${Math.round(progress * 100)}%` : "Tạo file video"}
           </button>
         )}
       </div>
-      {busy && <p className="text-xs text-ink-mute">Giữ tab này mở trong lúc dựng (khoảng {Math.round(total)} giây).</p>}
+      {busy && <p className="text-sm text-ink-mute">Giữ tab này mở trong lúc dựng (khoảng {Math.round(total)} giây).</p>}
       {err && (
-        <p className="text-xs text-danger" role="alert">
+        <p className="text-sm text-danger" role="alert">
           {err}
         </p>
       )}
@@ -333,12 +333,12 @@ function VideoCard({ c, shopName, autoRender }: { c: Extract<ActionCard, { type:
   const { copied, copy } = useCopy();
   const s = c.data.script as unknown as Script;
   return (
-    <section className="card grid gap-4 p-4 text-sm sm:grid-cols-[auto_1fr]">
+    <section className="card grid gap-4 p-4 text-base sm:grid-cols-[auto_1fr]">
       <VideoPlayer script={s} photos={c.data.photos} shopName={shopName} format={c.data.format} file={c.data.file} autoRender={autoRender} />
       <div className="min-w-0 space-y-2">
         <b>{c.title}</b>
-        <p className="text-xs text-ink-mute">{c.data.mode === "ai" ? "AI viết kịch bản" : "Kịch bản mẫu (AI không chạy)"} · {c.data.photos.length} ảnh · dựng ngay trên máy bạn</p>
-        <ol className="list-decimal space-y-0.5 pl-5 text-xs text-ink-soft">
+        <p className="text-sm text-ink-mute">{c.data.mode === "ai" ? "AI viết kịch bản" : "Kịch bản mẫu (AI không chạy)"} · {c.data.photos.length} ảnh · dựng ngay trên máy bạn</p>
+        <ol className="list-decimal space-y-0.5 pl-5 text-sm text-ink-soft">
           {s.scenes.map((x, i) => (
             <li key={i}>
               <b className="text-ink">{x.headline}</b>
@@ -347,13 +347,13 @@ function VideoCard({ c, shopName, autoRender }: { c: Extract<ActionCard, { type:
           ))}
         </ol>
         {c.data.issues.length > 0 && (
-          <p className={`rounded-xl border p-2 text-xs ${TONE.warn}`}>
+          <p className={`rounded-xl border p-2 text-sm ${TONE.warn}`}>
             <AlertTriangle size={12} className="mr-1 inline" aria-hidden />
             Chữ trong video có từ dễ bị sàn phạt: {c.data.issues.map((i) => (i.terms.length ? i.terms.join(", ") : i.explanation)).join("; ")}
           </p>
         )}
         {(s.caption || s.hashtags.length > 0) && (
-          <div className="rounded-2xl bg-cream p-2.5 text-xs">
+          <div className="rounded-2xl bg-cream p-2.5 text-sm">
             <div className="mb-1 flex items-center justify-between">
               <b>Caption đăng kèm</b>
               <button type="button" className="font-semibold text-brand" onClick={() => void copy("cap", `${s.caption}\n${s.hashtags.join(" ")}`)}>
@@ -374,7 +374,7 @@ function VideoCard({ c, shopName, autoRender }: { c: Extract<ActionCard, { type:
 function DisputeCard({ c }: { c: Extract<ActionCard, { type: "khieu_nai" }> }) {
   const { copied, copy } = useCopy();
   return (
-    <section className="card space-y-2 p-4 text-sm">
+    <section className="card space-y-2 p-4 text-base">
       <b className="flex items-center gap-1.5">
         <Mail size={15} className="text-brand" aria-hidden /> {c.title}
       </b>
@@ -384,8 +384,8 @@ function DisputeCard({ c }: { c: Extract<ActionCard, { type: "khieu_nai" }> }) {
             <ChannelChip channel={d.channel} name={CH_NAME[d.channel] ?? d.channel} />
             <span className="font-semibold">{d.subject}</span>
           </summary>
-          <pre className="mt-2 font-sans text-xs whitespace-pre-wrap text-ink-soft">{d.body}</pre>
-          <button type="button" className="btn-ghost mt-2 !py-1 text-xs" onClick={() => void copy(String(i), `${d.subject}\n\n${d.body}`)}>
+          <pre className="mt-2 font-sans text-sm whitespace-pre-wrap text-ink-soft">{d.body}</pre>
+          <button type="button" className="btn-ghost mt-2 !py-1 text-sm" onClick={() => void copy(String(i), `${d.subject}\n\n${d.body}`)}>
             <ClipboardCopy size={12} aria-hidden /> {copied === String(i) ? "Đã chép" : "Chép thư"}
           </button>
         </details>

@@ -11,7 +11,7 @@ import type { Verdict } from "@/lib/schema/check";
 import { AppHeader } from "./app-header";
 import { AuthPanel } from "./auth-panel";
 import { IconArrowRight, IconSearch, IconStore, IconTrash } from "./icons";
-import { btn, card } from "./ui";
+import { btn, card, Shell } from "./ui";
 
 // /tai-khoan: một chỗ cho tài khoản TuTin của cả hai chế độ (spec khung chung, mục 2).
 // Chưa đăng nhập → khung đăng nhập (có "Dùng thử shop mẫu" khi đến từ Kênh người bán). Đã đăng nhập → món đã kiểm,
@@ -27,61 +27,62 @@ export function AccountPage() {
   const router = useRouter();
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 pb-16 pt-3 sm:px-6 sm:pt-5">
-      <AppHeader mode={mode} />
-      {account === undefined ? (
-        <p className="py-16 text-center text-lg text-ink-3">Đang mở tài khoản…</p>
-      ) : account === null ? (
-        <section className={`${card} flex flex-col gap-5 p-5 sm:p-7`} aria-labelledby="tk-title">
-          <div>
-            <h1 id="tk-title" className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">
-              {mode === "ban" ? "Đăng nhập shop của bạn" : "Tài khoản TuTin"}
-            </h1>
-            <p className="mt-2 text-lg leading-relaxed text-ink-2">
-              {mode === "ban"
-                ? "Một tài khoản dùng cho cả kiểm hàng lẫn Kênh người bán."
-                : "Kiểm hàng không cần tài khoản. Đăng nhập để xem lại món đã kiểm trên máy khác, và quản lý shop nếu bạn bán hàng."}
-            </p>
-          </div>
-          <AuthPanel showDemo={mode === "ban"} onAuthed={() => router.push(next)} />
-        </section>
-      ) : (
-        <>
-          <section className={`${card} flex flex-col gap-4 p-5 sm:p-7`} aria-labelledby="tk-title">
-            <div className="flex items-center gap-4">
-              <span aria-hidden className="flex size-14 shrink-0 items-center justify-center rounded-full bg-navy text-xl font-extrabold uppercase text-white">
-                {account.shop_name.trim().charAt(0) || "T"}
-              </span>
-              <div className="min-w-0">
-                <h1 id="tk-title" className="truncate text-[1.5rem] font-extrabold tracking-[-0.02em] text-ink">
-                  {account.shop_name}
-                </h1>
-                <p className="truncate text-base text-ink-3">{account.is_demo ? "Tài khoản dùng thử, tự xóa sau 7 ngày" : account.email}</p>
-              </div>
+    <Shell header={<AppHeader mode={mode} />}>
+      <div className="flex flex-col gap-6">
+        {account === undefined ? (
+          <p className="py-16 text-center text-lg text-ink-3">Đang mở tài khoản…</p>
+        ) : account === null ? (
+          <section className={`${card} flex flex-col gap-5 p-5 sm:p-7`} aria-labelledby="tk-title">
+            <div>
+              <h1 id="tk-title" className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">
+                {mode === "ban" ? "Đăng nhập shop của bạn" : "Tài khoản TuTin"}
+              </h1>
+              <p className="mt-2 text-lg leading-relaxed text-ink-2">
+                {mode === "ban"
+                  ? "Một tài khoản dùng cho cả kiểm hàng lẫn Kênh người bán."
+                  : "Kiểm hàng không cần tài khoản. Đăng nhập để xem lại món đã kiểm trên máy khác, và quản lý shop nếu bạn bán hàng."}
+              </p>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <Link href="/" className={btn.secondary}>
-                <IconSearch className="size-5" /> Kiểm món mới
-              </Link>
-              <Link href="/ban-hang" className={btn.secondary}>
-                <IconStore className="size-5" /> Kênh người bán
-              </Link>
-            </div>
-            <button
-              type="button"
-              onClick={async () => {
-                await logoutAccount();
-                router.push("/");
-              }}
-              className={`${btn.quiet} self-start`}
-            >
-              Đăng xuất
-            </button>
+            <AuthPanel showDemo={mode === "ban"} onAuthed={() => router.push(next)} />
           </section>
-          <CheckedSection />
-        </>
-      )}
-    </div>
+        ) : (
+          <>
+            <section className={`${card} flex flex-col gap-4 p-5 sm:p-7`} aria-labelledby="tk-title">
+              <div className="flex items-center gap-4">
+                <span aria-hidden className="flex size-14 shrink-0 items-center justify-center rounded-full bg-navy text-xl font-extrabold uppercase text-white">
+                  {account.shop_name.trim().charAt(0) || "T"}
+                </span>
+                <div className="min-w-0">
+                  <h1 id="tk-title" className="text-[1.5rem] [overflow-wrap:anywhere] font-extrabold tracking-[-0.02em] text-ink">
+                    {account.shop_name}
+                  </h1>
+                  <p className="text-base text-ink-3 [overflow-wrap:anywhere]">{account.is_demo ? "Tài khoản dùng thử, tự xóa sau 7 ngày" : account.email}</p>
+                </div>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Link href="/" className={btn.secondary}>
+                  <IconSearch className="size-5" /> Kiểm món mới
+                </Link>
+                <Link href="/ban-hang" className={btn.secondary}>
+                  <IconStore className="size-5" /> Kênh người bán
+                </Link>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  await logoutAccount();
+                  router.push("/");
+                }}
+                className={`${btn.quiet} self-start`}
+              >
+                Đăng xuất
+              </button>
+            </section>
+            <CheckedSection />
+          </>
+        )}
+      </div>
+    </Shell>
   );
 }
 
