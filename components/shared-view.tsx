@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import type { CheckResult } from "@/lib/schema/check";
-import { ResultCard } from "./result-card";
+import { isTypedName, ResultCard } from "./result-card";
 import { btn, Shell } from "./ui";
 import { AppHeader } from "./app-header";
 
 // Trang chia sẻ /r/[id] (SAA-36, docs/03 mục 3.6): cùng thẻ kết quả, thêm giờ kiểm và "Kiểm tra lại".
 // Nút chia sẻ dùng địa chỉ hiện tại (chính là /r/[id]).
 // Người nhận (thường là con cháu) bấm "Kiểm tra lại" → trang chủ chạy lại với link sản phẩm (cache 24h nên thường có ngay).
+
+/** Nút "Thử lại bằng tên sản phẩm" (link sàn chưa đọc được) chạy lại bằng tên như ở trang kiểm; gõ tên thì về trang chủ để sửa tên. */
+export const retryByNameHref = (r: CheckResult) => (isTypedName(r) ? "/" : `/?q=${encodeURIComponent(r.product.name)}`);
 
 export function SharedView({ id, result, checkedAt, tryOn = false, watch = false, gemini = false }: { id: string; result: CheckResult; checkedAt: number; tryOn?: boolean; watch?: boolean; gemini?: boolean }) {
   const at = new Date(checkedAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" });
@@ -22,7 +25,7 @@ export function SharedView({ id, result, checkedAt, tryOn = false, watch = false
           Kiểm tra lại
         </Link>
       </p>
-      <ResultCard result={result} onRecheck={() => go(again)} onNew={() => go("/")} onRetryByName={() => go("/")} tryOn={tryOn} watch={watch} checkId={id} gemini={gemini} />
+      <ResultCard result={result} onRecheck={() => go(again)} onNew={() => go("/")} onRetryByName={() => go(retryByNameHref(result))} tryOn={tryOn} watch={watch} checkId={id} gemini={gemini} />
     </Shell>
   );
 }

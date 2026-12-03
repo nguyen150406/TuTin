@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { isTypedName, ResultCard, showPersonal } from "@/components/result-card";
+import { retryByNameHref } from "@/components/shared-view";
 import type { CheckResult } from "@/lib/schema/check";
 
 const AT = "2026-12-01T00:00:00.000Z";
@@ -59,6 +60,12 @@ describe("ResultCard", () => {
     expect(html(tiktok)).toContain("Thử lại bằng tên sản phẩm");
     const shot: CheckResult = { ...typed, sources: [{ id: "s1", title: "Ảnh bạn gửi", url: "tutin:anh-chup", kind: "anh_chup", fetched_at: AT }] };
     expect(isTypedName(shot)).toBe(false);
+  });
+  it("trang chia sẻ /r/[id]: 'Thử lại bằng tên sản phẩm' chạy lại bằng tên (trước đây chỉ mở trang chủ trống)", () => {
+    const tiktok: CheckResult = { ...base, product: { name: "Tai nghe Sony WH-1000XM5", platform: "tiktok", url: "https://vt.tiktok.com/ZS123/", category: "khac" }, verdict: "chua_du_du_lieu" };
+    expect(retryByNameHref(tiktok)).toBe("/?q=Tai%20nghe%20Sony%20WH-1000XM5");
+    const typed: CheckResult = { ...base, verdict: "chua_du_du_lieu", sources: [] };
+    expect(retryByNameHref(typed)).toBe("/");
   });
   it("hiện phần Món này thế nào", () => {
     const out = html({ ...base, insight: { pros: [{ text: "Chạy êm", source_ids: ["s1"] }], cons: [{ text: "Hút lông mèo yếu", source_ids: ["s1"] }], best_for: "Phòng ngủ 25 m²" } });
