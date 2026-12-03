@@ -31,6 +31,15 @@ describe("ngày, IP, mã giám khảo", () => {
     expect(h).not.toContain("1.2.3.4");
   });
 
+  it("trên Vercel chỉ tin X-Forwarded-For (Vercel ghi đè): gửi True-Client-IP giả không vượt được hạn 15 lượt", () => {
+    const spoofed = new Headers({ "true-client-ip": "9.9.9.9", "cf-connecting-ip": "8.8.8.8", "x-forwarded-for": "1.2.3.4", "x-real-ip": "1.2.3.4" });
+    expect(clientIp(spoofed, { vercel: true })).toBe("1.2.3.4");
+    expect(clientIp(new Headers({ "true-client-ip": "9.9.9.9", "x-real-ip": "1.2.3.4" }), { vercel: true })).toBe("1.2.3.4");
+    expect(clientIp(new Headers({ "true-client-ip": "9.9.9.9" }), { vercel: true })).toBeUndefined();
+    // Máy mình / Render: giữ cách cũ (test local gửi true-client-ip để có hạn lượt riêng).
+    expect(clientIp(spoofed, { vercel: false })).toBe("9.9.9.9");
+  });
+
   it("mã giám khảo: chỉ nhận mã trong danh sách", () => {
     expect(validJudgeCode("gk-2026", ["gk-2026", "b"])).toBe("gk-2026");
     expect(validJudgeCode("gk-2027", ["gk-2026"])).toBeUndefined();

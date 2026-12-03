@@ -48,12 +48,17 @@ export function hashIp(ip: string, salt = ""): string {
 }
 
 /**
- * IP người dùng. Render nối thêm vào X-Forwarded-For chứ không xóa giá trị client gửi, và IP thật đứng đầu
- * (theo nhân viên Render). Client giả được header này để né giới hạn theo IP – chấp nhận: hạn mức chi mỗi ngày vẫn chặn.
+ * IP người dùng.
+ * - Vercel ghi đè X-Forwarded-For / X-Real-IP bằng IP thật (chống giả mạo) nhưng để nguyên các header lạ client tự gửi
+ *   như True-Client-IP → trên Vercel chỉ tin X-Forwarded-For / X-Real-IP, nếu không ai cũng gửi True-Client-IP ngẫu nhiên
+ *   để vượt hạn lượt và đốt hết ngân sách ngày của mọi người.
+ * - Nơi khác (máy mình, Render): Render nối thêm vào X-Forwarded-For chứ không xóa giá trị client gửi, IP thật đứng đầu.
+ *   Test local gửi True-Client-IP để có hạn lượt riêng.
  */
-export function clientIp(h: Headers): string | undefined {
+export function clientIp(h: Headers, opts: { vercel?: boolean } = {}): string | undefined {
+  const first = h.get("x-forwarded-for")?.split(",")[0]?.trim();
+  if (opts.vercel ?? process.env.VERCEL === "1") return first || h.get("x-real-ip")?.trim() || undefined;
   const direct = h.get("true-client-ip") ?? h.get("cf-connecting-ip") ?? h.get("x-real-ip");
-  const first = h.get("x-forwarded-for")?.split(",")[0];
   return (direct ?? first)?.trim() || undefined;
 }
 
