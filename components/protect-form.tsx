@@ -32,17 +32,20 @@ function Check({ checked, onChange, children }: { checked: boolean; onChange: (v
   );
 }
 
-const PrivacyNote = ({ qr = false }: { qr?: boolean }) => (
+const PrivacyNote = ({ qr = false, gemini = false }: { qr?: boolean; gemini?: boolean }) => (
   <p className="flex items-start gap-2.5 text-base leading-relaxed text-ink-2">
     <IconShield className="mt-1 size-4 shrink-0 text-brand" />
     <span>
       TuTin tự che số tài khoản, số điện thoại và mã bí mật trước khi xử lý
-      {qr ? "; ảnh mã QR được đọc ngay trên máy bạn, không gửi ảnh đi" : ""}. Đừng dán mật khẩu hay mã PIN.
+      {qr ? "; ảnh mã QR được đọc ngay trên máy bạn, không gửi ảnh đi" : ""}. Phần chữ đã che được gửi cho {gemini ? "Google Gemini" : "mô hình AI"} để đọc. Đừng dán mật khẩu hay mã PIN.
     </span>
   </p>
 );
 
-export function PaymentForm({ onSubmit }: { onSubmit: Submit }) {
+/** gemini: máy chủ chạy Gemini – ghi rõ chữ (đã che) được gửi cho Google. */
+type FormProps = { onSubmit: Submit; gemini?: boolean };
+
+export function PaymentForm({ onSubmit, gemini = false }: FormProps) {
   const [text, setText] = useState("");
   const [qr, setQr] = useState<{ payload: string; label: string } | undefined>();
   const [qrError, setQrError] = useState<string>();
@@ -151,7 +154,7 @@ export function PaymentForm({ onSubmit }: { onSubmit: Submit }) {
         Tôi đang kiểm giúp người thân, hoặc muốn người thân xem cùng
       </Check>
 
-      <PrivacyNote qr />
+      <PrivacyNote qr gemini={gemini} />
       <button type="submit" disabled={!ready || busy} className={btn.primary}>
         Kiểm tra trước khi chuyển
         <IconArrowRight className="size-5" />
@@ -168,7 +171,7 @@ const PLATFORMS = [
   ["khac", "Nơi khác"],
 ] as const;
 
-export function AfterSalesForm({ onSubmit }: { onSubmit: Submit }) {
+export function AfterSalesForm({ onSubmit, gemini = false }: FormProps) {
   const [text, setText] = useState("");
   const [platform, setPlatform] = useState<(typeof PLATFORMS)[number][0] | undefined>();
   const [received, setReceived] = useState("");
@@ -237,7 +240,7 @@ export function AfterSalesForm({ onSubmit }: { onSubmit: Submit }) {
           </label>
         </div>
 
-      <PrivacyNote />
+      <PrivacyNote gemini={gemini} />
       <button type="submit" disabled={!ready} className={btn.primary}>
         Kiểm tra và soạn khiếu nại
         <IconArrowRight className="size-5" />
