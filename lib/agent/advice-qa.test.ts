@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChatRequest, ChatResponse, LlmClient } from "@/lib/llm";
 import type { TikiProduct, TikiSearchItem } from "@/lib/tools/tiki";
-import { fallbackQuery, keepWho, parseBudget, runAdvice } from "./advice";
+import { fallbackQuery, keepWho, parseBudget, productHead, runAdvice } from "./advice";
 import type { RunDeps } from "./runner";
 
 // Lỗi tìm được khi QA chế độ tư vấn (03/12): câu gõ thật, Gemini lỗi / quá giờ, dữ liệu Tiki lộn xộn.
@@ -67,6 +67,68 @@ describe("câu không dấu (model lỗi, code tự đọc)", () => {
   it("'ao khoac nu' (không dấu) giữ người mặc là nữ, không thêm chữ thừa", () => {
     expect(keepWho("tim ao khoac nu", "áo khoác")).toBe("áo khoác nữ");
     expect(keepWho("tim ao khoac nu", "áo khoác nữ")).toBe("áo khoác nữ");
+  });
+});
+
+describe("chỉ chọn đúng loại hàng, đúng người dùng (kể cả khi model lỗi / chọn bừa)", () => {
+  // Tiki thật 03/12 cho "giày chạy bộ nam": lẫn máy chạy bộ, đai chạy bộ, giày nữ.
+  const SHOES = [
+    item("1", "Giày Nam Skechers 54667-PERFORMANCE-BKRD", 945_000, 0, 0),
+    item("2", "Máy Chạy Bộ,Máy Đi Bộ Trên Không Cỡ Lớn DNS008 Đại Nam Sport Chịu Lực 150kg Hàng Việt Nam", 1_499_000, 5, 2),
+    item("3", "Máy chạy bộ đi bộ trên không thiết kế mới KM607 tiện ích tại chỗ tại nhà", 1_699_000, 0, 0),
+    item("4", "Đai Chạy Bộ Đa Năng Hàng Chính Hãng", 635_000, 4.6, 41),
+    item("5", "GIÀY CHẠY BỘ VÀ ĐI BỘ ĐỊA HÌNH CHO NỮ SPEEDCROSS 6 W", 1_380_000, 4.5, 10),
+    item("6", "Giày chạy bộ nam Biti's Hunter Running", 890_000, 4.8, 120),
+    item("7", "GIÀY CHẠY BỘ THÀNH PHỐ Nữ/Unisex ON CLOUDMONSTER 2", 1_900_000, 0, 0),
+  ];
+
+  it("model lỗi: 'giày chạy bộ nam dưới 2 triệu' không ra máy chạy bộ, đai chạy bộ, giày nữ", async () => {
+    const out = await runAdvice("cần mua giày chạy bộ nam size 42 dưới 2 triệu", () => {}, { llm: fakeLlm({}), tools: toolsFor(SHOES) });
+    expect(out.status).toBe("result");
+    const names = out.advice!.options.map((o) => o.product.name);
+    expect(names.length).toBeGreaterThan(0);
+    for (const n of names) expect(n).toMatch(/giày/i);
+    expect(names).not.toContain(SHOES[4].name); // giày nữ
+    expect(names).toContain(SHOES[5].name);
+  });
+
+  it("model chọn bừa cả máy chạy bộ: code vẫn bỏ món sai loại", async () => {
+    const llm = fakeLlm({ understand_need: { search_query: "giày chạy bộ nam", need_summary: "Giày chạy bộ nam dưới 2 triệu", assumptions: [] }, pick_options: { picks: [0, 1, 2] } });
+    const out = await runAdvice("cần mua giày chạy bộ nam dưới 2 triệu", () => {}, { llm, tools: toolsFor(SHOES) });
+    for (const o of out.advice!.options) expect(o.product.name).toMatch(/giày/i);
+  });
+
+  it("hỏi đồ nữ không ra đồ ghi rõ 'nam'", async () => {
+    const JACKETS = [
+      item("21", "Áo khoác nữ dù BUECLION GIRL đẹp phong cách", 220_750, 4.5, 30),
+      item("22", "Áo Khoác Nam Áo Khoác Dù Dày Nam Trơn Cao Cấp", 199_000, 4.5, 539),
+      item("23", "Áo khoác dù lửa túi hộp unisex – Áo khoác nam nữ", 383_500, 4.2, 12),
+      item("24", "ÁO KHOÁC DÙ NỮ 2 LỚP CÓ NÓN", 226_000, 5, 1),
+    ];
+    const out = await runAdvice("tìm áo khoác nữ dưới 500k", () => {}, { llm: fakeLlm({}), tools: toolsFor(JACKETS) });
+    const names = out.advice!.options.map((o) => o.product.name);
+    expect(names).not.toContain(JACKETS[1].name);
+    expect(names).toContain(JACKETS[2].name);
+  });
+
+  it.each([
+    ["giày chạy bộ nam", "giày"],
+    ["áo khoác nữ", "áo khoác"],
+    ["máy lọc không khí", "máy lọc"],
+    ["tai nghe chống ồn", "tai nghe"],
+    ["đồ chơi cho bé 3 tuổi", "đồ chơi"],
+    ["sữa cho bé 1 tuổi", "sữa"],
+    ["laptop sinh viên", "laptop"],
+    ["quà sinh nhật cho mẹ", undefined],
+  ])("loại hàng của '%s' là %s", (q, head) => {
+    expect(productHead(q)).toBe(head);
+  });
+
+  it("câu không rõ loại ('quà sinh nhật cho mẹ') không bị lọc mất hết", async () => {
+    const GIFTS = [item("31", "Nước hoa nữ Charme 50ml", 450_000), item("32", "Túi xách nữ da thật", 520_000), item("33", "Khăn lụa tơ tằm", 390_000)];
+    const out = await runAdvice("mua quà sinh nhật cho mẹ 500k", () => {}, { llm: fakeLlm({}), tools: toolsFor(GIFTS) });
+    expect(out.status).toBe("result");
+    expect(out.advice!.options.length).toBe(3);
   });
 });
 

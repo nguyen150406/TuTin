@@ -66,21 +66,67 @@ const WHO_VI: Record<string, string> = { nam: "nam", nu: "nữ", "be trai": "bé
 
 const ACCESSORY = /(?<![\p{L}\d])(màng lọc|lõi lọc|bộ lọc thay thế|phụ kiện|ốp|bao da|miếng dán|cường lực|dây đeo|cáp|sạc|giá đỡ|chân đế|túi đựng|hộp đựng|thay thế|linh kiện|remote|điều khiển)(?![\p{L}\d])/iu;
 
+// Tiki tìm theo chữ nên "giày chạy bộ nam" ra cả máy chạy bộ, đai chạy bộ, giày nữ (thấy 03/12). Model chọn món có lúc
+// quá giờ / chọn bừa, nên code tự lọc: tên phải có LOẠI HÀNG của câu tìm, và không ghi rõ dành cho người kia.
+
+/** Chữ đầu câu tìm chỉ là nhóm chung → loại hàng là 2 chữ đầu ("áo khoác", "máy lọc", "nồi chiên", "tai nghe"). */
+const GROUP_WORD = new Set(["áo", "quần", "máy", "đồ", "bộ", "nồi", "bàn", "ghế", "túi", "đèn", "quạt", "kem", "sữa", "nước", "dầu", "bình", "xe", "bút", "tai", "điện", "ổ", "ốp", "kệ", "tủ", "chăn", "gối", "hộp", "khăn", "dây", "bếp", "lò", "cây", "thức", "thực", "đồng", "miếng", "viên", "bánh", "ấm"]);
+/** Câu tìm quá chung để lọc theo tên ("quà sinh nhật cho mẹ"): để model chọn. */
+const VAGUE_HEAD = new Set(["quà", "hàng", "món", "sản", "set", "combo", "đồ dùng"]);
+
+const NOT_KIND = new Set(["cho", "của", "dành", "loại", "tốt", "giá", "rẻ", "nam", "nữ", "bé", "trẻ", "người", "đẹp", "hàng", "chính", "mini", "cao"]);
+
+/** Loại hàng chính của câu tìm, chữ thường có dấu như câu tìm. */
+export function productHead(query: string): string | undefined {
+  const words = query.normalize("NFC").toLowerCase().replace(/[^\p{L}\d\s]/gu, " ").split(/\s+/).filter(Boolean);
+  const [a, b] = words;
+  if (!a) return undefined;
+  // "sữa cho bé", "áo nam": chữ thứ hai không phải loại hàng → chỉ lấy chữ đầu.
+  if (GROUP_WORD.has(a)) return !b ? undefined : NOT_KIND.has(b) ? a : VAGUE_HEAD.has(`${a} ${b}`) ? undefined : `${a} ${b}`;
+  return VAGUE_HEAD.has(a) ? undefined : a;
+}
+
+function hasHead(name: string, head: string): boolean {
+  // Câu tìm có dấu thì so có dấu (giày ≠ giấy, tai ≠ tài); câu tìm không dấu (code tự đọc câu gõ không dấu) thì so không dấu.
+  const accented = normalize(head) !== head;
+  const hay = accented ? name.normalize("NFC").toLowerCase() : normalize(name);
+  const needle = (accented ? head : normalize(head)).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![\\p{L}\\d])${needle}`, "u").test(hay);
+}
+
+const SAYS_NAM = /(?<![\p{L}])(?<!việt\s|viet\s|đại\s|hà\s|miền\s)nam(?![\p{L}])|(?<![\p{L}])(men|male)(?![\p{L}])/iu;
+const SAYS_NU = /(?<![\p{L}])(nữ|women|woman|lady|ladies|female)(?![\p{L}])/iu;
+const SAYS_BOTH = /unisex|(?<![\p{L}])nam\s*(\/|-|&|và)?\s*nữ(?![\p{L}])|(?<![\p{L}])nữ\s*(\/|-|&|và)?\s*nam(?![\p{L}])/iu;
+
+/** Món ghi rõ dành cho người kia (hỏi đồ nam mà tên ghi "nữ" và không ghi "nam" / "unisex"). */
+function wrongWho(name: string, who: string | undefined): boolean {
+  if (!who || SAYS_BOTH.test(name)) return false;
+  if (who === "nam") return SAYS_NU.test(name) && !SAYS_NAM.test(name);
+  if (who === "nữ") return SAYS_NAM.test(name) && !SAYS_NU.test(name);
+  return false;
+}
+
 export function rankCandidates(items: TikiSearchItem[], query: string, budget?: Budget): TikiSearchItem[] {
   const wantsAccessory = ACCESSORY.test(query);
+  const raw = query.normalize("NFC").match(WHO)?.[1];
+  const who = raw ? (WHO_VI[normalize(raw)] ?? raw.toLowerCase()) : undefined;
   const seen = new Set<string>();
-  return items
+  const kept = items
     .filter((it) => it.price_vnd > 0)
     .filter((it) => wantsAccessory || !ACCESSORY.test(it.name))
     .filter((it) => !budget?.max || it.price_vnd <= budget.max)
     .filter((it) => !budget?.min || it.price_vnd >= budget.min)
+    .filter((it) => !wrongWho(it.name, who))
     .filter((it) => {
       const k = normalize(it.name).split(" ").slice(0, 6).join(" ");
       if (seen.has(k)) return false; // cùng món nhiều phân loại
       seen.add(k);
       return true;
-    })
-    .sort((a, b) => score(b) - score(a));
+    });
+  // Có món đúng loại thì bỏ món khác loại; không món nào ghi loại hàng (tên kiểu khác) thì giữ nguyên để model chọn.
+  const head = productHead(query);
+  const sameKind = head ? kept.filter((it) => hasHead(it.name, head)) : [];
+  return (sameKind.length ? sameKind : kept).sort((a, b) => score(b) - score(a));
 }
 
 const score = (it: TikiSearchItem) => (it.rating ?? 3.5) * Math.log10(it.review_count + 2);
