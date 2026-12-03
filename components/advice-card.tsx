@@ -2,7 +2,8 @@
 
 import type { AdviceResult } from "@/lib/schema/check";
 import { vnd } from "@/lib/ui/check-state";
-import { IconAlert, IconCheckCircle, IconExternal, IconHelp, IconStop } from "./icons";
+import { IconAlert, IconCheckCircle, IconExternal, IconHelp, IconStop, IconUser } from "./icons";
+import { BudgetChip } from "./personal/for-you";
 import { btn, card, cardFlat, refChip } from "./ui";
 
 // Kết quả chế độ tư vấn (SAA-33): tờ gợi ý tối đa 3 lựa chọn theo phong cách Báo Tiêu Dùng.
@@ -14,7 +15,7 @@ const VERDICT = {
   chua_du_du_lieu: { label: "Chưa đủ dữ liệu", icon: IconHelp, cls: "border border-unknown-line bg-unknown-soft text-unknown" },
 } as const;
 
-export function AdviceCard({ advice, onCheck, onNew }: { advice: AdviceResult; onCheck: (url: string) => void; onNew: () => void }) {
+export function AdviceCard({ advice, onCheck, onNew, personalized = false }: { advice: AdviceResult; onCheck: (url: string) => void; onNew: () => void; personalized?: boolean }) {
   return (
     <article className="flex flex-col gap-6">
       <header className="flex flex-col gap-2 border-b border-line pb-4">
@@ -22,6 +23,12 @@ export function AdviceCard({ advice, onCheck, onNew }: { advice: AdviceResult; o
         <p className="text-lg leading-relaxed text-ink-2">
           {advice.options.length} lựa chọn TuTin đã kiểm người bán, điểm đánh giá và giá ở nơi khác.
         </p>
+        {personalized && (
+          <p className="inline-flex items-center gap-2 self-start rounded-full bg-brand-soft px-3 py-1 text-base font-semibold text-brand-ink">
+            <IconUser className="size-4" />
+            Đã chọn theo hồ sơ của bạn (gửi kèm câu hỏi, không lưu)
+          </p>
+        )}
       </header>
 
       <ol className="flex flex-col gap-5">
@@ -42,6 +49,7 @@ export function AdviceCard({ advice, onCheck, onNew }: { advice: AdviceResult; o
                 <h2 className="line-clamp-2 text-[1.375rem] font-extrabold tracking-[-0.03em] leading-snug text-ink">{o.product.name}</h2>
                 <p className="flex flex-wrap items-baseline gap-x-3 text-lg text-ink-2">
                   {o.product.price && <span className="text-xl font-bold tabular-nums text-ink">{vnd(o.product.price.vnd)}</span>}
+                  {o.product.price && <BudgetChip price={Math.min(o.product.price.vnd, best?.price.vnd ?? Infinity)} />}
                   {o.product.seller_name && <span>{o.product.seller_name} trên Tiki</span>}
                 </p>
                 <p className="text-lg font-semibold leading-relaxed text-ink">{o.headline}</p>
