@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Alternative, Category, Cheaper, CheckResult, Confidence, LIMITS, Platform, Product, ProductInsight, Reason, ScamSignal, ShopCheck, Source, VERDICT_LABEL, type ShopType } from "@/lib/schema/check";
 import { Ledger } from "./ledger";
 import { normalize } from "./match";
+import { SCREENSHOT_URL } from "./screenshot";
 import { stripVi, type RuleSignal } from "./scam-rules";
 
 // Lớp chặn bịa (SAA-24, spec 03/12 mục 4.1). Chạy sau khi agent gọi submit_result. Không quyết định nội dung kết luận:
@@ -54,10 +55,11 @@ const isHttpUrl = (u: unknown): u is string => {
 export function sanitizeSubmit(raw: unknown): unknown {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
   const o = { ...(raw as Record<string, unknown>) };
-  const keepWithUrl = (k: string) => {
-    if (Array.isArray(o[k])) o[k] = (o[k] as unknown[]).filter((x) => !x || typeof x !== "object" || isHttpUrl((x as { url?: unknown }).url));
+  const keepWithUrl = (k: string, ok: (u: unknown) => boolean = isHttpUrl) => {
+    if (Array.isArray(o[k])) o[k] = (o[k] as unknown[]).filter((x) => !x || typeof x !== "object" || ok((x as { url?: unknown }).url));
   };
-  keepWithUrl("sources");
+  // Nguồn "Ảnh bạn gửi" (F4) không phải http nhưng có trong sổ: giữ, verify vẫn kiểm như mọi nguồn.
+  keepWithUrl("sources", (u) => isHttpUrl(u) || u === SCREENSHOT_URL);
   keepWithUrl("cheaper");
   if (Array.isArray(o.alternatives)) {
     o.alternatives = (o.alternatives as unknown[]).map((a) => {
@@ -110,6 +112,8 @@ export type VerifyOpts = {
   reviewsRead?: number;
   /** Gợi ý dấu hiệu lừa đảo code thấy (scam-rules.ts). Chỉ mức nặng mà agent bỏ qua mới bị gắn lại. */
   hints?: RuleSignal[];
+  /** Không có trang gốc (kiểm từ ảnh, F4): dấu hiệu nặng agent bỏ qua gắn lại với nguồn này. */
+  hintSource?: { url: string; title: string; kind: Source["kind"] };
 };
 
 const TIER_TRUST: Record<1 | 2 | 3, string> = { 1: "Trang hãng hoặc gian hàng chính hãng", 2: "Nhà bán lẻ lớn", 3: "Shop nhiều đánh giá tốt" };
@@ -132,12 +136,12 @@ export function verify(input: SubmitInput, ledger: Ledger, opts: VerifyOpts = {}
   const keepIds = (ids: string[]) => ids.filter((id) => validIds.has(id));
   const urlOf = (id: string) => sources.find((s) => s.id === id)?.url;
   /** Id nguồn của một URL đã đọc; chưa có trong danh sách thì thêm (giờ đọc do server ghi). */
-  const ensureSource = (url: string, title: string): string | undefined => {
+  const ensureSource = (url: string, title: string, kind: Source["kind"] = "san"): string | undefined => {
     const hit = sources.find((s) => Ledger.key(s.url) === Ledger.key(url));
     if (hit) return hit.id;
     const at = ledger.fetchedAt(url);
     if (!at) return undefined;
-    const src: Source = { id: `s${sources.length + 1}`, title, url, kind: "san", fetched_at: at };
+    const src: Source = { id: `s${sources.length + 1}`, title, url, kind, fetched_at: at };
     while (validIds.has(src.id)) src.id = `${src.id}b`;
     sources.unshift(src);
     validIds.add(src.id);
@@ -256,10 +260,11 @@ export function verify(input: SubmitInput, ledger: Ledger, opts: VerifyOpts = {}
 
   // Gợi ý mức nặng (hứa chữa bệnh, kéo chuyển khoản ngoài sàn) mà agent bỏ qua: vẫn gắn, nguồn là trang gốc (sàn an toàn).
   // Gợi ý mức vừa / nhẹ chỉ là gợi ý: agent quyết có dùng hay không.
-  if (offerUrl) {
+  const hintSrc = offerUrl ? { url: product.url ?? offerUrl, title: product.name, kind: "san" as const } : opts.hintSource;
+  if (hintSrc) {
     for (const h of opts.hints ?? []) {
       if (h.severity !== "nang" || scam_signals.some((s) => s.code === h.code)) continue;
-      const sid = ensureSource(product.url ?? offerUrl, product.name);
+      const sid = ensureSource(hintSrc.url, hintSrc.title, hintSrc.kind);
       if (!sid) continue;
       scam_signals.push({ ...h, source_ids: [sid] });
       note("goi_y", `Agent bỏ qua dấu hiệu nặng hệ thống thấy: ${h.evidence}`);

@@ -20,7 +20,7 @@ export const THINKING_HEADROOM = 2048;
 type RawToolCall = { id: string; type: "function"; function: { name: string; arguments: string }; extra_content?: unknown };
 
 function toGeminiMessages(req: ChatRequest): ChatCompletionMessageParam[] {
-  const base = toOpenAiMessages(req);
+  const base = toOpenAiMessages(req, { images: true });
   // toOpenAiMessages: phần tử 0 là system, sau đó đúng thứ tự req.messages.
   return base.map((m, i) => {
     const src = i > 0 ? req.messages[i - 1] : undefined;

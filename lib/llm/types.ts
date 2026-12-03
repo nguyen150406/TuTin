@@ -3,7 +3,12 @@
 export type ToolCall = { id: string; name: string; /** JSON đầu vào do model sinh; luôn kiểm bằng Zod trước khi chạy. */ arguments: string };
 
 export type Message =
-  | { role: "user"; content: string }
+  | {
+      role: "user";
+      content: string;
+      /** Ảnh dạng data URI (F4). Chỉ Gemini nhận; nhà cung cấp khác báo lỗi thay vì lặng lẽ bỏ ảnh. */
+      images?: string[];
+    }
   | {
       role: "assistant";
       content: string;

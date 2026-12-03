@@ -28,7 +28,8 @@ export function reportDraft(r: CheckResult, shareUrl?: string): string {
     "",
     "Dấu hiệu:",
     ...r.scam_signals.map((s) => {
-      const urls = s.source_ids.map((id) => src.get(id)?.url).filter(Boolean);
+      // Nguồn không phải trang web (chữ đọc từ ảnh người dùng gửi, F4) ghi bằng chữ.
+      const urls = s.source_ids.map((id) => src.get(id)).map((x) => (x?.kind === "anh_chup" ? "ảnh chụp màn hình" : x?.url)).filter(Boolean);
       return `- ${s.evidence} (mức ${SEVERITY[s.severity]}${urls.length ? `; nguồn: ${urls.join(", ")}` : ""})`;
     }),
     "",

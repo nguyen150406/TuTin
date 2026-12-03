@@ -117,11 +117,14 @@ export function useCheck(opts: { syncUrl?: boolean; resumeId?: string } = {}) {
     [poll, syncUrl],
   );
 
-  /** extra: chế độ bảo vệ – payload QR đã giải mã trên máy + gợi ý từ form (lib/check/service.ts CaseHintsSchema). */
+  /**
+   * extra: chế độ bảo vệ – payload QR đã giải mã trên máy + gợi ý từ form (lib/check/service.ts CaseHintsSchema).
+   * image: ảnh chụp màn hình đã nén (F4), chỉ gửi kèm lượt này, không lưu trên server.
+   */
   const start = useCallback(
-    (input: string, extra?: CaseExtra) => {
+    (input: string, extra?: CaseExtra, image?: string) => {
       dispatch({ type: "start", input });
-      void run({ input, ...(extra?.qr?.length ? { qr: extra.qr } : {}), ...(extra?.hints ? { hints: extra.hints } : {}) });
+      void run({ input, ...(extra?.qr?.length ? { qr: extra.qr } : {}), ...(extra?.hints ? { hints: extra.hints } : {}), ...(image ? { image } : {}) });
     },
     [run],
   );

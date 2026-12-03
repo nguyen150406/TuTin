@@ -27,6 +27,12 @@ describe("reportDraft (SAA-38)", () => {
     expect(t).toContain("10:05");
     expect(t).toContain("https://tutin.onrender.com/r/abc");
   });
+  it("dấu hiệu lấy từ ảnh chụp màn hình (F4): ghi 'ảnh chụp màn hình', không in url nội bộ", () => {
+    const shot = { ...base, scam_signals: [{ code: "chuyen_khoan_ngoai_san" as const, severity: "nang" as const, evidence: "Đòi chuyển khoản trước", source_ids: ["s2"] }], sources: [...base.sources, { id: "s2", title: "Ảnh bạn gửi", url: "tutin:anh-chup", kind: "anh_chup" as const, fetched_at: "2026-11-30T03:05:00.000Z" }] };
+    const t = reportDraft(shot);
+    expect(t).toContain("- Đòi chuyển khoản trước (mức nặng; nguồn: ảnh chụp màn hình)");
+    expect(t).not.toContain("tutin:");
+  });
   it("chỉ mời báo cáo khi Đừng mua hoặc có dấu hiệu nặng", () => {
     expect(shouldOfferReport(base)).toBe(true);
     expect(shouldOfferReport({ ...base, verdict: "can_nhac", scam_signals: [{ ...base.scam_signals[0], severity: "vua" }] })).toBe(false);

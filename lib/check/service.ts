@@ -8,12 +8,13 @@ import { OwnerKey } from "@/lib/family/service";
 import { Platform } from "@/lib/schema/check";
 import { scanPii } from "@/lib/services/pii";
 import { getDb } from "@/lib/db";
+import { IMAGE_ONLY_INPUT } from "@/lib/ui/image";
 import { env } from "@/lib/env";
 import { dbLimitStore, gate, memoryLimitStore, type Client, type LimitConfig, type LimitStore } from "@/lib/limits";
 import { estimateCost } from "@/lib/limits/cost";
 import { createLlm, UnavailableLlm, type LlmClient } from "@/lib/llm";
 import type { CheckEvent } from "@/lib/schema/events";
-import { rememberEvidence } from "./evidence";
+import { getCheckEvidence, rememberEvidence } from "./evidence";
 import { defaultRepo, type CheckRepo } from "./repo";
 import { checkStore, type CheckRecord, type CheckStore } from "./store";
 
@@ -34,6 +35,16 @@ export const CaseHintsSchema = z.object({
   family_owner: OwnerKey.optional(),
 });
 
+/**
+ * Ảnh chụp màn hình đã nén trên trình duyệt (F4, ≤ 1 MB): data URI jpeg / png / webp.
+ * Chỉ truyền cho runner trong bộ nhớ: không lưu vào bản ghi, DB hay log.
+ */
+export const ImageDataUri = z
+  .string()
+  .max(1_500_000)
+  .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/);
+
+
 export const CheckRequest = z.union([
   z
     .object({
@@ -41,8 +52,9 @@ export const CheckRequest = z.union([
       /** Payload mã QR đã giải mã TRÊN TRÌNH DUYỆT (ảnh không gửi lên server). */
       qr: z.array(z.string().trim().min(1).max(1000)).max(3).optional(),
       hints: CaseHintsSchema.optional(),
+      image: ImageDataUri.optional(),
     })
-    .refine((v) => v.input.length > 0 || (v.qr?.length ?? 0) > 0, { message: "Cần chữ hoặc mã QR" }),
+    .refine((v) => v.input.length > 0 || (v.qr?.length ?? 0) > 0 || Boolean(v.image), { message: "Cần chữ, mã QR hoặc ảnh" }),
   z.object({ check_id: z.uuid(), answer: z.string().trim().min(1).max(200) }),
 ]);
 export type CheckRequest = z.infer<typeof CheckRequest>;
@@ -101,7 +113,11 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
   const repo = deps.repo === null ? undefined : (deps.repo ?? defaultRepo());
   let record: CheckRecord | undefined;
   let route: Route | undefined;
-  if ("input" in req) {
+  const image = "input" in req ? req.image : undefined;
+  if ("input" in req && image) {
+    // Ảnh chụp màn hình (F4) luôn vào luồng thẩm định sản phẩm; bản ghi chỉ giữ chữ người dùng gõ như lượt thẩm định thường.
+    record = store.create(req.input || IMAGE_ONLY_INPUT);
+  } else if ("input" in req) {
     // Orchestrator định tuyến bằng luật trước (đồng bộ): lượt bảo vệ (tin nhắn, QR, đơn hàng) chỉ lưu chữ ĐÃ CHE PII.
     route = routeByRules(req.input, req.hints ?? {}, req.qr?.length ?? 0);
     const isCase = route.kind === "case" || route.kind === "ambiguous";
@@ -137,9 +153,17 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
         if (!isCaseRoute) throw e;
         llm = new UnavailableLlm("none", e instanceof Error ? e.message : "Chưa cấu hình LLM");
       }
-      const cache = repo ? (key: string) => repo.findCached(key).then((h) => h?.result) : undefined;
+      // Nhớ id lượt gốc khi trả kết quả từ cache, để chép bằng chứng của lượt đó (hỏi tiếp F2 cần bằng chứng).
+      let cachedFrom: string | undefined;
+      const cache = repo
+        ? (key: string) =>
+            repo.findCached(key).then((h) => {
+              cachedFrom = h?.id;
+              return h?.result;
+            })
+        : undefined;
       // Câu tư vấn ("cần mua X khoảng Y tiền", SAA-33) và lượt bảo vệ: không có cache, nên hết lượt thì báo luôn.
-      const advice = !r.answer && isAdviceRequest(r.input);
+      const advice = !image && !r.answer && isAdviceRequest(r.input);
       const caseRoute = route?.kind === "case" || route?.kind === "ambiguous" ? route : undefined;
       if ((advice || caseRoute) && gated?.cacheOnly) {
         emit({ event: "error", data: gated.cacheOnly });
@@ -152,7 +176,12 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
           { ...deps.runDeps, llm, cache, services: deps.services ?? defaultServices() },
         );
       } else if (advice) out = await runAdvice(r.input, emit, { ...deps.runDeps, llm });
-      else out = await (deps.run ?? runCheck)({ text: r.input, nameHint: r.answer }, emit, { cache, cacheOnly: gated?.cacheOnly, ...deps.runDeps, llm });
+      else {
+        // Có ảnh: runner nhận chữ người dùng gõ (có thể rỗng) và ảnh; ảnh hết tồn tại khi lượt chạy xong.
+        const text = image && "input" in req ? req.input : r.input;
+        out = await (deps.run ?? runCheck)({ text, nameHint: r.answer, image }, emit, { cache, cacheOnly: gated?.cacheOnly, ...deps.runDeps, llm });
+      }
+      if (out?.cached && !out.evidence && cachedFrom) out.evidence = (await getCheckEvidence(cachedFrom, { repo: repo ?? null })) ?? undefined;
       if (out) log(r.id, out, gated?.cacheOnly?.code);
     } catch (e) {
       console.error(JSON.stringify({ msg: "check_failed", check_id: r.id, error: e instanceof Error ? e.message : String(e) }));

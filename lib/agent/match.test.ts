@@ -35,4 +35,16 @@ describe("match_product (code)", () => {
     expect(matchProduct("Tai nghe True Wireless Earbuds SoundPEATS Freedots Bluetooth 5.0 Hàng chính hãng", "Tai nghe không dây Soundpeats Air3 Deluxe").verdict).toBe("khac_mon");
     expect(matchProduct("Tai nghe không dây Soundpeats Freedots", "Tai nghe không dây JBL Tune Flex").verdict).toBe("khac_mon");
   });
+
+  it("vỏ / bao / case của món là phụ kiện, không phải món (thấy 03/12 khi kiểm AirPods từ ảnh chụp)", () => {
+    const n = "Tai nghe Apple AirPods Pro 2 (USB-C) chính hãng";
+    expect(matchProduct(n, "Bao case ốp stripes cho AirPods Pro 2 USB-C").verdict).toBe("khac_mon");
+    expect(matchProduct(n, "Case AirPods Pro 2 silicon").verdict).toBe("khac_mon");
+    expect(matchProduct(n, "Vỏ bảo vệ AirPods Pro 2 chống sốc").verdict).toBe("khac_mon");
+    expect(matchProduct(n, "Túi đựng tai nghe AirPods Pro 2").verdict).toBe("khac_mon");
+    // Món chính vẫn khớp.
+    expect(matchProduct(n, "Tai nghe Apple AirPods Pro 2 USB-C MTJV3").verdict).not.toBe("khac_mon");
+    // Tên món gốc là phụ kiện thì so như thường.
+    expect(matchProduct("Case AirPods Pro 2 silicon", "Case AirPods Pro 2 silicone xanh").verdict).not.toBe("khac_mon");
+  });
 });

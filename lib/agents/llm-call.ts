@@ -16,7 +16,7 @@ export type StructuredCall<T> = { data?: T; usage: Usage; model?: string; error?
 
 export async function callStructured<T>(
   llm: LlmClient,
-  opts: { name: string; description: string; schema: z.ZodType<T>; prompt: string; timeoutMs: number; maxTokens?: number; system?: string; effort?: Effort },
+  opts: { name: string; description: string; schema: z.ZodType<T>; prompt: string; timeoutMs: number; maxTokens?: number; system?: string; effort?: Effort; images?: string[] },
 ): Promise<StructuredCall<T>> {
   const usage: Usage = { input_tokens: 0, output_tokens: 0 };
   const parameters = dropFormats(allowNullOptional(z.toJSONSchema(opts.schema, { target: "draft-7", io: "input" }))) as Record<string, unknown>;
@@ -25,7 +25,7 @@ export async function callStructured<T>(
   try {
     const res = await llm.chat({
       system: opts.system ?? AGENT_SYSTEM,
-      messages: [{ role: "user", content: opts.prompt }],
+      messages: [{ role: "user", content: opts.prompt, ...(opts.images?.length ? { images: opts.images } : {}) }],
       tools: [{ name: opts.name, description: opts.description, parameters }],
       toolChoice: llm.provider === "anthropic" ? "auto" : { name: opts.name },
       maxTokens: opts.maxTokens ?? 900,

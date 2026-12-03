@@ -62,4 +62,22 @@ describe("ResultCard", () => {
     expect(out).toContain("20 đánh giá đã đọc: 4,3★ → 4,2★ sau lọc");
     expect(out).not.toContain("Sau lọc: 4,2★");
   });
+  it("nguồn 'Ảnh bạn gửi' (F4): có nhãn, không thành link", () => {
+    const out = html({ ...base, sources: [...base.sources, { id: "s2", title: "Ảnh bạn gửi", url: "tutin:anh-chup", kind: "anh_chup", fetched_at: AT }] });
+    expect(out).toContain("Ảnh bạn gửi");
+    expect(out).not.toContain('href="tutin:anh-chup"');
+    expect(out).toContain("Từ ảnh chụp");
+    expect(out).not.toContain("Tìm theo tên");
+  });
+  it("kết luận model lặp lại nhãn ở đầu ('Đừng mua: …') → bỏ phần lặp", () => {
+    const out = html({ ...base, verdict: "dung_mua", headline: "Đừng mua: Yêu cầu chuyển khoản ngoài sàn" });
+    expect(out).not.toContain("Đừng mua: Yêu cầu");
+    expect(out).toContain("Yêu cầu chuyển khoản ngoài sàn");
+  });
+  it("có id lượt kiểm → có mục 'Hỏi thêm về món này' (F2); không có id thì không", () => {
+    const withId = renderToStaticMarkup(createElement(ResultCard, { result: base, onRecheck: () => {}, onNew: () => {}, onRetryByName: () => {}, checkId: "6b0c3c1e-0000-4000-8000-000000000001", gemini: true }));
+    expect(withId).toContain("Hỏi thêm về món này");
+    expect(withId).toContain("Google Gemini");
+    expect(html(base)).not.toContain("Hỏi thêm về món này");
+  });
 });

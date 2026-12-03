@@ -65,7 +65,7 @@ const USED = /(^|\s)(cu(?!\s+sac)|like ?new|da kich hoat|trung bay|qua su dung|r
 const SKU = /^[a-z]{2,5}\d{3,}[a-z]{0,4}$/;
 const COMPARISON = /(^|\s)(so sanh|vs)(\s|$)/;
 /** Tên bắt đầu bằng phụ kiện ("Lõi lọc không khí Xiaomi 4 Lite") là phụ kiện của món, không phải món. */
-const ACCESSORY_START = /^(loi loc|mang loc|bo loc|tam loc|phu kien|op lung|op |bao da|mieng dan|kinh cuong luc|cuong luc|day deo|linh kien|cu sac|cap sac|sac )/;
+const ACCESSORY_START = /^(loi loc|mang loc|bo loc|tam loc|phu kien|op lung|op |bao da|bao case|bao op|case |vo bao ve|vo op|vo case|tui dung|hop dung|mieng dan|kinh cuong luc|cuong luc|day deo|linh kien|cu sac|cap sac|sac )/;
 
 export function matchProduct(original: string, candidate: string): MatchResult {
   const a = normalize(original);

@@ -660,6 +660,108 @@ describe("runCheck (SAA-22)", () => {
   });
 });
 
+describe("kiểm từ ảnh chụp màn hình (F4)", () => {
+  const IMG = "data:image/jpeg;base64,AAAA";
+  const SHOT = { ten_san_pham: "Tai nghe Redmi Buds 6 Play", gia_vnd: 99000, ten_shop: "Phụ Kiện Rẻ", nen_tang: "tiktok", chu_dang_ngo: ["Chuyển khoản trước mới ship nha, STK 0123456789"], co_stk: true };
+  const shotSubmit = () =>
+    call("submit_result", {
+      product: { name: "Redmi Buds 6 Play", platform: "khac", category: "khac" },
+      verdict: "dung_mua",
+      headline: "Giá trên ảnh rẻ bất thường, shop đòi chuyển khoản trước",
+      reasons: [
+        { text: "Giá trên ảnh 99.000 đ, FPT Shop bán 269.000 đ", source_ids: ["s1", "s2"] },
+        { text: "Ảnh ghi giá 79.000 đ", source_ids: ["s1"] },
+      ],
+      scam_signals: [{ code: "chuyen_khoan_ngoai_san", severity: "nang", evidence: "Shop đòi chuyển khoản trước", source_ids: ["s1"] }],
+      cheaper: [{ seller: "FPT Shop", tier: 2, price: { vnd: 269000 }, url: FPT, trust_reason: "Nhà bán lẻ lớn", source_id: "s2" }],
+      alternatives: [],
+      sources: [
+        { id: "s1", title: "Ảnh bạn gửi", url: "tutin:anh-chup", kind: "anh_chup" },
+        { id: "s2", title: "FPT Shop", url: FPT, kind: "nha_ban_le" },
+      ],
+      confidence: "vua",
+    });
+  async function runShot(llm: LlmClient, extra: Partial<RunDeps> = {}, text = "") {
+    const events: CheckEvent[] = [];
+    const out = await runCheck({ text, image: IMG }, (e) => events.push(e), { llm, tools, ...extra });
+    return { out, events };
+  }
+
+  it("đọc ảnh → tìm theo tên trên ảnh, không lọc tên, không dùng cache; giá và câu trên ảnh có nguồn 'Ảnh bạn gửi'", async () => {
+    const queries: string[] = [];
+    const cacheKeys: string[] = [];
+    const llm = fakeLlm([[call("doc_anh", SHOT)], [shotSubmit()]], undefined, "gemini");
+    const { out, events } = await runShot(llm, { tools: { ...tools, searchWeb: async (q) => (queries.push(q), HITS) }, cache: async (k) => (cacheKeys.push(k), undefined) });
+    expect(out.status).toBe("result");
+    expect(llm.requests[0].messages[0]).toMatchObject({ role: "user", images: [IMG] });
+    expect(llm.requests).toHaveLength(2); // đọc ảnh + lượt chính, không có lượt lọc tên
+    expect(queries[0]).toContain("Redmi Buds 6 Play");
+    expect(cacheKeys).toEqual([]);
+    expect(out.cacheKey).toBeUndefined();
+    const first = mainReq(llm).messages[0].content;
+    expect(first).toContain("Giá trên ảnh: 99.000 đ");
+    expect(first).toContain("tutin:anh-chup");
+    expect(first).not.toContain("0123456789");
+    const r = resultOf(events);
+    expect(r.sources.find((x) => x.url === "tutin:anh-chup")?.kind).toBe("anh_chup");
+    expect(r.reasons.map((x) => x.text)).toEqual(["Giá trên ảnh 99.000 đ, FPT Shop bán 269.000 đ"]); // 79.000 đ không có trên ảnh → bỏ
+    expect(r.scam_signals.map((x) => x.code)).toContain("chuyen_khoan_ngoai_san");
+    expect(out.usage.input_tokens).toBe(200); // tính cả lượt đọc ảnh
+    expect(JSON.stringify(events)).toContain("Tìm theo tên trên ảnh");
+    expect(JSON.stringify(events)).not.toContain("Tìm theo tên bạn gõ");
+    // Chữ đọc từ ảnh không lưu vào bằng chứng 24h (spec: không lưu ảnh chụp trên server).
+    expect(out.evidence?.pages.some((p) => p.url.startsWith("tutin:"))).toBe(false);
+  });
+
+  it("agent bỏ qua câu đòi chuyển khoản trước trên ảnh → code vẫn gắn dấu hiệu, nguồn là 'Ảnh bạn gửi'", async () => {
+    const quiet = call("submit_result", { ...JSON.parse(shotSubmit().arguments), verdict: "can_nhac", scam_signals: [] });
+    const llm = fakeLlm([[call("doc_anh", SHOT)], [quiet]], undefined, "gemini");
+    const { events } = await runShot(llm);
+    const r = resultOf(events);
+    const sig = r.scam_signals.find((x) => x.code === "chuyen_khoan_ngoai_san");
+    expect(sig).toBeTruthy();
+    expect(r.sources.find((x) => x.id === sig!.source_ids[0])?.kind).toBe("anh_chup");
+  });
+
+  it("hết lượt (chỉ trả cache) → báo ngay, không tốn lượt đọc ảnh", async () => {
+    const llm = fakeLlm([[call("doc_anh", SHOT)]], undefined, "gemini");
+    const { out, events } = await runShot(llm, { cacheOnly: { code: "het_luot", message: "Hết lượt hôm nay" } });
+    expect(out.status).toBe("error");
+    const err = events.find((e) => e.event === "error");
+    expect(err?.event === "error" && err.data.code).toBe("het_luot");
+    expect(llm.requests).toHaveLength(0);
+  });
+
+  it("ảnh không đọc ra tên sản phẩm → báo lỗi rõ, không tìm kiếm", async () => {
+    const queries: string[] = [];
+    const llm = fakeLlm([[call("doc_anh", { chu_dang_ngo: [] })]], undefined, "gemini");
+    const { out, events } = await runShot(llm, { tools: { ...tools, searchWeb: async (q) => (queries.push(q), HITS) } });
+    expect(out.status).toBe("error");
+    const err = events.find((e) => e.event === "error");
+    expect(err?.event === "error" && err.data.code).toBe("khong_tim_thay");
+    expect(err?.event === "error" && err.data.message).toContain("tên sản phẩm");
+    expect(queries).toEqual([]);
+    expect(llm.requests).toHaveLength(1);
+  });
+
+  it("model khác Gemini → báo cần Gemini, không gọi model", async () => {
+    const llm = fakeLlm([[shotSubmit()]], undefined, "groq");
+    const { out, events } = await runShot(llm);
+    expect(out.status).toBe("error");
+    const err = events.find((e) => e.event === "error");
+    expect(err?.event === "error" && err.data.message).toContain("Gemini");
+    expect(llm.requests).toHaveLength(0);
+  });
+
+  it("ảnh có link Tiki → kiểm theo link đó (có trang gốc, giá gốc thật)", async () => {
+    const llm = fakeLlm([[call("doc_anh", { ...SHOT, link: TIKI })], [SUBMIT]], undefined, "gemini");
+    const { out, events } = await runShot(llm);
+    expect(out.status).toBe("result");
+    expect(resultOf(events).product.url).toBe(TIKI);
+    expect(mainReq(llm).messages[0].content).toContain("Giá trên ảnh: 99.000 đ");
+  });
+});
+
 describe("searchQuery / pricesInText", () => {
   it("bỏ chữ quảng cáo khỏi tên để tìm kiếm", () => {
     expect(searchQuery("Tai nghe Bluetooth True Wireless Redmi Buds 6 Play - Hàng Chính Hãng")).toBe("Tai nghe Bluetooth True Wireless Redmi Buds 6 Play");

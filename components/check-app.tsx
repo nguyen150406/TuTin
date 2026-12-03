@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { errorView } from "@/lib/ui/check-state";
+import { IMAGE_ONLY_INPUT } from "@/lib/ui/image";
 import { useCheck, type CaseExtra } from "@/lib/ui/use-check";
 import { AdviceCard } from "./advice-card";
 import { CaseCard } from "./case-card";
@@ -89,6 +90,7 @@ function ErrorView({
   code,
   input,
   isCase,
+  image = false,
   onRetry,
   onNew,
   onPick,
@@ -96,12 +98,14 @@ function ErrorView({
   code?: string;
   input?: string;
   isCase: boolean;
+  /** Lượt gửi ảnh chụp màn hình (F4): lời nhắn lỗi nói về ảnh. */
+  image?: boolean;
   onRetry: () => void;
   onNew: (keep: string) => void;
   onPick: (url: string) => void;
 }) {
   // Với lượt bảo vệ chỉ gửi mã QR (input rỗng), truyền ký tự giữ chỗ để nút Thử lại vẫn hiện đúng.
-  const t = errorView(code, input || (isCase ? "(qr)" : undefined));
+  const t = errorView(code, input === IMAGE_ONLY_INPUT ? "" : input || (isCase ? "(qr)" : undefined), image);
   return (
     <section className="flex flex-col gap-5 rounded-lg bg-surface p-5 shadow-card sm:p-6">
       <div role="alert" className="flex flex-col gap-3">
@@ -116,7 +120,7 @@ function ErrorView({
           Thử lại
         </button>
       )}
-      <button type="button" onClick={() => onNew(t.clearInput || isCase ? "" : (input ?? ""))} className={btn.secondary}>
+      <button type="button" onClick={() => onNew(t.clearInput || isCase || input === IMAGE_ONLY_INPUT ? "" : (input ?? ""))} className={btn.secondary}>
         {isCase ? "Kiểm tra việc khác" : "Nhập link khác"}
       </button>
       {t.examples && !isCase && (
@@ -128,7 +132,7 @@ function ErrorView({
   );
 }
 
-export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; watch?: boolean }) {
+export function CheckApp({ tryOn = false, watch = false, imageInput = false }: { tryOn?: boolean; watch?: boolean; imageInput?: boolean }) {
   const { state, start, answer, reset } = useCheck();
   const [large, toggleLarge] = useLargeText();
   const [draft, setDraft] = useState("");
@@ -136,13 +140,23 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
   const [tab, setTab] = useState<HomeTab>("mua");
   /** Lượt bảo vệ gần nhất (chữ + QR + gợi ý) để "Thử lại" gửi đủ, không chỉ chữ. */
   const [lastCase, setLastCase] = useState<{ input: string; extra: CaseExtra } | undefined>(undefined);
+  /** Ảnh chụp màn hình của lượt gần nhất (F4), chỉ giữ trong bộ nhớ trang để "Kiểm tra lại" / "Thử lại" gửi lại được. */
+  const [lastImage, setLastImage] = useState<string | undefined>(undefined);
 
-  const begin = (input: string) => {
+  const begin = (input: string, image?: string) => {
     setLastCase(undefined);
+    setLastImage(image);
     setTab("mua");
     setStartedAt(Date.now());
     setDraft(input);
-    start(input);
+    start(input, undefined, image);
+  };
+  /** Chạy lại lượt thẩm định gần nhất: kèm ảnh nếu còn; lượt chỉ có ảnh mà ảnh đã mất (tải lại trang) thì về trang chủ. */
+  const again = () => {
+    const input = state.input ?? "";
+    if (lastImage) begin(input === IMAGE_ONLY_INPUT ? "" : input, lastImage);
+    else if (input && input !== IMAGE_ONLY_INPUT) begin(input);
+    else goHome();
   };
 
   /** Chế độ bảo vệ: đi qua Orchestrator (lib/agents/orchestrator.ts). */
@@ -180,6 +194,7 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
         <Home
           onSubmit={begin}
           onCase={beginCase}
+          imageInput={imageInput}
           initial={draft}
           initialTab={tab}
           header={
@@ -225,13 +240,14 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
         {state.phase === "result" && state.result?.mode === "tham_dinh" && (
           <ResultCard
             result={state.result}
-            onRecheck={() => state.input && begin(state.input)}
+            onRecheck={again}
             onNew={() => goHome()}
             onRetryByName={() => begin(state.result?.mode === "tham_dinh" ? state.result.product.name : "")}
             shareUrl={state.checkId ? `${window.location.origin}/r/${state.checkId}` : undefined}
             tryOn={tryOn}
             checkId={state.checkId}
             watch={watch}
+            gemini={imageInput}
           />
         )}
         {state.phase === "result" && state.result?.mode === "tu_van" && <AdviceCard advice={state.result} onCheck={begin} onNew={() => goHome()} />}
@@ -249,7 +265,8 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
             code={state.error?.code}
             input={state.input}
             isCase={Boolean(lastCase)}
-            onRetry={() => (lastCase ? beginCase(lastCase.input, lastCase.extra) : state.input && begin(state.input))}
+            image={Boolean(lastImage)}
+            onRetry={() => (lastCase ? beginCase(lastCase.input, lastCase.extra) : again())}
             onNew={goHome}
             onPick={begin}
           />

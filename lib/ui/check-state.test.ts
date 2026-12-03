@@ -127,6 +127,13 @@ describe("errorView (SAA-45)", () => {
     expect(errorView("link_khong_ho_tro", "https://shopee.vn/danh-muc").key).toBe("link_khong_ho_tro");
   });
 
+  it("lượt gửi ảnh (F4): lỗi nói về ảnh, không nói về link / tên; Thử lại được dù không gõ chữ", () => {
+    expect(errorView("khong_tim_thay", "", true)).toMatchObject({ key: "anh_khong_ro", retry: false });
+    expect(errorView("link_khong_ho_tro", "", true).key).toBe("anh_chua_doc_duoc");
+    expect(errorView("qua_tai", "", true)).toMatchObject({ key: "qua_tai", retry: true });
+    expect(ERROR_TEXT.anh_khong_ro.title).toContain("ảnh");
+  });
+
   it("Thử lại chỉ khi lỗi tạm thời và còn chữ đã dán; hết lượt / quá tải hiện ví dụ; lỗi link xóa chữ cũ", () => {
     expect(errorView("qua_tai", "https://tiki.vn/x")).toMatchObject({ retry: true, examples: true });
     expect(errorView("het_luot", "https://tiki.vn/x")).toMatchObject({ retry: false, examples: true });
