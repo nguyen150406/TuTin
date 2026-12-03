@@ -222,6 +222,19 @@ describe("hồ sơ (giới tính) khi câu hỏi quần áo / giày không nói 
     expect(out.trace.join("\n")).not.toMatch(/nữ/);
   });
 
+  it("đã có giới tính trong hồ sơ thì không hỏi lại 'nam hay nữ' (thấy trên màn 390px)", async () => {
+    const events: CheckEvent[] = [];
+    const clarify = { question: "Bạn cần tìm áo khoác cho nam hay nữ?", options: ["Áo khoác nam", "Áo khoác nữ"] };
+    const llm = fakeLlm({ understand_need: { search_query: "áo khoác", need_summary: "Áo khoác dưới 500k", assumptions: [], clarify }, pick_options: { picks: [0] } });
+    const out = await runAdvice("cần mua áo khoác dưới 500k", (e) => events.push(e), { llm, tools: toolsFor(JACKETS) }, { profile: { gender: "nu" } });
+    expect(out.status).toBe("result");
+    expect(events.some((e) => e.event === "ask")).toBe(false);
+    expect(llm.requests[0].messages[0].content).toMatch(/Không hỏi nam hay nữ/);
+    // Không có hồ sơ thì vẫn hỏi được.
+    const asked = await runAdvice("cần mua áo khoác dưới 500k", () => {}, { llm, tools: toolsFor(JACKETS) });
+    expect(asked.status).toBe("ask");
+  });
+
   it("mua cho người khác ('cho bố') thì theo câu hỏi, không theo hồ sơ", async () => {
     const tools = toolsFor(JACKETS);
     await runAdvice("cần mua áo khoác cho bố dưới 500k", () => {}, { llm: fakeLlm({}), tools }, { profile: { gender: "nu" } });

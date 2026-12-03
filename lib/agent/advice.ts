@@ -267,6 +267,8 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
     emit({ event: "done", data: {} });
     return outcome("ask");
   };
+  // Hồ sơ có giới tính và câu hỏi là cho chính người hỏi: đừng hỏi lại "nam hay nữ" (câu tìm tự thêm giới tính – profileWho).
+  const knowsGender = Boolean(opts.profile?.gender) && !RECIPIENT.test([text, ...answers].join(" ").normalize("NFC"));
   const understood = await callTool(
     deps.llm,
     "understand_need",
@@ -279,7 +281,7 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
       "need_summary: 1 câu tóm tắt nhu cầu, gồm cả điều người dùng trả lời thêm (vd \"Máy lọc không khí cho phòng 20m², khoảng 3 triệu\").",
       "assumptions: tối đa 2 giả định bạn phải tự đặt vì người dùng chưa nói (vd \"Chưa nói ngân sách: chọn món bán chạy, đánh giá cao\"). Không có thì [].",
       answers.length < maxAsk
-        ? "clarify: CHỈ khi nhu cầu quá chung để chọn đúng món (không rõ dùng để làm gì, cho ai) – 1 câu hỏi ngắn về mục đích dùng và 2–3 lựa chọn ngắn. Đủ rõ thì bỏ trống. Không hỏi về giá."
+        ? `clarify: CHỈ khi nhu cầu quá chung để chọn đúng món (không rõ dùng để làm gì, cho ai) – 1 câu hỏi ngắn về mục đích dùng và 2–3 lựa chọn ngắn. Đủ rõ thì bỏ trống. Không hỏi về giá.${knowsGender ? " Không hỏi nam hay nữ (TuTin đã biết từ hồ sơ người hỏi)." : ""}`
         : "clarify: bỏ trống.",
     ].join("\n"),
     usage,
@@ -300,7 +302,8 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
 
   // F6: hỏi lại tối đa 2 câu – ngân sách trước (nếu câu hỏi chưa có), rồi mục đích dùng nếu model thấy nhu cầu quá chung.
   const askBudgetFirst = !textBudget && answers.length === 0;
-  if (!askBudgetFirst && answers.length < maxAsk && understood?.clarify) {
+  const asksGender = (q: string) => /(nam|nữ)\s*(hay|hoặc|\/)\s*(nam|nữ)|giới tính/iu.test(q);
+  if (!askBudgetFirst && answers.length < maxAsk && understood?.clarify && !(knowsGender && asksGender(understood.clarify.question))) {
     trace.push("hỏi lại: mục đích dùng");
     return ask("nhu_cau", understood.clarify.question, understood.clarify.options);
   }
