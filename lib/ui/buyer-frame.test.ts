@@ -7,7 +7,7 @@ import type { BuyerSection } from "@/lib/ui/buyer-nav";
 // Khung menu trái của người mua (03/12, phương án A).
 
 const frame = (active: BuyerSection, extra: { family?: boolean; showTitle?: boolean } = {}) =>
-  renderToStaticMarkup(createElement(BuyerFrame, { active, family: extra.family ?? false, showTitle: extra.showTitle }, createElement("p", null, "Nội dung")));
+  renderToStaticMarkup(createElement(BuyerFrame, { active, family: extra.family ?? false, showTitle: extra.showTitle, children: createElement("p", null, "Nội dung") }));
 
 const LABELS = ["Kiểm một món", "Tư vấn mua sắm", "Trước khi chuyển tiền", "Đổi trả, khiếu nại", "Hồ sơ", "Ngân sách", "Đã kiểm"];
 
