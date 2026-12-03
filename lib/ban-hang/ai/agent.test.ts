@@ -77,6 +77,14 @@ describe("trợ lý AI người bán", () => {
     expect(none.text).toMatch(/Phí sàn/);
   });
 
+  it("chế độ tự động viết số thập phân kiểu Việt (14,9%, 3,69/ngày), không viết 14.9%", async () => {
+    for (const message of ["Sắp hết hàng món nào?", "Sàn nào thu phí cao?", "Vì sao doanh thu giảm?", "Món nào bán chạy?", "Tình hình shop thế nào?"]) {
+      const r = await runSellerAgent({ message, history: [], shopName: "S", data }, noAi);
+      expect(r.mode).toBe("tu_dong");
+      expect(r.text.split("\n").filter((l) => /\d\.\d{1,2}(?!\d)/.test(l))).toEqual([]);
+    }
+  });
+
   it("chọn công cụ theo từ khóa khi không có AI", () => {
     expect(pickIntent("tuần sau nhập thêm gì")).toBe("du_bao_nhap_hang");
     expect(pickIntent("Vì sao doanh thu giảm")).toBe("chan_doan_doanh_thu");
