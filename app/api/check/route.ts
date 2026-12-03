@@ -27,10 +27,11 @@ export async function POST(req: NextRequest) {
   // Đã đăng nhập tài khoản TuTin → gắn lượt vào "Món đã kiểm". Không chặn luồng; lỗi chỉ ghi log (không có chữ người dùng).
   const token = await sessionToken();
   if (token) after(() => linkToAccount(token, started.record.id));
-  // Luồng đóng ở "done", việc lưu DB / ghi hạn mức chạy sau đó. Trên Vercel máy chủ có thể bị đóng băng ngay khi trả xong
-  // → bản ghi chờ trả lời chưa lưu, người dùng bấm trả lời bị "không tìm thấy" (thấy 03/12). after() giữ máy chủ tới khi lưu xong.
+  // Trên Vercel máy chủ có thể bị đóng băng ngay khi trả xong response → after() giữ máy chủ tới khi lượt chạy + lưu DB +
+  // ghi hạn mức xong (kể cả khi người dùng tắt app giữa chừng). Luồng chỉ gửi "done" khi bản ghi cuối đã lưu DB, để lượt
+  // bấm trả lời / hỏi tiếp rơi vào máy chủ khác vẫn đọc được (thấy 03/12: bấm trả lời bị "không tìm thấy").
   after(() => started.done);
-  return new Response(checkStream(checkStore, started.record.id, { signal: req.signal }), { headers: SSE_HEADERS });
+  return new Response(checkStream(checkStore, started.record.id, { signal: req.signal, holdDone: started.saved }), { headers: SSE_HEADERS });
 }
 
 async function linkToAccount(token: string, checkId: string) {

@@ -144,6 +144,36 @@ describe("startCheck + checkStream (SAA-26)", () => {
     expect(store.view(started.record.id)?.status).toBe("error");
   });
 
+  it("luồng chỉ gửi 'done' khi bản ghi cuối đã nằm trong DB (Vercel: bấm tiếp rơi vào máy khác vẫn đọc được)", async () => {
+    const store = new CheckStore();
+    let db: string | undefined;
+    const repo = {
+      save: async (r: { status: string }) => {
+        const status = r.status;
+        await new Promise((ok) => setTimeout(ok, 15));
+        db = status;
+      },
+      load: async () => undefined,
+      findCached: async () => undefined,
+      loadEvidence: async () => undefined,
+      purgeEvidence: async () => 0,
+    };
+    const started = await startCheck({ input: "https://tiki.vn/x-p1.html" }, { store, repo, llm: fakeLlm, run: fakeRun, limits: null });
+    if ("error" in started) throw new Error("x");
+    const events = await readAll(checkStream(store, started.record.id, { holdDone: started.saved }));
+    expect(events.at(-1)?.event).toBe("done");
+    expect(db).toBe("done");
+  });
+
+  it("DB treo thì vẫn gửi 'done' sau một lúc, không giữ luồng mãi", async () => {
+    const store = new CheckStore();
+    const r = store.create("x");
+    const stream = checkStream(store, r.id, { holdDone: new Promise(() => {}), holdMaxMs: 20 });
+    store.append(r.id, { event: "result", data: SAMPLE_NEN_MUA });
+    store.append(r.id, { event: "done", data: {} });
+    expect((await readAll(stream)).map((e) => e.event)).toEqual(["result", "done"]);
+  });
+
   it("lượt không tồn tại → luồng đóng ngay, view undefined", async () => {
     const store = new CheckStore();
     expect(await readAll(checkStream(store, "khong-co"))).toEqual([]);

@@ -3,7 +3,7 @@ import type { CheckEvidence } from "@/lib/agent/ledger";
 import { getDb, type Db } from "@/lib/db";
 import { checks } from "@/lib/db/schema";
 import type { CheckResult } from "@/lib/schema/check";
-import type { CheckRecord } from "./store";
+import type { CheckRecord, CheckStore } from "./store";
 
 // Lưu lượt kiểm vào Postgres (SAA-13). Kho bộ nhớ (store.ts) vẫn lo phát SSE trực tiếp;
 // repo lưu lúc lượt dừng (ask / done / error) để: tra cache 24h, GET sau khi khởi động lại, trả lời ask sau deploy.
@@ -35,6 +35,14 @@ export interface CheckRepo {
   loadEvidence(id: string, now?: Date): Promise<CheckEvidence | undefined>;
   /** Xóa bằng chứng quá 24 giờ (kết quả giữ nguyên). Trả số dòng đã xóa. */
   purgeEvidence(now?: Date): Promise<number>;
+}
+
+/**
+ * Bản ghi của một lượt kiểm: bộ nhớ máy chủ này trước, rồi DB. Vercel chạy nhiều máy chủ, mỗi máy một kho bộ nhớ riêng:
+ * lượt đang chạy ở máy khác vẫn có bản lưu "đang chạy" kèm tiến trình trong DB (lib/check/service.ts).
+ */
+export async function latestRecord(id: string, store: CheckStore, repo: CheckRepo | undefined): Promise<CheckRecord | undefined> {
+  return store.get(id) ?? (await repo?.load(id).catch(() => undefined));
 }
 
 /** Repo theo DATABASE_URL; không có DB → undefined. */

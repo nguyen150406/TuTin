@@ -16,7 +16,7 @@ import { estimateCost } from "@/lib/limits/cost";
 import { createLlm, UnavailableLlm, type LlmClient } from "@/lib/llm";
 import type { CheckEvent } from "@/lib/schema/events";
 import { getCheckEvidence, rememberEvidence } from "./evidence";
-import { defaultRepo, type CheckRepo } from "./repo";
+import { defaultRepo, type CheckRepo, type SaveExtra } from "./repo";
 import { checkStore, type CheckRecord, type CheckStore } from "./store";
 
 // Điểm vào một lượt kiểm (SAA-26, SAA-13): tạo / mở lại bản ghi, chạy runner ở nền, phát sự kiện vào kho,
@@ -79,6 +79,8 @@ export type StartDeps = {
   runCase?: typeof runCase;
   /** Chế độ tư vấn (test thay được). */
   advise?: typeof runAdvice;
+  /** Lưu tiến trình vào DB tối đa mỗi bấy nhiêu ms trong lúc chạy (máy chủ khác đọc được). Mặc định 4 giây. */
+  snapshotMs?: number;
 };
 
 /** Service xác định mà các agent được gọi, cấu hình theo biến môi trường (Data Strategy mục 15). */
@@ -97,8 +99,13 @@ export function defaultServices(): AgentServices {
 
 const RESUME_LOADS = 4;
 const RESUME_RETRY_MS = 400;
+const SNAPSHOT_MS = 4_000;
 
-export type Started = { record: CheckRecord; done: Promise<void> } | { error: { status: number; code: string; message: string } };
+/**
+ * done: lượt chạy xong hẳn (đã lưu DB, ghi hạn mức) – route giữ máy chủ bằng after() tới lúc này.
+ * saved: bản ghi cuối (kết quả / câu hỏi / lỗi) đã nằm trong DB – luồng SSE chờ mốc này mới gửi "done".
+ */
+export type Started = { record: CheckRecord; done: Promise<void>; saved: Promise<void> } | { error: { status: number; code: string; message: string } };
 
 export { defaultRepo };
 
@@ -134,9 +141,10 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
     record = store.resume(req.check_id, req.answer);
     if (!record && repo) {
       // Server đã khởi động lại, hoặc (Vercel) câu trả lời rơi vào máy chủ khác: lấy từ DB. Máy chủ hỏi lưu bản ghi ngay sau
-      // khi gửi câu hỏi, nên người bấm nhanh có thể tới trước bản lưu → đọc lại vài lần trước khi báo không tìm thấy.
+      // khi gửi câu hỏi, nên người bấm nhanh có thể tới trước bản lưu (DB chưa có, hoặc mới có bản "đang chạy" lưu lúc bắt đầu)
+      // → đọc lại vài lần trước khi báo không tìm thấy.
       let saved: CheckRecord | undefined;
-      for (let i = 0; i < RESUME_LOADS && !saved; i++) {
+      for (let i = 0; i < RESUME_LOADS && (!saved || saved.status === "running"); i++) {
         if (i) await new Promise((ok) => setTimeout(ok, RESUME_RETRY_MS));
         saved = await repo.load(req.check_id).catch(() => undefined);
       }
@@ -150,8 +158,31 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
   const r = record;
   const limits = deps.limits === null ? undefined : (deps.limits ?? defaultLimitStore());
   const gated = limits ? await gate(limits, deps.client ?? {}, deps.limitConfig ?? defaultLimitConfig()) : undefined;
-  const emit = (e: CheckEvent) => store.append(r.id, e);
-  emit({ event: "accepted", data: { check_id: r.id, cached: false } });
+  // Lưu DB theo hàng đợi (lần sau chỉ chạy khi lần trước xong, nên bản cũ không đè bản mới): bản "đang chạy" lúc bắt đầu,
+  // tiến trình mỗi vài giây, bản cuối. Vercel chạy nhiều máy chủ: luồng của người dùng đứt (chuyển app, mạng chập chờn) thì
+  // lần hỏi lại có thể rơi vào máy khác – máy đó đọc DB thấy lượt đang chạy thay vì báo "Lượt kiểm này đã hết hạn".
+  let saving = Promise.resolve();
+  const persist = (extra?: SaveExtra) => {
+    if (repo) {
+      saving = saving.then(() =>
+        repo.save(r, extra).catch((e) => console.error(JSON.stringify({ msg: "check_save_failed", check_id: r.id, error: e instanceof Error ? e.message : String(e) }))),
+      );
+    }
+    return saving;
+  };
+  const snapshotMs = deps.snapshotMs ?? SNAPSHOT_MS;
+  let lastSnapshot = Date.now();
+  const emit = (e: CheckEvent) => {
+    store.append(r.id, e);
+    if (repo && e.event !== "done" && Date.now() - lastSnapshot >= snapshotMs) {
+      lastSnapshot = Date.now();
+      void persist();
+    }
+  };
+  store.append(r.id, { event: "accepted", data: { check_id: r.id, cached: false } });
+  void persist();
+  let markSaved = () => {};
+  const saved = new Promise<void>((ok) => (markSaved = ok));
 
   // Chạy nền: lỗi bất ngờ vẫn kết thúc luồng bằng error + done.
   const done = (async () => {
@@ -227,6 +258,20 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
       emit({ event: "error", data: { code: "loi_he_thong", message: "Có lỗi hệ thống, bạn thử lại sau nhé" } });
       emit({ event: "done", data: {} });
     }
+    if (out?.evidence) rememberEvidence(r.id, out.evidence);
+    const res = out?.result;
+    await persist({
+      cacheKey: out?.cacheKey,
+      // Chỉ dùng lại kết quả agent chạy đủ: không dở, có kết luận, không phải bản lấy từ cache.
+      cacheable: Boolean(res && !res.partial && res.verdict !== "chua_du_du_lieu" && !out?.cached),
+      trace: out?.trace,
+      durationMs: out?.ms,
+      rounds: out?.rounds,
+      tokensIn: out?.usage.input_tokens,
+      tokensOut: out?.usage.output_tokens,
+      evidence: out?.evidence,
+    });
+    markSaved();
     if (gated && limits) {
       // Lượt không gọi model / không tìm kiếm (cache, hỏi tên, link lỗi) thì trả lại lượt.
       const ran = Boolean(out && (out.rounds > 0 || out.searches > 0));
@@ -244,34 +289,18 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
           .catch((e) => console.error(JSON.stringify({ msg: "usage_record_failed", error: e instanceof Error ? e.message : String(e) })));
       }
     }
-    if (out?.evidence) rememberEvidence(r.id, out.evidence);
-    if (repo) {
-      maybePurgeEvidence(repo);
-      const res = out?.result;
-      await repo
-        .save(r, {
-          cacheKey: out?.cacheKey,
-          // Chỉ dùng lại kết quả agent chạy đủ: không dở, có kết luận, không phải bản lấy từ cache.
-          cacheable: Boolean(res && !res.partial && res.verdict !== "chua_du_du_lieu" && !out?.cached),
-          trace: out?.trace,
-          durationMs: out?.ms,
-          rounds: out?.rounds,
-          tokensIn: out?.usage.input_tokens,
-          tokensOut: out?.usage.output_tokens,
-          evidence: out?.evidence,
-        })
-        .catch((e) => console.error(JSON.stringify({ msg: "check_save_failed", check_id: r.id, error: e instanceof Error ? e.message : String(e) })));
-    }
-  })();
-  return { record: r, done };
+    // Chờ luôn việc dọn bằng chứng (after() giữ máy chủ tới khi done xong; không chờ thì Vercel có thể đóng băng giữa chừng).
+    if (repo) await maybePurgeEvidence(repo);
+  })().finally(markSaved);
+  return { record: r, done, saved };
 }
 
 let lastPurge = 0;
-/** Xóa bằng chứng quá 24 giờ, tối đa mỗi giờ một lần (chưa có cron – SAA-34 sẽ có). */
-function maybePurgeEvidence(repo: CheckRepo, now = Date.now()): void {
+/** Xóa bằng chứng quá 24 giờ, tối đa mỗi giờ một lần trên mỗi máy chủ (chưa có cron – SAA-34 sẽ có). */
+async function maybePurgeEvidence(repo: CheckRepo, now = Date.now()): Promise<void> {
   if (now - lastPurge < 3600_000) return;
   lastPurge = now;
-  repo
+  await repo
     .purgeEvidence()
     .then((n) => n && console.log(JSON.stringify({ msg: "evidence_purged", rows: n })))
     .catch((e) => console.error(JSON.stringify({ msg: "evidence_purge_failed", error: e instanceof Error ? e.message : String(e) })));
