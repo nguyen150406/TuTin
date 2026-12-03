@@ -97,6 +97,7 @@ Bí mật chỉ nằm ở Render (service `tutin` → Environment) và GitHub Se
 | `LLM_PROVIDER`, `LLM_MODEL`, `LLM_EFFORT`, `LLM_FALLBACK_MODEL` | Chọn nhà cung cấp / model / độ sâu không cần sửa code (02 mục 4) | ✓ | ✓ (cho eval) |
 | `GROQ_API_KEY` | Agent khi `LLM_PROVIDER=groq` | ✓ | ✓ (chỉ cho eval, key riêng) |
 | `ANTHROPIC_API_KEY` | Agent khi `LLM_PROVIDER=anthropic` | nếu dùng | nếu dùng |
+| `GEMINI_API_KEY` | Agent khi `LLM_PROVIDER=gemini` (key ở aistudio.google.com/apikey). Gói free: hạn mức theo từng model, xem trong AI Studio; Google được dùng nội dung gói free để cải thiện sản phẩm | nếu dùng | nếu dùng |
 | `SEARCH_PROVIDER`, `SEARCH_API_KEY` | Công cụ `search_web` (mặc định Tavily) | ✓ | ✓ (cho eval) |
 | `APP_URL` | Link chia sẻ, email | tự lấy từ `RENDER_EXTERNAL_URL`; đặt khi có tên miền riêng | ✓ (biến, cho workflow cron) |
 | `CRON_SECRET` | Bảo vệ API cron | ✓ (Blueprint tự sinh) | ✓ (chép từ Render, cho workflow cron) |

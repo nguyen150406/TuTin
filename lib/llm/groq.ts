@@ -92,13 +92,14 @@ export class GroqClient implements LlmClient {
 export function toLlmError(e: unknown): LlmError {
   if (e instanceof LlmError) return e;
   const err = e as { status?: number; name?: string; message?: string; headers?: Headers | Record<string, string> };
-  if (err.name === "AbortError" || err.name === "APIUserAbortError" || err.name === "APIConnectionTimeoutError") {
+  if (err.name === "AbortError" || err.name === "APIUserAbortError" || err.name === "APIConnectionTimeoutError" || /^(request was aborted|request timed out)/i.test(err.message ?? "")) {
     return new LlmError("Hết giờ gọi model", "het_gio");
   }
-  if (err.status === 429) {
+  // 429 hết hạn mức; 503 model đang quá tải (Gemini gói free hay gặp) → cùng một mã để thử model dự phòng.
+  if (err.status === 429 || err.status === 503) {
     const h = err.headers;
     const raw = h instanceof Headers ? h.get("retry-after") : h?.["retry-after"];
-    return new LlmError("Model đang giới hạn tốc độ (429)", "gioi_han_toc_do", raw ? Number(raw) || undefined : undefined);
+    return new LlmError(err.status === 503 ? "Model đang quá tải (503)" : "Model đang giới hạn tốc độ (429)", "gioi_han_toc_do", raw ? Number(raw) || undefined : undefined);
   }
   if (err.status === 401 || err.status === 403) return new LlmError("Key model không hợp lệ", "thieu_key");
   // Groq kiểm đầu vào công cụ theo schema ở server: model sinh sai → HTTP 400 tool_use_failed

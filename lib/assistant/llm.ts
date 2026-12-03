@@ -4,21 +4,22 @@ import { callStructured } from "@/lib/agents/llm-call";
 import { CATEGORIES, type Product } from "@/lib/cho-mau/products";
 import { namesLike, relatedNames } from "./catalog";
 import { env } from "@/lib/env";
-import { AnthropicClient } from "@/lib/llm/anthropic";
-import { GroqClient } from "@/lib/llm/groq";
-import { RoutedLlm, type LlmClient, type Usage } from "@/lib/llm";
+import { RoutedLlm, clientFor, providerKey, type LlmClient, type Usage } from "@/lib/llm";
 import type { Slot } from "./templates";
 
 // Các lần gọi model của trợ lý – chỉ khi luật không tự xử lý được. Hai tầng model:
-//   fast  (phân loại câu lạ, hỏi đáp về một món)  – Groq gpt-oss-20b / Claude Haiku
-//   smart (lập kế hoạch giỏ cho nhu cầu lạ)         – Groq gpt-oss-120b / Claude Sonnet
+//   fast  (phân loại câu lạ, hỏi đáp về một món)  – Groq gpt-oss-20b / Claude Haiku / Gemini 3.5 Flash-Lite
+//   smart (lập kế hoạch giỏ cho nhu cầu lạ)         – Groq gpt-oss-120b / Claude Sonnet / Gemini 3.5 Flash-Lite (3.8 Flash dự phòng)
 // Kết quả lưu cache 6 giờ theo nội dung đã chuẩn hóa: hỏi lại câu giống nhau không tốn thêm token.
 
 export type Tier = "fast" | "smart";
 
-const MODELS: Record<"groq" | "anthropic", Record<Tier, string[]>> = {
+const MODELS: Record<"groq" | "anthropic" | "gemini", Record<Tier, string[]>> = {
   groq: { fast: ["openai/gpt-oss-20b", "openai/gpt-oss-120b"], smart: ["openai/gpt-oss-120b", "openai/gpt-oss-20b"] },
   anthropic: { fast: ["claude-haiku-5-5"], smart: ["claude-sonnet-5-5"] },
+  // Gói free: mỗi model một hạn mức/ngày → model sau làm dự phòng khi model trước báo 429 / 503 (quá tải).
+  // Thử thật 03/12: 3.5 Flash-Lite ~2 giây; 3.8 Flash và 4 Hydrogen hay quá tải nên xếp sau.
+  gemini: { fast: ["gemini-3.5-flash-lite", "gemini-3.8-flash"], smart: ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"] },
 };
 
 const clients = new Map<Tier, LlmClient>();
@@ -28,17 +29,14 @@ export function assistantLlm(tier: Tier): LlmClient {
   if (hit) return hit;
   const e = env();
   const names = MODELS[e.LLM_PROVIDER][tier];
-  const c = new RoutedLlm(
-    names.map((m) => (e.LLM_PROVIDER === "anthropic" ? new AnthropicClient(m, e.ANTHROPIC_API_KEY) : new GroqClient(m, e.GROQ_API_KEY))),
-    { effort: "low" },
-  );
+  const c = new RoutedLlm(names.map((m) => clientFor(e, m)), { effort: "low" });
   clients.set(tier, c);
   return c;
 }
 
 export function llmConfigured(): boolean {
   const e = env();
-  return e.LLM_PROVIDER === "anthropic" ? Boolean(e.ANTHROPIC_API_KEY) : Boolean(e.GROQ_API_KEY);
+  return Boolean(providerKey(e));
 }
 
 /** Đồng hồ đo một lượt trả lời: số lần gọi model, token, model đã dùng. */
@@ -276,7 +274,7 @@ export type Intent = z.infer<typeof Intent>;
 
 const ClassifySchema = z.object({
   intent: Intent,
-  query: z.string().max(160).optional().describe("Từ khóa loại hàng cần tìm (tim_hang), ngắn, vd 'tai nghe chống ồn'"),
+  query: z.string().max(160).optional().describe("tim_hang: tên LOẠI HÀNG tiếng Việt có dấu như người bán đặt ở đầu tên sản phẩm, 1–4 từ, vd 'tai nghe chống ồn', 'quạt cầm tay'"),
   need: z.string().max(400).optional().describe("Nhu cầu cần soạn giỏ (soan_gio)"),
   max_price: z.number().optional(),
   min_price: z.number().optional(),
@@ -300,6 +298,8 @@ export async function classify(message: string, history: { role: string; text: s
     system: SYSTEM,
     prompt: `Trang đang xem: ${page}.
 ${seen ? `Đang hiển thị cho người mua (lượt trước):\n${seen}\n` : ""}${history.length ? `Hội thoại trước:\n${history.slice(-4).map((h) => `${h.role === "user" ? "Người mua" : "TuTin"}: ${h.text.slice(0, 200)}`).join("\n")}\n` : ""}Người mua vừa nói: """${message.slice(0, 500)}"""
+Danh mục của sàn: ${CATEGORIES.map((c) => c.name).join(", ")}.
+Cách hiểu: người mua hay gõ tắt, không dấu, sai chính tả (ko = không, dc = được, đt = điện thoại, sạc dp = sạc dự phòng, 1 củ = 1 triệu) – hiểu theo ý. Kể một vấn đề ("ngồi lâu đau lưng", "phòng trọ nóng") thì query là loại hàng giải quyết vấn đề đó ("ghế công thái học", "quạt"). Giá "dưới 500k" → max_price 500000.
 intent: tim_hang (tìm một loại hàng) | soan_gio (cần nhiều món cho một nhu cầu/dịp) | hoi_mon (hỏi về món đang xem) | so_sanh | don_hang (hỏi đơn đã đặt) | tra_hang (đổi trả, hàng lỗi) | huy_don | chuyen_tien (bị đòi chuyển khoản, nghi lừa đảo) | ngan_sach (chi tiêu, ngân sách) | size | tro_chuyen (khác).`,
     timeoutMs: 12_000,
     maxTokens: 400,
