@@ -2,8 +2,9 @@
 // trình duyệt dùng cùng hàm để chỉ gửi hồ sơ cá nhân kèm câu tư vấn (spec cá nhân hóa 03/12).
 
 // Đơn vị / từ chỉ giá viết có dấu và không dấu ("duoi 1 trieu"). Không nhận "cu" (không dấu): "iphone 11 cu" là máy cũ.
-// "2 triệu rưỡi" = 2,5 triệu; "3 trăm" = 300 nghìn; "tỷ" để nhận ra ngân sách vô lý. "16,7 triệu màu" là thông số màn hình.
-export const NUM = String.raw`(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(triệu|trieu|tr|củ|trăm|tram|tỷ|tỉ|ty|k|nghìn|nghin|ngàn|ngan|vnđ|vnd|đ)?(\d)?(\s*(?:rưỡi|ruoi))?(?![\p{L}²])(?!\s*(?:màu|mau)(?![\p{L}]))`;
+// "2 triệu rưỡi" = 2,5 triệu; "3 trăm" = 300 nghìn; "tỷ" để nhận ra ngân sách vô lý. "16,7 triệu màu" là thông số màn hình,
+// "10 tỷ lợi khuẩn" / "2 tỷ CFU" là tên men vi sinh.
+export const NUM = String.raw`(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(triệu|trieu|tr|củ|trăm|tram|tỷ|tỉ|ty|k|nghìn|nghin|ngàn|ngan|vnđ|vnd|đ)?(\d)?(\s*(?:rưỡi|ruoi))?(?![\p{L}²])(?!\s*(?:màu|mau|lợi khuẩn|loi khuan|vi khuẩn|vi khuan|bào tử|bao tu|cfu)(?![\p{L}]))`;
 const KW = String.raw`dưới|duoi|tối đa|toi da|không quá|khong qua|max|<=?|trên|tren|hơn|hon|khoảng|khoang|tầm|tam|cỡ|chừng|chung|~|ngân sách|ngan sach|giá|gia`;
 /** "dưới 2 triệu", "duoi 2 trieu": chỉ có mức tối đa. */
 export const UP_TO = /^(dưới|duoi|tối đa|toi da|không quá|khong qua|max|<)/;

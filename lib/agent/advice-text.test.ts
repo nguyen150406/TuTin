@@ -48,6 +48,12 @@ describe("cách nói tiền kiểu Việt Nam", () => {
     expect(parseBudget("cần mua laptop dưới 1 tỷ")).toMatchObject({ max: 1_000_000_000 });
   });
 
+  it("'10 tỷ lợi khuẩn' (tên men vi sinh) không phải ngân sách, vẫn là kiểm một món", () => {
+    expect(parseBudget("Men vi sinh Bio-acimin 10 tỷ lợi khuẩn")).toBeUndefined();
+    expect(isAdviceRequest("Men vi sinh Bio-acimin 10 tỷ lợi khuẩn")).toBe(false);
+    expect(isAdviceRequest("Men vi sinh 2 tỷ CFU hộp 30 gói")).toBe(false);
+  });
+
   it("'16,7 triệu màu', '1 tỷ màu' (thông số màn hình) không phải ngân sách", () => {
     expect(parseBudget("cần mua màn hình 16,7 triệu màu dưới 5 triệu")).toMatchObject({ max: 5_000_000 });
     expect(parseBudget("màn hình 1 tỷ màu khoảng 8 triệu")).toMatchObject({ around: 8_000_000 });
