@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ErrorView } from "@/components/check-app";
+import { Ask, ErrorView } from "@/components/check-app";
 import { profileForAnswer, profileForRequest } from "@/lib/ui/profile";
 
 // Màn hình của chế độ tư vấn (QA 03/12).
@@ -53,6 +53,16 @@ describe("hồ sơ gửi kèm khi trả lời câu tư vấn hỏi lại", () =>
       Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: had.localStorage });
       g.window = had.window;
     }
+  });
+});
+
+describe("câu tư vấn hỏi lại trên điện thoại 390px", () => {
+  it.each(["ngan_sach", "nhu_cau"] as const)("chữ gợi ý trong ô (%s) đủ ngắn, không bị cắt", (kind) => {
+    const out = renderToStaticMarkup(createElement(Ask, { question: "?", quickReplies: ["A", "B"], kind, onAnswer: () => {}, onSkip: () => {} }));
+    const placeholder = out.match(/placeholder="([^"]*)"/)?.[1] ?? "";
+    expect(placeholder.length).toBeGreaterThan(0);
+    // Ô rộng ~300px, chữ 18px: khoảng 30 ký tự là hết (thấy "Hoặc gõ ngắn: dùng để làm gì, cho ai" bị cắt).
+    expect(placeholder.length).toBeLessThanOrEqual(30);
   });
 });
 

@@ -27,7 +27,7 @@ type AskKind = "ten" | "ngan_sach" | "nhu_cau";
 const ASK_COPY: Record<AskKind, { title: string; label: string; withReplies: string; placeholder: string; submit: string; skip: string }> = {
   ten: { title: "TuTin cần bạn giúp một chút", label: "Tên sản phẩm", withReplies: "Hoặc gõ tên hãng và mẫu", placeholder: "Ví dụ: Tai nghe Redmi Buds 6 Play", submit: "Tiếp tục kiểm tra", skip: "Bỏ qua" },
   ngan_sach: { title: "Cho TuTin hỏi thêm một chút", label: "Số tiền bạn định chi", withReplies: "Hoặc gõ số tiền, ví dụ 700k", placeholder: "Ví dụ: dưới 700k", submit: "Tiếp tục tư vấn", skip: "Chưa nghĩ ra, chọn giúp mình" },
-  nhu_cau: { title: "Cho TuTin hỏi thêm một chút", label: "Nhu cầu của bạn", withReplies: "Hoặc gõ ngắn: dùng để làm gì, cho ai", placeholder: "Ví dụ: chạy bộ buổi sáng", submit: "Tiếp tục tư vấn", skip: "Bỏ qua câu này" },
+  nhu_cau: { title: "Cho TuTin hỏi thêm một chút", label: "Nhu cầu của bạn", withReplies: "Hoặc gõ: dùng làm gì, cho ai", placeholder: "Ví dụ: chạy bộ buổi sáng", submit: "Tiếp tục tư vấn", skip: "Bỏ qua câu này" },
 };
 
 /** Câu TuTin hỏi lại: tên mẫu (lọc tên), hoặc ngân sách / nhu cầu khi tư vấn (F6). */
