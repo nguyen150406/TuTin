@@ -6,7 +6,7 @@ import type { Profile } from "@/lib/personal/profile";
 import { useBudget, usePurchases } from "@/lib/ui/budget";
 import { errorView } from "@/lib/ui/check-state";
 import { IMAGE_ONLY_INPUT } from "@/lib/ui/image";
-import { profileForRequest } from "@/lib/ui/profile";
+import { profileForAnswer, profileForRequest } from "@/lib/ui/profile";
 import { useCheck, type CaseExtra } from "@/lib/ui/use-check";
 import { AdviceCard } from "./advice-card";
 import { CaseCard } from "./case-card";
@@ -171,6 +171,13 @@ export function CheckApp({ tryOn = false, watch = false, imageInput = false, fam
     setProfile(p);
     start(input, undefined, image, p);
   };
+  /** Trả lời câu TuTin hỏi lại. Câu tư vấn hỏi lại mà câu gốc không gửi hồ sơ ("áo khoác nữ" máy chủ mới chuyển sang tư vấn)
+   * thì gửi hồ sơ từ lượt này, và kết quả ghi "đã chọn theo hồ sơ". */
+  const reply = (t: string) => {
+    const p = profile ?? profileForAnswer(state.question?.kind);
+    if (p !== profile) setProfile(p);
+    answer(t, p);
+  };
   /** Chạy lại lượt thẩm định gần nhất: kèm ảnh nếu còn; lượt chỉ có ảnh mà ảnh đã mất (tải lại trang) thì về trang chủ. */
   const again = () => {
     const input = state.input ?? "";
@@ -233,12 +240,12 @@ export function CheckApp({ tryOn = false, watch = false, imageInput = false, fam
             quickReplies={state.question.quick_replies}
             kind={state.question.kind}
             remaining={state.question.kind === "ngan_sach" ? priceFit(budget, purchases, 0, new Date()).remaining : undefined}
-            onAnswer={(t) => answer(t, profile)}
+            onAnswer={(t) => reply(t)}
             onSkip={() =>
               state.question?.kind === "ngan_sach"
-                ? answer("Chưa có ngân sách", profile)
+                ? reply("Chưa có ngân sách")
                 : state.question?.kind === "nhu_cau"
-                  ? answer("Bỏ qua", profile)
+                  ? reply("Bỏ qua")
                   : state.input && !looksLikeLink(state.input)
                     ? answer(state.input)
                     : goHome()

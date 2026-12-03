@@ -10,9 +10,18 @@ const KEY = "tutin:profile";
 const EVENT = "tutin-profile";
 let cache: { raw: string | null; p: Profile | undefined } = { raw: null, p: undefined };
 
+/** Đọc localStorage; trình duyệt chặn (chế độ riêng tư, iframe) thì coi như trống thay vì ném lỗi làm hỏng lượt hỏi. */
+function readKey(key: string): string | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 export function readProfile(): Profile | undefined {
   if (typeof window === "undefined") return undefined;
-  const raw = localStorage.getItem(KEY);
+  const raw = readKey(KEY);
   if (raw === cache.raw) return cache.p;
   let p: Profile | undefined;
   try {
@@ -49,7 +58,7 @@ const KEY_USE = "tutin:dung-ho-so";
 
 export function readPersonalize(): boolean {
   if (typeof window === "undefined") return true;
-  return localStorage.getItem(KEY_USE) !== "0";
+  return readKey(KEY_USE) !== "0";
 }
 
 export function setPersonalize(on: boolean): void {
@@ -65,6 +74,15 @@ export function usePersonalize(): boolean {
 /** Hồ sơ gửi kèm lượt kiểm: chỉ khi là câu tư vấn, đã có hồ sơ và công tắc đang bật. */
 export function profileForRequest(input: string): Profile | undefined {
   if (!input || !isAdviceRequest(input) || !readPersonalize()) return undefined;
+  return readProfile();
+}
+
+/**
+ * Hồ sơ gửi kèm câu trả lời cho câu tư vấn hỏi lại (ngân sách / nhu cầu). Câu gốc có thể không giống câu tư vấn ("áo khoác
+ * nữ") nhưng máy chủ đã chuyển sang tư vấn: lúc đó mới biết là tư vấn, nên gửi hồ sơ ở lượt trả lời (nếu công tắc bật).
+ */
+export function profileForAnswer(kind: string | undefined): Profile | undefined {
+  if ((kind !== "ngan_sach" && kind !== "nhu_cau") || !readPersonalize()) return undefined;
   return readProfile();
 }
 
