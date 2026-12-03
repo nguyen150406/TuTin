@@ -59,7 +59,9 @@ function writePurchases(list: Purchase[]): boolean {
 
 /** Khoản vừa ghi; undefined = trình duyệt không cho lưu. */
 export function addPurchase(p: Omit<Purchase, "id" | "at"> & { at?: string }): Purchase | undefined {
-  const item = PurchaseSchema.parse({ ...p, id: crypto.randomUUID(), at: p.at ?? new Date().toISOString() });
+  // Link món chỉ để tham khảo: quá dài / không phải http(s) (ảnh chụp "tutin:anh-chup") thì bỏ, vẫn ghi tên + giá.
+  const url = p.url && /^https?:\/\//i.test(p.url) && p.url.length <= 2000 ? p.url : undefined;
+  const item = PurchaseSchema.parse({ ...p, url, id: crypto.randomUUID(), at: p.at ?? new Date().toISOString() });
   return writePurchases([item, ...readPurchases()]) ? item : undefined;
 }
 

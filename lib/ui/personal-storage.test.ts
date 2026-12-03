@@ -86,6 +86,18 @@ describe("lưu trữ trên máy bị trình duyệt chặn", () => {
     expect(profile.readProfile()).toEqual({ gender: "nu", foot_cm: 24.5 });
   });
 
+  it("\"Tôi đã mua\" với link món quá dài / không hợp lệ: vẫn ghi tên + giá, bỏ link", async () => {
+    const s = memoryStorage();
+    fakeWindow(() => s);
+    const budget = await import("./budget");
+    const long = budget.addPurchase({ name: "Áo thun", price_vnd: 150_000, check_id: "c1", url: `https://shopee.vn/x?${"a".repeat(2100)}` });
+    expect(long).toMatchObject({ name: "Áo thun", price_vnd: 150_000, check_id: "c1" });
+    expect(long?.url).toBeUndefined();
+    expect(budget.addPurchase({ name: "Nồi", price_vnd: 990_000, url: "tutin:anh-chup" })?.url).toBeUndefined();
+    expect(budget.addPurchase({ name: "Tai nghe", price_vnd: 297_000, url: "https://tiki.vn/p/1" })?.url).toBe("https://tiki.vn/p/1");
+    expect(budget.readPurchases()).toHaveLength(3);
+  });
+
   it("dữ liệu hỏng (JSON sai, sai kiểu) → coi như chưa có, không vỡ", async () => {
     const s = memoryStorage();
     s.setItem("tutin:profile", "{bad json");

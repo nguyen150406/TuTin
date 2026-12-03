@@ -181,6 +181,13 @@ export function fitText(f: PriceFit, price: number): string {
   return `${head} Mua món này xong còn ${vnd(f.after)}.`;
 }
 
+/** Ngân sách tháng này còn bao nhiêu (đã gồm mọi khoản đã ghi): "Tháng 12 còn 953.000 đ." / "Tháng 12 đã vượt ngân sách 47.000 đ.". */
+export function remainText(f: PriceFit): string {
+  const m = `Tháng ${Number(f.month.slice(5))}`;
+  if (f.remaining === undefined) return "";
+  return f.remaining >= 0 ? `${m} còn ${vnd(f.remaining)}.` : `${m} đã vượt ngân sách ${vnd(-f.remaining)}.`;
+}
+
 /** Giữ khoản trong 13 tháng gần nhất (gồm tháng này), tối đa 300 khoản mới nhất. */
 export function trimPurchases(list: Purchase[], now: Date): Purchase[] {
   const oldest = prevMonth(vnMonth(now), KEEP_MONTHS - 1);
