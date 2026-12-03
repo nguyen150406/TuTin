@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ResultCard, showPersonal } from "@/components/result-card";
+import { isTypedName, ResultCard, showPersonal } from "@/components/result-card";
 import type { CheckResult } from "@/lib/schema/check";
 
 const AT = "2026-12-01T00:00:00.000Z";
@@ -48,6 +48,17 @@ describe("ResultCard", () => {
     expect(html(vague)).not.toContain("Đánh giá của người mua");
     // Đã đọc được đánh giá thì vẫn hiện, kể cả khi chưa kết luận
     expect(html({ ...vague, review_insight: { checked: "Mới đọc được 3 đánh giá trên Tiki", read: 3, source_ids: [] } })).toContain("Đánh giá của người mua");
+  });
+  it("Chưa đủ dữ liệu khi gõ tên: nút chính mời sửa tên (thử lại đúng tên cũ chỉ chạy lại y hệt); link sàn vẫn thử lại bằng tên", () => {
+    const typed: CheckResult = { ...base, product: { name: "Redmi Buds 9 Ultra", platform: "khac", category: "khac" }, verdict: "chua_du_du_lieu", headline: "Chưa tìm được nguồn", reasons: [], sources: [] };
+    expect(isTypedName(typed)).toBe(true);
+    expect(html(typed)).toContain("Sửa tên rồi kiểm lại");
+    expect(html(typed)).not.toContain("Thử lại bằng tên sản phẩm");
+    const tiktok: CheckResult = { ...typed, product: { name: "Tai nghe từ TikTok", platform: "tiktok", category: "khac" } };
+    expect(isTypedName(tiktok)).toBe(false);
+    expect(html(tiktok)).toContain("Thử lại bằng tên sản phẩm");
+    const shot: CheckResult = { ...typed, sources: [{ id: "s1", title: "Ảnh bạn gửi", url: "tutin:anh-chup", kind: "anh_chup", fetched_at: AT }] };
+    expect(isTypedName(shot)).toBe(false);
   });
   it("hiện phần Món này thế nào", () => {
     const out = html({ ...base, insight: { pros: [{ text: "Chạy êm", source_ids: ["s1"] }], cons: [{ text: "Hút lông mèo yếu", source_ids: ["s1"] }], best_for: "Phòng ngủ 25 m²" } });

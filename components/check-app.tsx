@@ -14,7 +14,7 @@ import { Examples, Home, type HomeTab } from "./home";
 import { IconAlert } from "./icons";
 import { AppHeader } from "./app-header";
 import { Progress } from "./progress";
-import { ResultCard } from "./result-card";
+import { isTypedName, ResultCard } from "./result-card";
 import { btn, field, Shell } from "./ui";
 
 // Một trang, nhiều trạng thái: nhập → đang làm → (hỏi lại) → kết quả / lỗi (docs/03 mục 2).
@@ -246,7 +246,13 @@ export function CheckApp({ tryOn = false, watch = false, imageInput = false, fam
             result={state.result}
             onRecheck={again}
             onNew={() => goHome()}
-            onRetryByName={() => begin(state.result?.mode === "tham_dinh" ? state.result.product.name : "")}
+            onRetryByName={() => {
+              const r = state.result;
+              if (r?.mode !== "tham_dinh") return;
+              // Gõ tên mà chưa đủ dữ liệu: chạy lại đúng tên đó chỉ ra y hệt → về ô nhập, giữ chữ đã gõ để sửa.
+              if (isTypedName(r)) goHome(state.input && state.input !== IMAGE_ONLY_INPUT ? state.input : r.product.name);
+              else begin(r.product.name);
+            }}
             shareUrl={state.checkId ? `${window.location.origin}/r/${state.checkId}` : undefined}
             tryOn={tryOn}
             checkId={state.checkId}

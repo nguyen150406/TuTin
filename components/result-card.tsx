@@ -119,6 +119,9 @@ function lowestPrice(r: CheckResult): number | undefined {
 /** Thẻ "Cho bạn" (ngân sách, "Tôi đã mua", size) chỉ có nghĩa khi đã biết món và không khuyên tránh. */
 export const showPersonal = (r: CheckResult) => r.verdict !== "dung_mua" && r.verdict !== "chua_du_du_lieu";
 
+/** Kiểm theo tên người dùng gõ (không link, không ảnh): "thử lại bằng tên" chỉ chạy lại y hệt → mời sửa tên. */
+export const isTypedName = (r: CheckResult) => !r.product.url && r.product.platform === "khac" && !r.sources.some((s) => s.kind === "anh_chup");
+
 export function ResultCard({
   result,
   onRecheck,
@@ -133,6 +136,7 @@ export function ResultCard({
   result: CheckResult;
   onRecheck: () => void;
   onNew: () => void;
+  /** Chưa đủ dữ liệu: link sàn → kiểm lại bằng tên món; gõ tên (isTypedName) → về ô nhập, giữ tên để sửa. */
   onRetryByName: () => void;
   /** Link trang chia sẻ /r/[id] (SAA-36); không có thì dùng địa chỉ hiện tại. */
   shareUrl?: string;
@@ -196,7 +200,7 @@ export function ResultCard({
       </a>
     ) : result.verdict === "chua_du_du_lieu" ? (
       <button type="button" onClick={onRetryByName} className={`${btn.primary} w-full`}>
-        Thử lại bằng tên sản phẩm
+        {isTypedName(result) ? "Sửa tên rồi kiểm lại" : "Thử lại bằng tên sản phẩm"}
       </button>
     ) : watchPrimary ? (
       <WatchForm result={result} checkId={checkId!} primary />
