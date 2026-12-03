@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Ask, ErrorView } from "@/components/check-app";
+import { ProfileView } from "@/components/personal/profile-page";
 import { profileForAnswer, profileForRequest } from "@/lib/ui/profile";
 
 // Màn hình của chế độ tư vấn (QA 03/12).
@@ -77,5 +78,21 @@ describe("lỗi tư vấn không có lựa chọn", () => {
     expect(out).toContain("Sửa câu hỏi");
     expect(out).not.toContain("Nhập link khác");
     expect(out).not.toContain("ở đâu khác");
+  });
+});
+
+describe("công tắc 'Dùng hồ sơ khi tư vấn' nói rõ hồ sơ gửi cho ai", () => {
+  const profile = { gender: "nu" as const, height_cm: 158 };
+
+  it("máy chủ chạy Gemini: ghi rõ hồ sơ được gửi cho Google Gemini", () => {
+    const out = renderToStaticMarkup(createElement(ProfileView, { profile, personalize: true, gemini: true }));
+    expect(out).toMatch(/gửi kèm[^<]*cho Google Gemini/);
+    expect(out).toContain("không lưu trên máy chủ");
+  });
+
+  it("mô hình khác: nói chung là mô hình AI, không nhắc Google", () => {
+    const out = renderToStaticMarkup(createElement(ProfileView, { profile, personalize: true }));
+    expect(out).toMatch(/gửi kèm[^<]*cho mô hình AI/);
+    expect(out).not.toContain("Google");
   });
 });

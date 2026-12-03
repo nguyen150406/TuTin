@@ -146,7 +146,7 @@ function ProfileForm({ p }: { p?: Profile }) {
   );
 }
 
-export function PersonalizeSwitch({ on, onChange }: { on: boolean; onChange?: (v: boolean) => void }) {
+export function PersonalizeSwitch({ on, onChange, gemini = false }: { on: boolean; onChange?: (v: boolean) => void; gemini?: boolean }) {
   return (
     <div className="flex items-start gap-4">
       <div className="min-w-0 flex-1">
@@ -154,7 +154,7 @@ export function PersonalizeSwitch({ on, onChange }: { on: boolean; onChange?: (v
           Dùng hồ sơ khi tư vấn
         </p>
         <p className="mt-0.5 text-base leading-relaxed text-ink-2">
-          Khi bạn hỏi kiểu “cần mua tai nghe dưới 1 triệu”, TuTin gửi kèm giới tính, tuổi, số đo, sở thích để chọn món hợp hơn. Hồ sơ không lưu trên máy chủ và
+          Khi bạn hỏi kiểu “cần mua tai nghe dưới 1 triệu”, TuTin gửi kèm giới tính, tuổi, số đo, sở thích cho {gemini ? "Google Gemini" : "mô hình AI"} để chọn món hợp hơn. Hồ sơ không lưu trên máy chủ và
           không nằm trong kết quả chia sẻ.
         </p>
       </div>
@@ -172,7 +172,7 @@ export function PersonalizeSwitch({ on, onChange }: { on: boolean; onChange?: (v
   );
 }
 
-export function ProfileView({ profile, personalize }: { profile: Profile | undefined; personalize: boolean }) {
+export function ProfileView({ profile, personalize, gemini = false }: { profile: Profile | undefined; personalize: boolean; gemini?: boolean }) {
   const [cleared, setCleared] = useState(false);
   const summary = profile ? profileSummary(profile) : "";
   return (
@@ -198,7 +198,7 @@ export function ProfileView({ profile, personalize }: { profile: Profile | undef
       </section>
 
       <section className={`${card} p-5 sm:p-7`}>
-        <PersonalizeSwitch on={personalize} onChange={setPersonalize} />
+        <PersonalizeSwitch on={personalize} onChange={setPersonalize} gemini={gemini} />
       </section>
 
       <Link href="/ngan-sach" className={`${card} group flex items-center gap-4 p-5 transition-shadow hover:shadow-lg`}>
@@ -239,13 +239,14 @@ export function ProfileView({ profile, personalize }: { profile: Profile | undef
 
 const subscribeNoop = () => () => {};
 
-export function ProfilePage() {
+/** gemini: máy chủ chạy Gemini – ghi rõ hồ sơ gửi cho Google khi tư vấn. */
+export function ProfilePage({ gemini = false }: { gemini?: boolean }) {
   const profile = useProfile();
   const personalize = usePersonalize();
   const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
   return (
     <Shell header={<AppHeader mode="mua" />}>
-      {mounted ? <ProfileView key={profile ? "co" : "chua"} profile={profile} personalize={personalize} /> : <p className="py-16 text-center text-lg text-ink-3">Đang mở hồ sơ…</p>}
+      {mounted ? <ProfileView key={profile ? "co" : "chua"} profile={profile} personalize={personalize} gemini={gemini} /> : <p className="py-16 text-center text-lg text-ink-3">Đang mở hồ sơ…</p>}
     </Shell>
   );
 }
