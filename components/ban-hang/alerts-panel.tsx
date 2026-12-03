@@ -1,11 +1,12 @@
 "use client";
 
-import { AlertOctagon, AlertTriangle, BellRing, Lightbulb, MessageCircleQuestion } from "lucide-react";
+import { AlertOctagon, AlertTriangle, BellRing, Bot, Lightbulb, MessageCircleQuestion } from "lucide-react";
 import { useState } from "react";
 import { useApi } from "./api";
 import { ChannelChip, ErrorBox, TONE, vndShort } from "./ui";
 
-// Cảnh báo chủ động trên Tổng quan: quy tắc trong code tìm vấn đề và tính số tiền ảnh hưởng; mỗi cảnh báo có việc nên làm.
+// Cảnh báo chủ động ở "Việc hôm nay": quy tắc trong code tìm vấn đề và tính số tiền ảnh hưởng; mỗi cảnh báo có việc nên làm
+// và nút giao luôn cho trợ lý AI xử lý (agent tự làm bằng công cụ, có hoàn tác) hoặc hỏi vì sao.
 
 type Level = "khan" | "chu_y" | "goi_y";
 export type AlertItem = { id: string; level: Level; kind: string; title: string; detail: string; action: string; channel?: string; sku?: string; impact_vnd?: number };
@@ -68,9 +69,14 @@ export function AlertsPanel({ ask }: { ask: (q: string) => void }) {
               </p>
               <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
                 {a.channel ? <ChannelChip channel={a.channel} name={CH_NAME[a.channel] ?? a.channel} /> : <span />}
-                <button type="button" className="btn-ghost !px-2.5 !py-1.5 text-xs" onClick={() => ask(`Giải thích giúp tôi cảnh báo "${a.title}" và nên làm gì cụ thể?`)}>
-                  <MessageCircleQuestion size={14} aria-hidden /> Hỏi trợ lý
-                </button>
+                <span className="flex flex-wrap gap-1.5">
+                  <button type="button" className="btn-ghost !px-2.5 !py-1.5 text-xs" onClick={() => ask(`Giải thích giúp tôi cảnh báo "${a.title}": vì sao xảy ra và ảnh hưởng bao nhiêu?`)}>
+                    <MessageCircleQuestion size={14} aria-hidden /> Vì sao?
+                  </button>
+                  <button type="button" className="btn-primary !px-3 !py-1.5 text-xs" onClick={() => ask(`Xử lý giúp tôi việc này: "${a.title}". Gợi ý: ${a.action} Làm luôn phần bạn làm được bằng công cụ rồi báo lại; việc cần tôi quyết thì hỏi lại.`)}>
+                    <Bot size={14} aria-hidden /> Giao trợ lý xử lý
+                  </button>
+                </span>
               </div>
             </li>
           );

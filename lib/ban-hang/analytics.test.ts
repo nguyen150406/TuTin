@@ -35,6 +35,18 @@ describe("tổng quan nhiều sàn", () => {
     expect(o.current.net_vnd).toBe(o.current.revenue_vnd - o.current.fees_vnd);
     expect(o.current.profit_vnd).not.toBeNull();
   });
+  it("chuỗi xu hướng: cộng các ngày = số của kỳ này / kỳ trước, cả gộp lẫn từng sàn", () => {
+    const sum = (f: (t: (typeof o.trend)[number]) => number) => o.trend.reduce((s, t) => s + f(t), 0);
+    expect(o.trend).toHaveLength(30);
+    expect(sum((t) => t.all.revenue)).toBe(o.current.revenue_vnd);
+    expect(sum((t) => t.all.orders)).toBe(o.current.orders);
+    expect(sum((t) => t.all.net)).toBe(o.current.net_vnd);
+    expect(sum((t) => t.prev_all.revenue)).toBe(o.previous.revenue_vnd);
+    const shopee = o.channels.find((c) => c.channel === "shopee")!;
+    expect(sum((t) => t.ch.shopee?.revenue ?? 0)).toBe(shopee.revenue_vnd);
+    expect(sum((t) => t.prev_ch.shopee?.revenue ?? 0)).toBe(shopee.prev_revenue_vnd);
+    expect(o.trend[0].prev_date < o.trend[0].date).toBe(true);
+  });
   it("Shopee lớn nhất, TikTok tăng so với kỳ trước", () => {
     expect(o.channels[0].channel).toBe("shopee");
     expect(o.channels.find((c) => c.channel === "tiktok")!.revenue_change_pct!).toBeGreaterThan(10);

@@ -11,6 +11,8 @@ import { BhError } from "./auth";
 export const IMAGE_DATA_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 export const IMAGE_MAX_CHARS = 400_000;
 export const isHttpsImage = (s: string) => /^https:\/\/[^\s"'<>]{4,1000}$/.test(s);
+/** Ảnh có sẵn của shop mẫu (public/ban-hang/demo/...). */
+export const isDemoImage = (s: string) => /^\/ban-hang\/demo\/[a-z0-9/_-]{1,120}\.(jpg|png|webp)$/.test(s);
 
 export async function productCatalog(db: Db, accountId: string, opts: { days?: number; now?: Date } = {}) {
   const days = opts.days ?? 30;

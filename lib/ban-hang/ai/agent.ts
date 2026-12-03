@@ -5,6 +5,7 @@ import type { ListingDraft } from "../listing";
 import { defaultPeriod, reconcile, type Payout } from "../reconcile";
 import { ACTIONS } from "./actions";
 import { KHO_ACTIONS } from "./actions-kho";
+import { NGUON_ACTIONS } from "./actions-nguon";
 import { AiError, type AiProvider, type GenContent, type GenPart } from "./gemini";
 import { runTool, TOOLS, type Attachment, type Card, type Tool, type ToolCtx } from "./tools";
 
@@ -18,7 +19,7 @@ export const MAX_ROUNDS = 8;
 const MAX_CALLS_PER_ROUND = 6;
 
 /** Mọi công cụ agent dùng được: đọc + làm việc. */
-export const AGENT_TOOLS: Record<string, Tool> = { ...TOOLS, ...ACTIONS, ...KHO_ACTIONS };
+export const AGENT_TOOLS: Record<string, Tool> = { ...TOOLS, ...ACTIONS, ...KHO_ACTIONS, ...NGUON_ACTIONS };
 export const AGENT_DECLS = Object.values(AGENT_TOOLS).map((t) => t.decl);
 
 const AttachmentInput = z.discriminatedUnion("kind", [
@@ -38,6 +39,8 @@ export const ChatInput = z.object({
     .object({ draft: z.record(z.string(), z.unknown()), image: z.string().max(3_000_000).nullable().optional() })
     .nullable()
     .optional(),
+  /** Trang người bán đang mở khi gửi lệnh (vd "Tồn kho & nhập hàng") – để agent hiểu "món này", "sàn đó" theo ngữ cảnh. */
+  page: z.string().trim().max(60).optional(),
 });
 
 export type AgentReply = { text: string; mode: "ai" | "tu_dong"; used: string[]; done: string[]; cards: Card[]; changed: boolean; fallback_reason?: string; usage?: { input: number; output: number }; rounds: number };
@@ -52,6 +55,7 @@ CÁCH LÀM VIỆC:
 - TuTin KHÔNG kết nối trực tiếp với sàn: không bao giờ nói "đã đăng lên sàn". Muốn lên sàn → xuat_file_dang_hang_loat để người bán tải file lên trang đăng hàng loạt của sàn.
 - Tồn kho giữa các sàn: mỗi sàn có một HẠN MỨC (số hàng mở bán trên sàn đó). xem_chia_ton_kho để xem sàn nào sắp hết hạn mức / ôm hàng; chia_lai_ton_kho để chia lại theo tốc độ bán (code tính, có hoàn tác); cai_dat_chia_ton_kho để bật/tắt tự động, khóa sản phẩm/sàn. TuTin chưa ghi thẳng vào sàn: sau khi chia, người bán tải file cập nhật tồn kho lên trang quản lý người bán của từng sàn.
 - Bán ngoài sàn (Facebook, Zalo, tại chỗ): tao_thanh_toan_momo tạo mã QR / link thanh toán MoMo cho đơn; khách trả xong đơn tự vào kênh QR MoMo và trừ tồn kho. Giá lấy từ sản phẩm của shop trừ khi người bán nói giá khác.
+- KHO & NGUỒN HÀNG (shop có phiếu kho + nhà cung cấp): "nên nhập ở đâu / so sánh giá nhập / nhà cung cấp nào rẻ" → so_sanh_nguon_hang (code đã tính giá thực mỗi món BÁN ĐƯỢC gồm hàng vỡ thực tế, tiền lãi mất nếu giao chậm, vốn chôn vì số lượng tối thiểu). Giải thích rõ VÌ SAO nơi báo giá rẻ chưa chắc rẻ (vỡ thực tế cao, giao trễ gây đứt hàng), nêu số tiết kiệm/tháng, và đề xuất chia đơn nếu có. Người bán đồng ý / bảo "đặt luôn" → lap_don_dat_hang (theo_de_xuat=true hoặc chỉ định). Hàng về → nhan_hang (ghi số vỡ); hàng hỏng/mẫu tặng/trả nhà cung cấp → xuat_kho; đếm lại kho → kiem_ke; báo giá mới → ghi_bao_gia; lịch sử một món → xem_the_kho; đơn nào chưa về → xem_phieu_kho; độ tin cậy nhà cung cấp → danh_sach_nha_cung_cap. "Vừa nhập về N cái" mà có nhà cung cấp/đơn đặt → ưu tiên nhan_hang hoặc phiếu nhập thay vì chỉ sửa tồn.
 - Câu hỏi về doanh thu, sàn, sản phẩm, tồn kho, nhập hàng, phí, lãi → gọi công cụ đọc trước. MỌI con số phải lấy từ công cụ, không tự tính lại (trừ khi tính giá mới theo %). units_share_pct là tỉ trọng SỐ MÓN (không phải doanh thu).
 TRẢ LỜI (tiếng Việt, ngắn gọn, Markdown nhẹ):
 - Đã làm việc → mở đầu "**Đã xong:**" + gạch đầu dòng từng việc kèm kết quả cụ thể (SKU, giá cũ → mới, số dòng đã nhập…). Thẻ chi tiết (bản nháp, video, file tải, nút hoàn tác) hiện bên dưới câu trả lời nên không chép lại toàn bộ nội dung. Cuối cùng "Việc tiếp theo" 1–3 gợi ý.
@@ -75,11 +79,14 @@ export type AgentInput = {
   /** Địa chỉ gốc của app (link trả về / thông báo cho MoMo). */
   appUrl?: string;
   reload?: () => Promise<{ data: ShopData; payouts?: Payout[] }>;
+  /** Trang người bán đang mở (chỉ là ngữ cảnh, không phải lệnh). */
+  page?: string;
 };
 
 /** Ghi chú cho model về tệp đính kèm / bản nháp đang dở (model không nhận ảnh trực tiếp – công cụ mới đọc ảnh). */
 function contextNote(input: AgentInput) {
   const notes: string[] = [];
+  if (input.page) notes.push(`Người bán đang mở trang "${input.page.slice(0, 60)}" của Kênh người bán (câu hỏi mơ hồ thì hiểu theo trang này).`);
   const imgs = (input.attachments ?? []).filter((a) => a.kind === "image");
   const fs = (input.attachments ?? []).filter((a) => a.kind === "file");
   if (imgs.length) notes.push(`Người bán gửi kèm ${imgs.length} ảnh (ảnh 1${imgs.length > 1 ? `…${imgs.length}` : ""}). Bạn không xem ảnh trực tiếp; công cụ soan_niem_yet / tao_video sẽ dùng ảnh.`);
@@ -175,6 +182,16 @@ export const looksLikeTask = (message: string) => /(dang (san pham|ban|len)|soan
 
 async function fallback(input: AgentInput, ctx: ToolCtx, reason: string): Promise<AgentReply> {
   const message = input.message;
+  if (/(nguon hang|nha cung cap|so sanh gia|gia nhap|nhap o dau|lay hang o dau|nen nhap tu|doi noi lay)/.test(norm(message)) && ctx.db) {
+    const r = await runTool("so_sanh_nguon_hang", {}, ctx, NGUON_ACTIONS);
+    const res = r.ok ? (r.result as { error?: string; total_monthly_saving_vnd?: number; products?: { name: string; dang_lay_o: string | null; tot_nhat: string | null; tiet_kiem_moi_thang_vnd: number; can_nhap: number; chia_don: { urgent: { supplier: string; qty: number }; main: { supplier: string; qty: number } } | null }[] }) : null;
+    if (res && !res.error && res.products) {
+      const lines = [`**${res.products.length} món cần nhập** – nếu lấy ở nguồn tốt nhất (tính trên món bán được, gồm hàng vỡ thực tế và rủi ro giao chậm) shop tiết kiệm khoảng **${vnd(res.total_monthly_saving_vnd ?? 0)}/tháng**.`];
+      for (const p of res.products.slice(0, 6)) lines.push(`- **${p.name}**: cần ${p.can_nhap} món → ${p.chia_don ? `chia đơn: gấp ${p.chia_don.urgent.qty} ở ${p.chia_don.urgent.supplier}, ${p.chia_don.main.qty} ở ${p.chia_don.main.supplier}` : `lấy ở **${p.tot_nhat}**`}${p.dang_lay_o && p.dang_lay_o !== p.tot_nhat ? ` (đang lấy ${p.dang_lay_o}${p.tiet_kiem_moi_thang_vnd > 0 ? `, chuyển tiết kiệm ${vnd(p.tiet_kiem_moi_thang_vnd)}/tháng` : ""})` : ""}.`);
+      lines.push("", "Bảng chi tiết và nút “Lập đơn đặt hàng” ở tab Kho & nguồn hàng → Nhà cung cấp & so sánh giá.", "", "_Trợ lý AI đang tạm không dùng được nên đây là trả lời tự động từ số liệu của shop._");
+      return { text: lines.join("\n"), mode: "tu_dong", used: ctx.used, done: [], cards: ctx.cards, changed: false, fallback_reason: reason, rounds: 0 };
+    }
+  }
   const intent = pickIntent(message);
   await runTool(intent, {}, ctx); // ghi "Đã tra cứu" + thẻ dữ liệu như khi AI gọi công cụ
   const data = ctx.data;

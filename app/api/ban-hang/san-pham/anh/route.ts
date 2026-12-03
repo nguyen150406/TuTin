@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { z } from "zod";
-import { IMAGE_DATA_RE, IMAGE_MAX_CHARS, isHttpsImage, productImage, setProductImage } from "@/lib/ban-hang/catalog";
+import { IMAGE_DATA_RE, IMAGE_MAX_CHARS, isDemoImage, isHttpsImage, productImage, setProductImage } from "@/lib/ban-hang/catalog";
 import { bhError, noStore, parseBody, requireAccount } from "@/lib/ban-hang/http";
 
 // GET ?sku= → ảnh sản phẩm (ảnh tải lên trả thẳng byte; link https từ file sàn thì chuyển hướng). URL có ?v= nên cache được.
@@ -16,6 +16,7 @@ export async function GET(req: Request) {
         headers: { "Content-Type": img.slice(5, img.indexOf(";")), "Cache-Control": "private, max-age=604800", "X-Content-Type-Options": "nosniff" },
       });
     }
+    if (img && isDemoImage(img)) return new Response(null, { status: 302, headers: { Location: img, "Cache-Control": "private, max-age=3600" } });
     if (img && isHttpsImage(img)) return new Response(null, { status: 302, headers: { Location: img, "Cache-Control": "private, max-age=3600" } });
     return new Response(null, { status: 404, headers: noStore });
   } catch (e) {

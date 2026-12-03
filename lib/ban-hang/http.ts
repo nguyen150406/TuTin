@@ -59,7 +59,11 @@ export async function limitPerIp(req: Request, key: string, perDay: number) {
 export function bhError(e: unknown, op: string): Response {
   if (e instanceof BhError) return Response.json({ code: e.code, message: e.message }, { status: e.status, headers: noStore });
   if (e instanceof NoDbError) return Response.json({ code: "chua_co_db", message: e.message }, { status: 503, headers: noStore });
-  if (e instanceof AiError) return Response.json({ code: `ai_${e.code}`, message: e.message }, { status: e.code === "het_han_muc" ? 429 : 503, headers: noStore });
+  // So theo hình dạng, không chỉ instanceof: khi dev nạp lại module, lỗi có thể đến từ bản AiError cũ.
+  if (e instanceof AiError || (e instanceof Error && typeof (e as AiError).code === "string" && typeof (e as AiError).opts === "object")) {
+    const ae = e as AiError;
+    return Response.json({ code: `ai_${ae.code}`, message: ae.message }, { status: ae.code === "het_han_muc" ? 429 : 503, headers: noStore });
+  }
   if (e instanceof ZodError) return Response.json({ code: "loi_dau_vao", message: e.issues[0]?.message ?? "Dữ liệu chưa hợp lệ" }, { status: 400, headers: noStore });
   const cause = e instanceof Error && e.cause instanceof Error ? e.cause.message : undefined;
   console.error(JSON.stringify({ msg: `ban_hang_${op}_failed`, error: e instanceof Error ? e.message : String(e), cause }));

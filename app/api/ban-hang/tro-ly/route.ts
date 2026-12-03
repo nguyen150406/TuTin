@@ -32,6 +32,7 @@ export async function POST(req: Request) {
         accountId: account.id,
         appUrl: env().APP_URL ?? new URL(req.url).origin,
         reload: load,
+        page: input.page,
       },
       sellerAi(),
     );

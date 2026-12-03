@@ -354,3 +354,5 @@ export const ban_hang_listings = pgTable(
 export * from "./schema-ban-hang-lai";
 // Bảng chia tồn kho giữa các sàn và thu tiền qua MoMo.
 export * from "./schema-ban-hang-kho";
+// Bảng kho xuất nhập (phiếu nhập / xuất, thẻ kho) và nguồn hàng (nhà cung cấp, báo giá).
+export * from "./schema-ban-hang-nguon";

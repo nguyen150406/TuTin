@@ -130,12 +130,21 @@ export function overview(d: ShopData, days = 30) {
   const byCh = new Map<Channel, { cur: Agg; prev: Agg }>();
   const series = new Map<string, Partial<Record<Channel, number>>>();
   for (let t = cur[0]; t < cur[1]; t += DAY) series.set(vnDayKey(new Date(t)), {});
+  // Chuỗi theo ngày cho biểu đồ xu hướng: ngày thứ i của kỳ này đặt cạnh ngày thứ i của kỳ trước, gộp và theo từng sàn.
+  const nDays = Math.round((cur[1] - cur[0]) / DAY);
+  const dayAgg = { cur: [...Array(nDays)].map(() => ({ all: emptyAgg(), ch: new Map<Channel, Agg>() })), prev: [...Array(nDays)].map(() => ({ all: emptyAgg(), ch: new Map<Channel, Agg>() })) };
   for (const l of d.lines) {
     const which = inRange(l, ...cur) ? "cur" : inRange(l, ...prev) ? "prev" : null;
     if (!which) continue;
     add(total[which], l, d, cost);
     if (!byCh.has(l.channel)) byCh.set(l.channel, { cur: emptyAgg(), prev: emptyAgg() });
     add(byCh.get(l.channel)![which], l, d, cost);
+    const slot = dayAgg[which][Math.floor((l.placed_at.getTime() - (which === "cur" ? cur[0] : prev[0])) / DAY)];
+    if (slot) {
+      add(slot.all, l, d, cost);
+      if (!slot.ch.has(l.channel)) slot.ch.set(l.channel, emptyAgg());
+      add(slot.ch.get(l.channel)!, l, d, cost);
+    }
     if (which === "cur" && counts(l.status)) {
       const k = vnDayKey(l.placed_at);
       const s = series.get(k);
@@ -158,8 +167,25 @@ export function overview(d: ShopData, days = 30) {
     change: { revenue_pct: change(t.revenue_vnd, p.revenue_vnd), orders_pct: change(t.orders, p.orders), net_pct: change(t.net_vnd, p.net_vnd), profit_pct: t.profit_vnd != null && p.profit_vnd != null ? change(t.profit_vnd, p.profit_vnd) : null },
     channels,
     daily: [...series.entries()].map(([date, v]) => ({ date, ...v, total: Object.values(v).reduce((s, x) => s + (x ?? 0), 0) })),
+    trend: dayAgg.cur.map((c, i) => {
+      const pv = dayAgg.prev[i];
+      return {
+        date: vnDayKey(new Date(cur[0] + i * DAY)),
+        prev_date: vnDayKey(new Date(prev[0] + i * DAY)),
+        all: dayMetrics(c.all),
+        prev_all: dayMetrics(pv.all),
+        ch: Object.fromEntries([...c.ch].map(([k, a]) => [k, dayMetrics(a)])) as Partial<Record<Channel, DayMetrics>>,
+        prev_ch: Object.fromEntries([...pv.ch].map(([k, a]) => [k, dayMetrics(a)])) as Partial<Record<Channel, DayMetrics>>,
+      };
+    }),
   };
 }
+
+export type DayMetrics = { revenue: number; orders: number; net: number; profit: number | null };
+const dayMetrics = (a: Agg): DayMetrics => {
+  const s = summarize(a);
+  return { revenue: s.revenue_vnd, orders: s.orders, net: s.net_vnd, profit: s.profit_vnd };
+};
 
 /** Hiệu quả từng sản phẩm (có thể lọc theo sàn): bán, doanh thu, lãi, trả hàng, xu hướng nửa sau so với nửa đầu kỳ. */
 export function productPerformance(d: ShopData, opts: { days?: number; channel?: Channel; sort?: "revenue" | "units" | "profit" | "return_rate" | "growth"; limit?: number } = {}) {

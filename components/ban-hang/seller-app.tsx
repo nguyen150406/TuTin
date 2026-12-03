@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, Bot, ChevronDown, FileSpreadsheet, Loader2, LogOut, Play, Scale, ShieldCheck, Sparkles, Store, UserRound } from "lucide-react";
+import { BarChart3, Bot, ChevronDown, FileSpreadsheet, Loader2, LogOut, Play, Scale, ShieldCheck, Sparkles, Store, UserRound, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "./api";
@@ -41,48 +41,44 @@ export function SellerApp() {
     await api("/dang-xuat", { method: "POST" }).catch(() => {});
     setAccount(null);
   };
-  const top = "flex items-center gap-1 px-1 py-1 text-xs text-white/95 hover:text-white";
+  const top = "flex items-center gap-1.5 px-1 py-1 text-sm text-white/95 hover:text-white";
+  // Đã đăng nhập: khung 3 cột (menu – nội dung – trợ lý) cần rộng hơn màn chào.
+  const wide = account ? "max-w-[1760px]" : "max-w-7xl";
   return (
     <div className="tm flex min-h-dvh flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:p-2">
         Bỏ qua điều hướng
       </a>
       <header className="sticky top-0 z-30 bg-gradient-to-r from-[#123a6b] via-[#005A9C] to-[#0b74c4] text-white shadow-[0_6px_20px_-12px_rgba(0,40,90,.6)]">
-        <div className="mx-auto max-w-7xl px-4">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 pt-1.5">
-            <nav className="flex flex-wrap items-center gap-x-3" aria-label="Liên kết phụ">
-              <Link href="/" className={top}>
-                ← Trang người mua
-              </Link>
-              <span className="hidden text-xs text-white/90 md:inline">· Dữ liệu của shop bạn chỉ dùng để phân tích cho chính bạn</span>
-            </nav>
-            <div className="flex items-center gap-3">
-              {account && (
-                <div className="relative">
-                  <button type="button" className={top} onClick={() => setMenu(!menu)} aria-expanded={menu} aria-haspopup="menu">
-                    <UserRound size={14} aria-hidden /> {account.shop_name} <ChevronDown size={12} aria-hidden />
-                  </button>
-                  {menu && (
-                    <div role="menu" className="absolute top-full right-0 z-40 mt-2 w-60 overflow-hidden rounded-2xl bg-white p-1.5 text-sm text-ink shadow-xl ring-1 ring-black/5">
-                      <p className="px-3 py-2 text-xs text-ink-mute">{account.is_demo ? "Tài khoản dùng thử (tự xóa sau 7 ngày)" : account.email}</p>
-                      <button type="button" role="menuitem" className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-danger-soft hover:text-danger" onClick={() => { setMenu(false); void logout(); }}>
-                        <LogOut size={14} aria-hidden /> Đăng xuất
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="flex items-center gap-4 pt-2 pb-3 md:gap-8">
-            <Link href="/ban-hang" aria-label="Kênh người bán TuTin" className="shrink-0">
-              <Logo light />
+        <div className={`mx-auto flex h-16 items-center gap-4 px-4 ${wide}`}>
+          <Link href="/ban-hang" aria-label="Kênh người bán TuTin" className="shrink-0">
+            <Logo light />
+          </Link>
+          <span className="hidden h-6 w-px bg-white/30 sm:block" aria-hidden />
+          <p className="hidden font-semibold text-white/95 sm:block">Kênh người bán</p>
+          <nav className="ml-auto flex items-center gap-4" aria-label="Liên kết phụ">
+            <Link href="/" className={top}>
+              ← Trang người mua
             </Link>
-            <p className="text-lg font-semibold text-white/95">Kênh người bán</p>
-          </div>
+            {account && (
+              <div className="relative">
+                <button type="button" className={`${top} rounded-full bg-white/15 !px-3 !py-1.5`} onClick={() => setMenu(!menu)} aria-expanded={menu} aria-haspopup="menu">
+                  <UserRound size={14} aria-hidden /> <span className="max-w-[160px] truncate">{account.shop_name}</span> <ChevronDown size={12} aria-hidden />
+                </button>
+                {menu && (
+                  <div role="menu" className="absolute top-full right-0 z-40 mt-2 w-60 overflow-hidden rounded-2xl bg-white p-1.5 text-sm text-ink shadow-xl ring-1 ring-black/5">
+                    <p className="px-3 py-2 text-xs text-ink-mute">{account.is_demo ? "Tài khoản dùng thử (tự xóa sau 7 ngày)" : account.email}</p>
+                    <button type="button" role="menuitem" className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-danger-soft hover:text-danger" onClick={() => { setMenu(false); void logout(); }}>
+                      <LogOut size={14} aria-hidden /> Đăng xuất
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </nav>
         </div>
       </header>
-      <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-5">
+      <main id="main" className={`mx-auto w-full flex-1 px-4 py-5 ${wide}`}>
         {account === undefined ? <Spinner /> : error && !account ? <ErrorBox
             error={error}
             onRetry={() => {
@@ -93,8 +89,8 @@ export function SellerApp() {
           /> : account ? <SellerCenter account={account} /> : <Welcome onAuthed={setAccount} />}
       </main>
       <footer className="border-t border-line bg-white">
-        <p className="mx-auto max-w-7xl px-4 py-4 text-xs text-ink-mute">
-          TuTin Kênh người bán · Tên sàn (Shopee, TikTok Shop, Lazada, Tiki) chỉ dùng để bạn gắn nhãn dữ liệu của chính mình; TuTin không liên kết với các sàn này.
+        <p className={`mx-auto px-4 py-4 text-xs text-ink-mute ${wide}`}>
+          TuTin Kênh người bán · Dữ liệu của shop bạn chỉ dùng để phân tích cho chính bạn. Tên sàn (Shopee, TikTok Shop, Lazada, Tiki) chỉ dùng để bạn gắn nhãn dữ liệu của chính mình; TuTin không liên kết với các sàn này.
         </p>
       </footer>
     </div>
@@ -108,16 +104,21 @@ const FEATURES = [
   { Icon: Scale, title: "Nhập hàng & tồn kho", text: "Dự báo theo tốc độ bán gộp mọi sàn: món nào sắp hết, nhập bao nhiêu, tiền vốn cần chuẩn bị." },
 ];
 
+const DEMO_SHOPS = [
+  { key: "gom", name: "Gốm Lam Hà – Bát Tràng", tag: "Đủ nhất", Icon: Warehouse, text: "Chuyên gốm sứ: 18 sản phẩm có ảnh, kho xuất nhập, 5 xưởng / lò cung cấp để trợ lý so sánh giá nhập." },
+  { key: "minh_chau", name: "Minh Châu Home", tag: null, Icon: Store, text: "Đồ gia dụng nhiều ngành: 18 sản phẩm, đối soát tiền sàn, lãi thật, thu tiền MoMo." },
+] as const;
+
 function Welcome({ onAuthed }: { onAuthed: (a: Account) => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [form, setForm] = useState({ email: "", password: "", shop_name: "" });
-  const [busy, setBusy] = useState<"demo" | "form" | null>(null);
+  const [busy, setBusy] = useState<"gom" | "minh_chau" | "form" | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const demo = async () => {
-    setBusy("demo");
+  const demo = async (shop: "gom" | "minh_chau") => {
+    setBusy(shop);
     setErr(null);
     try {
-      onAuthed((await api<{ account: Account }>("/dung-thu", { method: "POST" })).account);
+      onAuthed((await api<{ account: Account }>("/dung-thu", { body: { shop } })).account);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -144,10 +145,25 @@ function Welcome({ onAuthed }: { onAuthed: (a: Account) => void }) {
           <p className="text-xs tracking-wider text-white/80 uppercase">Cho người bán trên nhiều sàn</p>
           <h1 className="mt-1 text-2xl font-extrabold !text-white md:text-3xl">Một nơi xem hết Shopee, TikTok Shop, Lazada, Tiki – có trợ lý AI phân tích giúp</h1>
           <p className="mt-2 max-w-2xl text-sm text-white/90">Không phải mở 4 trang quản lý rồi chép số ra Excel. Tải file các sàn cho xuất sẵn, TuTin gom lại, tính doanh thu, phí, lãi, tồn kho cho từng sàn và gợi ý việc nên làm.</p>
-          <button type="button" className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-brand shadow-sm hover:bg-brand-soft disabled:opacity-60" onClick={demo} disabled={busy !== null}>
-            {busy === "demo" ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Play size={16} aria-hidden />} Dùng thử ngay với shop mẫu
-          </button>
-          <p className="mt-2 text-xs text-white/80">Không cần đăng ký. Shop mẫu có 18 sản phẩm, 90 ngày đơn hàng trên 4 sàn – dữ liệu riêng cho bạn.</p>
+          <p className="mt-4 text-sm font-bold">Dùng thử ngay – chọn một shop mẫu:</p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {DEMO_SHOPS.map((d) => (
+              <button key={d.key} type="button" onClick={() => demo(d.key)} disabled={busy !== null} className="group flex items-start gap-3 rounded-2xl bg-white p-3.5 text-left text-ink shadow-sm transition hover:ring-2 hover:ring-white/70 disabled:opacity-60">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">{busy === d.key ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <d.Icon size={19} aria-hidden />}</span>
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1.5 text-sm font-bold">
+                    {d.name}
+                    {d.tag && <span className="rounded-full bg-trust-soft px-1.5 text-[10px] leading-4 font-bold text-trust-dark">{d.tag}</span>}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-ink-soft">{d.text}</span>
+                  <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-brand">
+                    <Play size={12} aria-hidden /> Vào shop này
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-white/80">Không cần đăng ký. Mỗi shop mẫu có 90 ngày đơn hàng trên 4 sàn – dữ liệu riêng cho bạn, thao tác thoải mái.</p>
         </div>
         <ul className="grid gap-3 p-5 sm:grid-cols-2">
           {FEATURES.map(({ Icon, title, text }) => (

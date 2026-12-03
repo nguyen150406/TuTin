@@ -10,8 +10,10 @@ import type { ListingDraft } from "./listing";
 import type { MomoPaymentView } from "./momo-qr";
 import type { Issue } from "./listing-rules";
 import type { explainRecon, ReconResult } from "./reconcile";
+import type { compareSources, supplierStats } from "./sourcing";
 import type { AllocRun } from "./stock-alloc";
 import type { Script } from "./video";
+import type { listDocs, stockCard } from "./warehouse";
 
 export type Jsonify<T> = T extends Date ? string : T extends (infer U)[] ? Jsonify<U>[] : T extends object ? { [K in keyof T]: Jsonify<T[K]> } : T;
 
@@ -50,3 +52,12 @@ export type AllocRunRow = Jsonify<AllocRun>;
 export type AllocRes = { plan: AllocPlanRes; runs: AllocRunRow[] };
 export type MomoPaymentRow = Jsonify<MomoPaymentView>;
 export type MomoListRes = { configured: boolean; env: "sandbox" | "production" | null; min_vnd: number; max_vnd: number; items: MomoPaymentRow[] };
+
+export type StockDoc = Jsonify<Awaited<ReturnType<typeof listDocs>>[number]>;
+export type KhoRes = { docs: StockDoc[]; products: { sku: string; name: string; stock: number; cost_vnd: number | null; quote_vnd: number | null }[]; suppliers: { id: string; name: string }[] };
+export type StockCardRes = Jsonify<Awaited<ReturnType<typeof stockCard>>>;
+export type SourcingCompare = Jsonify<ReturnType<typeof compareSources>>;
+export type SourcingProduct = SourcingCompare["products"][number];
+export type SupplierStat = Jsonify<ReturnType<typeof supplierStats>[number]>;
+export type SupplierQuote = { supplier_id: string; sku: string; name: string; unit_cost_vnd: number; ship_per_unit_vnd: number; moq: number; lead_days: number; defect_pct: number; note: string | null; quoted_at: string };
+export type NguonHangRes = { suppliers: SupplierStat[]; quotes: SupplierQuote[]; compare: SourcingCompare };

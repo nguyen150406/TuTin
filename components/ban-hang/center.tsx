@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BadgeCheck, BarChart3, BellRing, Bot, Boxes, Calculator, Coins, FileUp, LayoutDashboard, Package, Pencil, Percent, Plus, QrCode, Receipt, Sparkles, Store, TrendingUp, Wallet, Wand2 } from "lucide-react";
+import { ArrowRight, BadgeCheck, BellRing, Bot, Boxes, Calculator, Coins, FileUp, LayoutDashboard, Package, Pencil, Percent, Plus, QrCode, Receipt, Sparkles, Store, TrendingUp, Wallet, Wand2 } from "lucide-react";
 import { useRef, useState, type ComponentType } from "react";
 import type { InventoryItem, InventoryRes, OverviewRes, ProductsRes } from "@/lib/ban-hang/api-types";
 import { AlertsPanel } from "./alerts-panel";
@@ -15,7 +15,8 @@ import { ImportData, ProductForm } from "./import";
 import { ListingStudio } from "./listing";
 import { Reconcile } from "./reconcile";
 import { VideoStudio } from "./video";
-import { ShareBar, StackedBars } from "./charts";
+import { Sourcing, StockCardView, StockDocs } from "./warehouse";
+import { TrendChart } from "./charts";
 import type { Account } from "./seller-app";
 import { ChannelChip, dateTimeVi, dec, Delta, ErrorBox, Kpi, Spinner, StockBadge, vnd, vndShort } from "./ui";
 
@@ -60,10 +61,16 @@ const NAV: { group: string; items: NavItem[] }[] = [
     items: [
       {
         key: "inventory",
-        label: "Tồn kho & nhập hàng",
-        desc: "Món nào sắp hết, nhập bao nhiêu, chia hàng giữa các sàn, vốn cần chuẩn bị.",
+        label: "Kho & nguồn hàng",
+        desc: "Tồn kho, phiếu nhập/xuất, thẻ kho, nhà cung cấp và so sánh giá nhập để quyết định lấy hàng ở đâu.",
         Icon: Boxes,
-        tasks: [{ text: "Món nào sắp hết hàng, cần nhập bao nhiêu để bán đủ 1 tháng?" }, { text: "Sàn nào sắp hết hạn mức tồn kho? Chia lại giúp mình theo tốc độ bán" }, { text: "Vừa nhập về 50 cái [tên sản phẩm], cộng vào tồn kho giúp mình", fill: true }],
+        ai: true,
+        tasks: [
+          { text: "So sánh nguồn hàng cho các món sắp hết: nên nhập ở đâu, bao nhiêu, tiết kiệm được bao nhiêu?" },
+          { text: "Lập đơn đặt hàng theo đề xuất rẻ nhất cho các món sắp hết" },
+          { text: "Nhà cung cấp nào hay giao trễ hoặc hàng vỡ nhiều? Nên đổi không?" },
+          { text: "Vừa nhận hàng đơn [mã phiếu], vỡ [số] cái, nhập kho giúp mình", fill: true },
+        ],
       },
       {
         key: "momo",
@@ -113,6 +120,7 @@ export function SellerCenter({ account }: { account: Account }) {
   const [section, setSection] = useState<Section>("today");
   const [moneySub, setMoneySub] = useState<"lai" | "doi_soat">("lai");
   const [studioSub, setStudioSub] = useState<"listing" | "video">("listing");
+  const [invSub, setInvSub] = useState<"ton" | "phieu" | "the_kho" | "nguon">("ton");
   const [videoSku, setVideoSku] = useState<string | null>(null);
   const [ver, setVer] = useState(0);
   const agent = useRef<AssistantHandle>(null);
@@ -129,7 +137,8 @@ export function SellerCenter({ account }: { account: Account }) {
   };
   const changed = () => setVer((v) => v + 1);
   const cur = ITEMS.find((i) => i.key === section)!;
-  const page = section === "money" ? (moneySub === "lai" ? "Lãi thật & thuế" : "Đối soát tiền sàn") : section === "studio" ? (studioSub === "listing" ? "Đăng sản phẩm" : "Video quảng cáo") : cur.label;
+  const INV_SUB = { ton: "Tồn kho & dự báo", phieu: "Phiếu nhập/xuất", the_kho: "Thẻ kho", nguon: "Nhà cung cấp & so sánh giá" } as const;
+  const page = section === "money" ? (moneySub === "lai" ? "Lãi thật & thuế" : "Đối soát tiền sàn") : section === "studio" ? (studioSub === "listing" ? "Đăng sản phẩm" : "Video quảng cáo") : section === "inventory" ? `Kho – ${INV_SUB[invSub]}` : cur.label;
 
   return (
     <>
@@ -204,6 +213,7 @@ export function SellerCenter({ account }: { account: Account }) {
                 ]}
               />
             )}
+            {section === "inventory" && <SubTabs value={invSub} onChange={setInvSub} options={Object.entries(INV_SUB) as [keyof typeof INV_SUB, string][]} />}
             {cur.tasks && <AgentTasks tasks={cur.tasks} give={give} />}
           </div>
 
@@ -216,7 +226,7 @@ export function SellerCenter({ account }: { account: Account }) {
             </div>
           )}
           {section === "money" && (moneySub === "lai" ? <ProfitTax key={`l${ver}`} ask={ask} /> : <Reconcile key={`r${ver}`} ask={ask} goImport={() => go("import")} />)}
-          {section === "inventory" && <Inventory key={`i${ver}`} />}
+          {section === "inventory" && (invSub === "ton" ? <Inventory key={`i${ver}`} /> : invSub === "phieu" ? <StockDocs key={`k${ver}`} /> : invSub === "the_kho" ? <StockCardView key={`c${ver}`} /> : <Sourcing key={`n${ver}`} ask={ask} />)}
           {section === "momo" && <MomoPanel onChanged={changed} />}
           {section === "studio" &&
             (studioSub === "listing" ? (
@@ -259,7 +269,7 @@ export function SellerCenter({ account }: { account: Account }) {
 
 function SubTabs<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
   return (
-    <div className="inline-flex gap-1 rounded-full bg-white p-1 text-sm font-semibold shadow-sm" role="group">
+    <div className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1 text-sm font-semibold whitespace-nowrap shadow-sm" role="group">
       {options.map(([k, l]) => (
         <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} className={`rounded-full px-4 py-1.5 transition ${value === k ? "bg-brand text-white" : "text-ink-soft hover:text-brand"}`}>
           {l}
@@ -374,7 +384,6 @@ function Overview({ goImport, goProducts }: { goImport: () => void; goProducts: 
   const d = q.data;
   if (!d.has_data) return <Onboarding goImport={goImport} />;
   const o = d.overview;
-  const c = o.current;
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -387,21 +396,7 @@ function Overview({ goImport, goProducts }: { goImport: () => void; goProducts: 
           ))}
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Doanh thu (tiền hàng)" icon={<Coins size={13} aria-hidden />} value={vndShort(c.revenue_vnd)} sub={<Delta pct={o.change.revenue_pct} />} />
-        <Kpi label="Đơn hàng" icon={<Receipt size={13} aria-hidden />} value={c.orders.toLocaleString("vi-VN")} sub={<Delta pct={o.change.orders_pct} />} />
-        <Kpi label="Thực nhận sau phí sàn" icon={<Wallet size={13} aria-hidden />} value={vndShort(c.net_vnd)} sub={<span className="text-xs text-ink-mute">phí sàn {dec(c.fee_rate_pct)}% doanh thu{c.fees_estimated ? " (có phần ước tính)" : ""}</span>} />
-        <Kpi label="Lãi gộp (sau phí, giá vốn)" icon={<TrendingUp size={13} aria-hidden />} value={c.profit_vnd == null ? "—" : vndShort(c.profit_vnd)} sub={c.profit_vnd == null ? <span className="text-xs text-ink-mute">thiếu giá vốn</span> : <Delta pct={o.change.profit_pct} />} />
-      </div>
-      <section className="card p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex items-center gap-2 font-bold">
-            <BarChart3 size={17} aria-hidden /> Doanh thu theo ngày, từng sàn
-          </h3>
-          <ShareBar parts={o.channels.map((x) => ({ key: x.channel, value: x.revenue_vnd, label: x.name }))} />
-        </div>
-        <StackedBars data={o.daily} channels={o.channels} label="Doanh thu theo ngày" format={vndShort} />
-      </section>
+      <TrendChart trend={o.trend} channels={o.channels} days={days} />
       <section className="card overflow-x-auto">
         <h3 className="flex items-center gap-2 p-5 pb-2 font-bold">
           <Percent size={16} aria-hidden /> So sánh các sàn

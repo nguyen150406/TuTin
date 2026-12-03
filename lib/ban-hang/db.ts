@@ -1,10 +1,11 @@
-import { mkdirSync, renameSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync } from "node:fs";
 import path from "node:path";
 import { getDb, type Db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 
 // CSDL cho phần người bán. Có DATABASE_URL (Render) → Postgres chung với TuTin.
-// Máy dev không có DATABASE_URL → Postgres nhúng (PGlite) lưu ở .data/ban-hang, tự áp migration trong drizzle/.
+// Máy dev không có DATABASE_URL → Postgres nhúng (PGlite) lưu ở .data/ban-hang, tự áp migration trong drizzle/
+// (kể cả migration mới thêm khi server dev đang chạy – không phải khởi động lại).
 // Production không có DB → báo lỗi rõ ràng (phần người bán cần lưu dữ liệu shop).
 
 export class NoDbError extends Error {
@@ -13,7 +14,15 @@ export class NoDbError extends Error {
   }
 }
 
-const g = globalThis as unknown as { __banHangDb?: Promise<Db>; __banHangDbOverride?: Db | null };
+const g = globalThis as unknown as { __banHangDb?: Promise<Db>; __banHangDbOverride?: Db | null; __banHangMigrations?: number; __banHangMigrating?: Promise<void> };
+const MIGRATIONS = path.join(process.cwd(), "drizzle");
+const migrationCount = () => {
+  try {
+    return (JSON.parse(readFileSync(path.join(MIGRATIONS, "meta", "_journal.json"), "utf8")) as { entries: unknown[] }).entries.length;
+  } catch {
+    return 0;
+  }
+};
 
 async function embeddedDb(): Promise<Db> {
   const { PGlite } = await import("@electric-sql/pglite");
@@ -33,7 +42,8 @@ async function embeddedDb(): Promise<Db> {
     pg = new PGlite(dir);
   }
   const db = drizzle(pg, { schema });
-  await migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
+  g.__banHangMigrations = migrationCount();
+  await migrate(db, { migrationsFolder: MIGRATIONS });
   console.log(JSON.stringify({ msg: "ban_hang_embedded_db", dir: ".data/ban-hang" }));
   return db as unknown as Db;
 }
@@ -47,7 +57,20 @@ export async function sellerDb(): Promise<Db> {
     g.__banHangDb = undefined;
     throw e;
   });
-  return g.__banHangDb;
+  const ready = await g.__banHangDb;
+  // Có migration mới từ lúc server dev khởi động → áp luôn (một lần).
+  if (migrationCount() > (g.__banHangMigrations ?? 0)) {
+    g.__banHangMigrating ??= (async () => {
+      const { migrate } = await import("drizzle-orm/pglite/migrator");
+      await migrate(ready as unknown as Parameters<typeof migrate>[0], { migrationsFolder: MIGRATIONS });
+      g.__banHangMigrations = migrationCount();
+      console.log(JSON.stringify({ msg: "ban_hang_embedded_db_migrated", migrations: g.__banHangMigrations }));
+    })().finally(() => {
+      g.__banHangMigrating = undefined;
+    });
+    await g.__banHangMigrating;
+  }
+  return ready;
 }
 
 /** Test: dùng DB riêng (PGlite trong bộ nhớ). */

@@ -1,14 +1,15 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, ClipboardCopy, Download, FileSpreadsheet, Loader2, Mail, Pause, Play, Undo2, Video, Wand2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, CheckCircle2, ClipboardCopy, Download, FileSpreadsheet, Loader2, Mail, Undo2, Wand2 } from "lucide-react";
+import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ChatCard } from "@/lib/ban-hang/api-types";
 import { api } from "./api";
 import { MomoPaymentCard } from "./momo-panel";
 import { ChannelChip, TONE } from "./ui";
-import { drawFrame, loadImg, pickMime, type Script } from "./video";
+import type { Script } from "./video-engine";
+import { AiVideoPlayer } from "./video-player";
 
 // Thẻ kết quả các việc agent đã làm trong khung Trợ lý AI: bản nháp niêm yết, thay đổi dữ liệu (có hoàn tác),
 // video (tự dựng ngay trên trình duyệt), file tải về, thư khiếu nại. Giao diện theo TrustMart (card / btn-* / chip).
@@ -204,131 +205,6 @@ function ChangeCard({ c, onUndone, onChanged }: { c: Extract<ActionCard, { type:
 }
 
 // ---------------------------------------------------------------- video (dựng trên trình duyệt)
-export function VideoPlayer({ script, photos, shopName, format, file, autoRender = false }: { script: Script; photos: string[]; shopName: string; format: "9:16" | "1:1"; file: string; autoRender?: boolean }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const imgs = useRef<HTMLImageElement[]>([]);
-  const raf = useRef<number | null>(null);
-  const started = useRef(false);
-  const [ready, setReady] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [out, setOut] = useState<{ url: string; ext: string } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const W = format === "9:16" ? 720 : 900;
-  const H = format === "9:16" ? 1280 : 900;
-  const font = useMemo(() => (typeof window === "undefined" ? "sans-serif" : getComputedStyle(document.querySelector(".tm") ?? document.body).fontFamily || "sans-serif"), []);
-  const total = script.scenes.reduce((s, x) => s + x.seconds, 0);
-  const draw = (t: number) => {
-    const c = canvas.current;
-    if (c) drawFrame(c.getContext("2d")!, W, H, t, script, imgs.current, font, shopName);
-  };
-  useEffect(() => {
-    let alive = true;
-    Promise.all(photos.map((p) => loadImg(p).catch(() => null)))
-      .then((x) => {
-        if (!alive) return;
-        imgs.current = x.filter((i): i is HTMLImageElement => Boolean(i));
-        setReady(true);
-      })
-      .catch(() => alive && setReady(true));
-    return () => {
-      alive = false;
-    };
-  }, [photos]);
-  useEffect(() => {
-    if (ready) draw(0.8);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, script, format]);
-  useEffect(
-    () => () => {
-      if (raf.current) cancelAnimationFrame(raf.current);
-    },
-    [],
-  );
-  useEffect(
-    () => () => {
-      if (out) URL.revokeObjectURL(out.url);
-    },
-    [out],
-  );
-  const stop = () => {
-    if (raf.current) cancelAnimationFrame(raf.current);
-    raf.current = null;
-    setPlaying(false);
-  };
-  const play = (onEnd?: () => void) => {
-    stop();
-    setPlaying(true);
-    const t0 = performance.now();
-    const tick = () => {
-      const t = (performance.now() - t0) / 1000;
-      draw(Math.min(t, total - 0.001));
-      setProgress(Math.min(1, t / total));
-      if (t < total) raf.current = requestAnimationFrame(tick);
-      else {
-        setPlaying(false);
-        raf.current = null;
-        onEnd?.();
-      }
-    };
-    raf.current = requestAnimationFrame(tick);
-  };
-  const render = () => {
-    const c = canvas.current;
-    if (!c) return;
-    const mime = pickMime();
-    if (!mime || !c.captureStream) return setErr("Trình duyệt này chưa hỗ trợ ghi video. Hãy dùng Chrome hoặc Edge bản mới trên máy tính.");
-    setBusy(true);
-    setErr(null);
-    setOut(null);
-    const rec = new MediaRecorder(c.captureStream(30), { mimeType: mime, videoBitsPerSecond: 5_000_000 });
-    const chunks: Blob[] = [];
-    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-    rec.onstop = () => {
-      setOut({ url: URL.createObjectURL(new Blob(chunks, { type: mime.split(";")[0] })), ext: mime.startsWith("video/mp4") ? "mp4" : "webm" });
-      setBusy(false);
-    };
-    rec.start(250);
-    play(() => setTimeout(() => rec.stop(), 150));
-  };
-  // Thẻ mới do agent vừa tạo → tự dựng luôn, người bán chỉ việc tải về.
-  useEffect(() => {
-    if (autoRender && ready && !started.current) {
-      started.current = true;
-      render();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoRender, ready]);
-  return (
-    <div className="flex flex-col items-center gap-2">
-      <div className={`overflow-hidden rounded-2xl bg-cream shadow-card ${format === "9:16" ? "w-[220px]" : "w-[280px]"}`}>
-        <canvas ref={canvas} width={W} height={H} className="block h-auto w-full" aria-label="Xem trước video" />
-      </div>
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        <button type="button" className="btn-ghost !py-1.5 text-xs" disabled={busy} onClick={() => (playing ? stop() : play())}>
-          {playing ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />} {playing ? "Dừng" : "Xem trước"}
-        </button>
-        {out ? (
-          <a className="btn-primary !py-1.5 text-xs" href={out.url} download={`video-${file}.${out.ext}`}>
-            <Download size={14} aria-hidden /> Tải video (.{out.ext})
-          </a>
-        ) : (
-          <button type="button" className="btn-primary !py-1.5 text-xs" disabled={busy || !ready} onClick={render}>
-            {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Video size={14} aria-hidden />} {busy ? `Đang dựng… ${Math.round(progress * 100)}%` : "Tạo file video"}
-          </button>
-        )}
-      </div>
-      {busy && <p className="text-xs text-ink-mute">Giữ tab này mở trong lúc dựng (khoảng {Math.round(total)} giây).</p>}
-      {err && (
-        <p className="text-xs text-danger" role="alert">
-          {err}
-        </p>
-      )}
-    </div>
-  );
-}
-
 function VideoCard({ c, shopName, autoRender }: { c: Extract<ActionCard, { type: "video" }>; shopName: string; autoRender?: boolean }) {
   const { copied, copy } = useCopy();
   const s = c.data.script as unknown as Script;
@@ -337,15 +213,16 @@ function VideoCard({ c, shopName, autoRender }: { c: Extract<ActionCard, { type:
     // video nằm trên, kịch bản bên dưới; chỉ khi thẻ đủ rộng (≥ 36rem) mới đặt hai cột cạnh nhau.
     <section className="card @container p-4 text-sm">
       <div className="grid gap-4 @xl:grid-cols-[auto_minmax(0,1fr)]">
-        <VideoPlayer script={s} photos={c.data.photos} shopName={shopName} format={c.data.format} file={c.data.file} autoRender={autoRender} />
+        <AiVideoPlayer script={s} photos={c.data.photos} shopName={shopName} format={c.data.format} file={c.data.file} sku={c.data.sku ?? null} product={c.data.product ?? c.title} mode={c.data.mode} autoRender={autoRender} compact />
         <div className="min-w-0 space-y-2">
           <b>{c.title}</b>
-          <p className="text-xs text-ink-mute">{c.data.mode === "ai" ? "AI viết kịch bản" : "Kịch bản mẫu (AI không chạy)"} · {c.data.photos.length} ảnh · dựng ngay trên máy bạn</p>
+          <p className="text-xs text-ink-mute">{c.data.mode === "ai" ? "AI làm phân cảnh" : "Kịch bản mẫu (AI không chạy)"} · {c.data.photos.length} ảnh thật · ảnh cảnh AI, lồng tiếng, nhạc nền</p>
           <ol className="list-decimal space-y-0.5 pl-5 text-xs text-ink-soft">
             {s.scenes.map((x, i) => (
               <li key={i}>
                 <b className="text-ink">{x.headline}</b>
                 {x.sub ? ` – ${x.sub}` : ""} <span className="text-ink-mute">({x.seconds}s)</span>
+                {x.voice && <span className="block text-ink-mute italic">“{x.voice}”</span>}
               </li>
             ))}
           </ol>

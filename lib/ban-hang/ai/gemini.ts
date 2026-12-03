@@ -26,6 +26,8 @@ export type GenRequest = {
   /** Ghi đè model (vd model đọc ảnh). */
   model?: string;
   temperature?: number;
+  /** Cấu hình thêm cho model không phải chữ (giọng đọc, tạo ảnh): responseModalities, speechConfig, imageConfig… */
+  config?: Record<string, unknown>;
 };
 
 export type GenResult = {
@@ -102,21 +104,24 @@ export class GeminiProvider implements AiProvider {
   constructor(
     private readonly apiKey: string,
     readonly model: string,
-    private readonly opts: { timeoutMs?: number; retryQuota?: boolean } = {},
+    private readonly opts: { timeoutMs?: number; retryQuota?: boolean; apiVersion?: string } = {},
   ) {
-    this.client = new GoogleGenAI({ apiKey });
+    this.client = new GoogleGenAI({ apiKey, ...(opts.apiVersion ? { httpOptions: { apiVersion: opts.apiVersion } } : {}) });
   }
 
   async generate(req: GenRequest): Promise<GenResult> {
     const model = req.model ?? this.model;
     return withRetries(
       async () => {
-        const config: Record<string, unknown> = {
-          systemInstruction: req.system,
-          maxOutputTokens: req.maxOutputTokens ?? 2048,
-          temperature: req.temperature ?? 0.3,
-          abortSignal: AbortSignal.timeout(this.opts.timeoutMs ?? 45_000),
-        };
+        const config: Record<string, unknown> = req.config
+          ? { ...req.config, abortSignal: AbortSignal.timeout(this.opts.timeoutMs ?? 90_000) }
+          : {
+              systemInstruction: req.system,
+              maxOutputTokens: req.maxOutputTokens ?? 2048,
+              temperature: req.temperature ?? 0.3,
+              abortSignal: AbortSignal.timeout(this.opts.timeoutMs ?? 45_000),
+            };
+        if (req.config && req.system) config.systemInstruction = req.system;
         if (req.tools?.length) {
           config.tools = [{ functionDeclarations: req.tools }];
           config.toolConfig = { functionCallingConfig: { mode: req.toolMode ?? "AUTO" } };
@@ -197,7 +202,7 @@ export class KeyPoolProvider implements AiProvider {
   }
 }
 
-const g = globalThis as unknown as { __banHangAi?: AiProvider; __banHangAiOverride?: AiProvider | null };
+const g = globalThis as unknown as { __banHangAi?: AiProvider; __banHangAiOverride?: AiProvider | null; __banHangMediaAiBeta?: AiProvider };
 
 /** Provider Gemini của phần người bán (một nhóm khóa cho cả tiến trình). */
 export function sellerAi(): AiProvider {
@@ -208,6 +213,18 @@ export function sellerAi(): AiProvider {
     g.__banHangAi = new KeyPoolProvider(keys, e.GEMINI_MODEL);
   }
   return g.__banHangAi;
+}
+
+/** Nhóm khóa riêng cho giọng đọc / tạo ảnh của video: model ảnh hết hạn mức thì chỉ nhóm này tạm nghỉ, trợ lý chat vẫn chạy. */
+export function sellerMediaAi(): AiProvider {
+  if (g.__banHangAiOverride) return g.__banHangAiOverride;
+  if (!g.__banHangMediaAiBeta) {
+    const e = env();
+    const keys = [...(e.GEMINI_API_KEY ? [e.GEMINI_API_KEY] : []), ...e.GEMINI_API_KEYS];
+    // Giọng đọc (speechConfig) và tạo ảnh chỉ có ở API v1beta.
+    g.__banHangMediaAiBeta = new KeyPoolProvider(keys, e.GEMINI_MODEL, (key, retryQuota) => new GeminiProvider(key, e.GEMINI_MODEL, { retryQuota, apiVersion: "v1beta" }));
+  }
+  return g.__banHangMediaAiBeta;
 }
 
 /** Model đọc ảnh (ảnh → niêm yết). */

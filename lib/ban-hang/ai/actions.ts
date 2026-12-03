@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ban_hang_listings } from "@/lib/db/schema";
 import type { Product } from "../analytics";
 import { BhError } from "../auth";
+import { IMAGE_DATA_RE, isDemoImage, productImage } from "../catalog";
 import { CHANNELS, CHANNEL_KEYS, type Channel } from "../channels";
 import { analyzeFile, commitImport, KIND_LABEL, KINDS } from "../importer";
 import { generateListing, type ListingDraft } from "../listing";
@@ -210,12 +211,12 @@ export const ACTIONS: Record<string, Tool> = {
     decl: {
       name: "tao_video",
       description:
-        "Làm video quảng cáo ngắn (TikTok / Reels / Shopee Video) cho một sản phẩm: AI viết kịch bản các cảnh theo yêu cầu, rồi trình duyệt của người bán tự dựng video từ ảnh sản phẩm và cho tải về. Sản phẩm lấy theo SKU/tên đã lưu, hoặc bản nháp niêm yết vừa soạn.",
+        "Làm video quảng cáo AI (TikTok / Reels / Shopee Video) cho một sản phẩm THẬT của shop: AI làm phân cảnh (chữ, lời đọc, góc máy, chuyển cảnh, nhạc), rồi thẻ video tự chạy quy trình: dựng ảnh từng cảnh từ ảnh sản phẩm thật (Gemini tạo ảnh), lồng tiếng tiếng Việt (Gemini TTS), soạn nhạc nền, ghép phụ đề và xuất MP4 có tiếng. Sản phẩm lấy theo SKU/tên đã lưu, hoặc bản nháp niêm yết vừa soạn.",
       parameters: {
         type: "object",
         properties: {
           san_pham: { type: "string", description: "SKU hoặc tên sản phẩm (bỏ trống = bản nháp vừa soạn)" },
-          yeu_cau: { type: "string", description: "Giọng điệu / nội dung người bán muốn: vui nhộn, sang trọng, nhấn mạnh giảm giá…" },
+          yeu_cau: { type: "string", description: "Giọng điệu / nội dung / giọng đọc người bán muốn: vui nhộn, sang trọng, quà Tết, giọng nam trầm…" },
           thoi_luong: { type: "integer", description: "Số giây: 15 (mặc định) hoặc 30" }, // Gemini chỉ nhận enum dạng chuỗi
           khung: { type: "string", enum: ["9:16", "1:1"], description: "9:16 dọc (mặc định) hoặc 1:1 vuông" },
         },
@@ -228,6 +229,7 @@ export const ACTIONS: Record<string, Tool> = {
       let product: { name: string; price_vnd: number | null; highlights: string[]; description: string } | null = null;
       let photos: string[] = [];
       let file = "san-pham";
+      let sku: string | null = null;
       if (a.san_pham) {
         const l = matchListing(await listings(ctx), a.san_pham);
         if (l) {
@@ -235,11 +237,13 @@ export const ACTIONS: Record<string, Tool> = {
           product = { name: String(d.product_type || l.title).slice(0, 150), price_vnd: l.price_vnd, highlights: (Array.isArray(d.highlights) ? d.highlights : []).map(String).slice(0, 6), description: String(d.short_description ?? "").slice(0, 1500) };
           if (l.image) photos.push(l.image);
           file = l.sku;
+          sku = l.sku;
         } else {
           const p = findProduct(ctx.data.products, a.san_pham);
           if (p) {
-            product = { name: p.name, price_vnd: p.price_vnd, highlights: [], description: "" };
+            product = { name: p.name, price_vnd: p.price_vnd, highlights: [p.category].filter((x): x is string => Boolean(x)), description: "" };
             file = p.sku;
+            sku = p.sku;
           }
         }
         if (!product) return { error: `Không tìm thấy sản phẩm “${a.san_pham}”.` };
@@ -249,18 +253,25 @@ export const ACTIONS: Record<string, Tool> = {
         if (ctx.state.draftImage) photos.push(ctx.state.draftImage);
         file = String(d.sku_suggestion || "san-pham");
       } else return { error: "Chưa rõ làm video cho sản phẩm nào – hỏi người bán (hoặc dùng danh_sach_niem_yet)." };
+      // Ảnh sản phẩm đã lưu (ảnh tải lên hoặc ảnh có sẵn của shop mẫu) – link ngoài thì bỏ (không vẽ được lên canvas).
+      if (sku && !photos.length && ctx.db && ctx.accountId) {
+        const own = await productImage(ctx.db, ctx.accountId, sku);
+        if (own && (IMAGE_DATA_RE.test(own) || isDemoImage(own))) photos.push(own);
+      }
       for (const img of images(ctx)) if (!photos.includes(dataUrl(img))) photos.push(dataUrl(img));
       photos = photos.slice(0, 6);
       const format = a.khung ?? "9:16";
       const r = await generateScript({ product: { ...product, price_vnd: product.price_vnd ?? undefined }, request: a.yeu_cau ?? "", duration: a.thoi_luong ?? 15, format, shop_name: ctx.shopName }, ai);
-      ctx.cards.push({ type: "video", title: `Video ${r.script.scenes.reduce((s, x) => s + x.seconds, 0)} giây – ${product.name}`, data: { script: r.script, issues: r.issues, mode: r.mode, photos, format, file: file.toLowerCase() } });
+      ctx.cards.push({ type: "video", title: `Video ${r.script.scenes.reduce((s, x) => s + x.seconds, 0)} giây – ${product.name}`, data: { script: r.script, issues: r.issues, mode: r.mode, photos, format, file: file.toLowerCase(), sku, product: product.name } });
       return {
         mode: r.mode === "ai" ? "AI viết kịch bản" : "kịch bản mẫu (AI không chạy)",
-        scenes: r.script.scenes.map((s) => s.headline),
+        scenes: r.script.scenes.map((s) => ({ chu: s.headline, loi_doc: s.voice, goc_may: s.shot })),
+        nhac: r.script.music,
+        giong: r.script.voice_style,
         caption: r.script.caption,
         hashtags: r.script.hashtags,
         photos: photos.length,
-        note: photos.length ? "Thẻ video bên dưới tự dựng video trên trình duyệt của người bán (giữ tab mở vài giây) rồi hiện nút tải." : "Không có ảnh sản phẩm – video chỉ có nền màu và chữ; nhắc người bán gửi ảnh để đẹp hơn.",
+        note: photos.length ? "Thẻ video bên dưới tự chạy: ảnh cảnh AI (nếu khóa Gemini đã bật thanh toán, không thì dùng ảnh thật) → lồng tiếng → nhạc nền → xuất MP4 có tiếng; người bán giữ tab mở rồi bấm tải." : "Không có ảnh sản phẩm – AI vẫn dựng ảnh cảnh theo mô tả nếu được, không thì nền màu + chữ; nhắc người bán gửi ảnh thật để AI giữ đúng sản phẩm.",
         content_issues: r.issues.map((i) => i.explanation),
       };
     },
