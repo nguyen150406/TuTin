@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseMeasure, profileSummary } from "./profile";
+import { parseMeasure, profileBrief, profileSummary } from "./profile";
 
 describe("parseMeasure (ô số đo trên trang Hồ sơ)", () => {
   it("số lẻ dấu phẩy hoặc chấm, có hay không có đơn vị", () => {
@@ -34,5 +34,17 @@ describe("parseMeasure (ô số đo trên trang Hồ sơ)", () => {
 describe("profileSummary", () => {
   it("số lẻ dùng dấu phẩy kiểu Việt Nam", () => {
     expect(profileSummary({ gender: "nu", height_cm: 160, weight_kg: 50.5, foot_cm: 24.5 })).toBe("nữ, cao 1m6, 50,5 kg, chân dài 24,5 cm");
+  });
+});
+
+describe("profileBrief (dòng ngắn cho người dùng thấy TuTin dùng gì trong hồ sơ)", () => {
+  const now = new Date("2026-12-03T00:00:00Z");
+  it("giới tính · tuổi · chiều cao · có số đo · kiểu mặc · tối đa 2 sở thích; không liệt kê từng số đo", () => {
+    expect(profileBrief({ gender: "nu", birth_year: 1992, height_cm: 158, weight_kg: 50, waist_cm: 68, fit: "rong", interests: ["Thể thao", "Làm đẹp", "Du lịch"] }, now)).toBe(
+      "nữ · 34 tuổi · cao 1m58 · có số đo · thích mặc rộng · quan tâm thể thao, làm đẹp",
+    );
+    expect(profileBrief({ gender: "nam", height_cm: 170 }, now)).toBe("nam · cao 1m7");
+    expect(profileBrief({ foot_cm: 24.5 }, now)).toBe("có số đo");
+    expect(profileBrief({}, now)).toBe("");
   });
 });

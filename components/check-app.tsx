@@ -300,7 +300,7 @@ export function CheckApp({ tryOn = false, watch = false, imageInput = false, fam
               gemini={imageInput}
             />
           )}
-          {state.phase === "result" && state.result?.mode === "tu_van" && <AdviceCard advice={state.result} onCheck={begin} onNew={() => goHome()} personalized={Boolean(profile)} />}
+          {state.phase === "result" && state.result?.mode === "tu_van" && <AdviceCard advice={state.result} onCheck={begin} onNew={() => goHome()} profile={profile} />}
           {state.phase === "result" && state.result?.mode === "bao_ve" && (
             <CaseCard
               result={state.result}

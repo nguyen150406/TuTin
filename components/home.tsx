@@ -8,6 +8,7 @@ import type { CaseExtra } from "@/lib/ui/use-check";
 import { adviceInput, type HomeSection } from "@/lib/ui/buyer-nav";
 import { IconArrowRight, IconArrowUpRight, IconChat, IconCheck, IconClock, IconDocCheck, IconImage, IconLock, IconSearch, IconShield, IconSparkle, IconUsers, IconWallet, IconX } from "./icons";
 import { PersonalTiles } from "./personal/on-device";
+import { ProfileInUse } from "./personal/profile-in-use";
 import { illoFor } from "./illos";
 import { AfterSalesForm, PaymentForm } from "./protect-form";
 import { btn } from "./ui";
@@ -72,7 +73,8 @@ export function Home({
   if (section === "tu_van")
     return (
       <section className="flex flex-col gap-8">
-        <div className={inputCard}>
+        <div className={`${inputCard} flex flex-col gap-4`}>
+          <ProfileInUse />
           <ProductHome mode="tu_van" onSubmit={onSubmit} initial={initial} />
         </div>
         <div className="flex flex-col gap-3">
