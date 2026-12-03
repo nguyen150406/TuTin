@@ -175,7 +175,7 @@ const RAW: Template[] = [
       { slot: "Kem chống nắng", heads: ["kem chong nang"], cats: ["lam-dep", "cham-soc-ca-nhan"], priority: 1, why: "nắng biển gắt, nên chọn SPF 50+" },
       { slot: "Mũ / nón chống nắng", heads: ["mu tai beo", "mu chong nang", "mu di bien", "non"], cats: ["phu-kien-thoi-trang"], priority: 1 },
       { slot: "Túi chống nước", heads: ["tui chong nuoc"], cats: ["da-ngoai", "balo-tui"], priority: 2, why: "giữ điện thoại, giấy tờ khô khi xuống nước" },
-      { slot: "Kính râm", heads: ["kinh ram", "kinh mat"], cats: ["phu-kien-thoi-trang"], priority: 2 },
+      { slot: "Kính râm", heads: ["kinh ram", "kinh mat"], avoid: ["dien thoai", "may tinh", "anh sang xanh", "anh sang mau xanh", "can thi", "gong kinh"], cats: ["phu-kien-thoi-trang"], priority: 2 },
       { slot: "Sạc dự phòng", heads: ["sac du phong", "pin sac du phong"], cats: ["phu-kien-so"], priority: 3 },
       { slot: "Dép / sandal", heads: ["dep", "sandal"], cats: ["giay-dep"], priority: 3 },
     ],
@@ -203,7 +203,7 @@ const RAW: Template[] = [
       { slot: "Kem chống nắng", heads: ["kem chong nang"], cats: ["lam-dep"], priority: 2 },
       { slot: "Mũ / nón chống nắng", heads: ["mu chong nang", "mu di bien", "non"], cats: ["phu-kien-thoi-trang"], priority: 2 },
       { slot: "Túi đựng đồ cá nhân", heads: ["tui dung do", "tui dung phu kien", "tui chong nuoc"], cats: ["balo-tui", "da-ngoai"], priority: 3 },
-      { slot: "Kính râm", heads: ["kinh ram", "kinh mat"], cats: ["phu-kien-thoi-trang"], priority: 3 },
+      { slot: "Kính râm", heads: ["kinh ram", "kinh mat"], avoid: ["dien thoai", "may tinh", "anh sang xanh", "anh sang mau xanh", "can thi", "gong kinh"], cats: ["phu-kien-thoi-trang"], priority: 3 },
     ],
   },
   {

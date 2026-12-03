@@ -1088,3 +1088,34 @@ describe("TuTin – sửa giỏ hàng bằng lời", () => {
     expect(textOf(await say("giỏ hàng của tôi có gì"))).toMatch(/1\. Tai nghe/);
   });
 });
+
+describe("TuTin – trang món: shop, còn hàng, màu, giá", () => {
+  const ap = PRODUCTS.find((x) => /AirPods 4/i.test(x.name))!;
+  const rice = PRODUCTS.find((x) => /^Nồi cơm điện Elmich 1.8L/i.test(x.name))!;
+  const on = (p: { id: string }, message: string) => ask(message, { context: { page: "product", product_id: p.id } });
+  it("“shop này uy tín không” nói về shop hư cấu và bảo vệ trong sàn", async () => {
+    const r = await on(ap, "shop này uy tín không");
+    expect(r.usage.route).toBe("luat:shop");
+    expect(textOf(r)).toMatch(/shop hư cấu.*Đừng chuyển khoản riêng/);
+  });
+  it("“có hàng không”, “có màu trắng không” (món không chia màu), “giá này có đắt không”", async () => {
+    expect((await on(ap, "có hàng không")).usage.route).toBe("luat:ton_kho");
+    expect(textOf(await on(ap, "có màu trắng không"))).toMatch(/không chia theo màu/);
+    expect((await on(ap, "giá này có đắt không")).usage.route).toBe("luat:danh_gia_nhanh");
+  });
+  it("không có trong thông số và không gọi model: nói thật, không dán mô tả quảng cáo", async () => {
+    const t = textOf(await on(rice, "nặng bao nhiêu"));
+    expect(t).toMatch(/không ghi rõ điều này/);
+    expect(t).not.toMatch(/Mô tả của shop:/);
+  });
+});
+
+describe("TuTin – giỏ soạn sẵn: thêm món đã có", () => {
+  it("“thêm nón” khi giỏ đi biển đã có mũ chống nắng: nói rõ, không thêm nón len", async () => {
+    const c = await ask("soạn giỏ đi biển 1 triệu");
+    const r = await ask("thêm nón", { memory: c.memory });
+    expect(textOf(r)).toMatch(/Giỏ đã có “mũ \/ nón chống nắng”/);
+    expect(block(r, "cart")).toBeUndefined();
+    expect(block(c, "cart")!.cart.items.every((i) => !/điện thoại|máy tính/i.test(i.product.name) || i.slot !== "Kính râm")).toBe(true);
+  });
+});

@@ -51,7 +51,7 @@ const RE = {
   size: /\bsize\b|\bsai?z\b|\bco nao\b|mac (vua|size|co|so|duoc)|so (may|bao nhieu)|vua khong|chon size|giay so|\bcỡ\b|\bco (s|m|l|xl)\b/,
   compare: /so sanh|khac (gi|nhau)|cai nao (tot|hon|ngon|ben|dang)|nen chon (cai|mon|loai) nao|\bvs\b|hay hon|so voi (cac )?(loai|mon|cai|hang|noi|may) (khac|tuong tu|cung loai)|(loai|mon|cai) (nao|khac) tot hon|\bcompare\b|\b(hay|hoac)\b.{2,40}\b(tot|ngon|ben|xin|on|dang tien|dang mua|manh|em) hon\b/,
   deep: /kiem tra (gia|do tin cay|mon nay|san pham nay|sau|ky)|so gia|gia (o|tren) (cho|noi|san) khac|(re|thap) hon (o|tren) (cho|noi|san|shop|trang|web) khac|(cho|noi|san|shop) khac (co )?(ban )?(re|thap) hon|(o|tren) (tiki|shopee|lazada|tiktok)( shop)? (co )?(re|bao nhieu|gia)|co bi (lua|dat)|gia (co )?that khong|hang that|hang gia|chinh hang khong/,
-  worth: /dang (mua|tien)|co nen mua|nen mua khong|co tot khong|co on khong|co ben khong|chat luong (the nao|ra sao|sao)|review|danh gia (the nao|ra sao|sao)|co xin khong|mua duoc khong|nen lay khong/,
+  worth: /dang (mua|tien)|co nen mua|nen mua khong|co tot khong|co on khong|co ben khong|chat luong (the nao|ra sao|sao)|review|danh gia (the nao|ra sao|sao)|co xin khong|mua duoc khong|nen lay khong|(gia|mon|cai)( nay)? (co )?(dat|chat|mac) (khong|qua|vay|the)|gia (nay )?(co )?(hop ly|on|re) khong|co bi hot khong/,
   // Nhờ gợi ý chung, không gọi tên món: "gợi ý cho mình vài món", "có gì hot", "món nào bán chạy nhất", "deal hôm nay".
   recommend: /^(goi y|de xuat|recommend)( cho (minh|toi|em|tui|to))?( (vai|mot so|it|may|vai ba))?( (mon|san pham|thu|do|mon do|mon hang))?( (hay|tot|dep|hot|di|nhe|voi|gi|nao|duoc|khong))*\W*$|co (gi|mon gi|san pham gi|hang gi) (hot|moi|hay|dang giam|giam gia|re)|(mon|san pham|hang|cai|thu) (nao|gi) (dang )?(hot|ban chay|duoc mua nhieu|pho bien|dang giam)|ban chay nhat|hot nhat|dang hot|\bdeal\b|flash ?sale|(giam gia|khuyen mai|sale) (sau|nhieu|manh|soc|lon)|nen mua gi\W*$|mua gi (bay gio|bgio|hom nay|di)\W*$|^(cho (minh|toi|em|tui) )?(xem|coi|tim)? ?(do|mon|hang|san pham|nhung mon|cac mon)( nao)? (dang )?(giam gia|khuyen mai|sale|giam)( nhieu| sau| manh)?( nhat)?\W*$|goi y (do|mon|vai mon) (cho|hop voi) (minh|toi|em|tui)\b/,
   // Hỏi chính sách sàn: mã giảm, phí giao, thời gian giao, trả hàng, cách thanh toán (0 token).
@@ -607,6 +607,13 @@ function compare(req: AssistantRequest, t: string, ctxProduct: Product | undefin
  * Trả lời từ bảng phân loại của shop, không cần model. undefined = không phải câu hỏi phân loại.
  */
 function optionAnswer(p: Product, t: string, msg: string): Out | undefined {
+  // "có màu trắng không" mà shop không chia màu: nói rõ, không trích mô tả.
+  const colorAsk = t.match(/\bco (?:mau )?(den|trang|do|xanh|vang|hong|tim|xam|nau|be|kem|bac|xanh duong|xanh la|xanh than)\b.{0,10}\bkhong\W*$|\bmau (den|trang|do|xanh|vang|hong|tim|xam|nau|be|kem|bac)\b.{0,10}\bkhong\W*$/);
+  if (colorAsk && !p.options.some((o) => /màu|color/iu.test(o.name))) {
+    const c = colorAsk[1] ?? colorAsk[2];
+    const inName = new RegExp(`(^|[^a-z0-9])(mau )?${c}([^a-z0-9]|$)`).test(fold(p.name));
+    return { route: "luat:phan_loai", blocks: [text(`Món này shop không chia theo màu${inName ? ` – tên món có ghi “${c}”` : " nên chỉ có một màu như ảnh"}.${p.options.length ? ` Phân loại shop có: ${p.options.map((o) => `${o.name.toLowerCase()} (${o.values.map((x) => x.label).slice(0, 5).join(", ")})`).join("; ")}.` : ""}`), suggest("So sánh với món tương tự", "Món tương tự rẻ hơn")] };
+  }
   if (!p.options.length) return undefined;
   // Xin tư vấn size theo số đo ("cao 1m75 nặng 70kg lấy size gì") là việc của phần chọn size.
   if (Object.keys(parseBody(msg)).length || /(lay|mac|nen|vua|hop|chon|mua) (size|co|so)\b|size (nao|gi) (vua|hop)/.test(t)) return undefined;
@@ -684,7 +691,19 @@ async function productQA(req: AssistantRequest, deps: Deps, p: Product, meter: M
     };
   }
   // "còn hàng không": sàn mô phỏng không hết hàng – trả lời thẳng, không cần model.
-  if (/\b(con hang|het hang|con ban|con (khong|ko))\b/.test(t) && !/\b(size|mau|co|so)\b/.test(t))
+  // "shop này uy tín không": nói về shop (hư cấu) và bảo vệ người mua trong sàn, không trích mô tả hàng.
+  if (/\b(shop|cua hang|nguoi ban|ben ban)\b.{0,20}\b(uy tin|dang tin|tin duoc|lua|that khong|tot khong|ok khong|on khong|chuan khong)/.test(t)) {
+    const shop = shopFor(p);
+    const count = PRODUCTS.filter((x) => shopFor(x) === shop).length;
+    return {
+      route: "luat:shop",
+      blocks: [
+        text(`Món này của shop “${shop}” (shop hư cấu của Chợ Mẫu, đang bán ${count} món). Bản thân món được ${p.rating ? `${p.rating.toLocaleString("vi-VN")}★ từ ${p.reviews.toLocaleString("vi-VN")} lượt đánh giá` : "chưa có đánh giá"}${p.sold ? `, đã bán ${p.sold.toLocaleString("vi-VN")}` : ""}. Đặt và trả tiền trong sàn thì được bảo vệ: giao sai, hỏng, không giao đều trả hàng / hoàn tiền được trong ${returnDaysFor(p.cat)} ngày. Đừng chuyển khoản riêng cho shop ngoài sàn.`),
+        suggest("Món này có đáng mua không?", "So sánh với món tương tự"),
+      ],
+    };
+  }
+  if (/\b(con hang|het hang|con ban|con (khong|ko)|co hang)\b/.test(t) && !/\b(size|mau|co|so)\b/.test(t.replace(/\bco hang\b/, "")))
     return { route: "luat:ton_kho", blocks: [text("Còn hàng. Chợ Mẫu là sàn mô phỏng: món nào đang hiện trên sàn đều đặt được, shop xác nhận trong vài giây."), suggest("Thêm vào giỏ", "Món này có đáng mua không?")] };
   // "áo có co giãn không", "có chống nước không": mô tả của shop ghi đúng cụm đó thì trích lại, 0 token.
   // "lòng nồi có chống dính không" → "chống dính"; "áo có co giãn không" → "co giãn".
@@ -715,8 +734,14 @@ async function productQA(req: AssistantRequest, deps: Deps, p: Product, meter: M
     const a = await answerAboutProduct(p, req.message, meter);
     if (a) return { route: meter.cached ? "cache:hoi_dap" : "model:hoi_dap", blocks: [text(a), suggest("Món này có đáng mua không?", "Mình nên lấy size nào?", "Kiểm tra giá và độ tin cậy")] };
   }
-  const about = p.about ? p.about.slice(0, 400) : undefined;
-  return { route: "luat:mo_ta", blocks: [text(about ? `Mình chưa trả lời chắc được. Mô tả của shop: ${about}${p.about!.length > 400 ? "…" : ""}` : "Shop không ghi thông tin này. Bạn có thể hỏi shop trước khi đặt.")] };
+  // Không có trong thông số / mô tả và không gọi được model: nói thật, không dán cả đoạn mô tả quảng cáo.
+  return {
+    route: "luat:mo_ta",
+    blocks: [
+      text(`Thông số và mô tả của shop không ghi rõ điều này nên mình không đoán.${p.specs.length ? ` Shop có ghi: ${p.specs.slice(0, 4).map(([k, val]) => `${k}: ${val}`).join("; ")}.` : ""} Bạn có thể hỏi shop trước khi đặt; nhận hàng không đúng mô tả thì trả được trong ${returnDaysFor(p.cat)} ngày.`),
+      suggest("Món này có đáng mua không?", "So sánh với món tương tự"),
+    ],
+  };
 }
 
 /** Chính sách Chợ Mẫu: trả lời đúng mục được hỏi (hỏi chung thì nói cả), số liệu lấy từ bảng giá của sàn. */
@@ -1469,6 +1494,14 @@ function followUp(req: AssistantRequest, deps: Deps, t: string, meter: Meter): P
         if (head && keywords(what).length && keywords(what).length <= 4) {
           // Chỉ lấy món đúng loại: khớp cả cụm, tên loại nằm ở đầu tên ("đèn pin" không ra "bơm lốp … có đèn pin").
           const w0 = keywords(what).join(" ").split(" ")[0];
+          // Giỏ đã có vị trí cùng loại ("thêm nón" khi đã có "Mũ / nón chống nắng"): nói rõ, không thêm món lạc đề (nón len đi biển).
+          const alias: Record<string, string[]> = { non: ["mu"], mu: ["non"], balo: ["ba lo"], ba: ["balo"], dep: ["sandal"], sandal: ["dep"], kinh: ["kinh ram", "kinh mat"] };
+          const kws = keywords(what).length === 1 ? [w0, ...(alias[w0] ?? [])] : [keywords(what).join(" ")];
+          const dupAt = (mem.slots ?? []).findIndex((name, k) => kws.some((x) => hasPhraseFold(name, x) || phraseWordIndex(fold(productById(mem.shown?.[k] ?? "")?.name ?? ""), fold(x)) === 0));
+          if (dupAt >= 0) {
+            const inSlot = productById(mem.shown?.[dupAt] ?? "");
+            return { route: "luat:soan_gio", memory: mem, blocks: [text(`Giỏ đã có “${mem.slots![dupAt].toLowerCase()}”${inSlot ? `: “${inSlot.name.slice(0, 50)}${inSlot.name.length > 50 ? "…" : ""}” (${v(inSlot.price)})` : ""}. Muốn loại khác thì nói “đổi ${what} khác”; cần 2 cái thì đặt giỏ rồi tăng số lượng trong phiếu.`), suggest(`Đổi ${what} khác`, "Đặt luôn giỏ này")] };
+          }
           const ok = findProducts({ query: what }, 24).filter((h) => h.rel >= 10 && !accessoryOf(fold(h.p.name), head) && phraseWordIndex(fold(h.p.name), w0) <= 2);
           if (!ok.length) return { route: "luat:soan_gio", memory: mem, blocks: [text(`Chợ Mẫu chưa bán “${what}” nên mình chưa thêm được vào giỏ.`), suggest("Đặt luôn giỏ này", "Chọn loại tốt hơn")] };
           return doCompose(req, deps, t, meter, { plan, budget: mem.budget, edit: { kind: "add", slot: { slot: what.charAt(0).toUpperCase() + what.slice(1), heads: [head], priority: 2, ids: ok.slice(0, 12).map((h) => h.p.id) } } });
