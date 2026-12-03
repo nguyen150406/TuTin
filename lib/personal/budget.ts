@@ -47,17 +47,34 @@ export function daysInMonth(month: string): number {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
 
-/** Ô nhập số tiền: "2.000.000", "2tr", "2 triệu", "1tr5", "1,5 triệu", "500k", "500 nghìn". */
+const MONEY_MAX = 2_000_000_000;
+/** "1.200", "3.000.000", "297,000": dấu chấm / phẩy ngăn nghìn (mỗi nhóm đúng 3 chữ số). */
+const GROUPED = /^\d{1,3}(?:[.,]\d{3})+$/;
+
+/**
+ * Ô nhập số tiền: "2.000.000", "3 000 000 ₫", "2tr", "2 triệu", "1tr5", "1tr250", "1 triệu rưỡi", "1,5 triệu",
+ * "500k", "1.200k" (= 1,2 triệu), "500 nghìn". Không hiểu, ≤ 0 hoặc quá 2 tỷ → undefined (ô báo nhập lại).
+ */
 export function parseMoney(raw: string): number | undefined {
-  const t = raw.trim().toLowerCase().replace(/\s+/g, " ").replace(/\s*(đ|vnđ|vnd|đồng)$/, "");
-  const m = t.match(/^(\d+(?:[.,]\d+)*)\s*(triệu|tr|củ|k|nghìn|ngàn)?\s*(\d)?$/);
+  const t = raw
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/\s*(₫|đ|vnđ|vnd|đồng)$/u, "")
+    .replace(/(\d) (?=\d{3}(?!\d))/g, "$1") // "3 000 000"
+    .replace(/\s*rưỡi$/u, "5");
+  const m = t.match(/^(\d+(?:[.,]\d+)*)\s*(triệu|tr|củ|k|nghìn|ngàn)?\s*(\d{1,3})?$/u);
   if (!m) return undefined;
   const [, num, unit, tail] = m;
-  if (unit && /^(triệu|tr|củ)$/.test(unit)) return Math.round((parseFloat(num.replace(",", ".")) + (tail ? Number(tail) / 10 : 0)) * 1_000_000);
-  if (unit) return Math.round(parseFloat(num.replace(",", ".")) * 1000);
-  if (tail) return undefined;
-  const n = Number(num.replace(/[.,]/g, ""));
-  return Number.isFinite(n) && n > 0 ? n : undefined;
+  const frac = tail ? Number(`0.${tail}`) : 0;
+  const decimal = () => parseFloat(num.replace(",", "."));
+  let n: number;
+  if (unit && /^(triệu|tr|củ)$/u.test(unit)) n = (decimal() + frac) * 1_000_000;
+  else if (unit) n = ((GROUPED.test(num) ? Number(num.replace(/[.,]/g, "")) : decimal()) + frac) * 1000;
+  else if (tail || !/^\d+(?:[.,]\d{3})*$/.test(num)) return undefined; // "1.5" không đơn vị: không đoán
+  else n = Number(num.replace(/[.,]/g, ""));
+  n = Math.round(n);
+  return Number.isFinite(n) && n > 0 && n <= MONEY_MAX ? n : undefined;
 }
 
 export const vnd = (n: number) => `${Math.round(n).toLocaleString("de-DE")} đ`;
