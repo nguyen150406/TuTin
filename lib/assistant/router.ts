@@ -49,7 +49,7 @@ const RE = {
   orders: /don (hang|cua toi|cua minh|cua em|vua dat|moi dat|gan nhat|dang giao|nao)|toi dau( roi)?|giao chua|hang (van |sao )?(chua|chang) (toi|den|ve|giao|thay)|chua (nhan duoc|thay) hang|sao (giao )?lau (the|vay|qua)|giao lau (qua|the|vay)|bao gio (toi|giao|nhan|den)|khi nao (toi|giao|nhan|den)|theo doi don|trang thai|kiem tra don|xem don|lich su mua/,
   pay: /chuyen khoan|chuyen tien|chuyen (coc|truoc)\b|\bck\b|\bstk\b|so tai khoan|dat coc|coc truoc|tien coc|\botp\b|ma xac (nhan|thuc)|nap tien|quet ma|ma qr|link thanh toan|trung thuong|nhan qua mien phi|phi (giu hang|kich hoat|mo khoa)|tai khoan ngan hang|thanh toan truoc|lua dao|scam/,
   size: /\bsize\b|\bsai?z\b|\bco nao\b|mac (vua|size|co|so|duoc)|so (may|bao nhieu)|vua khong|chon size|giay so|\bcỡ\b|\bco (s|m|l|xl)\b/,
-  compare: /so sanh|khac (gi|nhau)|cai nao (tot|hon|ngon|ben|dang)|nen chon (cai|mon|loai) nao|\bvs\b|hay hon|so voi (cac )?(loai|mon|cai|hang|noi|may) (khac|tuong tu|cung loai)|(loai|mon|cai) (nao|khac) tot hon|\bcompare\b/,
+  compare: /so sanh|khac (gi|nhau)|cai nao (tot|hon|ngon|ben|dang)|nen chon (cai|mon|loai) nao|\bvs\b|hay hon|so voi (cac )?(loai|mon|cai|hang|noi|may) (khac|tuong tu|cung loai)|(loai|mon|cai) (nao|khac) tot hon|\bcompare\b|\b(hay|hoac)\b.{2,40}\b(tot|ngon|ben|xin|on|dang tien|dang mua|manh|em) hon\b/,
   deep: /kiem tra (gia|do tin cay|mon nay|san pham nay|sau|ky)|so gia|gia (o|tren) (cho|noi|san) khac|(re|thap) hon (o|tren) (cho|noi|san|shop|trang|web) khac|(cho|noi|san|shop) khac (co )?(ban )?(re|thap) hon|(o|tren) (tiki|shopee|lazada|tiktok)( shop)? (co )?(re|bao nhieu|gia)|co bi (lua|dat)|gia (co )?that khong|hang that|hang gia|chinh hang khong/,
   worth: /dang (mua|tien)|co nen mua|nen mua khong|co tot khong|co on khong|co ben khong|chat luong (the nao|ra sao|sao)|review|danh gia (the nao|ra sao|sao)|co xin khong|mua duoc khong|nen lay khong/,
   // Nhờ gợi ý chung, không gọi tên món: "gợi ý cho mình vài món", "có gì hot", "món nào bán chạy nhất", "deal hôm nay".
@@ -119,6 +119,10 @@ function cleanQuery(msg: string): string {
     // Câu tiếng Anh ngắn: "I want to buy headphones under 500k" → "headphones" (từ điển đồng nghĩa lo phần còn lại).
     .replace(/^\s*(please\s+)?(i\s*(want|need|would like|'d like|wanna)(\s+to)?(\s+(buy|find|get|see))?|(can|could) you\s+(find|show|recommend)(\s+me)?|(show|find|get|recommend)\s+me|(i'?m\s+)?looking for|buy|search(\s+for)?)\s+(a|an|some|the)?\s*/iu, " ")
     .replace(/(?<![\p{L}])(t-?shirts?)(?![\p{L}])/giu, " áo thun ")
+    .replace(/(?<![\p{L}])(head ?phones?|ear ?phones?|ear ?buds?)(?![\p{L}])/giu, " tai nghe ")
+    .replace(/(?<![\p{L}])(back ?packs?)(?![\p{L}])/giu, " balo ")
+    .replace(/(?<![\p{L}])(for\s+)?(school|students?)(?![\p{L}])/giu, " học sinh ")
+    .replace(/(?<![\p{L}])(power ?banks?)(?![\p{L}])/giu, " sạc dự phòng ")
     .replace(/(?<![\p{L}])(for\s+)?(men|men's|male)(?![\p{L}'])/giu, " nam ")
     .replace(/(?<![\p{L}])(for\s+)?(women|women's|female|ladies)(?![\p{L}'])/giu, " nữ ")
     .replace(/(?<![\p{L}])(under|below|around|about|less than|up to|over|above|cheap|cheapest|best|good|please|for|people|persons?|million|thousand)(?![\p{L}])/giu, " ")
@@ -458,12 +462,56 @@ function evaluate(p: Product): Out {
   };
 }
 
+/**
+ * "so sánh airpods 4 và galaxy buds", "nồi cơm elmich vs bear", "laptop asus hay msi tốt hơn":
+ * tách câu theo "và / vs / hay / với", mỗi vế lấy món có tên chứa đủ chữ của vế đó.
+ * Vế sau thiếu loại hàng ("bear") thì mượn loại hàng của vế đầu ("nồi cơm điện bear").
+ */
+function namedSides(msg: string, who0: Who): Product[] {
+  const rcp = parseRecipient(msg);
+  const who = rcp && (rcp.gender || rcp.group) ? recipientWho(rcp) : who0;
+  // Chữ gốc có dấu của từng từ ("quần" ≠ "quấn"): người dùng gõ có dấu thì so tên món theo đúng dấu.
+  const orig = msg.normalize("NFC").toLowerCase().split(/[^\p{L}\d]+/u).filter(Boolean);
+  const t = fold(msg)
+    .replace(/\bso voi\b/g, " vs ")
+    .replace(/\b(cho|tang|bieu|danh cho)\s+(me|ma|bo|ba|ong|vo|chong|con|be|ban gai|ban trai|ban|nguoi yeu|em|anh|chi|sep)(\s+(trai|gai))?(\s+\d{1,2}\s*tuoi)?\b/g, " ")
+    .replace(/\b(so sanh|giua|giup|minh|toi|cho|xem|nen (mua|chon|lay)|(cai|loai|mon|con|chiec) nao|(tot|ngon|ben|xin|on|dang tien|dang mua|re|manh|em) hon|hon|khac (gi|nhau)|the nao|ra sao|thi sao|nhi|a|vay|di|nhe|nha)\b/g, " ")
+    // Chữ chung chung không phải tên hàng ("so sánh giá với các loại khác").
+    .replace(/\b(gia|loai|khac|cac|nhung|mon|cai|hang|san pham|tuong tu|cung loai|shop|cua hang)\b/g, " ")
+    .replace(/[?!.]/g, " ");
+  const sides = t.split(/\s(?:va|vs|voi|hay|hoac|or|and)\s|\s*[,/]\s*/).map((x) => x.replace(/\s+/g, " ").trim()).filter((x) => keywords(x).length);
+  if (sides.length < 2 || sides.length > 3) return [];
+  // "nên mua áo hay quần": hỏi loại hàng, không phải so hai món cụ thể.
+  if (sides.every((x) => keywords(x).length === 1 && isTypeWord(x))) return [];
+  const head = keywords(sides[0]).slice(0, -1).join(" ");
+  const nameHas = (name: string, k: string) => {
+    const typed = orig.filter((w) => fold(w) === k && w !== k);
+    if (!typed.length) return fold(name).includes(k);
+    const words = name.normalize("NFC").toLowerCase().split(/[^\p{L}\d]+/u);
+    return typed.some((w) => words.includes(w));
+  };
+  const picks: Product[] = [];
+  for (const [i, side] of sides.entries()) {
+    const need = keywords(side);
+    const tries = i > 0 && head && !side.includes(head) ? [`${head} ${side}`, side] : [side];
+    const hit = tries
+      .flatMap((q) => findProducts({ query: q, who }, 8).filter((x) => !accessoryOf(fold(x.p.name), fold(q))))
+      .find((x) => !picks.some((p) => p.id === x.p.id) && need.every((k) => nameHas(x.p.name, k)));
+    if (!hit) return [];
+    picks.push(hit.p);
+  }
+  return picks;
+}
+
 function compare(req: AssistantRequest, t: string, ctxProduct: Product | undefined): Out {
   const shown = (req.memory?.shown ?? []).map((id) => productById(id)).filter(Boolean) as Product[];
   const idxs = [...fold(req.message).matchAll(/\b(\d)\b/g)].map((m) => Number(m[1]) - 1).filter((i) => i >= 0 && i < shown.length);
   let items: Product[] = [];
   const saysIndex = /\b(mon|cai|so)\s*\d\b/.test(fold(req.message));
-  if (idxs.length >= 2) items = idxs.map((i) => shown[i]);
+  const named = saysIndex || ctxProduct ? [] : namedSides(req.message, selfWho(req.profile, t));
+  if (idxs.length >= 2 && saysIndex) items = idxs.map((i) => shown[i]);
+  else if (named.length >= 2) items = named;
+  else if (idxs.length >= 2) items = idxs.map((i) => shown[i]);
   else if (saysIndex && !ctxProduct && shown.length < 2) items = [];
   else if (ctxProduct) {
     const sim = similarTo(ctxProduct, 20)
@@ -473,7 +521,9 @@ function compare(req: AssistantRequest, t: string, ctxProduct: Product | undefin
   } else if (shown.length >= 2) items = shown.slice(0, 3);
   else {
     const q = cleanQuery(req.message);
-    if (keywords(q).length) items = findProducts({ query: q, ...money(req.message), who: selfWho(req.profile, t) }, 3).map((x) => x.p);
+    // "so sánh giá với các loại khác" khi chưa xem món nào: không có tên hàng thì không tìm bừa chữ "giá".
+    if (keywords(q.replace(/(?<![\p{L}])(giá|gia|loại|loai|khác|khac|các|cac|món|mon|cái|cai|hàng|hang|sản phẩm|san pham|tương tự|tuong tu|cùng loại|cung loai)(?![\p{L}])/giu, " ")).length)
+      items = findProducts({ query: q, ...money(req.message), who: selfWho(req.profile, t) }, 3).map((x) => x.p);
   }
   if (items.length < 2) return { route: "luat:so_sanh", blocks: [text("Bạn mở một món rồi bấm “So sánh với món tương tự”, hoặc tìm hàng trước rồi nói “so sánh món 1 và 2” nhé.")] };
   const minI = (a: number[]) => a.indexOf(Math.min(...a));
@@ -1259,6 +1309,11 @@ function followUp(req: AssistantRequest, deps: Deps, t: string, meter: Meter): P
       }
       return orNoMore(r, mem, "rẻ hơn");
     }
+    // "cái nào tốt hơn", "nên chọn cái nào": so sánh các món đang xem, không tìm lại.
+    if (shown.size >= 2 && has(/\b(cai|mon|loai|con|chiec) nao\b.*\bhon\b|nen (chon|lay|mua) (cai|mon|loai)? ?nao/, t) && !has(RE.cheaper, t)) {
+      const top = [...shown].map((id) => productById(id)).filter((p): p is Product => !!p).sort((a, b) => qualityOf(b) - qualityOf(a)).slice(0, 3);
+      return compare({ ...req, memory: { ...mem, shown: top.map((p) => p.id) } }, t, undefined);
+    }
     if (has(RE.better, t)) return orNoMore(doSearch({ ...req, message: again }, t, { f: { ...base, max: undefined, sort: "danh_gia", exclude: shown }, reason: `Các món “${mem.query}” được đánh giá cao nhất:` }), mem, "tốt hơn");
     if (has(RE.other, t)) return orNoMore(doSearch({ ...req, message: again }, t, { f: { ...base, exclude: shown }, reason: `Thêm vài món “${mem.query}” khác:` }), mem, "khác");
     if (has(/bo gioi han( gia)?|khong gioi han|gia nao cung duoc|bao nhieu cung duoc/, t)) return doSearch({ ...req, message: again }, t, { f: { ...base, min: undefined, max: undefined } });
@@ -1442,7 +1497,7 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
     const out = doSize(req, t, p);
     return { ...out, memory: { ...out.memory, intent: "size" } };
   }
-  if (has(RE.compare, t)) return compare(req, t, ctxProduct);
+  if (has(RE.compare, t) || (/^nen (mua|chon|lay) [^,]{2,40} (hay|hoac) [^,]{2,40}$/.test(t) && namedSides(msg, selfWho(req.profile, t)).length >= 2)) return compare(req, t, ctxProduct);
   if (ctxProduct && has(RE.deep, t)) {
     const input = ctxProduct.tiki ? `https://tiki.vn/${ctxProduct.tiki}.html` : ctxProduct.name;
     return { route: "kiem_chung:mon", blocks: [text(`Mình sẽ đọc món gốc, tìm giá ở nơi bán uy tín khác và soi đánh giá cho “${ctxProduct.name.slice(0, 60)}…”. Mất khoảng 30–60 giây.`), { type: "check", input, label: "Kiểm tra giá và độ tin cậy" }] };
@@ -1489,7 +1544,7 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
         return {
           route: "luat:tim_hang",
           memory: { intent: "tim_hang", query: q, shown: [] },
-          blocks: [text(`Chợ Mẫu chưa bán “${msg.length <= 60 ? msg.trim().replace(/[?.!…]+$/u, "") : q}”. Mình có thể soạn giỏ ${plan.need.toLowerCase()} từ những món sàn đang có.`), suggest(`Soạn cả giỏ ${plan.need.toLowerCase()}`)],
+          blocks: [text(`Chợ Mẫu chưa bán “${msg.length <= 60 ? msg.trim().replace(/[?.!…]+$/u, "").replace(/^(mua|đặt|lấy|tìm|kiếm|tim|kiem|dat|lay)\s+(giúp|giup|cho)?\s*(mình|minh|tôi|toi|em)?\s*/iu, "") : q}”. Mình có thể soạn giỏ ${plan.need.toLowerCase()} từ những món sàn đang có.`), suggest(`Soạn cả giỏ ${plan.need.toLowerCase()}`)],
         };
       if (full < 8) s = doSearch(req, t, { f: { query: restQ } });
     }

@@ -757,3 +757,61 @@ describe("TuTin – trang thanh toán và hồ sơ", () => {
     expect(save?.action.kind === "save_profile" && save.action.patch).toMatchObject({ height_cm: 158, weight_kg: 48, gender: "nu" });
   });
 });
+
+describe("TuTin – giỏ đi chỗ lạnh", () => {
+  it("“đi Đà Lạt 3 ngày dưới 1 triệu” → có áo ấm, không vượt ngân sách", async () => {
+    const c = block(await ask("đi Đà Lạt 3 ngày dưới 1 triệu"), "cart")!.cart;
+    expect(c.need).toBe("Đồ đi chỗ lạnh");
+    expect(c.items[0].slot).toBe("Áo ấm");
+    expect(c.total).toBeLessThanOrEqual(1_000_000);
+  });
+});
+
+describe("TuTin – so sánh theo tên món", () => {
+  const names = (r: AssistantResponse) => block(r, "compare")?.items.map((i) => i.name) ?? [];
+  it("“so sánh airpods 4 và galaxy buds” → bảng so sánh đúng hai món", async () => {
+    const n = names(await ask("so sánh airpods 4 và galaxy buds"));
+    expect(n).toHaveLength(2);
+    expect(n[0]).toMatch(/AirPods 4/);
+    expect(n[1]).toMatch(/Galaxy Buds/);
+  });
+  it("“nồi cơm điện elmich vs bear” → vế sau mượn loại hàng của vế đầu", async () => {
+    const n = names(await ask("nồi cơm điện elmich vs bear"));
+    expect(n.every((x) => /Nồi cơm điện/i.test(x))).toBe(true);
+    expect(n[1]).toMatch(/Bear/);
+  });
+  it("“laptop asus hay msi tốt hơn”, “nên mua airpods 4 hay redmi buds 8” → so sánh", async () => {
+    expect(names(await ask("laptop asus hay msi tốt hơn")).join(" ")).toMatch(/Asus.*MSI/);
+    expect((await ask("nên mua airpods 4 hay redmi buds 8")).usage.route).toBe("luat:so_sanh");
+  });
+  it("chữ chung chung (“so sánh giá với các loại khác”) khi chưa xem món nào → không so bừa", async () => {
+    const r = await ask("so sánh giá với các loại khác");
+    expect(types(r)).toEqual(["text"]);
+  });
+  it("sau khi tìm: “cái nào tốt hơn” so các món đang xem; “mua cái tốt hơn” mua món được đánh giá cao nhất trong đó", async () => {
+    const r1 = await ask("tai nghe bluetooth dưới 1 triệu");
+    const r2 = await ask("cái nào tốt hơn", { memory: r1.memory });
+    expect(r2.usage.route).toBe("luat:so_sanh");
+    const shown = block(r2, "compare")!.items;
+    const r3 = await ask("mua cái tốt hơn", { memory: r2.memory });
+    const bought = block(r3, "checkout")!.lines[0].product.id;
+    expect(shown.map((i) => i.id)).toContain(bought);
+    expect(r3.usage.route).toBe("hanh_dong:mua_ngay");
+  });
+});
+
+describe("TuTin – không mua bừa khi khớp yếu", () => {
+  it("“mua sữa cho bé 1 tuổi” (sàn chưa bán sữa) → nói thật, không mua đồ ăn cho mèo hay hạt điều", async () => {
+    const r = await ask("mua sữa cho bé 1 tuổi");
+    expect(types(r)).not.toContain("checkout");
+    expect(textOf(r)).toMatch(/chưa bán “sữa cho bé 1 tuổi”/);
+  });
+  it("“mua khăn tắm cho mẹ” → không mua khăn tắm cho bé", async () => {
+    const r = await ask("mua khăn tắm cho mẹ");
+    expect(block(r, "checkout")?.lines.some((l) => /cho bé/i.test(l.product.name)) ?? false).toBe(false);
+  });
+  it("“headphones under 500k”, “backpack for school” → lời dẫn nói tiếng Việt", async () => {
+    expect(textOf(await ask("headphones under 500k"))).toMatch(/“tai nghe” dưới 500k/);
+    expect(textOf(await ask("I want to buy a backpack for school"))).toMatch(/balo học sinh/);
+  });
+});

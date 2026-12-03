@@ -1,6 +1,6 @@
 import { quote, VOUCHERS, type PaymentMethod, type ShippingMethod } from "@/lib/cho-mau/pricing";
 import { productById, type Product } from "@/lib/cho-mau/products";
-import { accessoryOf, fold, hasPhrase, keywords } from "@/lib/cho-mau/search";
+import { accessoryOf, fold, hasPhrase, keywords, qualityOf } from "@/lib/cho-mau/search";
 import type { OrderView } from "@/lib/cho-mau/service";
 import { budgetState, spendingOf, vnMonth } from "@/lib/personal/budget";
 import { autoOptions, fashionCatsFor, findProducts, mini, qtyOf, type Who } from "./catalog";
@@ -59,6 +59,7 @@ function buyQuery(t: string): string {
     // "tầm 300k", "trả tiền khi nhận", "rồi thanh toán luôn": giá, cách trả tiền – không phải tên món ("tầm" ≠ "tắm" khi đứng trước số).
     .replace(/\b(tam|khoang|duoi|tren|toi da|gia|khong qua)\s*(?=\d)/g, " ")
     .replace(/\b(tra tien|tra truoc|tra sau|ship cod|roi|xong|giup minh|cho minh)\b/g, " ")
+    .replace(/\b((tot|re|xin|ngon|ben|mem) )?hon\b/g, " ")
     .replace(/\bmau\s+(den|trang|do|xanh( duong| la| navy| reu| ngoc| da troi)?|vang|hong|tim|xam|ghi|nau|be|cam|bac|kem|gold|vang dong)\b/g, " ")
     .replace(/\b(cho|tang|bieu)\s+(me|ma|bo|ba|ong|vo|chong|con|be|ban gai|ban trai|ban|nguoi yeu|em gai|em trai|em|anh trai|anh|chi gai|chi|sep|dong nghiep)(\s+(trai|gai))?(\s+\d{1,2}\s*tuoi)?\b/g, " ")
     .replace(/\b(mua|dat|order|lay|chot|giup|ho|gium|cho|toi|minh|em|tui|luon|ngay|lien|don|hang|them|vao|vo|gio|bo|nhe|nha|voi|a|di|mot|cai|chiec|doi|bo|mon|nay|giao|hoa toc|nhanh|gap|cod|tien mat|khi nhan|thanh toan|size|sz|co|so|mau|tot nhat|re nhat|ban chay|loai)\b/g, " ")
@@ -75,8 +76,11 @@ export function resolveProduct(req: AssistantRequest, t: string, who: Who): { p?
     const n = /\d/.test(idx[1]) ? Number(idx[1]) : NUM_WORDS[idx[1]];
     if (n && shown[n - 1]) return { p: shown[n - 1], how: "shown" };
   }
-  if (shown.length && /(cai|mon) (re nhat)/.test(t)) return { p: shown.reduce((a, b) => (a.price < b.price ? a : b)), how: "shown" };
-  if (shown.length && /(cai|mon) (tot nhat|dau|xin nhat|ban chay nhat)|\bcai do\b|\bmon do\b/.test(t)) return { p: shown[0], how: "shown" };
+  // "mua cái rẻ hơn / tốt hơn" sau khi so sánh: chọn trong các món vừa xem, không tìm chữ "tốt hơn".
+  if (shown.length && /(cai|mon|loai) (re|mem) (nhat|hon)/.test(t)) return { p: shown.reduce((a, b) => (a.price < b.price ? a : b)), how: "shown" };
+  if (shown.length && /(cai|mon|loai) (tot|xin|ngon|ben|chat luong|danh gia cao)( nhat| hon)?(\W|$)/.test(t)) return { p: shown.reduce((a, b) => (qualityOf(b) > qualityOf(a) ? b : a)), how: "shown" };
+  if (shown.length && /(cai|mon) ban chay nhat/.test(t)) return { p: shown.reduce((a, b) => (b.sold > a.sold ? b : a)), how: "shown" };
+  if (shown.length && /(cai|mon) dau( tien)?\b|\bcai do\b|\bmon do\b/.test(t)) return { p: shown[0], how: "shown" };
   const ctx = req.context.product_id ? productById(req.context.product_id) : undefined;
   // "mua áo mưa": "mưa" bỏ dấu trùng lời lệnh "mua" – giữ lại trước khi lọc lời lệnh.
   const rain = /(?<![\p{L}])mưa(?![\p{L}])/iu;
@@ -91,9 +95,10 @@ export function resolveProduct(req: AssistantRequest, t: string, who: Who): { p?
     const max = m ? (m.max ?? m.approx) : undefined;
     const sort = /re nhat/.test(t) ? "gia_thap" : /ban chay/.test(t) ? "ban_chay" : "phu_hop";
     // Bỏ món chỉ là phụ kiện của thứ cần tìm ("túi đựng bình giữ nhiệt" khi cần bình giữ nhiệt).
-    const real = (xs: { p: Product }[]) => xs.find((x) => !accessoryOf(fold(x.p.name), fold(query)));
+    // Khớp yếu (rel < 8: "sữa" chỉ có trong "hạt điều nấu sữa") thì không mua bừa – để phần tìm hàng báo "chưa bán".
+    const real = (xs: { p: Product; rel: number }[]) => xs.find((x) => x.rel >= 8 && !accessoryOf(fold(x.p.name), fold(query)));
     const cats = fashionCatsFor(query);
-    const hit = (cats && real(findProducts({ query, max, min: m?.min, who, sort, cats }, 6))) || real(findProducts({ query, max, min: m?.min, who, sort }, 6)) || real(findProducts({ query, max, min: m?.min, sort }, 6));
+    const hit = (cats && real(findProducts({ query, max, min: m?.min, who, sort, cats }, 6))) || real(findProducts({ query, max, min: m?.min, who, sort }, 6)) || real(findProducts({ query, max, min: m?.min, sort, who: who.age ? { age: who.age } : undefined }, 6));
     if (hit) return { p: hit.p, how: "search" };
     return { how: "none", query };
   }

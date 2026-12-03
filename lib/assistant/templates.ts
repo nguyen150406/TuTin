@@ -168,6 +168,19 @@ const RAW: Template[] = [
     ],
   },
   {
+    // Đi chỗ lạnh (Đà Lạt, Sa Pa, mùa đông): áo ấm trước kem chống nắng.
+    id: "di_lanh",
+    match: /da lat|sa ?pa|moc chau|ha giang|tam dao|y ty|mau son|mua dong|troi lanh|cho lanh|di lanh|ngam tuyet|san may/,
+    need: "Đồ đi chỗ lạnh",
+    slots: [
+      { slot: "Áo ấm", heads: ["ao khoac", "ao gio", "ao sweater", "sweater", "hoodie", "ao len", "ao ni"], cats: ["thoi-trang", "the-thao"], priority: 1, why: "sáng tối ở vùng cao thường dưới 15°C" },
+      { slot: "Tất / vớ", heads: ["tat", "vo"], cats: ["the-thao", "thoi-trang"], priority: 2 },
+      { slot: "Sạc dự phòng", heads: ["sac du phong", "pin sac du phong"], cats: ["phu-kien-so"], priority: 2, why: "trời lạnh pin điện thoại tụt nhanh" },
+      { slot: "Vali / balo", heads: ["vali", "balo du lich", "ba lo"], cats: ["balo-tui"], priority: 2 },
+      { slot: "Dưỡng ẩm", heads: ["kem duong am", "duong am", "son duong", "kem duong"], avoid: ["duong trang", "trang da", "nang tong"], cats: ["lam-dep", "cham-soc-ca-nhan"], priority: 3, why: "gió lạnh làm khô da, nứt môi" },
+    ],
+  },
+  {
     id: "du_lich",
     match: /du lich|di bien|cong tac|di choi xa|nghi mat|di may bay|travel|da lat|sa ?pa|phu quoc|nha trang|vung tau|ha long|hoi an|da nang|quy nhon|mui ne|con dao|ha giang|moc chau|tam dao|phan thiet/,
     need: "Đồ đi du lịch",
@@ -292,7 +305,7 @@ export function templatePlan(text: string, recipient?: Recipient): Plan | undefi
 }
 
 // Mẫu mà phần khớp chỉ là hoàn cảnh dùng ("đi học", "cắm trại"), không phải đối tượng / đặc tính của món ("cho mèo", "da dầu").
-const CONTEXT_ONLY = new Set(["cam_trai", "gym", "tieu_hoc", "di_hoc", "lam_viec", "nha_moi", "di_bien", "du_lich", "xe"]);
+const CONTEXT_ONLY = new Set(["cam_trai", "gym", "tieu_hoc", "di_hoc", "lam_viec", "nha_moi", "di_bien", "di_lanh", "du_lich", "xe"]);
 
 /**
  * Các chữ còn lại của câu sau khi bỏ phần khớp mẫu giỏ, giữ nguyên dấu ("đồ chơi cho mèo" → ["đồ", "chơi"]).

@@ -108,6 +108,8 @@ export type Find = {
 
 export type Scored = { p: Product; score: number; rel: number; q: number };
 
+const PET_WORDS = /mèo|chó|cún|thú cưng|hamster|cá cảnh|(^|\s)(meo|cun|pet|thu cung)(\s|$)/;
+
 /** Món khớp, đã chấm điểm (độ khớp × chất lượng), loại món không hợp giới tính / tuổi. */
 export function findProducts(f: Find, limit = 30): Scored[] {
   const out: Scored[] = [];
@@ -119,6 +121,8 @@ export function findProducts(f: Find, limit = 30): Scored[] {
     if (f.max !== undefined && p.price > f.max) continue;
     if (f.cats?.length && !f.cats.includes(p.cat) && !heads) continue;
     if (f.who && !fitsProfile(p.name, f.who.profile, { gender: f.who.gender, age: f.who.age })) continue;
+    // Mua cho người ("sữa cho bé 1 tuổi") thì không lấy đồ thú cưng ("thức ăn cho mèo con … sữa").
+    if (f.who?.age && p.cat === "thu-cung" && !PET_WORDS.test((f.query ?? "").toLowerCase())) continue;
     const name = fold(p.name);
     if (f.avoid?.some((a) => hasPhrase(name, a))) continue;
     let rel: number;
