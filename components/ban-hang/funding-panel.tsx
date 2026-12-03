@@ -116,7 +116,7 @@ function FundingBody({ d }: { d: FundingRes }) {
           </div>
         )}
       </div>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[900px] text-left text-base">
           <caption className="sr-only">Đánh giá từng lô nhập hàng</caption>
           <thead className="bg-cream text-sm text-ink-mute">

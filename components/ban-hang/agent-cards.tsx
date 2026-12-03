@@ -178,7 +178,7 @@ function ChangeCard({ c, onUndone, onChanged }: { c: Extract<ActionCard, { type:
           </button>
         )}
       </div>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[480px] text-left">
           <thead className="bg-cream text-ink-mute">
             <tr>

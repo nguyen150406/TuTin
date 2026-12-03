@@ -117,7 +117,7 @@ function TrueProfit({ ask }: { ask: (q: string) => void }) {
             })}
           </ul>
         </div>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <h3 className="mb-2 text-base font-bold">Lãi thật từng kênh</h3>
           <table className="w-full min-w-[560px] text-left text-base">
             <caption className="sr-only">Lãi thật theo kênh</caption>

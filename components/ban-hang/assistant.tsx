@@ -356,7 +356,7 @@ function DataCard({ c }: { c: Card }) {
     return (
       <details className="card overflow-hidden text-sm" open>
         <summary className="cursor-pointer px-4 py-2.5 font-semibold">{c.title}</summary>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[560px] text-left">
             <thead className="bg-cream text-ink-mute">
               <tr>
@@ -392,7 +392,7 @@ function DataCard({ c }: { c: Card }) {
     return (
       <details className="card overflow-hidden text-sm">
         <summary className="cursor-pointer px-4 py-2.5 font-semibold">{c.title}</summary>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[520px] text-left">
             <thead className="bg-cream text-ink-mute">
               <tr>

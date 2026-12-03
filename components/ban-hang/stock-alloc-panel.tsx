@@ -97,7 +97,7 @@ export function StockAllocPanel({ onChanged }: { onChanged?: () => void }) {
           </label>
         )}
       </div>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[920px] text-left text-base">
           <caption className="sr-only">Hạn mức tồn kho từng sàn và đề xuất chia lại</caption>
           <thead className="bg-cream text-sm text-ink-mute">

@@ -105,7 +105,7 @@ export function SellerCenter({ account }: { account: Account }) {
             </p>
           </div>
           {group.items.length > 1 && (
-            <nav aria-label={`Các mục trong ${group.label}`} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:hidden">
+            <nav aria-label={`Các mục trong ${group.label}`} className="relative -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:hidden">
               {group.items.map((i) => (
                 <button
                   key={i.key}
@@ -304,7 +304,7 @@ function Overview({ ask, goImport }: { ask: (q: string) => void; goImport: () =>
         </div>
         <StackedBars data={o.daily} channels={o.channels} label="Doanh thu theo ngày" format={vndShort} />
       </section>
-      <section className="card overflow-x-auto">
+      <section className="relative card overflow-x-auto">
         <h3 className="flex items-center gap-2 p-5 pb-2 font-bold">
           <Percent size={16} aria-hidden /> So sánh các sàn
         </h3>
@@ -475,7 +475,7 @@ function Products() {
       ) : !q.data ? (
         <Spinner />
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-base">
             <caption className="sr-only">Sản phẩm</caption>
             <thead className="bg-cream text-sm text-ink-mute">
@@ -598,7 +598,7 @@ function InventoryTable({ horizon, lead, setHorizon, setLead }: { horizon: numbe
             <Kpi label="Vốn cần để nhập" value={vndShort(q.data.totals.reorder_cost_vnd)} />
             <Kpi label="Giá trị hàng tồn" value={vndShort(q.data.totals.stock_value_vnd)} />
           </div>
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-base">
               <caption className="sr-only">Dự báo nhập hàng</caption>
               <thead className="bg-cream text-sm text-ink-mute">

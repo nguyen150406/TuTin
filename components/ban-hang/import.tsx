@@ -264,7 +264,7 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
               </div>
             ))}
           </div>
-          <div className="overflow-x-auto rounded-xl border border-line">
+          <div className="relative overflow-x-auto rounded-xl border border-line">
             <table className="w-full min-w-[720px] text-left text-sm">
               <caption className="sr-only">Vài dòng đầu sau khi đọc</caption>
               <thead className="bg-cream text-ink-mute">

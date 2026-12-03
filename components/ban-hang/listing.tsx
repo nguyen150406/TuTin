@@ -282,7 +282,7 @@ export function ListingStudio({ onMakeVideo }: { onMakeVideo: (sku: string) => v
               <input id="d-brand" className="input" value={draft.brand} onChange={(e) => setDraft({ ...draft, brand: e.target.value })} />
             </div>
           </div>
-          <nav className="flex gap-1 overflow-x-auto border-b border-line" aria-label="Phiên bản theo sàn">
+          <nav className="relative flex gap-1 overflow-x-auto border-b border-line" aria-label="Phiên bản theo sàn">
             {CHS.filter(([k]) => draft.channels[k]).map(([k, n]) => (
               <button key={k} type="button" onClick={() => setTab(k)} aria-current={tab === k ? "page" : undefined} className={`flex items-center gap-2 border-b-2 px-3 py-2.5 text-base font-semibold whitespace-nowrap ${tab === k ? "border-brand text-brand" : "border-transparent text-ink-soft"}`}>
                 <span className="h-2 w-2 rounded-full" style={{ background: channelColor(k) }} aria-hidden /> {n}
