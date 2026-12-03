@@ -127,6 +127,37 @@ describe("startCheck + checkStream (SAA-26)", () => {
   });
 });
 
+describe("ảnh chụp màn hình (F4)", () => {
+  const IMG = "data:image/jpeg;base64,/9j/AAAA";
+
+  it("CheckRequest nhận ảnh data URI (jpeg / png / webp) kèm hoặc không kèm chữ; từ chối thứ khác", () => {
+    expect(CheckRequest.safeParse({ input: "", image: IMG }).success).toBe(true);
+    expect(CheckRequest.safeParse({ image: "data:image/png;base64,iVBOR" }).success).toBe(true);
+    expect(CheckRequest.safeParse({ input: "shop này ổn không", image: "data:image/webp;base64,UklG" }).success).toBe(true);
+    expect(CheckRequest.safeParse({ input: "", image: "https://evil.example/a.jpg" }).success).toBe(false);
+    expect(CheckRequest.safeParse({ input: "", image: "data:image/svg+xml;base64,PHN2Zz4=" }).success).toBe(false);
+    expect(CheckRequest.safeParse({ input: "", image: `data:image/jpeg;base64,${"A".repeat(1_500_001)}` }).success).toBe(false);
+  });
+
+  it("có ảnh → luôn chạy thẩm định (không tư vấn / bảo vệ), ảnh chỉ truyền cho runner, không lưu vào bản ghi", async () => {
+    const store = new CheckStore();
+    const seen: Parameters<typeof runCheck>[0][] = [];
+    const run: typeof runCheck = async (input, emit, deps) => (seen.push(input), fakeRun(input, emit, deps));
+    // "chuyển khoản" bình thường sẽ vào chế độ bảo vệ; "cần mua … 3 triệu" vào tư vấn.
+    for (const input of ["chuyển khoản trước được không", "cần mua tai nghe khoảng 3 triệu"]) {
+      const started = await startCheck({ input, image: IMG }, { store, repo: null, llm: fakeLlm, run });
+      if ("error" in started) throw new Error("x");
+      await started.done;
+      expect(JSON.stringify(store.view(started.record.id))).not.toContain("base64");
+    }
+    expect(seen.map((i) => i.image)).toEqual([IMG, IMG]);
+    const blank = await startCheck({ input: "", image: IMG }, { store, repo: null, llm: fakeLlm, run });
+    if ("error" in blank) throw new Error("x");
+    await blank.done;
+    expect(seen[2].text).toBe("");
+  });
+});
+
 describe("CheckStore", () => {
   it("bỏ bản ghi quá hạn và giới hạn số lượng", () => {
     let t = 0;

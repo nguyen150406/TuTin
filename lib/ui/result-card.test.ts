@@ -62,4 +62,9 @@ describe("ResultCard", () => {
     expect(out).toContain("20 đánh giá đã đọc: 4,3★ → 4,2★ sau lọc");
     expect(out).not.toContain("Sau lọc: 4,2★");
   });
+  it("nguồn 'Ảnh bạn gửi' (F4): có nhãn, không thành link", () => {
+    const out = html({ ...base, sources: [...base.sources, { id: "s2", title: "Ảnh bạn gửi", url: "tutin:anh-chup", kind: "anh_chup", fetched_at: AT }] });
+    expect(out).toContain("Ảnh bạn gửi");
+    expect(out).not.toContain('href="tutin:anh-chup"');
+  });
 });

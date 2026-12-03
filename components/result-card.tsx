@@ -40,6 +40,7 @@ const KIND_LABEL: Record<Source["kind"], string> = {
   bao: "Báo",
   co_quan_nha_nuoc: "Cơ quan nhà nước",
   khac: "Khác",
+  anh_chup: "Ảnh chụp màn hình",
 };
 
 const SEVERITY_UI = {
@@ -493,9 +494,14 @@ export function ResultCard({
                   <li key={s.id} id={`nguon-${i + 1}`} className="flex gap-3 text-base leading-relaxed">
                     <span className="mt-0.5 inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded-lg bg-surface-alt px-1.5 font-mono text-sm font-bold text-brand-ink">{i + 1}</span>
                     <span className="min-w-0">
-                      <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-ink underline decoration-brand/30 underline-offset-4 hover:decoration-brand">
-                        {s.title}
-                      </a>
+                      {/^https?:\/\//i.test(s.url) ? (
+                        <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-ink underline decoration-brand/30 underline-offset-4 hover:decoration-brand">
+                          {s.title}
+                        </a>
+                      ) : (
+                        // Nguồn không phải trang web (chữ đọc từ ảnh bạn gửi, F4): không có link để mở.
+                        <span className="font-semibold text-brand-ink">{s.title}</span>
+                      )}
                       <span className="block text-ink-3">
                         {KIND_LABEL[s.kind]} · đọc lúc {hhmm(s.fetched_at)}
                       </span>

@@ -36,7 +36,8 @@ export const Source = z.object({
   id: z.string().min(1), // "s1", "s2"…
   title: z.string().min(1),
   url: z.url(), // phải nằm trong danh sách URL công cụ đã trả về (docs/02 mục 6)
-  kind: z.enum(["san", "nha_ban_le", "hang", "review_doc_lap", "bao", "co_quan_nha_nuoc", "khac"]),
+  // anh_chup: chữ TuTin đọc từ ảnh chụp màn hình người dùng gửi (F4), url "tutin:anh-chup", không có link.
+  kind: z.enum(["san", "nha_ban_le", "hang", "review_doc_lap", "bao", "co_quan_nha_nuoc", "khac", "anh_chup"]),
   fetched_at: z.iso.datetime(), // server ghi, không lấy từ LLM
 });
 export type Source = z.infer<typeof Source>;
