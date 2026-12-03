@@ -158,6 +158,34 @@ describe("nhiều máy chủ serverless (Vercel)", () => {
     expect(db?.status).toBe("done");
   });
 
+  it("trả lời ngay trên cùng máy khi bản lưu câu hỏi còn chậm → bản lưu cũ không đè kết quả của lượt trả lời", async () => {
+    let db: string | undefined;
+    let calls = 0;
+    const slowAsk: CheckRepo = {
+      async save(r: CheckRecord) {
+        const status = r.status;
+        // Lần lưu thứ hai = bản cuối của lượt hỏi ("ask"): DB chậm.
+        await new Promise((ok) => setTimeout(ok, ++calls === 2 ? 40 : 0));
+        db = status;
+      },
+      load: async () => undefined,
+      findCached: async () => undefined,
+      loadEvidence: async () => undefined,
+      purgeEvidence: async () => 0,
+    };
+    const { run, release } = controllableRun();
+    release();
+    const store = new CheckStore();
+    const s1 = await startCheck({ input: "https://vt.tiktok.com/slow" }, { store, repo: slowAsk, llm: fakeLlm, run, limits: null });
+    if ("error" in s1) throw new Error("x");
+    await until(() => calls >= 2);
+    const s2 = await startCheck({ check_id: s1.record.id, answer: "Redmi Buds 6 Play" }, { store, repo: slowAsk, llm: fakeLlm, run, limits: null });
+    if ("error" in s2) throw new Error(s2.error.message);
+    await Promise.all([s1.done, s2.done]);
+    await new Promise((ok) => setTimeout(ok, 60));
+    expect(db).toBe("done");
+  });
+
   it("trả lời rơi vào máy khác khi DB mới có bản 'đang chạy' (chưa lưu câu hỏi) → đọc lại tới khi thấy câu hỏi", async () => {
     const a = new CheckStore();
     const { run, release } = controllableRun();

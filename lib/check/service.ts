@@ -112,6 +112,9 @@ export { defaultRepo };
 
 const g = globalThis as unknown as { __tutinLimits?: LimitStore };
 
+/** Hàng đợi lưu DB của từng lượt trên máy chủ này (lần lưu sau chỉ chạy khi lần trước xong). */
+const saveQueues = new Map<string, Promise<void>>();
+
 export function defaultLimitStore(): LimitStore {
   const db = getDb();
   if (db) return dbLimitStore(db);
@@ -169,14 +172,17 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
   // Lưu DB theo hàng đợi (lần sau chỉ chạy khi lần trước xong, nên bản cũ không đè bản mới): bản "đang chạy" lúc bắt đầu,
   // tiến trình mỗi vài giây, bản cuối. Vercel chạy nhiều máy chủ: luồng của người dùng đứt (chuyển app, mạng chập chờn) thì
   // lần hỏi lại có thể rơi vào máy khác – máy đó đọc DB thấy lượt đang chạy thay vì báo "Lượt kiểm này đã hết hạn".
-  let saving = Promise.resolve();
-  const persist = (extra?: SaveExtra) => {
-    if (repo) {
-      saving = saving.then(() =>
-        repo.save(r, extra).catch((e) => console.error(JSON.stringify({ msg: "check_save_failed", check_id: r.id, error: errorText(e) }))),
-      );
-    }
-    return saving;
+  // Hàng đợi theo id lượt: lượt trả lời trên cùng máy xếp sau bản lưu còn dở của lượt hỏi.
+  const persist = (extra?: SaveExtra): Promise<void> => {
+    if (!repo) return Promise.resolve();
+    const next = (saveQueues.get(r.id) ?? Promise.resolve()).then(() =>
+      repo.save(r, extra).catch((e) => console.error(JSON.stringify({ msg: "check_save_failed", check_id: r.id, error: errorText(e) }))),
+    );
+    saveQueues.set(r.id, next);
+    void next.then(() => {
+      if (saveQueues.get(r.id) === next) saveQueues.delete(r.id);
+    });
+    return next;
   };
   const snapshotMs = deps.snapshotMs ?? SNAPSHOT_MS;
   let lastSnapshot = Date.now();
