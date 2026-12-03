@@ -592,7 +592,7 @@ export function CaseCard({
         <Section title={`Bằng chứng và nguồn (${result.evidence.length})`} open={evidenceOpen} onToggle={setEvidenceOpen}>
           <ol className="flex flex-col gap-4">
             {result.evidence.map((e, i) => (
-              <li key={e.id} id={`bang-chung-${i + 1}`} className="flex gap-3 text-base leading-relaxed">
+              <li key={e.id} id={`bang-chung-${i + 1}`} className="flex scroll-mt-28 gap-3 text-base leading-relaxed lg:scroll-mt-6">
                 <span className="mt-0.5 inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded-lg bg-surface-alt px-1.5 font-mono text-sm font-bold text-brand-ink">{i + 1}</span>
                 <span className="min-w-0">
                   {e.url ? (

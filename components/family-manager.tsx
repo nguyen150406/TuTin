@@ -5,8 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { familyPost } from "@/lib/ui/family-api";
 import { getFamilyKey } from "@/lib/ui/family-key";
 import { IconCheck, IconUsers } from "./icons";
-import { btn, card, field, Shell } from "./ui";
-import { AppHeader } from "./app-header";
+import { btn, card, field } from "./ui";
+import { BuyerFrame } from "./buyer-frame";
 
 // Quản lý người thân nhận cảnh báo (Consent & Preferences). Không có tài khoản: khóa ngẫu nhiên trên máy này.
 // Người nhận phải tự đồng ý qua email; chủ thu hồi bất cứ lúc nào. Không theo dõi ngầm.
@@ -60,8 +60,8 @@ export function FamilyManager({ enabled }: { enabled: boolean }) {
   };
 
   return (
-    <Shell header={<AppHeader mode="mua" />}>
-      <main className="flex flex-col gap-7">
+    <BuyerFrame active="nguoi_than" family={enabled} showTitle={false}>
+      <main className="flex w-full max-w-3xl flex-col gap-7">
         <div className="flex flex-col gap-3 border-b border-line pb-4">
           <h1 className="flex items-center gap-3 text-[1.875rem] font-extrabold tracking-[-0.03em] leading-tight text-ink">
             <IconUsers className="size-8 shrink-0 text-brand" /> Người thân nhận cảnh báo
@@ -134,6 +134,6 @@ export function FamilyManager({ enabled }: { enabled: boolean }) {
           Về trang chủ
         </Link>
       </main>
-    </Shell>
+    </BuyerFrame>
   );
 }

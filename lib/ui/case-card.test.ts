@@ -36,3 +36,10 @@ describe("CaseCard (phiếu kiểm bảo vệ)", () => {
     expect(html).not.toContain("Đối với người chuyển nhầm tiền");
   });
 });
+
+describe("đích nhảy của nhãn bằng chứng [n] (03/12)", () => {
+  it("chừa chỗ cho dải menu dính trên điện thoại (scroll-margin)", () => {
+    const h = renderToStaticMarkup(createElement(CaseCard, { result: base, onNew: () => {} }));
+    expect(h).toMatch(/<li[^>]*id="bang-chung-1"[^>]*class="[^"]*scroll-mt-28[^"]*lg:scroll-mt-6|<li[^>]*class="[^"]*scroll-mt-28[^"]*lg:scroll-mt-6[^"]*"[^>]*id="bang-chung-1"/);
+  });
+});

@@ -432,7 +432,7 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
   const finals: AdviceResult["options"] = [];
   for (const o of options) {
     if (!o) continue;
-    const { result } = verify(o.input, ledger, { platform: "tiki", productUrl: o.input.product.url });
+    const { result } = verify(o.input, ledger, { platform: "tiki", productUrl: o.input.product.url, productImages: o.images });
     if (result.scam_signals.some((s) => s.severity === "nang")) {
       trace.push("bỏ một món: dấu hiệu nặng");
       continue;
@@ -503,7 +503,7 @@ function buildOption(
   p: Awaited<ReturnType<typeof tikiProduct>>,
   retail: { url: string; seller: string; tier: 1 | 2; price: number } | undefined,
   budget: Budget | undefined,
-): { input: SubmitInput } {
+): { input: SubmitInput; images?: string[] } {
   const official = Boolean(p.seller?.official);
   const signals = scamRules({ name: p.name, text: p.description, tier: official ? 1 : 4, price: p.price_vnd, reviewCount: p.review_count, reviews: p.reviews.map((r) => r.content) });
   const sources: SubmitInput["sources"] = [{ id: "s1", title: `Tiki – ${p.seller?.name ?? "Tiki"}`, url: p.url, kind: "san" }];
@@ -546,6 +546,13 @@ function buildOption(
       confidence: trusted && good ? "vua" : "thap",
       seller_questions: [],
     },
+    // Ảnh lấy từ Tiki (công cụ trả), chỉ https, 1 ảnh đủ cho thẻ lựa chọn.
+    images: firstHttps(p.images),
   };
+}
+
+function firstHttps(urls: string[] | undefined): string[] | undefined {
+  const u = urls?.find((x) => x.startsWith("https://"));
+  return u ? [u] : undefined;
 }
 

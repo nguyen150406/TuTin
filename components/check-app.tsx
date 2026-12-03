@@ -1,21 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { priceFit, vnd } from "@/lib/personal/budget";
 import type { Profile } from "@/lib/personal/profile";
 import { useBudget, usePurchases } from "@/lib/ui/budget";
 import { errorView } from "@/lib/ui/check-state";
 import { IMAGE_ONLY_INPUT } from "@/lib/ui/image";
+import { homeEntry, sectionFromSearch, sectionHref, type HomeSection } from "@/lib/ui/buyer-nav";
 import { profileForAnswer, profileForRequest } from "@/lib/ui/profile";
 import { useCheck, type CaseExtra } from "@/lib/ui/use-check";
 import { AdviceCard } from "./advice-card";
 import { CaseCard } from "./case-card";
-import { Examples, Home, type HomeTab } from "./home";
+import { BuyerFrame } from "./buyer-frame";
+import { Examples, Home } from "./home";
 import { IconAlert } from "./icons";
-import { AppHeader } from "./app-header";
 import { Progress } from "./progress";
 import { isTypedName, ResultCard } from "./result-card";
-import { btn, field, Shell } from "./ui";
+import { btn, field } from "./ui";
 
 // Một trang, nhiều trạng thái: nhập → đang làm → (hỏi lại) → kết quả / lỗi (docs/03 mục 2).
 
@@ -155,7 +156,12 @@ export function CheckApp({ tryOn = false, watch = false, imageInput = false, fam
   const purchases = usePurchases();
   const [draft, setDraft] = useState("");
   const [startedAt, setStartedAt] = useState<number | undefined>(undefined);
-  const [tab, setTab] = useState<HomeTab>("mua");
+  /** Mục đang mở của menu trái trên `/` (đọc từ `?muc=`; đổi mục thì thêm một bước vào lịch sử để nút quay lại về mục trước). */
+  const [section, setSection] = useState<HomeSection>("kiem");
+  const sectionRef = useRef<HomeSection>("kiem");
+  useEffect(() => {
+    sectionRef.current = section;
+  }, [section]);
   /** Lượt bảo vệ gần nhất (chữ + QR + gợi ý) để "Thử lại" gửi đủ, không chỉ chữ. */
   const [lastCase, setLastCase] = useState<{ input: string; extra: CaseExtra } | undefined>(undefined);
   /** Ảnh chụp màn hình của lượt gần nhất (F4), chỉ giữ trong bộ nhớ trang để "Kiểm tra lại" / "Thử lại" gửi lại được. */
@@ -164,7 +170,11 @@ export function CheckApp({ tryOn = false, watch = false, imageInput = false, fam
   const begin = (input: string, image?: string) => {
     setLastCase(undefined);
     setLastImage(image);
-    setTab("mua");
+    // Kiểm một món từ thẻ bảo vệ ("Kiểm món này") thì sang mục Kiểm một món; từ Tư vấn thì giữ mục Tư vấn.
+    if (section === "chuyen_tien" || section === "doi_tra") {
+      setSection("kiem");
+      if (typeof window !== "undefined") window.history.replaceState(null, "", sectionHref("kiem"));
+    }
     setStartedAt(Date.now());
     setDraft(input);
     const p = image ? undefined : profileForRequest(input);
@@ -189,7 +199,7 @@ export function CheckApp({ tryOn = false, watch = false, imageInput = false, fam
   /** Chế độ bảo vệ: đi qua Orchestrator (lib/agents/orchestrator.ts). */
   const beginCase = (input: string, extra: CaseExtra) => {
     setLastCase({ input, extra });
-    setTab(extra.hints?.task === "sau_mua" ? "doi_tra" : "chuyen_tien");
+    setSection(extra.hints?.task === "sau_mua" ? "doi_tra" : "chuyen_tien");
     setStartedAt(Date.now());
     start(input, extra);
   };
@@ -204,96 +214,116 @@ export function CheckApp({ tryOn = false, watch = false, imageInput = false, fam
     reset();
   };
 
+  /** Bấm một mục trên menu (hoặc logo → Kiểm một món): về ô nhập của mục đó, thêm bước lịch sử nếu đổi mục. */
+  const openSection = (s: HomeSection) => {
+    goHome();
+    setSection(s);
+    if (sectionFromSearch(window.location.search) !== s) window.history.pushState(null, "", sectionHref(s));
+  };
+
   // Mở trang với ?q=… (từ nút "Kiểm tra lại" ở /r/[id] hoặc nút Chia sẻ Android /chia-se) → chạy ngay.
+  // Không có ?q thì mở đúng mục theo ?muc=. Nút quay lại / tiến của trình duyệt đổi mục và về ô nhập; đổi #neo trong
+  // trang (cùng mục) thì bỏ qua để không xoá kết quả đang xem.
   useEffect(() => {
-    const sp = new URLSearchParams(window.location.search);
-    const q = sp.get("q")?.trim();
-    if (!q) return;
-    window.history.replaceState(null, "", "/");
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    begin(q);
+    const entry = homeEntry(window.location.search);
+    if (entry.kind === "q") {
+      window.history.replaceState(null, "", "/");
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      begin(entry.q);
+    } else {
+      // Next (cacheComponents) giữ trang chủ ẩn khi sang Ngân sách / Hồ sơ…; quay lại bằng menu thì trang hiện lại với
+      // kết quả cũ. Không có ?id= nghĩa là người dùng chọn một mục: về ô nhập của mục đó.
+      if (entry.kind === "fresh") {
+        setDraft("");
+        setStartedAt(undefined);
+        reset();
+      }
+      setSection(entry.section);
+    }
+    const onPop = () => {
+      const s = sectionFromSearch(window.location.search);
+      if (s === sectionRef.current) return;
+      setSection(s);
+      setDraft("");
+      setStartedAt(undefined);
+      reset();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (state.phase === "idle")
-    return (
-      <main className="flex flex-1 flex-col">
-        <Home
-          onSubmit={begin}
-          onCase={beginCase}
-          imageInput={imageInput}
-          family={family}
-          initial={draft}
-          initialTab={tab}
-          header={<AppHeader mode="mua" tone="dark" onHome={() => goHome()} />}
-        />
-      </main>
-    );
-
+  const idle = state.phase === "idle";
   return (
-    <Shell header={<AppHeader mode="mua" onHome={() => goHome()} />}>
-      <main className="flex flex-1 flex-col">
-        {state.phase === "running" && <Progress state={state} startedAt={startedAt} />}
-        {state.phase === "ask" && state.question && (
-          <Ask
-            question={state.question.question}
-            quickReplies={state.question.quick_replies}
-            kind={state.question.kind}
-            remaining={state.question.kind === "ngan_sach" ? priceFit(budget, purchases, 0, new Date()).remaining : undefined}
-            onAnswer={(t) => reply(t)}
-            onSkip={() =>
-              state.question?.kind === "ngan_sach"
-                ? reply("Chưa có ngân sách")
-                : state.question?.kind === "nhu_cau"
-                  ? reply("Bỏ qua")
-                  : state.input && !looksLikeLink(state.input)
-                    ? answer(state.input)
-                    : goHome()
-            }
-          />
-        )}
-        {state.phase === "result" && state.result?.mode === "tham_dinh" && (
-          <ResultCard
-            result={state.result}
-            onRecheck={again}
-            onNew={() => goHome()}
-            onRetryByName={() => {
-              const r = state.result;
-              if (r?.mode !== "tham_dinh") return;
-              // Gõ tên mà chưa đủ dữ liệu: chạy lại đúng tên đó chỉ ra y hệt → về ô nhập, giữ chữ đã gõ để sửa.
-              if (isTypedName(r)) goHome(state.input && state.input !== IMAGE_ONLY_INPUT ? state.input : r.product.name);
-              else begin(r.product.name);
-            }}
-            shareUrl={state.checkId ? `${window.location.origin}/r/${state.checkId}` : undefined}
-            tryOn={tryOn}
-            checkId={state.checkId}
-            watch={watch}
-            gemini={imageInput}
-          />
-        )}
-        {state.phase === "result" && state.result?.mode === "tu_van" && <AdviceCard advice={state.result} onCheck={begin} onNew={() => goHome()} personalized={Boolean(profile)} />}
-        {state.phase === "result" && state.result?.mode === "bao_ve" && (
-          <CaseCard
-            result={state.result}
-            checkId={state.checkId}
-            shareUrl={state.checkId ? `${window.location.origin}/r/${state.checkId}` : undefined}
-            onNew={() => goHome()}
-            onCheckProduct={begin}
-          />
-        )}
-        {state.phase === "error" && (
-          <ErrorView
-            code={state.error?.code}
-            message={state.error?.message}
-            input={state.input}
-            isCase={Boolean(lastCase)}
-            image={Boolean(lastImage)}
-            onRetry={() => (lastCase ? beginCase(lastCase.input, lastCase.extra) : again())}
-            onNew={goHome}
-            onPick={begin}
-          />
-        )}
-      </main>
-    </Shell>
+    <BuyerFrame active={section} family={family} showTitle={idle} onHome={() => openSection("kiem")} onSection={openSection}>
+      {idle ? (
+        <main className="flex flex-col">
+          <Home key={section} section={section} onSubmit={begin} onCase={beginCase} imageInput={imageInput} family={family} initial={draft} />
+        </main>
+      ) : (
+        <main className="flex w-full max-w-3xl flex-col">
+          {state.phase === "running" && <Progress state={state} startedAt={startedAt} />}
+          {state.phase === "ask" && state.question && (
+            <Ask
+              question={state.question.question}
+              quickReplies={state.question.quick_replies}
+              kind={state.question.kind}
+              remaining={state.question.kind === "ngan_sach" ? priceFit(budget, purchases, 0, new Date()).remaining : undefined}
+              onAnswer={(t) => reply(t)}
+              onSkip={() =>
+                state.question?.kind === "ngan_sach"
+                  ? reply("Chưa có ngân sách")
+                  : state.question?.kind === "nhu_cau"
+                    ? reply("Bỏ qua")
+                    : state.input && !looksLikeLink(state.input)
+                      ? answer(state.input)
+                      : goHome()
+              }
+            />
+          )}
+          {state.phase === "result" && state.result?.mode === "tham_dinh" && (
+            <ResultCard
+              result={state.result}
+              onRecheck={again}
+              onNew={() => goHome()}
+              onRetryByName={() => {
+                const r = state.result;
+                if (r?.mode !== "tham_dinh") return;
+                // Gõ tên mà chưa đủ dữ liệu: chạy lại đúng tên đó chỉ ra y hệt → về ô nhập, giữ chữ đã gõ để sửa.
+                if (isTypedName(r)) goHome(state.input && state.input !== IMAGE_ONLY_INPUT ? state.input : r.product.name);
+                else begin(r.product.name);
+              }}
+              shareUrl={state.checkId ? `${window.location.origin}/r/${state.checkId}` : undefined}
+              tryOn={tryOn}
+              checkId={state.checkId}
+              watch={watch}
+              gemini={imageInput}
+            />
+          )}
+          {state.phase === "result" && state.result?.mode === "tu_van" && <AdviceCard advice={state.result} onCheck={begin} onNew={() => goHome()} personalized={Boolean(profile)} />}
+          {state.phase === "result" && state.result?.mode === "bao_ve" && (
+            <CaseCard
+              result={state.result}
+              checkId={state.checkId}
+              shareUrl={state.checkId ? `${window.location.origin}/r/${state.checkId}` : undefined}
+              onNew={() => goHome()}
+              onCheckProduct={begin}
+            />
+          )}
+          {state.phase === "error" && (
+            <ErrorView
+              code={state.error?.code}
+              message={state.error?.message}
+              input={state.input}
+              isCase={Boolean(lastCase)}
+              image={Boolean(lastImage)}
+              onRetry={() => (lastCase ? beginCase(lastCase.input, lastCase.extra) : again())}
+              onNew={goHome}
+              onPick={begin}
+            />
+          )}
+        </main>
+      )}
+    </BuyerFrame>
   );
 }
