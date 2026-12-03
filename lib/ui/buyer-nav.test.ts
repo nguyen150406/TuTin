@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adviceInput, buyerNav, navItem, sectionFromSearch, sectionHref, stripScroll } from "./buyer-nav";
+import { adviceInput, buyerNav, homeEntry, navItem, sectionFromSearch, sectionHref, stripScroll } from "./buyer-nav";
 
 // Menu trái của người mua (03/12): nhãn, mô tả, link dùng chung cho menu và tiêu đề trang.
 
@@ -57,5 +57,16 @@ describe("stripScroll (dải menu ngang trên điện thoại)", () => {
     expect(stripScroll(0, 360, 12, 150)).toBe(0);
     expect(stripScroll(500, 360, 520, 100)).toBe(500);
     expect(stripScroll(500, 360, 100, 100)).toBe(84);
+  });
+});
+
+describe("homeEntry (mở / quay lại trang chủ)", () => {
+  it("?q chạy ngay; ?id lấy lại lượt đang có; còn lại về ô nhập của mục (kể cả khi Next hiện lại trang cũ còn kết quả)", () => {
+    expect(homeEntry("?q=Tai%20nghe%20Redmi")).toEqual({ kind: "q", q: "Tai nghe Redmi" });
+    expect(homeEntry("?muc=tu-van&id=abc")).toEqual({ kind: "resume", section: "tu_van" });
+    expect(homeEntry("?id=abc")).toEqual({ kind: "resume", section: "kiem" });
+    expect(homeEntry("?muc=chuyen-tien")).toEqual({ kind: "fresh", section: "chuyen_tien" });
+    expect(homeEntry("")).toEqual({ kind: "fresh", section: "kiem" });
+    expect(homeEntry("?q=%20%20")).toEqual({ kind: "fresh", section: "kiem" });
   });
 });

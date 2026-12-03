@@ -6,7 +6,7 @@ import type { Profile } from "@/lib/personal/profile";
 import { useBudget, usePurchases } from "@/lib/ui/budget";
 import { errorView } from "@/lib/ui/check-state";
 import { IMAGE_ONLY_INPUT } from "@/lib/ui/image";
-import { sectionFromSearch, sectionHref, type HomeSection } from "@/lib/ui/buyer-nav";
+import { homeEntry, sectionFromSearch, sectionHref, type HomeSection } from "@/lib/ui/buyer-nav";
 import { profileForAnswer, profileForRequest } from "@/lib/ui/profile";
 import { useCheck, type CaseExtra } from "@/lib/ui/use-check";
 import { AdviceCard } from "./advice-card";
@@ -225,13 +225,21 @@ export function CheckApp({ tryOn = false, watch = false, imageInput = false, fam
   // Không có ?q thì mở đúng mục theo ?muc=. Nút quay lại / tiến của trình duyệt đổi mục và về ô nhập; đổi #neo trong
   // trang (cùng mục) thì bỏ qua để không xoá kết quả đang xem.
   useEffect(() => {
-    const sp = new URLSearchParams(window.location.search);
-    const q = sp.get("q")?.trim();
-    if (q) {
+    const entry = homeEntry(window.location.search);
+    if (entry.kind === "q") {
       window.history.replaceState(null, "", "/");
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      begin(q);
-    } else setSection(sectionFromSearch(window.location.search));
+      begin(entry.q);
+    } else {
+      // Next (cacheComponents) giữ trang chủ ẩn khi sang Ngân sách / Hồ sơ…; quay lại bằng menu thì trang hiện lại với
+      // kết quả cũ. Không có ?id= nghĩa là người dùng chọn một mục: về ô nhập của mục đó.
+      if (entry.kind === "fresh") {
+        setDraft("");
+        setStartedAt(undefined);
+        reset();
+      }
+      setSection(entry.section);
+    }
     const onPop = () => {
       const s = sectionFromSearch(window.location.search);
       if (s === sectionRef.current) return;

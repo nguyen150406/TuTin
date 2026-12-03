@@ -61,3 +61,14 @@ export function stripScroll(scrollLeft: number, viewWidth: number, itemLeft: num
   if (itemLeft >= scrollLeft && itemLeft + itemWidth <= scrollLeft + viewWidth) return scrollLeft;
   return Math.max(0, itemLeft - pad);
 }
+
+/**
+ * Trang chủ vừa hiện (lần đầu, hoặc Next hiện lại trang cũ còn giữ trạng thái khi quay về từ trang khác):
+ * `?q=` chạy ngay; `?id=` lấy lại lượt đang có; còn lại về ô nhập của mục theo `?muc=` (bỏ kết quả cũ còn trong bộ nhớ).
+ */
+export function homeEntry(search: string): { kind: "q"; q: string } | { kind: "resume" | "fresh"; section: HomeSection } {
+  const sp = new URLSearchParams(search);
+  const q = sp.get("q")?.trim();
+  if (q) return { kind: "q", q };
+  return { kind: sp.get("id") ? "resume" : "fresh", section: sectionFromSearch(search) };
+}
