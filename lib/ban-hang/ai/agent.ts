@@ -160,6 +160,8 @@ const norm = (s: string) =>
     .toLowerCase();
 const vnd = (n: number | null | undefined) => (n == null ? "—" : `${Math.round(n).toLocaleString("vi-VN")}đ`);
 const pct = (n: number | null | undefined) => (n == null ? "—" : `${n > 0 ? "+" : ""}${n.toLocaleString("vi-VN")}%`);
+/** Số thập phân kiểu Việt (3,69): dấu chấm ở tiếng Việt là phân cách nghìn. */
+const num = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString("vi-VN", { maximumFractionDigits: 2 }));
 
 export function pickIntent(message: string): keyof typeof TOOLS {
   const t = norm(message);
@@ -183,7 +185,7 @@ async function fallback(input: AgentInput, ctx: ToolCtx, reason: string): Promis
     const f = inventoryForecast(data, { horizonDays: 30, leadTimeDays: 7 });
     const items = f.items.filter((i) => ["het_hang", "sap_het", "can_nhap"].includes(i.status));
     lines.push(`**${items.length} sản phẩm cần nhập** để đủ bán ${f.horizon_days} ngày (chờ hàng ${f.lead_time_days} ngày), tổng vốn khoảng **${vnd(f.totals.reorder_cost_vnd)}**.`);
-    for (const i of items.slice(0, 6)) lines.push(`- **${i.name}** (${i.status_label}): tồn ${i.stock}, bán ${i.velocity_per_day}/ngày${i.main_channel ? `, chủ yếu ${i.main_channel.name}` : ""} → nhập **${i.reorder_qty}** (${vnd(i.reorder_cost_vnd)}).`);
+    for (const i of items.slice(0, 6)) lines.push(`- **${i.name}** (${i.status_label}): tồn ${i.stock}, bán ${num(i.velocity_per_day)}/ngày${i.main_channel ? `, chủ yếu ${i.main_channel.name}` : ""} → nhập **${i.reorder_qty}** (${vnd(i.reorder_cost_vnd)}).`);
   } else if (intent === "doi_soat") {
     if (!ctx.payouts?.length) lines.push("Shop chưa nhập file quyết toán nào – vào tab Nhập dữ liệu, chọn loại “Quyết toán” để đối soát.");
     else {
@@ -194,22 +196,22 @@ async function fallback(input: AgentInput, ctx: ToolCtx, reason: string): Promis
   } else if (intent === "phi_va_hoa_hong") {
     const f = channelFees(data, 30);
     lines.push(`**Phí sàn ${f.days} ngày qua:**`);
-    for (const c of [...f.channels].sort((a, b) => (b.fee_rate_pct ?? 0) - (a.fee_rate_pct ?? 0))) lines.push(`- **${c.name}**: phí ${vnd(c.fees_vnd)} (${c.fee_rate_pct}% doanh thu), hoa hồng ${vnd(c.commission_vnd)}, thực nhận ${vnd(c.net_vnd)}, lãi gộp ${vnd(c.profit_vnd)}.`);
+    for (const c of [...f.channels].sort((a, b) => (b.fee_rate_pct ?? 0) - (a.fee_rate_pct ?? 0))) lines.push(`- **${c.name}**: phí ${vnd(c.fees_vnd)} (${num(c.fee_rate_pct)}% doanh thu), hoa hồng ${vnd(c.commission_vnd)}, thực nhận ${vnd(c.net_vnd)}, lãi gộp ${vnd(c.profit_vnd)}.`);
   } else if (intent === "chan_doan_doanh_thu") {
     const d = revenueDiagnosis(data, 30);
     lines.push(`Doanh thu ${d.days} ngày qua **${vnd(d.revenue_vnd)}**, ${pct(d.change_pct)} so với kỳ trước (chênh ${vnd(d.delta_vnd)}).`);
     for (const c of d.channels) lines.push(`- ${c.name}: ${pct(c.change_pct)} (${vnd(c.delta_vnd)}).`);
     if (d.biggest_drops[0]) lines.push(`- Giảm nhiều nhất: ${d.biggest_drops.slice(0, 3).map((p) => `${p.name} trên ${p.channel_name} (${vnd(p.delta_vnd)})`).join("; ")}.`);
     if (d.biggest_gains[0]) lines.push(`- Tăng nhiều nhất: ${d.biggest_gains.slice(0, 3).map((p) => `${p.name} trên ${p.channel_name} (+${vnd(p.delta_vnd)})`).join("; ")}.`);
-    if (d.high_returns[0]) lines.push(`- Trả hàng cao: ${d.high_returns.map((p) => `${p.name} trên ${p.channel_name} (${p.return_rate_pct}%)`).join("; ")}.`);
+    if (d.high_returns[0]) lines.push(`- Trả hàng cao: ${d.high_returns.map((p) => `${p.name} trên ${p.channel_name} (${num(p.return_rate_pct)}%)`).join("; ")}.`);
   } else if (intent === "hieu_qua_san_pham") {
     const p = productPerformance(data, { days: 30, limit: 8 });
     lines.push(`**Sản phẩm doanh thu cao nhất ${p.days} ngày qua:**`);
-    for (const i of p.items.slice(0, 6)) lines.push(`- **${i.name}**: ${i.units} món, ${vnd(i.revenue_vnd)}, lãi ${vnd(i.profit_vnd)}, trả hàng ${i.return_rate_pct ?? 0}%.`);
+    for (const i of p.items.slice(0, 6)) lines.push(`- **${i.name}**: ${i.units} món, ${vnd(i.revenue_vnd)}, lãi ${vnd(i.profit_vnd)}, trả hàng ${num(i.return_rate_pct ?? 0)}%.`);
   } else {
     const o = overview(data, 30);
     lines.push(`**${o.days} ngày qua:** doanh thu ${vnd(o.current.revenue_vnd)} (${pct(o.change.revenue_pct)}), ${o.current.orders} đơn, thực nhận sau phí ${vnd(o.current.net_vnd)}, lãi gộp ${vnd(o.current.profit_vnd)}.`);
-    for (const c of o.channels) lines.push(`- **${c.name}**: ${vnd(c.revenue_vnd)} (${c.revenue_share_pct}% doanh thu, ${pct(c.revenue_change_pct)}), phí ${c.fee_rate_pct}%.`);
+    for (const c of o.channels) lines.push(`- **${c.name}**: ${vnd(c.revenue_vnd)} (${num(c.revenue_share_pct)}% doanh thu, ${pct(c.revenue_change_pct)}), phí ${num(c.fee_rate_pct)}%.`);
   }
   if (looksLikeTask(message) || input.attachments?.length)
     lines.unshift("**Trợ lý AI đang tạm không dùng được nên chưa làm được việc bạn giao.** Tạm thời bạn làm ở tab tương ứng (Đăng sản phẩm, Video quảng cáo, Nhập dữ liệu…). Số liệu liên quan của shop:", "");

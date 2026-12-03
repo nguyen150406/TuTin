@@ -3,8 +3,8 @@
 import { Bot, CheckCircle2, FileSpreadsheet, FileUp, History, Info, Loader2, Percent, RefreshCw, Save, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import type { FeeRow, ImportsRes } from "@/lib/ban-hang/api-types";
-import { api, useApi } from "./api";
-import { channelColor, dateTimeVi, ErrorBox, Spinner, vnd } from "./ui";
+import { api, uploadTooBig, useApi } from "./api";
+import { channelColor, dateTimeVi, ErrorBox, ScrollHint, Spinner, vnd } from "./ui";
 
 // Nhập dữ liệu thật của shop: file xuất từ trang quản lý người bán của từng sàn (CSV / Excel).
 // Xem trước → sửa ánh xạ cột nếu cần → lưu. Không lưu file gốc, chỉ lưu các dòng đã chuẩn hóa.
@@ -112,7 +112,8 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
     const f = list?.[0];
     if (!f) return;
     if (!/\.(csv|txt|xlsx|xls)$/i.test(f.name)) return setErr("Hỗ trợ file CSV hoặc Excel (.xlsx, .xls).");
-    if (f.size > 5_500_000) return setErr("File lớn hơn 5MB – hãy xuất theo từng tháng.");
+    const big = uploadTooBig(f);
+    if (big) return setErr(big);
     const p = await readPicked(f);
     setFile(p);
     void runPreview(p);
@@ -192,6 +193,7 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
               Tải file mẫu
             </button>
           </p>
+          <p className="mt-1 text-sm text-ink-mute">Để nhận diện cột, tên cột và vài dòng đầu của file được gửi cho Google Gemini; tên, số điện thoại, địa chỉ người mua được ẩn trước khi gửi.</p>
         </div>
         <div>
           <p className="label">3. Tải file lên</p>
@@ -264,7 +266,8 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
               </div>
             ))}
           </div>
-          <div className="overflow-x-auto rounded-xl border border-line">
+          <div className="relative overflow-x-auto rounded-xl border border-line">
+            <ScrollHint />
             <table className="w-full min-w-[720px] text-left text-sm">
               <caption className="sr-only">Vài dòng đầu sau khi đọc</caption>
               <thead className="bg-cream text-ink-mute">

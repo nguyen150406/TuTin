@@ -43,6 +43,30 @@ export function verifySignature(fields: readonly string[], data: Record<string, 
   return timingSafeEqual(Buffer.from(got.toLowerCase()), Buffer.from(want));
 }
 
+// ---------------------------------------------------------------- trang khách được đưa về (redirectUrl)
+export type RedirectOutcome = { state: "thanh_cong" | "that_bai" | "dang_xu_ly" | "chua_xac_nhan"; title: string; message: string; orderId: string };
+
+/**
+ * Nội dung trang /ban-hang/momo-xong. Tham số trên địa chỉ trang ai cũng gõ được, nên chỉ báo thành công / số tiền khi chữ ký
+ * MoMo đúng; không kiểm được (sai chữ ký, máy chủ chưa cấu hình MoMo) thì nói trung tính. Trang này không ghi đơn.
+ */
+export function redirectOutcome(q: Record<string, string | string[] | undefined>, cfg: MomoConfig | null): RedirectOutcome {
+  const data: Record<string, string> = {};
+  for (const [k, v] of Object.entries(q)) data[k] = (Array.isArray(v) ? v[0] : v) ?? "";
+  const orderId = (data.orderId ?? "").replace(/[^\w.-]/g, "").slice(0, 40);
+  if (!cfg || !verifySignature(RESULT_FIELDS, data, cfg)) {
+    return { state: "chua_xac_nhan", title: "Chưa xác nhận được kết quả", message: "Trang này chưa xác nhận được giao dịch. Shop sẽ báo cho bạn khi nhận được tiền; bạn cũng có thể xem lại lịch sử giao dịch trong ví.", orderId };
+  }
+  const code = Number(data.resultCode);
+  const amount = Number(data.amount);
+  if (code === 0) {
+    const money = Number.isFinite(amount) && amount > 0 ? `${amount.toLocaleString("vi-VN")}đ` : "khoản thanh toán";
+    return { state: "thanh_cong", title: "Thanh toán thành công", message: `Cảm ơn bạn! Shop đã nhận ${money} qua MoMo.`, orderId };
+  }
+  if (PENDING_CODES.has(code)) return { state: "dang_xu_ly", title: "Giao dịch đang xử lý", message: "Giao dịch chưa có kết quả cuối. Shop sẽ báo cho bạn khi nhận được tiền.", orderId };
+  return { state: "that_bai", title: "Thanh toán chưa thành công", message: "Giao dịch đã bị hủy hoặc chưa hoàn tất. Bạn có thể mở lại link thanh toán shop gửi để thử lại.", orderId };
+}
+
 type Fetch = typeof fetch;
 async function post(cfg: MomoConfig, path: string, body: Record<string, unknown>, fetchImpl: Fetch = fetch) {
   let res: Response;

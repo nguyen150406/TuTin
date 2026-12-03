@@ -3,7 +3,7 @@
 import { CalendarClock, Coins, Info, Landmark, Megaphone, Plus, Receipt, Trash2, TrendingUp, Wallet } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { api, useApi } from "./api";
-import { ChannelChip, dec, Delta, ErrorBox, Kpi, Spinner, TONE, vnd, vndShort } from "./ui";
+import { ChannelChip, dec, Delta, ErrorBox, Kpi, ScrollHint, Spinner, TONE, vnd, vndShort } from "./ui";
 
 // Tab "Lãi thật & thuế": lãi sau phí sàn, giá vốn, quảng cáo, vận hành (tổng và từng sàn); khai chi phí; khai mốc đổi phí
 // theo ngày; ước tính thuế hộ kinh doanh từ doanh thu mọi kênh (gồm QR MoMo). Mọi con số do máy chủ tính.
@@ -97,7 +97,7 @@ function TrueProfit({ ask }: { ask: (q: string) => void }) {
       {!d.costs_declared && (
         <p className={`mt-3 rounded-xl border p-3 text-base ${TONE.warn}`}>Chưa khai chi phí quảng cáo / vận hành nên “lãi thật” đang bằng lãi sau phí và giá vốn. Thêm ở phần Chi phí bên dưới.</p>
       )}
-      <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_1.4fr]">
+      <div className="mt-5 grid gap-5">
         <div>
           <h3 className="mb-2 text-base font-bold">Từ doanh thu xuống lãi thật</h3>
           <ul className="space-y-2 text-base">
@@ -117,8 +117,9 @@ function TrueProfit({ ask }: { ask: (q: string) => void }) {
             })}
           </ul>
         </div>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <h3 className="mb-2 text-base font-bold">Lãi thật từng kênh</h3>
+          <ScrollHint pad="px-0" />
           <table className="w-full min-w-[560px] text-left text-base">
             <caption className="sr-only">Lãi thật theo kênh</caption>
             <thead className="bg-cream text-sm text-ink-mute">

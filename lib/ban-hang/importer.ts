@@ -148,6 +148,10 @@ function detectHeader(kind: Kind, grid: string[][]): number {
   return Math.max(0, grid.findIndex((r) => r.filter((c) => String(c).trim()).length >= 3));
 }
 
+// Dòng tổng cuối file ("Tổng cộng", "Tổng: 4 sản phẩm", "Total", "Grand total"…). Không bắt mọi ô bắt đầu bằng
+// "tổng/công/total" vì tên sản phẩm như "Công tắc…", "Cổng sạc…", "Tổng đài…", "Total Care…" rất phổ biến.
+const SUMMARY_ROW = /^(?:(?:tong|total|cong)(?: \d.*)?$|tong (?:cong|so|tien|gia tri|ket)\b|grand total\b|sub ?total\b)/;
+
 export function readTable(kind: Kind, f: RawFile): Table {
   let grid: string[][];
   let sheet: string | undefined;
@@ -166,7 +170,7 @@ export function readTable(kind: Kind, f: RawFile): Table {
   if (grid.length < 2) throw new BhError(400, "file_trong", "File không có dữ liệu (cần ít nhất một dòng tiêu đề và một dòng dữ liệu).");
   const h = detectHeader(kind, grid);
   const headers = grid[h].map((c, i) => c.trim() || `Cột ${i + 1}`);
-  const rows = grid.slice(h + 1).filter((r) => !/^(tong|total|cong)\b/.test(norm(r.find((c) => c.trim()) ?? "")));
+  const rows = grid.slice(h + 1).filter((r) => !SUMMARY_ROW.test(norm(r.find((c) => c.trim()) ?? "")));
   return { headers, rows, headerRow: h + 1, sheet };
 }
 
@@ -261,13 +265,23 @@ export function mappingQuality(kind: Kind, t: Table, map: Mapping): number {
   return Math.round((ok / sample.length) * 100) / 100;
 }
 
+// Cột chứa thông tin cá nhân của người mua (file đơn Shopee/TikTok có tên, số điện thoại, địa chỉ người nhận): chỉ gửi tên cột
+// cho Gemini, không gửi giá trị. Cột tiền như "Phí vận chuyển mà người mua trả" vẫn gửi để nhận diện cột.
+const PERSONAL_COL = /\b(nguoi nhan|nguoi mua|khach hang|ten khach|so dien thoai|dien thoai|sdt|phone|dia chi|address|e ?mail|buyer|recipient|receiver|customer|username|cccd|cmnd)\b/;
+const MONEY_COL = /\b(phi|tien|gia|vnd|amount|fee|price|so luong|quantity|ma don|order id)\b/;
+export const isPersonalColumn = (header: string) => {
+  const n = norm(header);
+  return PERSONAL_COL.test(n) && !MONEY_COL.test(n);
+};
+
 async function aiMapping(kind: Kind, t: Table, fileName: string, ai: AiProvider): Promise<{ map: Mapping; notes: string } | null> {
   if (!ai.configured) return null;
   const fields = FIELDS[kind];
   const schema = { type: "object", properties: { ...Object.fromEntries(fields.map((f) => [f.key, { type: ["string", "null"] }])), notes: { type: "string" } }, required: [...fields.map((f) => f.key), "notes"] };
+  const hidden = t.headers.map(isPersonalColumn);
   const sample = t.rows
     .slice(0, 6)
-    .map((r) => t.headers.map((h, i) => `${h}=${String(r[i] ?? "").slice(0, 40)}`).join(" | "))
+    .map((r) => t.headers.map((h, i) => `${h}=${hidden[i] ? "[đã ẩn]" : String(r[i] ?? "").slice(0, 40)}`).join(" | "))
     .join("\n");
   const system = `Bạn ánh xạ cột của file "${KIND_LABEL[kind]}" xuất từ trang quản lý người bán của một sàn TMĐT sang các trường chuẩn:
 ${fields.map((f) => `- ${f.key}: ${f.label}`).join("\n")}
@@ -489,6 +503,6 @@ export async function deleteImport(db: Db, accountId: string, importId: string) 
 export const FileInput = z.object({
   channel: z.enum(CHANNEL_KEYS),
   kind: z.enum(KINDS),
-  file: z.object({ name: z.string().min(1).max(200), content: z.string().min(1).max(8_000_000), encoding: z.enum(["text", "base64"]) }),
+  file: z.object({ name: z.string().min(1).max(200), content: z.string().min(1, "File rỗng – không có dữ liệu để đọc.").max(8_000_000, "File quá lớn – hãy xuất theo từng tháng."), encoding: z.enum(["text", "base64"]) }),
   mapping: z.record(z.string(), z.string()).optional(),
 });

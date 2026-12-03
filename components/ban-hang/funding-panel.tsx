@@ -3,7 +3,7 @@
 import { ExternalLink, HandCoins, Info } from "lucide-react";
 import { useState } from "react";
 import { useApi } from "./api";
-import { ErrorBox, Kpi, Spinner, StockBadge, TONE, vnd, vndShort } from "./ui";
+import { ErrorBox, Kpi, ScrollHint, Spinner, StockBadge, TONE, vnd, vndShort } from "./ui";
 
 // Vốn nhập hàng: lô nào đáng nhập (còn lãi sau phí sàn, giá vốn), tiền shop có đủ không, thiếu thì vay có lợi không.
 // Phần Vay vốn nhanh là ĐỀ XUẤT: chỉ tính toán và mở trang giới thiệu, chưa kết nối dịch vụ vay (thu tiền qua MoMo ở momo-panel.tsx).
@@ -116,7 +116,8 @@ function FundingBody({ d }: { d: FundingRes }) {
           </div>
         )}
       </div>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
+        <ScrollHint />
         <table className="w-full min-w-[900px] text-left text-base">
           <caption className="sr-only">Đánh giá từng lô nhập hàng</caption>
           <thead className="bg-cream text-sm text-ink-mute">

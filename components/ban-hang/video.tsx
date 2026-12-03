@@ -383,6 +383,7 @@ export function VideoStudio({ shopName, initialSku }: { shopName: string; initia
             <button type="button" className="btn-primary" disabled={busy !== null || (!listing && manual.name.trim().length < 2)} onClick={writeScript}>
               {busy === "script" ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Sparkles size={16} aria-hidden />} {busy === "script" ? "AI đang viết kịch bản…" : script ? "Viết lại kịch bản" : "AI viết kịch bản"}
             </button>
+            <p className="text-sm text-ink-mute">Thông tin sản phẩm và yêu cầu của bạn được gửi cho Google Gemini để viết kịch bản; ảnh chỉ dùng trên máy bạn để dựng video.</p>
             {err && (
               <p className="text-base text-danger" role="alert">
                 {err}

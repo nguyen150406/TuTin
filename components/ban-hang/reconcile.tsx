@@ -6,7 +6,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ReconRes, ReconRun } from "@/lib/ban-hang/api-types";
 import { api } from "./api";
-import { ChannelChip, TONE, vnd, vndShort } from "./ui";
+import { ChannelChip, ScrollHint, TONE, vnd, vndShort } from "./ui";
 
 // Đối soát tiền sàn trả: so file quyết toán đã nhập với đơn hàng và biểu phí. Máy chủ tính; AI tóm tắt + soạn thư.
 
@@ -54,7 +54,7 @@ export function Reconcile({ ask, goImport }: { ask: (q: string) => void; goImpor
           <div className="min-w-[260px] flex-1">
             <h2 className="text-lg font-bold">Đối soát tiền các sàn trả</h2>
             <p className="mt-1 text-base text-ink-soft">
-              So <b>từng dòng quyết toán</b> với đơn hàng và <b>biểu phí</b>: đơn hoàn thành chưa được trả, phí thu dư, đơn hủy/trả vẫn bị thu phí, tiền hàng bị trừ voucher, trả trùng, thực nhận sai công thức. Chưa khai biểu phí thì lấy mức phổ biến trong chính file làm chuẩn. AI tóm tắt và soạn sẵn thư khiếu nại.
+              So <b>từng dòng quyết toán</b> với đơn hàng và <b>biểu phí</b>: đơn hoàn thành chưa được trả, phí thu dư, đơn hủy/trả vẫn bị thu phí, tiền hàng bị trừ voucher, trả trùng, thực nhận sai công thức. Chưa khai biểu phí thì lấy mức phổ biến trong chính file làm chuẩn. Các khoản lệch (mã đơn, số tiền) được gửi cho Google Gemini để tóm tắt và soạn sẵn thư khiếu nại.
             </p>
           </div>
         </div>
@@ -148,8 +148,9 @@ function Result({ run, ask }: { run: ReconRun; ask: (q: string) => void }) {
           </div>
         </section>
       )}
-      <section className="card overflow-x-auto">
+      <section className="relative card overflow-x-auto">
         <h3 className="p-5 pb-2 font-bold">Theo từng sàn</h3>
+        <ScrollHint pad="px-5" />
         <table className="w-full min-w-[820px] text-left text-base">
           <caption className="sr-only">Kết quả theo sàn</caption>
           <thead className="bg-cream text-sm text-ink-mute">
@@ -204,7 +205,8 @@ function Result({ run, ask }: { run: ReconRun; ask: (q: string) => void }) {
             <Download size={13} aria-hidden /> Xuất CSV
           </button>
         </div>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
+          <ScrollHint />
           <table className="w-full min-w-[760px] text-left text-base">
             <caption className="sr-only">Danh sách khoản lệch</caption>
             <thead className="bg-cream text-sm text-ink-mute">

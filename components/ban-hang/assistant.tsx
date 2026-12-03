@@ -6,9 +6,9 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ChatCard } from "@/lib/ban-hang/api-types";
 import { ActionCardView, isActionCard } from "./agent-cards";
-import { api } from "./api";
+import { api, uploadTooBig } from "./api";
 import { shrink } from "./listing";
-import { ChannelChip, dec, StockBadge, vnd } from "./ui";
+import { ChannelChip, dec, ScrollHint, StockBadge, vnd } from "./ui";
 
 // Trợ lý AI người bán (giao diện theo TrustMart) – agent nhận LỆNH: người bán gõ việc cần làm (kèm ảnh sản phẩm hoặc file
 // CSV/Excel từ sàn), agent tự tra số liệu, soạn và lưu niêm yết, sửa giá – tồn kho, làm video, nhập file, xuất file
@@ -33,7 +33,6 @@ export const SUGGESTIONS: { text: string; fill?: boolean }[] = [
   { text: "Vì sao doanh thu 30 ngày qua thay đổi? Nên tập trung vào đâu?" },
 ];
 
-const FILE_MAX = 6 * 1024 * 1024;
 const toBase64 = (buf: ArrayBuffer) => {
   const bytes = new Uint8Array(buf);
   let s = "";
@@ -107,8 +106,9 @@ export function SellerAssistant({ accountId, shopName, initialPrompt, clearPromp
           const big = await shrink(f, 1024, 0.85);
           add.push({ kind: "image", name: f.name, mimeType: "image/jpeg", data: big.slice(big.indexOf(",") + 1), thumb: await shrink(f, 160, 0.7) });
         } else if (/\.(csv|txt|xlsx|xls)$/i.test(f.name)) {
-          if (f.size > FILE_MAX) {
-            setErr(`File ${f.name} lớn quá (tối đa 6 MB).`);
+          const big = uploadTooBig(f);
+          if (big) {
+            setErr(big);
             continue;
           }
           add.push(/\.(csv|txt)$/i.test(f.name) ? { kind: "file", name: f.name, content: await f.text(), encoding: "text" } : { kind: "file", name: f.name, content: toBase64(await f.arrayBuffer()), encoding: "base64" });
@@ -283,6 +283,7 @@ export function SellerAssistant({ accountId, shopName, initialPrompt, clearPromp
             <Send size={16} aria-hidden /> Gửi
           </button>
         </div>
+        <p className="mt-1.5 text-xs text-ink-mute">Lệnh, ảnh và file đính kèm được gửi cho Google Gemini để trả lời; tên, số điện thoại, địa chỉ người mua trong file được ẩn.</p>
       </form>
     </section>
   );
@@ -356,7 +357,8 @@ function DataCard({ c }: { c: Card }) {
     return (
       <details className="card overflow-hidden text-sm" open>
         <summary className="cursor-pointer px-4 py-2.5 font-semibold">{c.title}</summary>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
+          <ScrollHint pad="px-2" />
           <table className="w-full min-w-[560px] text-left">
             <thead className="bg-cream text-ink-mute">
               <tr>
@@ -392,7 +394,8 @@ function DataCard({ c }: { c: Card }) {
     return (
       <details className="card overflow-hidden text-sm">
         <summary className="cursor-pointer px-4 py-2.5 font-semibold">{c.title}</summary>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
+          <ScrollHint pad="px-2" />
           <table className="w-full min-w-[520px] text-left">
             <thead className="bg-cream text-ink-mute">
               <tr>
