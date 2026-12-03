@@ -12,13 +12,15 @@ export const envSchema = z.object({
   APP_URL: z.url().optional(),
   DATABASE_URL: z.url().optional(),
   // LLM không gắn nhà cung cấp (D29, docs/02 mục 4). Để trống LLM_MODEL = mặc định của nhà cung cấp.
-  LLM_PROVIDER: z.enum(["groq", "anthropic"]).default("groq"),
+  LLM_PROVIDER: z.enum(["groq", "anthropic", "gemini"]).default("groq"),
   LLM_MODEL: z.string().min(1).optional(),
   LLM_EFFORT: z.enum(["low", "medium", "high"]).default("low"),
   // Model dự phòng khi model chính báo giới hạn tốc độ (429). "none" = tắt.
   LLM_FALLBACK_MODEL: z.string().min(1).optional(),
   GROQ_API_KEY: z.string().min(1).optional(),
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  // Gemini (LLM_PROVIDER=gemini) dùng chung GEMINI_API_KEY khai báo ở phần người bán bên dưới.
+  // Gói free: Google được dùng nội dung để cải thiện sản phẩm.
   // Công cụ search_web (docs/02 mục 7).
   SEARCH_PROVIDER: z.enum(["tavily", "exa"]).default("tavily"),
   SEARCH_API_KEY: z.string().min(1).optional(),
@@ -92,6 +94,8 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
 export const DEFAULT_MODEL: Record<Env["LLM_PROVIDER"], string> = {
   groq: "openai/gpt-oss-120b",
   anthropic: "claude-opus-5-5",
+  // Thử thật 03/12 (gói free): 3.5 Flash-Lite trả lời ~2 giây; 3.8 Flash / 4 Hydrogen hay báo 503 "high demand" → làm dự phòng.
+  gemini: "gemini-3.5-flash-lite",
 };
 
 export function llmModel(e: Env): string {
@@ -103,6 +107,8 @@ export function llmModel(e: Env): string {
 export const DEFAULT_FALLBACK_MODEL: Record<Env["LLM_PROVIDER"], string | undefined> = {
   groq: "openai/gpt-oss-20b,qwen/qwen3.8-27b",
   anthropic: undefined,
+  // Gói free Gemini: hạn mức theo từng model (xem trong AI Studio) → hết lượt model này thì sang model kia.
+  gemini: "gemini-3.8-flash,gemini-4-hydrogen",
 };
 
 /** Các model dự phòng theo thứ tự (LLM_FALLBACK_MODEL cách nhau bằng dấu phẩy; "none" = tắt). Mỗi model Groq có hạn mức token/phút riêng. */

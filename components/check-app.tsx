@@ -1,52 +1,64 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { priceFit, vnd } from "@/lib/personal/budget";
+import type { Profile } from "@/lib/personal/profile";
+import { useBudget, usePurchases } from "@/lib/ui/budget";
 import { errorView } from "@/lib/ui/check-state";
+import { IMAGE_ONLY_INPUT } from "@/lib/ui/image";
+import { profileForRequest } from "@/lib/ui/profile";
 import { useCheck, type CaseExtra } from "@/lib/ui/use-check";
 import { AdviceCard } from "./advice-card";
 import { CaseCard } from "./case-card";
 import { Examples, Home, type HomeTab } from "./home";
-import { IconAlert, IconUsers } from "./icons";
+import { IconAlert } from "./icons";
+import { AppHeader } from "./app-header";
 import { Progress } from "./progress";
 import { ResultCard } from "./result-card";
-import { btn, field, Shell, TextSizeToggle, Wordmark } from "./ui";
+import { btn, field, Shell } from "./ui";
 
 // Một trang, nhiều trạng thái: nhập → đang làm → (hỏi lại) → kết quả / lỗi (docs/03 mục 2).
-
-function useLargeText(): [boolean, () => void] {
-  const [large, setLarge] = useState(false);
-  useEffect(() => {
-    // Đọc lựa chọn đã lưu sau khi gắn vào trang (localStorage chỉ có ở trình duyệt).
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLarge(localStorage.getItem("tutin:chu-lon") === "1");
-  }, []);
-  useEffect(() => {
-    document.documentElement.style.fontSize = large ? "125%" : "";
-  }, [large]);
-  return [
-    large,
-    () => {
-      localStorage.setItem("tutin:chu-lon", large ? "0" : "1");
-      setLarge(!large);
-    },
-  ];
-}
 
 /** Người dùng gõ tên (không dán link): Bỏ qua = kiểm tiếp theo đúng tên đã gõ. Dán link: Bỏ qua = về trang chủ. */
 const looksLikeLink = (s: string) => /https?:\/\/|www\.|\.vn\b|\.com\b|shp\.ee|tiktok/i.test(s);
 
-function Ask({ question, quickReplies, onAnswer, onSkip }: { question: string; quickReplies: string[]; onAnswer: (t: string) => void; onSkip: () => void }) {
+type AskKind = "ten" | "ngan_sach" | "nhu_cau";
+
+const ASK_COPY: Record<AskKind, { title: string; label: string; withReplies: string; placeholder: string; submit: string; skip: string }> = {
+  ten: { title: "TuTin cần bạn giúp một chút", label: "Tên sản phẩm", withReplies: "Hoặc gõ tên hãng và mẫu", placeholder: "Ví dụ: Tai nghe Redmi Buds 6 Play", submit: "Tiếp tục kiểm tra", skip: "Bỏ qua" },
+  ngan_sach: { title: "Cho TuTin hỏi thêm một chút", label: "Số tiền bạn định chi", withReplies: "Hoặc gõ số tiền, ví dụ 700k", placeholder: "Ví dụ: dưới 700k", submit: "Tiếp tục tư vấn", skip: "Chưa nghĩ ra, chọn giúp mình" },
+  nhu_cau: { title: "Cho TuTin hỏi thêm một chút", label: "Nhu cầu của bạn", withReplies: "Hoặc gõ ngắn: dùng để làm gì, cho ai", placeholder: "Ví dụ: chạy bộ buổi sáng", submit: "Tiếp tục tư vấn", skip: "Bỏ qua câu này" },
+};
+
+/** Câu TuTin hỏi lại: tên mẫu (lọc tên), hoặc ngân sách / nhu cầu khi tư vấn (F6). */
+export function Ask({
+  question,
+  quickReplies,
+  onAnswer,
+  onSkip,
+  kind = "ten",
+  remaining,
+}: {
+  question: string;
+  quickReplies: string[];
+  onAnswer: (t: string) => void;
+  onSkip: () => void;
+  kind?: AskKind;
+  /** Ngân sách tháng còn lại trên máy (khi hỏi ngân sách): thêm một lựa chọn nhanh. */
+  remaining?: number;
+}) {
   const [text, setText] = useState("");
+  const copy = ASK_COPY[kind];
+  const replies = kind === "ngan_sach" && remaining && remaining >= 50_000 ? [`Dưới ${vnd(remaining)} (ngân sách tháng còn lại)`, ...quickReplies] : quickReplies;
   return (
     <section className="flex flex-col gap-5 rounded-lg bg-surface p-5 shadow-card sm:p-6">
       <div className="flex flex-col gap-2">
-        <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">TuTin cần bạn giúp một chút</h1>
+        <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">{copy.title}</h1>
         <p className="text-lg leading-relaxed text-ink-2">{question}</p>
       </div>
-      {quickReplies.length > 0 && (
+      {replies.length > 0 && (
         <ul aria-label="Gợi ý trả lời nhanh" className="flex flex-col gap-2">
-          {quickReplies.map((r) => (
+          {replies.map((r) => (
             <li key={r}>
               <button type="button" onClick={() => onAnswer(r)} className="flex min-h-13 w-full items-center rounded-2xl bg-surface-alt px-4 py-3 text-left text-lg font-semibold leading-snug text-ink transition-colors hover:bg-sky">
                 {r}
@@ -63,21 +75,22 @@ function Ask({ question, quickReplies, onAnswer, onSkip }: { question: string; q
         }}
       >
         <label htmlFor="answer" className="sr-only">
-          Tên sản phẩm
+          {copy.label}
         </label>
         <input
           id="answer"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          autoFocus={quickReplies.length === 0 /* có gợi ý: không bật bàn phím che mất gợi ý */}
-          placeholder={quickReplies.length ? "Hoặc gõ tên hãng và mẫu" : "Ví dụ: Tai nghe Redmi Buds 6 Play"}
+          autoFocus={replies.length === 0 /* có gợi ý: không bật bàn phím che mất gợi ý */}
+          placeholder={replies.length ? copy.withReplies : copy.placeholder}
+          maxLength={200}
           className={`${field} min-h-14`}
         />
         <button type="submit" disabled={!text.trim()} className={btn.primary}>
-          Tiếp tục kiểm tra
+          {copy.submit}
         </button>
         <button type="button" onClick={onSkip} className={`${btn.quiet} self-center text-lg`}>
-          Bỏ qua
+          {copy.skip}
         </button>
       </form>
     </section>
@@ -88,6 +101,7 @@ function ErrorView({
   code,
   input,
   isCase,
+  image = false,
   onRetry,
   onNew,
   onPick,
@@ -95,12 +109,14 @@ function ErrorView({
   code?: string;
   input?: string;
   isCase: boolean;
+  /** Lượt gửi ảnh chụp màn hình (F4): lời nhắn lỗi nói về ảnh. */
+  image?: boolean;
   onRetry: () => void;
   onNew: (keep: string) => void;
   onPick: (url: string) => void;
 }) {
   // Với lượt bảo vệ chỉ gửi mã QR (input rỗng), truyền ký tự giữ chỗ để nút Thử lại vẫn hiện đúng.
-  const t = errorView(code, input || (isCase ? "(qr)" : undefined));
+  const t = errorView(code, input === IMAGE_ONLY_INPUT ? "" : input || (isCase ? "(qr)" : undefined), image);
   return (
     <section className="flex flex-col gap-5 rounded-lg bg-surface p-5 shadow-card sm:p-6">
       <div role="alert" className="flex flex-col gap-3">
@@ -115,7 +131,7 @@ function ErrorView({
           Thử lại
         </button>
       )}
-      <button type="button" onClick={() => onNew(t.clearInput || isCase ? "" : (input ?? ""))} className={btn.secondary}>
+      <button type="button" onClick={() => onNew(t.clearInput || isCase || input === IMAGE_ONLY_INPUT ? "" : (input ?? ""))} className={btn.secondary}>
         {isCase ? "Kiểm tra việc khác" : "Nhập link khác"}
       </button>
       {t.examples && !isCase && (
@@ -127,23 +143,36 @@ function ErrorView({
   );
 }
 
-export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; watch?: boolean }) {
+export function CheckApp({ tryOn = false, watch = false, imageInput = false, family = false }: { tryOn?: boolean; watch?: boolean; imageInput?: boolean; family?: boolean }) {
   const { state, start, answer, reset } = useCheck();
-  const [large, toggleLarge] = useLargeText();
+  /** Hồ sơ gửi kèm lượt tư vấn đang chạy (F6): gửi lại khi trả lời câu hỏi lại; có thì kết quả ghi "đã chọn theo hồ sơ". */
+  const [profile, setProfile] = useState<Profile | undefined>(undefined);
+  const budget = useBudget();
+  const purchases = usePurchases();
   const [draft, setDraft] = useState("");
   const [startedAt, setStartedAt] = useState<number | undefined>(undefined);
   const [tab, setTab] = useState<HomeTab>("mua");
-  /** ?doi_tra=<mã đơn Chợ Mẫu>: mở tab Đổi trả với đơn đã chọn. */
-  const [orderLink, setOrderLink] = useState<string | undefined>();
   /** Lượt bảo vệ gần nhất (chữ + QR + gợi ý) để "Thử lại" gửi đủ, không chỉ chữ. */
   const [lastCase, setLastCase] = useState<{ input: string; extra: CaseExtra } | undefined>(undefined);
+  /** Ảnh chụp màn hình của lượt gần nhất (F4), chỉ giữ trong bộ nhớ trang để "Kiểm tra lại" / "Thử lại" gửi lại được. */
+  const [lastImage, setLastImage] = useState<string | undefined>(undefined);
 
-  const begin = (input: string) => {
+  const begin = (input: string, image?: string) => {
     setLastCase(undefined);
+    setLastImage(image);
     setTab("mua");
     setStartedAt(Date.now());
     setDraft(input);
-    start(input);
+    const p = image ? undefined : profileForRequest(input);
+    setProfile(p);
+    start(input, undefined, image, p);
+  };
+  /** Chạy lại lượt thẩm định gần nhất: kèm ảnh nếu còn; lượt chỉ có ảnh mà ảnh đã mất (tải lại trang) thì về trang chủ. */
+  const again = () => {
+    const input = state.input ?? "";
+    if (lastImage) begin(input === IMAGE_ONLY_INPUT ? "" : input, lastImage);
+    else if (input && input !== IMAGE_ONLY_INPUT) begin(input);
+    else goHome();
   };
 
   /** Chế độ bảo vệ: đi qua Orchestrator (lib/agents/orchestrator.ts). */
@@ -167,17 +196,10 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
   // Mở trang với ?q=… (từ nút "Kiểm tra lại" ở /r/[id] hoặc nút Chia sẻ Android /chia-se) → chạy ngay.
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
-    const order = sp.get("doi_tra")?.trim();
-    if (order && /^cm\d{5,6}$/.test(order)) {
-      window.history.replaceState(null, "", "/kiem-tra");
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setTab("doi_tra");
-      setOrderLink(order);
-      return;
-    }
     const q = sp.get("q")?.trim();
     if (!q) return;
-    window.history.replaceState(null, "", "/kiem-tra");
+    window.history.replaceState(null, "", "/");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     begin(q);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -188,57 +210,51 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
         <Home
           onSubmit={begin}
           onCase={beginCase}
+          imageInput={imageInput}
+          family={family}
           initial={draft}
-          key={orderLink ?? "home"}
           initialTab={tab}
-          initialOrder={orderLink}
-          header={
-            <>
-              <Wordmark light onClick={() => goHome()} subtitle="Kiểm chứng độc lập cho người mua Việt Nam" />
-              <div className="flex items-center gap-2">
-                <Link href="/nguoi-than" className="hidden min-h-12 items-center gap-2 rounded-full px-4 text-base font-semibold text-white/90 transition-colors hover:bg-white/10 lg:inline-flex">
-                  <IconUsers className="size-5" /> Người thân nhận cảnh báo
-                </Link>
-                <TextSizeToggle light large={large} onToggle={toggleLarge} />
-              </div>
-            </>
-          }
+          header={<AppHeader mode="mua" tone="dark" onHome={() => goHome()} />}
         />
       </main>
     );
 
   return (
-    <Shell
-      header={
-        <>
-          <Wordmark onClick={() => goHome()} subtitle="Kiểm chứng độc lập cho người mua Việt Nam" />
-          <TextSizeToggle large={large} onToggle={toggleLarge} />
-        </>
-      }
-    >
+    <Shell header={<AppHeader mode="mua" onHome={() => goHome()} />}>
       <main className="flex flex-1 flex-col">
         {state.phase === "running" && <Progress state={state} startedAt={startedAt} />}
         {state.phase === "ask" && state.question && (
           <Ask
             question={state.question.question}
             quickReplies={state.question.quick_replies}
-            onAnswer={(t) => answer(t)}
-            onSkip={() => (state.input && !looksLikeLink(state.input) ? answer(state.input) : goHome())}
+            kind={state.question.kind}
+            remaining={state.question.kind === "ngan_sach" ? priceFit(budget, purchases, 0, new Date()).remaining : undefined}
+            onAnswer={(t) => answer(t, profile)}
+            onSkip={() =>
+              state.question?.kind === "ngan_sach"
+                ? answer("Chưa có ngân sách", profile)
+                : state.question?.kind === "nhu_cau"
+                  ? answer("Bỏ qua", profile)
+                  : state.input && !looksLikeLink(state.input)
+                    ? answer(state.input)
+                    : goHome()
+            }
           />
         )}
         {state.phase === "result" && state.result?.mode === "tham_dinh" && (
           <ResultCard
             result={state.result}
-            onRecheck={() => state.input && begin(state.input)}
+            onRecheck={again}
             onNew={() => goHome()}
             onRetryByName={() => begin(state.result?.mode === "tham_dinh" ? state.result.product.name : "")}
             shareUrl={state.checkId ? `${window.location.origin}/r/${state.checkId}` : undefined}
             tryOn={tryOn}
             checkId={state.checkId}
             watch={watch}
+            gemini={imageInput}
           />
         )}
-        {state.phase === "result" && state.result?.mode === "tu_van" && <AdviceCard advice={state.result} onCheck={begin} onNew={() => goHome()} />}
+        {state.phase === "result" && state.result?.mode === "tu_van" && <AdviceCard advice={state.result} onCheck={begin} onNew={() => goHome()} personalized={Boolean(profile)} />}
         {state.phase === "result" && state.result?.mode === "bao_ve" && (
           <CaseCard
             result={state.result}
@@ -253,7 +269,8 @@ export function CheckApp({ tryOn = false, watch = false }: { tryOn?: boolean; wa
             code={state.error?.code}
             input={state.input}
             isCase={Boolean(lastCase)}
-            onRetry={() => (lastCase ? beginCase(lastCase.input, lastCase.extra) : state.input && begin(state.input))}
+            image={Boolean(lastImage)}
+            onRetry={() => (lastCase ? beginCase(lastCase.input, lastCase.extra) : again())}
             onNew={goHome}
             onPick={begin}
           />

@@ -224,13 +224,6 @@ export const IconRefresh = ({ className }: P) => (
   </svg>
 );
 
-/** Giỏ hàng – logo Chợ Mẫu (sàn mô phỏng). */
-export const IconBasket = ({ className }: P) => (
-  <svg {...base} className={className}>
-    <path d="M5 10h14l-1.5 9.2a1 1 0 0 1-1 .8h-9a1 1 0 0 1-1-.8zM9 10l3-6 3 6M3 10h18" />
-  </svg>
-);
-
 export const IconCart = ({ className }: P) => (
   <svg {...base} className={className}>
     <circle cx="9" cy="20" r="1.4" />
@@ -296,6 +289,15 @@ export const IconHome = ({ className }: P) => (
   <svg {...base} className={className}>
     <path d="M3 10.5 12 3l9 7.5" />
     <path d="M5 9v11a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9" />
+  </svg>
+);
+
+/** Ảnh chụp màn hình (F4: kiểm từ ảnh). */
+export const IconImage = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <rect x="3" y="3" width="18" height="18" rx="3" />
+    <circle cx="9" cy="9" r="2" />
+    <path d="m21 15-5-5L5 21" />
   </svg>
 );
 

@@ -3,16 +3,16 @@ import { lineFeesAt, type FeeHistory } from "./fee-versions";
 
 // Vốn nhập hàng: lô hàng dự báo cần nhập có ĐÁNG nhập không (mỗi món còn lãi sau phí sàn và giá vốn?), tiền của shop có
 // đủ không, và nếu thiếu thì vay có lợi không: so lãi dự kiến của lô với tiền lãi vay trong thời gian bán hết lô.
-// Chỉ gợi ý vay khi lãi lô hàng sau khi trừ lãi vay vẫn dương, và luôn ghi rõ chi phí vay. Không gọi API của MoMo:
-// nút chỉ mở trang giới thiệu Vay Nhanh để người bán tự xem điều kiện, lãi suất thật trong hợp đồng.
+// Chỉ gợi ý vay khi lãi lô hàng sau khi trừ lãi vay vẫn dương, và luôn ghi rõ chi phí vay. Không gọi API của bên cho vay:
+// nút chỉ mở trang giới thiệu gói vay để người bán tự xem điều kiện, lãi suất thật trong hợp đồng.
 
 export const MOMO_VAY_NHANH = {
-  name: "Vay Nhanh trên MoMo",
+  name: "Vay vốn nhanh",
   /** Gói cho chủ cửa hàng từ 14/04/2026: từ 5 triệu, kỳ hạn từ 1 tháng, tất toán bất kỳ lúc nào; bên cho vay VietCredit. */
   min_vnd: 5_000_000,
   lender: "VietCredit (Tín Việt)",
   url: "https://www.momo.vn/tin-tuc/thong-bao/hot-vay-nhanh-nay-da-co-goi-vay-tu-5-trieu-cho-8622",
-  note: "MoMo quảng cáo lãi suất từ 1%/tháng; lãi suất thật phụ thuộc hồ sơ — nhập đúng lãi suất trong hợp đồng để tính.",
+  note: "Lãi suất quảng cáo từ 1%/tháng; lãi suất thật phụ thuộc hồ sơ — nhập đúng lãi suất trong hợp đồng để tính.",
 };
 export const DEFAULT_RATE_MONTHLY_PCT = 2;
 

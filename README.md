@@ -1,33 +1,15 @@
 # TuTin
 
-Trợ lý mua sắm đứng về phía người mua, chạy bên trong **Chợ Mẫu** – một sàn thương mại điện tử mô phỏng (781 món thật lấy từ Tiki, 27 danh mục, shop hư cấu, không thanh toán thật). Người dùng nói nhu cầu và ngân sách, TuTin làm tới bước cuối, người dùng chỉ bấm xác nhận:
+Trợ lý AI cho mua bán online, một trang có hai chế độ (công tắc **Người mua | Người bán** ở đầu trang):
 
-- **Soạn cả giỏ theo nhu cầu:** "soạn giỏ đi cắm trại 2 người dưới 1,5 triệu" → 6 món 1.211.000đ, kèm phương án rẻ hơn / tốt hơn. Món sàn chưa bán thì ghi "chưa có", không thay bừa.
-- **Tìm, so sánh, mua ngay:** "mua ngay tai nghe rẻ nhất dưới 300k" → phiếu đặt hàng có địa chỉ và mã giảm lợi nhất, chờ bấm Đặt hàng.
-- **Chọn size theo số đo** đã lưu trong hồ sơ (đọc bảng size của shop), lọc món hợp tuổi, giới tính.
-- **Ngân sách cá nhân:** hạn mức tháng và từng danh mục, chi tiêu tính từ đơn; giỏ và trang thanh toán báo trước khi vượt.
-- **Sau khi mua:** theo dõi đơn, hủy đơn, xác nhận đã nhận, soạn yêu cầu đổi trả có căn cứ ("CM24051 giao sai màu").
-- **Chặn lừa đảo:** tin nhắn đòi chuyển khoản, đặt cọc, OTP được cảnh báo ngay; dán link món ngoài sàn để kiểm giá và độ tin cậy (`/kiem-tra`).
+- **Người mua** (`/`): trước khi mua, dán link, tên sản phẩm hoặc tin nhắn đòi chuyển tiền. Agent so giá ở nhà bán lẻ uy tín, soi đánh giá, phân tích sản phẩm và người bán, báo dấu hiệu lừa đảo, kết luận nên mua / cân nhắc / đừng mua. Mọi giá, link, số sao đều có nguồn. Kèm canh giá báo email, chia sẻ kết quả, người thân nhận cảnh báo, thử đồ ảo.
+- **Người bán** (`/ban-hang`): kênh cho shop bán trên nhiều sàn (Shopee, TikTok Shop, Lazada, Tiki): gom doanh thu, phí, lãi thật, tồn kho, đối soát, đăng sản phẩm, có trợ lý AI.
 
-Việc hoàn tác được (tìm, bỏ vào giỏ, mở trang) TuTin làm luôn rồi báo; việc đụng tới tiền hoặc gửi đi (đặt đơn, gửi trả hàng, chuyển tiền) luôn chờ người dùng bấm.
+Sàn mô phỏng Chợ Mẫu (bản trước) đã bỏ ngày 03/12/2026; link cũ chuyển về trang chủ.
 
 Dự án dự thi MoMo Tech Contest 2026, chủ đề Trợ lý AI.
 
 > **Link chạy thật:** https://tutin.onrender.com (gói free của Render: lần mở đầu sau một lúc không ai dùng có thể mất khoảng 30 giây). Giám khảo dùng link có `?code=…` để có nhiều lượt hơn.
-
-## Trợ lý TuTin trong sàn: luật trước, model sau
-
-`POST /api/tro-ly` (`lib/assistant/router.ts`). Mỗi câu đi qua luật trước; chỉ câu luật không hiểu mới gọi model, và model không bao giờ viết con số (giá, tổng tiền, phí giao đều do code tính).
-
-| Tầng | Việc | Tỉ lệ câu (42 câu thử) | Chi phí |
-|---|---|---|---|
-| Luật | tìm hàng, giỏ, đơn, đổi trả, ngân sách, size, so sánh, lệnh mở trang / mua ngay, chuyển tiền | 81% | 0 token, trung vị 46 ms |
-| Model nhỏ (Groq `gpt-oss-20b`) | phân loại câu lạ, hỏi đáp về món đang xem | ≈10% | ≈650–820 token, 0,4–1,9 giây |
-| Model lớn (Groq `gpt-oss-120b`) | lập kế hoạch giỏ cho nhu cầu lạ, một vòng sửa bằng tên món thật | ≈10% | ≈2.100–3.500 token, 1,0–3,7 giây |
-
-Soạn giỏ (`lib/assistant/compose.ts`): kế hoạch từ 13 mẫu nhu cầu + quà tặng (`templates.ts`) hoặc từ model (gợi ý bằng tên món sàn có thật, món không có thì model đổi sang món cùng công dụng hoặc bỏ) → 8 ứng viên mỗi chỗ trong giỏ (khớp × chất lượng, loại phụ kiện) → quy hoạch động (bài toán cái túi) chọn tổ hợp tốt nhất không vượt ngân sách, món "cần có" ưu tiên. Kế hoạch từ model được nhớ 6 giờ.
-
-Đo lại: `pnpm test:live scripts/live/tro-ly.live.ts` (42 câu, 9 loại việc, model thật). Kết quả 03/12/2026: 81% câu 0 token, ≈310 token mỗi câu, 14/14 giỏ trong ngân sách. Chạy dồn 42 câu liền nhau có thể chạm giới hạn tốc độ của gói Groq miễn phí (429); khi đó TuTin không bỏ lửng mà đưa các món liên quan sàn đang có.
 
 ## Cách TuTin kiểm tra một món
 
@@ -51,27 +33,6 @@ Chế độ tư vấn (`lib/agent/advice.ts`) dùng cùng các công cụ và c�
 Canh giá chạy theo lịch bằng workflow GitHub Actions `dinh-ky.yml`. Workflow này cũng làm nóng cache cho các ví dụ Thử nhanh. Cần secret `CRON_SECRET` và variable `APP_URL` trong GitHub.
 
 Chi tiết: [docs/02-kien-truc.md](docs/02-kien-truc.md).
-
-## Chợ Mẫu: sàn mô phỏng TuTin làm việc bên trong
-
-Cả trang web là Chợ Mẫu, ghi rõ "sàn mô phỏng": không thanh toán, không giao hàng thật. Hàng bày bán là dữ liệu sản phẩm thật lấy từ Tiki (tên, giá lúc lấy, ảnh, phân loại, thông số) bằng `node scripts/cho-mau/crawl-tiki.mjs` (đọc chậm, có giãn cách), lưu ở `data/cho-mau/products.json`. Ảnh dùng thẳng CDN của Tiki, có ghi nguồn. Tên và địa chỉ người bán thật không hiển thị: mỗi món gán một shop hư cấu.
-
-Chức năng như sàn thật: tìm kiếm theo từ khóa có / không dấu, danh mục, trang sản phẩm có phân loại và đánh giá, yêu thích, trang shop, giỏ hàng (chọn món, sửa phân loại / số lượng), thanh toán (sổ địa chỉ, giao thường / hỏa tốc, mã giảm), đơn hàng tự chạy trạng thái tới "Giao hàng thành công", hủy đơn có lý do, xác nhận đã nhận, yêu cầu trả hàng, hồ sơ số đo, ngân sách tháng. Giỏ, hồ sơ, ngân sách, yêu thích nằm trong trình duyệt (localStorage); đơn và yêu cầu trả hàng lưu trên server theo khóa thiết bị.
-
-Đổi trả qua TuTin: người dùng nói "CM24051 giao sai màu" (hoặc bấm "Nhờ TuTin xử lý trả hàng" trên trang đơn) → agent đổi trả đọc đơn qua API (phân loại đã đặt, ngày giao, hạn trả), đối chiếu lời kể, soạn sẵn yêu cầu → người dùng đọc lại và tự bấm gửi → yêu cầu hiện trên trang đơn kèm nhãn "Gửi qua TuTin", shop mô phỏng phản hồi sau 1–3 phút.
-
-API (POST, `Cache-Control: no-store`; người mua nhận diện bằng khóa thiết bị, server chỉ lưu HMAC):
-
-| Route | Vào | Ra |
-|---|---|---|
-| `/api/tro-ly` | `{buyer_key, message, context, memory?, profile?, budget?, cart?}` | `{blocks, memory, usage}`; hồ sơ / ngân sách / giỏ gửi kèm từng câu, server không lưu |
-| `/api/cho-mau/san-pham` | `{ids[]}` | thông tin món (giỏ, yêu thích) |
-| `/api/cho-mau/don` | `{buyer_key}` | đơn của máy này (tự đặt + đơn mẫu) kèm yêu cầu trả hàng |
-| `/api/cho-mau/dat-hang` | `{buyer_key, items[], address, shipping, voucher?}` | `201 {checkout_id, orders}`; sai dữ liệu 400, quá nhiều đơn thử `qua_nhieu` 429 |
-| `/api/cho-mau/don/huy` | `{buyer_key, order_id, reason}` | hủy đơn chưa giao |
-| `/api/cho-mau/don/da-nhan` | `{buyer_key, order_id}` | xác nhận đã nhận hàng |
-| `/api/cho-mau/tra-hang` | `{buyer_key, order_id, reason, resolution, description, evidence[], check_id?}` | `201 {return}`; lỗi `khong_thay` 404, `qua_han` / `da_co_yeu_cau` 409, `qua_nhieu` 429 |
-| `/api/cho-mau/tra-hang/huy` | `{buyer_key, return_id}` | hủy được khi shop chưa đồng ý |
 
 ## Đánh giá
 
@@ -109,7 +70,6 @@ Cần tối thiểu `GROQ_API_KEY` (miễn phí tại console.groq.com) và `SEA
 |---|---|
 | `pnpm lint` / `pnpm typecheck` / `pnpm test` | Kiểm tra giống CI (test không gọi mạng; DB chạy bằng PGlite) |
 | `pnpm test:live` | Thử công cụ với mạng thật (Tiki, Tavily, trang bán lẻ). Cần key trong `.env.local`, không chạy trong CI |
-| `pnpm test:live scripts/live/tro-ly.live.ts --silent=false` | Đo trợ lý trên 42 câu với model thật: tỉ lệ câu 0 token, token, giỏ trong ngân sách, thời gian |
 | `pnpm build && pnpm start` | Chạy bản production |
 | `pnpm eval [--split holdout] [--only e01]` | Chạy bộ đánh giá với model và mạng thật (tốn token), ghi `eval/reports/` |
 | `pnpm db:generate` | Sinh migration SQL vào `drizzle/` sau khi sửa `lib/db/schema.ts`. Server tự áp migration khi khởi động |
@@ -124,12 +84,11 @@ Deploy: Render (gói free) theo `render.yaml`. Quy trình nhánh, CI, deploy: [d
 | `components/` | Giao diện: trang chủ, màn tiến trình, thẻ kết quả, màn lỗi; `tryon/` thuộc module thử đồ |
 | `lib/agent/` | Vòng lặp agent, sổ bằng chứng, so khớp, luật dấu hiệu, kiểm chứng, prompt, chế độ tư vấn, câu hỏi gửi shop |
 | `lib/tools/` | Công cụ: đọc link, Tiki API, tìm web, đọc trang (chặn địa chỉ nội bộ), danh sách nhà bán lẻ uy tín |
-| `lib/llm/` | Lớp LLM không gắn nhà cung cấp (Groq / Anthropic), chuyển model khi 429 |
+| `lib/llm/` | Lớp LLM không gắn nhà cung cấp (Groq / Anthropic / Gemini), chuyển model khi 429 / 503 |
 | `lib/check/` | Chạy lượt kiểm nền, kho sự kiện, lưu Postgres, cache 24 giờ, bằng chứng cho thử đồ |
 | `lib/limits/` | Giới hạn lượt, trần chi phí, ước tính chi phí |
-| `lib/assistant/`, `app/api/tro-ly/`, `components/assistant/` | Trợ lý TuTin: bộ định tuyến luật, soạn giỏ, mẫu nhu cầu, lệnh hành động, gọi model, khung chat |
-| `lib/personal/` | Hồ sơ, gợi ý size, lọc hợp tuổi / giới tính, ngân sách (hàm thuần, chạy cả ở trình duyệt) |
-| `lib/cho-mau/`, `components/cho-mau/`, `app/api/cho-mau/` | Chợ Mẫu: dữ liệu hàng, tìm kiếm, giá / phí giao / mã giảm, đơn, trả hàng, các trang sàn (`app/sp`, `gio-hang`, `thanh-toan`, `don`, `shop`, `yeu-thich`, `ho-so`, `ngan-sach`) |
+| `lib/personal/` | Hồ sơ cá nhân lưu trên máy (hàm thuần) |
+| `lib/ban-hang/`, `components/ban-hang/`, `app/ban-hang/`, `app/api/ban-hang/` | Kênh người bán: nhập dữ liệu sàn, lãi thật, thuế, tồn kho, đối soát, đăng sản phẩm, video, thu tiền, trợ lý AI người bán |
 | `lib/watch/`, `lib/mail.ts` | Canh giá: chọn nơi canh, đọc lại giá, gửi email (Resend) |
 | `lib/db/`, `drizzle/` | Schema Drizzle và migration |
 | `eval/`, `lib/eval/`, `scripts/eval/` | Bộ đánh giá |

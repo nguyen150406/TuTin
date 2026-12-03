@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
-import { ProfilePage } from "@/components/cho-mau/profile-page";
+import { ProfilePage } from "@/components/personal/profile-page";
 
-export const metadata: Metadata = { title: "Hồ sơ của tôi – Chợ Mẫu × TuTin", robots: { index: false } };
+export const metadata: Metadata = { title: "TuTin – Hồ sơ của tôi", robots: { index: false } };
 
+// /ho-so: số đo, kiểu mặc, sở thích (chỉ trên máy) để gợi ý size và tư vấn đúng gu.
 export default function Page() {
-  return <ProfilePage />;
+  return (
+    <main className="flex flex-1 flex-col">
+      <ProfilePage />
+    </main>
+  );
 }

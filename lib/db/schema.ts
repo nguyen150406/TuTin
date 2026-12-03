@@ -135,10 +135,7 @@ export const family_alerts = pgTable(
 export type CheckRow = typeof checks.$inferSelect;
 export type NewCheckRow = typeof checks.$inferInsert;
 
-/**
- * Yêu cầu trả hàng trên Chợ Mẫu – sàn MÔ PHỎNG (lib/cho-mau). Mỗi máy (khóa thiết bị, chỉ lưu HMAC) có bộ đơn mẫu riêng.
- * Trạng thái (đã gửi → shop xem → shop đồng ý) tính theo thời gian từ created_at, không cần cron.
- */
+/** Không còn dùng (đã bỏ Chợ Mẫu 03/12/2026). Giữ định nghĩa để migration sau không sinh lệnh DROP. */
 export const cho_mau_returns = pgTable(
   "cho_mau_returns",
   {
@@ -159,7 +156,7 @@ export const cho_mau_returns = pgTable(
   (t) => [index("cho_mau_returns_buyer_idx").on(t.buyer_hash, t.order_id)],
 );
 
-/** Đơn người dùng tự đặt trên Chợ Mẫu (sàn mô phỏng, không thanh toán thật). Hàng lấy từ data/cho-mau/products.json. */
+/** Không còn dùng (đã bỏ Chợ Mẫu 03/12/2026). Giữ định nghĩa để migration sau không sinh lệnh DROP. */
 export const cho_mau_orders = pgTable(
   "cho_mau_orders",
   {
@@ -214,6 +211,22 @@ export const ban_hang_sessions = pgTable(
     expires_at: timestamp("expires_at", { withTimezone: true }).notNull(),
   },
   (t) => [index("ban_hang_sessions_account_idx").on(t.account_id)],
+);
+
+/**
+ * Món đã kiểm của tài khoản TuTin (người mua đã đăng nhập lúc bấm Kiểm tra). Chỉ giữ id lượt kiểm; kết quả nằm ở `checks`.
+ * Xóa tài khoản → xóa danh sách. Không có khóa ngoại sang `checks` để lượt kiểm vẫn xóa theo lịch riêng.
+ */
+export const account_checks = pgTable(
+  "account_checks",
+  {
+    account_id: uuid("account_id")
+      .notNull()
+      .references(() => ban_hang_accounts.id, { onDelete: "cascade" }),
+    check_id: uuid("check_id").notNull(),
+    created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.account_id, t.check_id] }), index("account_checks_account_created_idx").on(t.account_id, t.created_at)],
 );
 
 /** Sản phẩm của shop (SKU chung cho mọi sàn): giá vốn, tồn kho để tính lãi và dự báo nhập hàng. */

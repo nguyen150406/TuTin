@@ -247,6 +247,25 @@ describe("kịch bản demo", () => {
     }
   });
 
+  it("QR chỉ chứa chữ: đọc phần chữ như tin nhắn (luật + LLM), không lộ số tài khoản", async () => {
+    const llm = scripted({ report_payment_signals: { signals: [], claimed_role: "nguoi_ban", asks_money: true } });
+    const { result, events } = await run("", { qrs: ["Ban chuyen tien coc 500k vao STK 0123456789 de giu hang nhe. Đặt cọc trước mới giao."], llm });
+    expect(result.findings.map((f) => f.code)).toContain("deposit_request");
+    expect(llm.calls).toContain("report_payment_signals");
+    expect(result.payment?.account_masked).toBe("•••• 6789");
+    const qrEv = result.evidence.find((e) => e.source_type === "user_qr");
+    expect(qrEv?.excerpt).not.toMatch(/Không đọc được/);
+    expect(JSON.stringify(events)).not.toContain("0123456789");
+  });
+
+  it("QR chỉ chứa chữ không liên quan tiền: nói rõ mã không phải mã chuyển khoản", async () => {
+    const { result } = await run("", { qrs: ["WIFI:S:QuanCafe;T:WPA;P:matkhau123;;"] });
+    expect(result.verdict).toBe("chua_du_du_lieu");
+    expect(result.missing_information.join(" ")).toMatch(/không phải mã chuyển khoản/);
+    expect(result.missing_information.join(" ")).not.toMatch(/Chưa đọc được yêu cầu chuyển tiền, mã QR/);
+    expect(JSON.stringify(result.evidence)).not.toContain("matkhau123");
+  });
+
   it("QR số tiền khác tin nhắn → mâu thuẫn", async () => {
     const qr = buildVietQr({ bin: "970422", account: "123456789", amount: 900000 });
     const { result } = await run("Bạn chuyển 500k tiền hàng theo mã này nhé", { qrs: [qr] });

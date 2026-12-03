@@ -1,34 +1,35 @@
 import { z } from "zod";
 
-// Ngân sách mua sắm cá nhân: hạn mức mỗi tháng (và theo danh mục), chi tiêu tính từ đơn trên Chợ Mẫu.
-// Hạn mức chỉ lưu trên máy (localStorage); chi tiêu tính lại từ danh sách đơn mỗi lần xem. Hàm thuần.
+// Ngân sách mua sắm cá nhân: hạn mức mỗi tháng và các khoản đã mua (bấm "Tôi đã mua" trên kết quả, hoặc tự thêm).
+// Tất cả chỉ lưu trên máy (localStorage, lib/ui/budget.ts); file này là hàm thuần, không đụng trình duyệt hay máy chủ.
 
 export const BudgetSchema = z.object({
   monthly: z.number().int().min(10_000).max(2_000_000_000).optional(),
-  /** Hạn mức riêng theo danh mục: { "thoi-trang": 1_000_000 }. */
-  cats: z.record(z.string().max(40), z.number().int().min(10_000).max(2_000_000_000)).optional(),
   /** Báo khi dùng tới % này (mặc định 80). */
   warn_pct: z.number().int().min(50).max(100).optional(),
 });
 export type Budget = z.infer<typeof BudgetSchema>;
 
-/** Phần đơn cần để tính chi tiêu. */
-export type SpendOrder = {
-  id: string;
-  code: string;
-  product: string;
-  cat: string;
-  total_vnd: number;
-  created_at: string;
-  status: string;
-  sample?: boolean;
-  return?: { status: string; resolution: string };
-};
+export const PurchaseSchema = z.object({
+  id: z.string().min(1).max(64),
+  name: z.string().trim().min(1).max(200),
+  price_vnd: z.number().int().min(1_000).max(2_000_000_000),
+  at: z.iso.datetime(),
+  /** Lượt kiểm sinh ra khoản này (nút "Tôi đã mua"), để biết đã ghi chưa. */
+  check_id: z.string().max(64).optional(),
+  url: z.url().max(2000).optional(),
+});
+export type Purchase = z.infer<typeof PurchaseSchema>;
+
+export const PURCHASE_MAX = 300;
+const KEEP_MONTHS = 13;
+
+const VN = 7 * 3600_000;
 
 /** "2026-12" theo giờ Việt Nam. */
 export function vnMonth(d: Date | string): string {
   const t = typeof d === "string" ? new Date(d) : d;
-  return new Date(t.getTime() + 7 * 3600_000).toISOString().slice(0, 7);
+  return new Date(t.getTime() + VN).toISOString().slice(0, 7);
 }
 
 export function monthLabel(m: string): string {
@@ -38,50 +39,48 @@ export function monthLabel(m: string): string {
 
 export function prevMonth(m: string, k = 1): string {
   const [y, mo] = m.split("-").map(Number);
-  const d = new Date(Date.UTC(y, mo - 1 - k, 1));
-  return d.toISOString().slice(0, 7);
+  return new Date(Date.UTC(y, mo - 1 - k, 1)).toISOString().slice(0, 7);
 }
 
-/** Đơn có tính vào chi tiêu không: bỏ đơn đã hủy và đơn đã được shop đồng ý trả hàng hoàn tiền. */
-export function counts(o: SpendOrder): boolean {
-  if (o.status === "da_huy") return false;
-  if (o.return && o.return.status === "dong_y" && o.return.resolution === "hoan_tien") return false;
-  return true;
+export function daysInMonth(month: string): number {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
 
-export type Spending = { month: string; total: number; byCat: Record<string, number>; orders: SpendOrder[]; refunded: number };
+/** Ô nhập số tiền: "2.000.000", "2tr", "2 triệu", "1tr5", "1,5 triệu", "500k", "500 nghìn". */
+export function parseMoney(raw: string): number | undefined {
+  const t = raw.trim().toLowerCase().replace(/\s+/g, " ").replace(/\s*(đ|vnđ|vnd|đồng)$/, "");
+  const m = t.match(/^(\d+(?:[.,]\d+)*)\s*(triệu|tr|củ|k|nghìn|ngàn)?\s*(\d)?$/);
+  if (!m) return undefined;
+  const [, num, unit, tail] = m;
+  if (unit && /^(triệu|tr|củ)$/.test(unit)) return Math.round((parseFloat(num.replace(",", ".")) + (tail ? Number(tail) / 10 : 0)) * 1_000_000);
+  if (unit) return Math.round(parseFloat(num.replace(",", ".")) * 1000);
+  if (tail) return undefined;
+  const n = Number(num.replace(/[.,]/g, ""));
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
 
-export function spendingOf(orders: SpendOrder[], month: string): Spending {
-  // Đơn mẫu (có sẵn để thử đổi trả) không phải tiền người dùng tiêu.
-  const inMonth = orders.filter((o) => !o.sample && vnMonth(o.created_at) === month);
-  const out: Spending = { month, total: 0, byCat: {}, orders: [], refunded: 0 };
-  for (const o of inMonth) {
-    if (!counts(o)) {
-      if (o.status !== "da_huy") out.refunded += o.total_vnd;
-      continue;
-    }
-    out.total += o.total_vnd;
-    out.byCat[o.cat] = (out.byCat[o.cat] ?? 0) + o.total_vnd;
-    out.orders.push(o);
-  }
-  return out;
+export const vnd = (n: number) => `${Math.round(n).toLocaleString("de-DE")} đ`;
+
+export type Spending = { month: string; total: number; items: Purchase[] };
+
+export function spendingOf(purchases: Purchase[], month: string): Spending {
+  const items = purchases.filter((p) => vnMonth(p.at) === month).sort((a, b) => b.at.localeCompare(a.at));
+  return { month, total: items.reduce((s, p) => s + p.price_vnd, 0), items };
 }
 
 export type Level = "none" | "ok" | "warn" | "over";
-export type CatState = { cat: string; limit: number; spent: number; pending: number; pct: number; level: Level };
+
 export type BudgetState = {
   month: string;
   limit?: number;
   spent: number;
-  /** Tiền của giỏ / đơn đang tính đặt (chưa trừ). */
-  pending: number;
   remaining?: number;
-  /** % đã dùng (gồm phần đang tính đặt). */
+  /** % đã dùng. */
   pct?: number;
   level: Level;
-  cats: CatState[];
   daysLeft: number;
-  /** Mỗi ngày còn lại tiêu được bao nhiêu để không vượt. */
+  /** Mỗi ngày còn lại tiêu được bao nhiêu để không vượt (làm tròn xuống nghìn). */
   perDay?: number;
   /** Dự đoán chi cả tháng nếu giữ tốc độ hiện tại. */
   projected: number;
@@ -89,62 +88,86 @@ export type BudgetState = {
 
 const levelOf = (pct: number, warn: number): Level => (pct > 100 ? "over" : pct >= warn ? "warn" : "ok");
 
-export function daysInMonth(month: string): number {
-  const [y, m] = month.split("-").map(Number);
-  return new Date(Date.UTC(y, m, 0)).getUTCDate();
-}
-
-export function budgetState(b: Budget | undefined, s: Spending, now: Date, pending: { total: number; byCat: Record<string, number> } = { total: 0, byCat: {} }): BudgetState {
-  const warn = b?.warn_pct ?? 80;
+export function budgetState(b: Budget | undefined, s: Spending, now: Date): BudgetState {
   const dim = daysInMonth(s.month);
-  const today = Number(new Date(now.getTime() + 7 * 3600_000).toISOString().slice(8, 10));
   const current = vnMonth(now) === s.month;
+  const today = Number(new Date(now.getTime() + VN).toISOString().slice(8, 10));
   const daysLeft = current ? dim - today + 1 : 0;
   const elapsed = current ? today : dim;
   const projected = current ? Math.round((s.total / Math.max(elapsed, 1)) * dim) : s.total;
-  const used = s.total + pending.total;
-  const cats: CatState[] = Object.entries(b?.cats ?? {}).map(([cat, limit]) => {
-    const spent = s.byCat[cat] ?? 0;
-    const pend = pending.byCat[cat] ?? 0;
-    const pct = Math.round(((spent + pend) / limit) * 100);
-    return { cat, limit, spent, pending: pend, pct, level: levelOf(pct, warn) };
-  });
-  if (!b?.monthly) return { month: s.month, spent: s.total, pending: pending.total, level: "none", cats, daysLeft, projected };
-  const pct = Math.round((used / b.monthly) * 100);
-  const remaining = b.monthly - used;
+  if (!b?.monthly) return { month: s.month, spent: s.total, level: "none", daysLeft, projected };
+  const pct = Math.round((s.total / b.monthly) * 100);
+  const remaining = b.monthly - s.total;
   return {
     month: s.month,
     limit: b.monthly,
     spent: s.total,
-    pending: pending.total,
     remaining,
     pct,
-    level: levelOf(pct, warn),
-    cats,
+    level: levelOf(pct, b.warn_pct ?? 80),
     daysLeft,
     perDay: daysLeft > 0 && remaining > 0 ? Math.floor(remaining / daysLeft / 1000) * 1000 : undefined,
     projected,
   };
 }
 
-const v = (n: number) => `${Math.round(n).toLocaleString("de-DE")}đ`;
-
 /** Nhận xét ngắn về chi tiêu (luật, không cần model). */
-export function budgetTips(st: BudgetState, s: Spending, catName: (k: string) => string): string[] {
+export function budgetTips(st: BudgetState, s: Spending): string[] {
   const tips: string[] = [];
-  if (st.limit) {
-    if (st.level === "over") tips.push(`Đã vượt ngân sách ${v(-(st.remaining ?? 0))}. TuTin sẽ ưu tiên gợi ý món rẻ hơn và nhắc trước khi bạn đặt thêm.`);
-    else if (st.level === "warn") tips.push(`Đã dùng ${st.pct}% ngân sách, còn ${v(st.remaining ?? 0)} cho ${st.daysLeft} ngày.`);
-    // Đầu tháng (dưới 7 ngày) một đơn lớn làm dự đoán phóng đại: chưa đoán. Số làm tròn tới 10 nghìn.
-    const elapsed = daysInMonth(st.month) - st.daysLeft + 1;
-    if (st.projected > st.limit && st.level !== "over" && st.daysLeft > 3 && elapsed >= 7 && s.orders.length >= 2)
-      tips.push(`Giữ tốc độ này thì cả tháng sẽ tiêu khoảng ${v(Math.round(st.projected / 10_000) * 10_000)}, vượt ${v(Math.round((st.projected - st.limit) / 10_000) * 10_000)}.`);
-    if (st.perDay && st.level === "ok") tips.push(`Mỗi ngày còn lại có thể chi khoảng ${v(st.perDay)} mà vẫn trong ngân sách.`);
+  if (!st.limit) {
+    tips.push("Đặt ngân sách tháng để TuTin nhắc trên từng kết quả kiểm khi bạn sắp tiêu quá tay.");
+    return tips;
   }
-  const top = Object.entries(s.byCat).sort((a, b) => b[1] - a[1])[0];
-  if (top && s.total > 0 && top[1] / s.total >= 0.5 && s.orders.length >= 2) tips.push(`${catName(top[0])} chiếm ${Math.round((top[1] / s.total) * 100)}% chi tiêu tháng này.`);
-  for (const c of st.cats) if (c.level === "over") tips.push(`${catName(c.cat)} đã vượt hạn mức riêng (${v(c.spent + c.pending)} / ${v(c.limit)}).`);
-  if (s.refunded > 0) tips.push(`Đã được hoàn ${v(s.refunded)} từ yêu cầu trả hàng, không tính vào chi tiêu.`);
-  if (!st.limit) tips.push("Đặt ngân sách tháng để TuTin nhắc khi sắp tiêu quá tay và soạn giỏ vừa túi tiền.");
+  if (st.level === "over") tips.push(`Đã vượt ngân sách ${vnd(-(st.remaining ?? 0))}.`);
+  else if (st.level === "warn") tips.push(`Đã dùng ${st.pct}% ngân sách, còn ${vnd(st.remaining ?? 0)} cho ${st.daysLeft} ngày.`);
+  // Đầu tháng (dưới 7 ngày) một khoản lớn làm dự đoán phóng đại: chưa đoán. Số làm tròn tới 10 nghìn.
+  const elapsed = daysInMonth(st.month) - st.daysLeft + 1;
+  if (st.projected > st.limit && st.level !== "over" && st.daysLeft > 3 && elapsed >= 7 && s.items.length >= 2) {
+    const r = (n: number) => Math.round(n / 10_000) * 10_000;
+    tips.push(`Giữ tốc độ này thì cả tháng sẽ tiêu khoảng ${vnd(r(st.projected))}, vượt ${vnd(r(st.projected - st.limit))}.`);
+  }
+  if (st.perDay && st.level === "ok") tips.push(`Mỗi ngày còn lại có thể chi khoảng ${vnd(st.perDay)} mà vẫn trong ngân sách.`);
   return tips;
+}
+
+export type PriceFit = {
+  month: string;
+  level: Level;
+  /** Còn lại trước khi mua món này (âm = đã vượt). */
+  remaining?: number;
+  /** Còn lại sau khi mua. */
+  after?: number;
+  /** % ngân sách đã dùng sau khi mua. */
+  pct_after?: number;
+};
+
+/** Món giá `price` ảnh hưởng ngân sách tháng này ra sao. */
+export function priceFit(b: Budget | undefined, purchases: Purchase[], price: number, now: Date): PriceFit {
+  const month = vnMonth(now);
+  const spent = spendingOf(purchases, month).total;
+  if (!b?.monthly) return { month, level: "none" };
+  const remaining = b.monthly - spent;
+  const after = remaining - price;
+  const pct_after = Math.round(((spent + price) / b.monthly) * 100);
+  return { month, level: after < 0 ? "over" : levelOf(pct_after, b.warn_pct ?? 80), remaining, after, pct_after };
+}
+
+export function fitText(f: PriceFit, price: number): string {
+  const m = `tháng ${Number(f.month.slice(5))}`;
+  if (f.level === "none" || f.remaining === undefined || f.after === undefined)
+    return "Đặt ngân sách tháng để TuTin nói món này còn vừa túi tiền không.";
+  if (f.remaining < 0) return `Ngân sách ${m} đã vượt ${vnd(-f.remaining)}. Mua thêm món này sẽ vượt ${vnd(-f.remaining + price)}.`;
+  const head = `${m[0].toUpperCase()}${m.slice(1)} còn ${vnd(f.remaining)}.`;
+  if (f.level === "over") return `${head} Mua món này sẽ vượt ngân sách ${vnd(-f.after)}.`;
+  if (f.level === "warn") return `${head} Mua món này xong là đã dùng ${f.pct_after}% ngân sách tháng.`;
+  return `${head} Mua món này xong còn ${vnd(f.after)}.`;
+}
+
+/** Giữ khoản trong 13 tháng gần nhất (gồm tháng này), tối đa 300 khoản mới nhất. */
+export function trimPurchases(list: Purchase[], now: Date): Purchase[] {
+  const oldest = prevMonth(vnMonth(now), KEEP_MONTHS - 1);
+  return list
+    .filter((p) => vnMonth(p.at) >= oldest)
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, PURCHASE_MAX);
 }

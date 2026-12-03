@@ -43,7 +43,7 @@ async function Shared({ params }: { params: PageProps<"/r/[id]">["params"] }) {
     if (c) return <SharedCaseView id={c.id} result={c.result} checkedAt={c.checkedAt} />;
     return <MessagePage title="Không tìm thấy kết quả này">Link có thể bị sai, hoặc lượt kiểm chưa xong. Bạn dán link sản phẩm để TuTin kiểm tra lại nhé.</MessagePage>;
   }
-  return <SharedView id={shared.id} result={shared.result} checkedAt={shared.checkedAt} tryOn={env().TRYON_ENABLED} watch={watchEnabled()} />;
+  return <SharedView id={shared.id} result={shared.result} checkedAt={shared.checkedAt} tryOn={env().TRYON_ENABLED} watch={watchEnabled()} gemini={env().LLM_PROVIDER === "gemini"} />;
 }
 
 export default function Page({ params }: PageProps<"/r/[id]">) {

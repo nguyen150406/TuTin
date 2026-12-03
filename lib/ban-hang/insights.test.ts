@@ -128,7 +128,7 @@ describe("ước tính thuế", () => {
   });
 });
 
-describe("vốn nhập hàng và Vay Nhanh", () => {
+describe("vốn nhập hàng và Vay vốn nhanh", () => {
   const inv = inventoryForecast(data);
   it("chỉ xét sản phẩm cần nhập; lô có lãi được đánh giá, xếp theo lãi trên vốn", () => {
     const f = restockFunding(data, inv);

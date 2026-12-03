@@ -35,7 +35,7 @@ export async function sessionToken(): Promise<string | undefined> {
 export async function requireAccount(): Promise<{ db: Db; account: Account }> {
   const db = await sellerDb();
   const account = await accountFromToken(db, await sessionToken());
-  if (!account) throw new BhError(401, "chua_dang_nhap", "Bạn cần đăng nhập Kênh người bán.");
+  if (!account) throw new BhError(401, "chua_dang_nhap", "Bạn cần đăng nhập tài khoản TuTin.");
   return { db, account };
 }
 

@@ -44,7 +44,10 @@ export function checkStream(store: CheckStore, id: string, opts: { signal?: Abor
         clearInterval(ping);
         opts.signal?.removeEventListener("abort", onAbort);
       };
-      for (const e of record?.events ?? []) send(e);
+      // Trả lời câu hỏi (cùng check_id): chỉ phát lại từ lần "accepted" mới nhất, không phát lại câu hỏi và "done" cũ.
+      const events = record?.events ?? [];
+      const from = events.findLastIndex((e) => e.event === "accepted");
+      for (const e of from > 0 ? events.slice(from) : events) send(e);
       if (!record) close();
     },
     cancel() {

@@ -1,14 +1,16 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import type { CheckResult, Source, Verdict } from "@/lib/schema/check";
+import { SHOP_LABEL, type CheckResult, type ShopType, type Source, type Verdict } from "@/lib/schema/check";
 import { PLATFORM_LABEL, vnd } from "@/lib/ui/check-state";
 import { isTryOnCategory } from "@/lib/schema/tryon";
+import { ForYou } from "./personal/for-you";
 import { TryOnEntry } from "./tryon/entry";
 import { canWatch, WatchForm } from "./watch-form";
 import { ReportDraft } from "./report-draft";
 import { shouldOfferReport } from "@/lib/ui/report";
 import { IconAlert, IconCheckCircle, IconChevron, IconCopy, IconExternal, IconHelp, IconMinus, IconPlus, IconShare, IconStar, IconStop, IconTag } from "./icons";
+import { Followup } from "./followup";
 import { btn, cardFlat, refChip } from "./ui";
 
 // Thẻ kết quả thẩm định món hàng ("Xanh tin cậy"):
@@ -24,6 +26,14 @@ const VERDICT_UI: Record<Verdict, { label: string; icon: (p: { className?: strin
 
 const TIER_LABEL: Record<number, string> = { 1: "Gian hàng chính hãng", 2: "Nhà bán lẻ lớn", 3: "Shop đánh giá cao" };
 
+// F7: chip loại người bán. Xanh lá chỉ cho loại có bằng chứng; shop thường màu chờ; chưa rõ trung tính.
+const SHOP_UI: Record<ShopType, string> = {
+  mall_chinh_hang: "bg-go-soft text-go",
+  nha_ban_le_lon: "bg-brand-soft text-brand",
+  shop_thuong: "bg-wait-soft text-wait",
+  khong_ro: "bg-surface-alt text-ink-2",
+};
+
 const KIND_LABEL: Record<Source["kind"], string> = {
   san: "Sàn",
   nha_ban_le: "Nhà bán lẻ",
@@ -32,6 +42,7 @@ const KIND_LABEL: Record<Source["kind"], string> = {
   bao: "Báo",
   co_quan_nha_nuoc: "Cơ quan nhà nước",
   khac: "Khác",
+  anh_chup: "Ảnh chụp màn hình",
 };
 
 const SEVERITY_UI = {
@@ -40,6 +51,7 @@ const SEVERITY_UI = {
   nhe: { label: "Nhẹ", cls: "bg-unknown-soft text-unknown" },
 } as const;
 
+const star1 = (n: number) => `${n.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}★`;
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" });
 
 function Refs({ ids, order, onJump }: { ids: string[]; order: Map<string, number>; onJump?: () => void }) {
@@ -98,6 +110,12 @@ function Section({
   );
 }
 
+/** Giá thấp nhất TuTin thấy cho món (giá trên trang hoặc nơi bán uy tín rẻ hơn). */
+function lowestPrice(r: CheckResult): number | undefined {
+  const all = [r.product.price?.vnd, ...r.cheaper.map((c) => c.price.vnd)].filter((v): v is number => typeof v === "number" && v > 0);
+  return all.length ? Math.min(...all) : undefined;
+}
+
 export function ResultCard({
   result,
   onRecheck,
@@ -107,6 +125,7 @@ export function ResultCard({
   tryOn = false,
   checkId,
   watch = false,
+  gemini = false,
 }: {
   result: CheckResult;
   onRecheck: () => void;
@@ -119,19 +138,25 @@ export function ResultCard({
   checkId?: string;
   /** Canh giá bật trên server (DB + email, SAA-34). */
   watch?: boolean;
+  /** Server chạy Gemini: ghi rõ câu hỏi tiếp gửi cho Google (spec mục 3). */
+  gemini?: boolean;
 }) {
   const ui = VERDICT_UI[result.verdict];
   const order = new Map(result.sources.map((s, i) => [s.id, i + 1]));
   const p = result.product;
+  const fromShot = result.sources.some((s) => s.kind === "anh_chup");
+  // Model hay mở đầu kết luận bằng chính nhãn ("Đừng mua: …") trong khi nhãn đã in to ngay trên.
+  const headline = stripLabel(result.headline, ui.label);
   const best = result.cheaper[0];
   const watchable = watch && Boolean(checkId) && canWatch(result);
   const at = (sourceId: string) => {
     const s = result.sources.find((x) => x.id === sourceId);
     return s ? hhmm(s.fetched_at) : undefined;
   };
+  const ri = result.review_insight;
   const hasMore =
     result.cheaper.length > 0 ||
-    Boolean(result.review_insight?.on_platform || result.review_insight?.independent_summary || result.review_insight?.checked) ||
+    Boolean(ri?.on_platform || ri?.independent_summary) ||
     result.alternatives.length > 0 ||
     Boolean(result.seller_questions?.length) ||
     result.sources.length > 0;
@@ -141,7 +166,7 @@ export function ResultCard({
   const openSources = () => setSourcesOpen(true);
 
   const share = async () => {
-    const text = `TuTin kiểm tra "${p.name}": ${ui.label}. ${result.headline}`;
+    const text = `TuTin kiểm tra "${p.name}": ${ui.label}. ${headline}`;
     const url = shareUrl ?? window.location.href;
     try {
       if (navigator.share) await navigator.share({ title: "TuTin", text, url });
@@ -190,11 +215,20 @@ export function ResultCard({
           <h1 className="line-clamp-2 text-[1.25rem] font-extrabold leading-snug tracking-[-0.02em] text-ink">{p.name}</h1>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-base font-medium text-ink-3">
             <span>
-              {p.url || p.platform !== "khac" ? PLATFORM_LABEL[p.platform] : "Tìm theo tên"}
+              {p.url || p.platform !== "khac" ? PLATFORM_LABEL[p.platform] : fromShot ? "Từ ảnh chụp" : "Tìm theo tên"}
               {p.seller_name ? ` · ${p.seller_name}` : ""}
             </span>
             {p.price ? <span className="font-bold tabular-nums text-ink-2">· {vnd(p.price.vnd)}</span> : null}
           </p>
+          {result.shop && (
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-base leading-relaxed text-ink-2">
+              <span className={`inline-flex shrink-0 items-center rounded-full px-3 py-1 text-sm font-extrabold ${SHOP_UI[result.shop.type]}`}>{SHOP_LABEL[result.shop.type]}</span>
+              <span className="min-w-0">
+                {result.shop.reason}
+                <Refs ids={result.shop.source_ids} order={order} onJump={openSources} />
+              </span>
+            </p>
+          )}
         </div>
       </header>
 
@@ -206,7 +240,7 @@ export function ResultCard({
             <ui.icon className="size-4" /> Kết luận
           </span>
           <p className="relative mt-3 text-[2.5rem] font-extrabold leading-none tracking-[-0.045em] sm:text-[2.75rem]">{ui.label}</p>
-          <p className="relative mt-2.5 text-lg font-semibold leading-relaxed text-white/95">{result.headline}</p>
+          <p className="relative mt-2.5 text-lg font-semibold leading-relaxed text-white/95">{headline}</p>
           {result.partial && (
             <p className="relative mt-3 flex flex-wrap items-center gap-x-3 text-base text-white/95">
               Phần phân tích bị gián đoạn, kiểm lại thường sẽ có kết luận.
@@ -240,6 +274,12 @@ export function ResultCard({
                   <IconStar className="size-5 text-[#f5a623]" />
                 </p>
                 {p.rating_count ? <p className="mt-1.5 text-base text-ink-3">{p.rating_count.toLocaleString("de-DE")} lượt</p> : null}
+                {/* Điểm của mẫu đã đọc có thể khác điểm sàn: luôn in cả hai số của mẫu để không tưởng lọc làm tụt điểm sàn */}
+                {ri?.adjusted_rating !== undefined && ri.avg_all !== undefined && ri.read && ri.suspicious ? (
+                  <p className="mt-1 text-base font-semibold text-ink-2">
+                    {ri.read} đánh giá đã đọc: {star1(ri.avg_all)} → {star1(ri.adjusted_rating)} sau lọc
+                  </p>
+                ) : null}
               </div>
             ) : null}
             {result.sources.length > 0 && (
@@ -272,6 +312,11 @@ export function ResultCard({
           </div>
         )}
       </section>
+
+      {/* Cá nhân hóa (trên máy): vừa ngân sách tháng không, "Tôi đã mua món này", size theo hồ sơ */}
+      {result.verdict !== "dung_mua" && (
+        <ForYou name={p.name} price={lowestPrice(result)} category={p.category} checkId={checkId} url={p.url} />
+      )}
 
       {/* Phân tích món: điểm mạnh, điểm cần lưu ý, hợp với ai – mỗi ý có nguồn */}
       {insight && (insight.pros.length > 0 || insight.cons.length > 0) && (
@@ -318,6 +363,30 @@ export function ResultCard({
         </section>
       )}
 
+      {/* F1: TuTin đọc đánh giá của người mua, agent gắn nhãn đáng ngờ, code tính điểm sau lọc */}
+      {ri?.checked && (
+        <section aria-label="Đánh giá của người mua" className={`${cardFlat} flex flex-col gap-3 p-5`}>
+          <h2 className="text-lg font-extrabold text-ink">Đánh giá của người mua</h2>
+          <p className="text-lg leading-relaxed text-ink">
+            {ri.checked}
+            <Refs ids={ri.source_ids} order={order} onJump={openSources} />
+          </p>
+          {ri.flagged && ri.flagged.length > 0 && (
+            <div className="flex flex-col gap-2.5">
+              <h3 className="text-base font-semibold text-wait">Đánh giá đáng ngờ</h3>
+              <ul className="flex flex-col gap-2.5">
+                {ri.flagged.map((f, i) => (
+                  <li key={i} className="rounded-2xl bg-wait-soft px-4 py-3 text-base leading-relaxed text-ink">
+                    <span className="font-semibold">“{f.quote}”</span>
+                    <span className="mt-0.5 block text-ink-2">{f.why}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Điểm gắn module Thử đồ (B) – docs/02 mục 14.3: ngay dưới 3 lý do */}
       {tryOn && isTryOnCategory(p.category) && <TryOnEntry result={result} checkId={checkId} />}
 
@@ -354,6 +423,9 @@ export function ResultCard({
         {watchable && result.verdict === "nen_mua" && <WatchForm result={result} checkId={checkId!} primary={false} />}
         {shouldOfferReport(result) && <ReportDraft result={result} shareUrl={shareUrl} />}
       </div>
+
+      {/* F2: hỏi tiếp về món vừa kiểm (cần id lượt kiểm để server lấy bằng chứng 24 giờ) */}
+      {checkId && <Followup checkId={checkId} onRecheck={onRecheck} gemini={gemini} />}
 
       {/* Phần mở rộng */}
       {hasMore && (
@@ -392,22 +464,12 @@ export function ResultCard({
             </Section>
           )}
 
-          {result.review_insight && (result.review_insight.on_platform || result.review_insight.independent_summary || result.review_insight.checked) && (
+          {ri && (ri.on_platform || ri.independent_summary) && (
             <Section title="Review nói gì">
-              <div className="flex flex-col gap-3">
-                {(result.review_insight.on_platform || result.review_insight.independent_summary) && (
-                  <p className="text-lg leading-relaxed text-ink">
-                    {[result.review_insight.on_platform && `Trên sàn ${result.review_insight.on_platform}`, result.review_insight.independent_summary].filter(Boolean).join(" · ")}
-                    {!result.review_insight.checked && <Refs ids={result.review_insight.source_ids} order={order} onJump={openSources} />}
-                  </p>
-                )}
-                {result.review_insight.checked && (
-                  <p className="text-lg leading-relaxed text-ink">
-                    {result.review_insight.checked}
-                    <Refs ids={result.review_insight.source_ids} order={order} onJump={openSources} />
-                  </p>
-                )}
-              </div>
+              <p className="text-lg leading-relaxed text-ink">
+                {[ri.on_platform && `Trên sàn ${ri.on_platform}`, ri.independent_summary].filter(Boolean).join(" · ")}
+                <Refs ids={ri.source_ids} order={order} onJump={openSources} />
+              </p>
             </Section>
           )}
 
@@ -454,9 +516,14 @@ export function ResultCard({
                   <li key={s.id} id={`nguon-${i + 1}`} className="flex gap-3 text-base leading-relaxed">
                     <span className="mt-0.5 inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded-lg bg-surface-alt px-1.5 font-mono text-sm font-bold text-brand-ink">{i + 1}</span>
                     <span className="min-w-0">
-                      <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-ink underline decoration-brand/30 underline-offset-4 hover:decoration-brand">
-                        {s.title}
-                      </a>
+                      {/^https?:\/\//i.test(s.url) ? (
+                        <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-ink underline decoration-brand/30 underline-offset-4 hover:decoration-brand">
+                          {s.title}
+                        </a>
+                      ) : (
+                        // Nguồn không phải trang web (chữ đọc từ ảnh bạn gửi, F4): không có link để mở.
+                        <span className="font-semibold text-brand-ink">{s.title}</span>
+                      )}
                       <span className="block text-ink-3">
                         {KIND_LABEL[s.kind]} · đọc lúc {hhmm(s.fetched_at)}
                       </span>
@@ -478,4 +545,11 @@ export function ResultCard({
       </p>
     </article>
   );
+}
+
+function stripLabel(headline: string, label: string): string {
+  const h = headline.trim();
+  if (!h.toLowerCase().startsWith(label.toLowerCase())) return h;
+  const rest = h.slice(label.length).replace(/^\s*[:\-–—,.]\s*/, "");
+  return rest && rest !== h.slice(label.length) ? rest.charAt(0).toUpperCase() + rest.slice(1) : h;
 }

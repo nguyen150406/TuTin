@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useReducer, useRef } from "react";
+import type { Profile } from "@/lib/personal/profile";
 import { parseEvents } from "@/lib/schema/events";
 import { INITIAL, reduce, type ViewLike } from "./check-state";
 
@@ -25,8 +26,6 @@ export type CaseExtra = {
     received_at?: string;
     return_days?: number;
     family_owner?: string;
-    /** Mã đơn Chợ Mẫu (sàn mô phỏng). */
-    cho_mau_order?: string;
   };
 };
 
@@ -119,19 +118,23 @@ export function useCheck(opts: { syncUrl?: boolean; resumeId?: string } = {}) {
     [poll, syncUrl],
   );
 
-  /** extra: chế độ bảo vệ – payload QR đã giải mã trên máy + gợi ý từ form (lib/check/service.ts CaseHintsSchema). */
+  /**
+   * extra: chế độ bảo vệ – payload QR đã giải mã trên máy + gợi ý từ form (lib/check/service.ts CaseHintsSchema).
+   * image: ảnh chụp màn hình đã nén (F4), chỉ gửi kèm lượt này, không lưu trên server.
+   */
   const start = useCallback(
-    (input: string, extra?: CaseExtra) => {
+    (input: string, extra?: CaseExtra, image?: string, profile?: Profile) => {
       dispatch({ type: "start", input });
-      void run({ input, ...(extra?.qr?.length ? { qr: extra.qr } : {}), ...(extra?.hints ? { hints: extra.hints } : {}) });
+      void run({ input, ...(extra?.qr?.length ? { qr: extra.qr } : {}), ...(extra?.hints ? { hints: extra.hints } : {}), ...(image ? { image } : {}), ...(profile ? { profile } : {}) });
     },
     [run],
   );
 
+  /** profile: hồ sơ trên máy, gửi lại khi trả lời câu tư vấn hỏi lại (máy chủ không giữ hồ sơ giữa hai lần gọi). */
   const answer = useCallback(
-    (text: string) => {
+    (text: string, profile?: Profile) => {
       if (!idRef.current) return;
-      void run({ check_id: idRef.current, answer: text });
+      void run({ check_id: idRef.current, answer: text, ...(profile ? { profile } : {}) });
     },
     [run],
   );

@@ -10,6 +10,8 @@ describe("model dự phòng", () => {
     ]);
     expect(llmFallbackModels(parseEnv({ LLM_FALLBACK_MODEL: "none" }))).toEqual([]);
     expect(llmFallbackModels(parseEnv({ LLM_PROVIDER: "anthropic" }))).toEqual([]);
+    // Gemini gói free: mỗi model một hạn mức → hai model còn lại làm dự phòng.
+    expect(llmFallbackModels(parseEnv({ LLM_PROVIDER: "gemini" }))).toEqual(["gemini-3.8-flash", "gemini-4-hydrogen"]);
   });
 });
 
@@ -50,6 +52,7 @@ describe("parseEnv", () => {
   it("chọn model mặc định theo nhà cung cấp, LLM_MODEL đè lên", () => {
     expect(llmModel(parseEnv({}))).toBe("openai/gpt-oss-120b");
     expect(llmModel(parseEnv({ LLM_PROVIDER: "anthropic" }))).toBe("claude-opus-5-5");
+    expect(llmModel(parseEnv({ LLM_PROVIDER: "gemini" }))).toBe("gemini-3.5-flash-lite");
     expect(llmModel(parseEnv({ LLM_MODEL: "qwen/qwen3.8-27b" }))).toBe(
       "qwen/qwen3.8-27b",
     );

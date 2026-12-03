@@ -170,7 +170,7 @@ export function MomoPanel({ onChanged }: { onChanged?: () => void }) {
         </p>
         {!q.data.configured ? (
           <p className={`mt-4 flex items-start gap-2 rounded-2xl border p-3 text-sm ${TONE.warn}`}>
-            <Info size={16} className="mt-0.5 shrink-0" aria-hidden /> Máy chủ chưa cấu hình khóa cổng thanh toán MoMo (MOMO_PARTNER_CODE, MOMO_ACCESS_KEY, MOMO_SECRET_KEY) nên chưa tạo được thanh toán.
+            <Info size={16} className="mt-0.5 shrink-0" aria-hidden /> Thu tiền qua cổng thanh toán chưa bật trên bản này.
           </p>
         ) : (
           <div className="mt-4 space-y-2">

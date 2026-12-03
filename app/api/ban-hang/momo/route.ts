@@ -23,7 +23,7 @@ export async function POST(req: Request) {
   try {
     const { db, account } = await requireAccount();
     const cfg = momoConfig();
-    if (!cfg) throw new BhError(503, "momo_chua_cau_hinh", "Máy chủ chưa cấu hình khóa MoMo (MOMO_PARTNER_CODE, MOMO_ACCESS_KEY, MOMO_SECRET_KEY).");
+    if (!cfg) throw new BhError(503, "momo_chua_cau_hinh", "Thu tiền qua cổng thanh toán chưa bật trên bản này.");
     const input = await parseBody(req, CreatePaymentInput);
     await limitPerIp(req, "momo-tao", 120);
     const appUrl = env().APP_URL ?? new URL(req.url).origin;

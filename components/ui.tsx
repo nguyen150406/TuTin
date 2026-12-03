@@ -70,12 +70,13 @@ export function TextSizeToggle({ large, onToggle, light = false }: { large: bool
   );
 }
 
-/** Khung trang: trang chủ rộng (max-w-6xl); các màn chi tiết giữ trục đọc tập trung (max-w-2xl). */
+/** Khung trang: đầu trang chung rộng như trang chủ (max-w-6xl) để nằm một hàng trên máy tính; nội dung chi tiết giữ
+ * trục đọc tập trung (max-w-2xl), `wide` thì rộng theo đầu trang. */
 export function Shell({ header, children, wide = false }: { header: ReactNode; children: ReactNode; wide?: boolean }) {
   return (
-    <div className={`mx-auto flex w-full flex-1 flex-col px-4 pb-16 pt-3 sm:px-6 sm:pt-5 ${wide ? "max-w-6xl" : "max-w-2xl"}`}>
-      <header className="mb-5 flex items-center justify-between gap-2 sm:mb-7">{header}</header>
-      {children}
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pb-16 pt-3 sm:px-6 sm:pt-5">
+      <div className="mb-5 sm:mb-7">{header}</div>
+      <div className={`mx-auto flex w-full flex-1 flex-col ${wide ? "" : "max-w-2xl"}`}>{children}</div>
     </div>
   );
 }

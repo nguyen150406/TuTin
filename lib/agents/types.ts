@@ -1,4 +1,3 @@
-import type { OrderView } from "@/lib/cho-mau/service";
 import type { LlmClient, Usage } from "@/lib/llm";
 import type { AfterSalesSummary, AgentName, CaseAction, CaseResult, CaseVerdict, FamilySummary, Finding, PaymentSummary, Platform, RiskLevel } from "@/lib/schema/check";
 import type { CheckEvent, StepStatus } from "@/lib/schema/events";
@@ -52,8 +51,6 @@ export type CaseHints = {
   return_days?: number;
   /** Khóa thiết bị (localStorage) để kiểm người thân đã đồng ý nhận cảnh báo. Không phải danh tính. */
   family_owner?: string;
-  /** Mã đơn trên Chợ Mẫu (sàn mô phỏng) người dùng chọn – After-Sales đọc đơn qua API của sàn bằng khóa thiết bị. */
-  cho_mau_order?: string;
 };
 
 export type StepFn = (label: string, plan: string) => (status: StepStatus, detail?: string) => void;
@@ -87,8 +84,6 @@ export type AgentServices = {
   searchRounds: number;
   /** Số người thân đã đồng ý nhận cảnh báo của khóa thiết bị này (Consent Service). */
   familyActiveLinks?: (ownerKey: string) => Promise<number>;
-  /** API đọc đơn của Chợ Mẫu (sàn mô phỏng) theo khóa thiết bị. */
-  choMauOrder?: (buyerKey: string, orderId: string) => Promise<OrderView | undefined>;
 };
 
 export const emptyUsage = (): Usage => ({ input_tokens: 0, output_tokens: 0 });

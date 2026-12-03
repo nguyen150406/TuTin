@@ -3,7 +3,12 @@
 export type ToolCall = { id: string; name: string; /** JSON đầu vào do model sinh; luôn kiểm bằng Zod trước khi chạy. */ arguments: string };
 
 export type Message =
-  | { role: "user"; content: string }
+  | {
+      role: "user";
+      content: string;
+      /** Ảnh dạng data URI (F4). Chỉ Gemini nhận; nhà cung cấp khác báo lỗi thay vì lặng lẽ bỏ ảnh. */
+      images?: string[];
+    }
   | {
       role: "assistant";
       content: string;
@@ -47,7 +52,7 @@ export type ChatResponse = {
 };
 
 export interface LlmClient {
-  readonly provider: "groq" | "anthropic";
+  readonly provider: "groq" | "anthropic" | "gemini";
   readonly model: string;
   /** Model có gọi nhiều công cụ trong một lượt không (gpt-oss trên Groq: không). */
   readonly parallelTools: boolean;

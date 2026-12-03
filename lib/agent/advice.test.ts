@@ -133,3 +133,94 @@ describe("runAdvice", () => {
     expect(events.some((e) => e.event === "error" && e.data.code === "khong_tim_thay")).toBe(true);
   });
 });
+
+// ---------- F6: hỏi lại ngân sách / nhu cầu, dùng hồ sơ (spec cá nhân hóa 03/12) ----------
+
+describe("parseBudget: 'trên X' là mức tối thiểu", () => {
+  it("Trên 800.000 đ → min 800.000, không có max", () => {
+    const b = parseBudget("Trên 800.000 đ");
+    expect(b).toMatchObject({ min: 800_000 });
+    expect(b?.max).toBeUndefined();
+    expect(parseBudget("400.000 đ – 800.000 đ")).toMatchObject({ min: 400_000, max: 800_000 });
+    expect(parseBudget("Dưới 1.250.000 đ (ngân sách còn lại)")).toMatchObject({ max: 1_250_000 });
+  });
+});
+
+const PHONES = [
+  item("11", "Tai nghe Bluetooth Soundcore R50i", 399_000, 4.8, 3000),
+  item("12", "Tai nghe Bluetooth QCY T13", 199_000, 4.7, 5000),
+  item("13", "Tai nghe Bluetooth Redmi Buds 6 Play", 299_000, 4.8, 2500),
+  item("14", "Tai nghe Bluetooth JBL Wave Beam", 1_290_000, 4.8, 900),
+  item("15", "Tai nghe Bluetooth Soundpeats Air4", 790_000, 4.7, 700),
+  item("16", "Tai nghe Bluetooth Baseus Bowie", 590_000, 4.6, 600),
+];
+const phoneTools: RunDeps["tools"] = {
+  tikiSearch: async () => PHONES,
+  tikiProduct: async (id) => {
+    const it = PHONES.find((p) => p.id === id)!;
+    return product(id, it.name, it.price_vnd, true, it.rating, it.review_count);
+  },
+  searchWeb: async () => [],
+  readPage: async (url) => ({ url, status: 404, title: "", text: "", fetched_at: new Date().toISOString() }),
+};
+const understand = (extra: Record<string, unknown> = {}) => ({ search_query: "tai nghe bluetooth", need_summary: "Tai nghe bluetooth", assumptions: [], ...extra });
+
+describe("runAdvice F6: hỏi lại", () => {
+  it("chưa nói ngân sách → hỏi 'chi khoảng bao nhiêu' với 3 mức lấy từ giá thật, chưa thẩm định món nào", async () => {
+    const events: CheckEvent[] = [];
+    let detail = 0;
+    const tools = { ...phoneTools, tikiProduct: async (id: string) => (detail++, phoneTools.tikiProduct!(id)) };
+    const out = await runAdvice("Tư vấn giúp mình tai nghe bluetooth", (e) => events.push(e), { llm: fakeLlm({ understand_need: understand(), pick_options: { picks: [0] } }), tools });
+    expect(out.status).toBe("ask");
+    const ask = events.find((e) => e.event === "ask");
+    expect(ask).toMatchObject({ event: "ask", data: { kind: "ngan_sach", quick_replies: ["Dưới 400.000 đ", "400.000 đ – 800.000 đ", "Trên 800.000 đ"] } });
+    for (const r of (ask as Extract<CheckEvent, { event: "ask" }>).data.quick_replies) expect(parseBudget(r)).toBeTruthy();
+    expect(detail).toBe(0);
+    // Như lượt hỏi tên: sau ask phải có done để luồng SSE đóng.
+    expect(events.at(-1)).toMatchObject({ event: "done" });
+  });
+
+  it("trả lời 'Dưới 400.000 đ' → chỉ chọn món trong mức đó", async () => {
+    const llm = fakeLlm({ understand_need: understand(), pick_options: { picks: [0, 1, 2] } });
+    const out = await runAdvice("Tư vấn giúp mình tai nghe bluetooth", () => {}, { llm, tools: phoneTools }, { answers: ["Dưới 400.000 đ"] });
+    expect(out.status).toBe("result");
+    expect(out.advice!.options.every((o) => (o.product.price?.vnd ?? 0) <= 400_000)).toBe(true);
+    expect(llm.requests[0].messages[0].content).toContain("Dưới 400.000 đ");
+  });
+
+  it("trả lời không có số ('Chưa có ngân sách') → tư vấn tiếp, không hỏi lại ngân sách", async () => {
+    const events: CheckEvent[] = [];
+    const out = await runAdvice("Tư vấn giúp mình tai nghe bluetooth", (e) => events.push(e), { llm: fakeLlm({ understand_need: understand(), pick_options: { picks: [0] } }), tools: phoneTools }, { answers: ["Chưa có ngân sách"] });
+    expect(out.status).toBe("result");
+    expect(events.some((e) => e.event === "ask")).toBe(false);
+  });
+
+  it("nhu cầu quá chung → hỏi thêm mục đích (tối đa 2 câu tổng cộng), rồi tư vấn", async () => {
+    const clarify = { question: "Bạn dùng tai nghe chủ yếu để làm gì?", options: ["Chạy bộ, tập thể thao", "Nghe gọi, họp online", "Nghe nhạc hằng ngày"] };
+    const events: CheckEvent[] = [];
+    const llm = fakeLlm({ understand_need: understand({ clarify }), pick_options: { picks: [0] } });
+    const asked = await runAdvice("tai nghe bluetooth dưới 1 triệu nên mua loại nào", (e) => events.push(e), { llm, tools: phoneTools });
+    expect(asked.status).toBe("ask");
+    expect(events.find((e) => e.event === "ask")).toMatchObject({ data: { kind: "nhu_cau", question: clarify.question, quick_replies: clarify.options } });
+    expect(events.at(-1)).toMatchObject({ event: "done" });
+    // Đã trả lời 1 câu (ngân sách có sẵn trong câu hỏi) → không hỏi nữa dù model vẫn muốn hỏi.
+    const done = await runAdvice("tai nghe bluetooth dưới 1 triệu nên mua loại nào", () => {}, { llm, tools: phoneTools }, { answers: ["Chạy bộ, tập thể thao"] });
+    expect(done.status).toBe("result");
+    // Chưa nói ngân sách: hỏi ngân sách rồi mới tới mục đích; sau 2 câu thì thôi.
+    const two = await runAdvice("Tư vấn giúp mình tai nghe bluetooth", () => {}, { llm, tools: phoneTools }, { answers: ["Dưới 400.000 đ", "Chạy bộ"] });
+    expect(two.status).toBe("result");
+  });
+
+  it("hồ sơ chỉ vào lời nhắc chọn món, không vào kết quả", async () => {
+    const llm = fakeLlm({ understand_need: understand(), pick_options: { picks: [0] } });
+    const out = await runAdvice("tai nghe bluetooth dưới 1 triệu", () => {}, { llm, tools: phoneTools }, { profile: { gender: "nu", birth_year: 1990, interests: ["Thể thao"] } });
+    expect(out.status).toBe("result");
+    const pick = llm.requests.find((r) => (r.toolChoice as { name: string }).name === "pick_options")!;
+    expect(pick.messages[0].content).toContain("nữ");
+    expect(pick.messages[0].content).toContain("quan tâm thể thao");
+    const understandReq = llm.requests.find((r) => (r.toolChoice as { name: string }).name === "understand_need")!;
+    expect(understandReq.messages[0].content).not.toContain("quan tâm thể thao");
+    expect(JSON.stringify(out.advice)).not.toContain("quan tâm thể thao");
+    expect(out.trace.join("\n")).not.toContain("thể thao");
+  });
+});

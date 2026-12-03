@@ -5,6 +5,7 @@ import type { Profile } from "./profile";
 // 2) Không có thì dùng bảng size phổ biến ở Việt Nam theo giới tính (cân nặng + chiều cao, lấy size lớn hơn để không chật).
 // 3) Giày: chiều dài bàn chân → size EU. Quần số (28, 30…): vòng eo → inch.
 // Kiểu mặc "rộng" tăng một size; luôn nói rõ căn cứ để người dùng tự cân nhắc.
+// sizeForProduct: trang kết quả kiểm (chưa có bảng size của shop) – chỉ dùng bảng phổ biến, nhắc so lại với shop.
 
 export type SizeAdvice = { value: string; reason: string; basis: "shop" | "chuan" | "chan" | "eo" };
 
@@ -116,4 +117,45 @@ export function suggestSize(optionName: string, values: string[], p: Profile | u
     };
   }
   return undefined;
+}
+
+export type ProductGender = "nam" | "nu" | "unisex";
+
+/** Giới tính món hàng nhắm tới, đọc từ tên ("Áo thun nữ", "Giày nam", "unisex"). "Việt Nam", "Nam Định" không tính. */
+export function productGender(name: string): ProductGender | undefined {
+  const t = name.toLowerCase();
+  if (/unisex|nam\s*[-–/&,]?\s*nữ|nữ\s*[-–/&,]?\s*nam|cặp đôi|couple/u.test(t)) return "unisex";
+  const nu = /(?<![\p{L}])(nữ|women|woman|girl|bé gái|phụ nữ|mẹ bầu|bà bầu|váy|đầm)(?![\p{L}])/u.test(t);
+  const nam = /(?<![\p{L}])(nam|men|man|boy|bé trai)(?![\p{L}])(?!\s*(định|bộ|mỹ|phi|á|cực|kinh|hàn|sơn))/u.test(t.replace(/việt\s+nam|miền\s+nam|phương\s+nam|hướng\s+nam/gu, ""));
+  if (nu && nam) return "unisex";
+  return nu ? "nu" : nam ? "nam" : undefined;
+}
+
+const CHECK_SHOP = "Mỗi hãng một form, bạn so lại với bảng size của shop trước khi đặt.";
+
+/** Size gợi ý trên trang kết quả từ hồ sơ trên máy: giày theo chân, quần số theo eo, áo / quần chữ theo bảng phổ biến. */
+export function sizeForProduct(p: Profile | undefined, ctx: { name: string; category: string }): { value: string; reason: string } | undefined {
+  if (!p) return undefined;
+  if (ctx.category === "giay" || (ctx.category === "quan_ao" && isShoe(ctx.name))) {
+    if (!p.foot_cm) return undefined;
+    const eu = (p.foot_cm + 1.5) * 1.5;
+    const value = String(Math.ceil(eu - 0.4));
+    return { value, reason: `Chân dài ${String(p.foot_cm).replace(".", ",")} cm ≈ size ${value} (EU). ${CHECK_SHOP}` };
+  }
+  if (ctx.category !== "quan_ao") return undefined;
+  if (/jean|kaki|quần tây|quần âu/i.test(ctx.name) && p.waist_cm) {
+    const inch = p.waist_cm / 2.54;
+    const value = String(Math.ceil(inch - 0.5));
+    return { value, reason: `Eo ${p.waist_cm} cm ≈ ${value} inch (quần số). ${CHECK_SHOP}` };
+  }
+  if (!p.weight_kg && !p.height_cm) return undefined;
+  const g = productGender(ctx.name);
+  const who = g === "nam" || g === "nu" ? g : (p.gender ?? "chung");
+  const chart = CHART[who];
+  const rong = p.fit === "rong";
+  const i = Math.max(p.weight_kg ? idx(chart.kg, p.weight_kg) : 0, p.height_cm ? idx(chart.cm, p.height_cm) : 0) + (rong ? 1 : 0);
+  const value = LETTERS[Math.min(i + 1, LETTERS.length - 1)];
+  const body = [p.height_cm ? `cao ${p.height_cm} cm` : "", p.weight_kg ? `${p.weight_kg} kg` : ""].filter(Boolean).join(", ");
+  const label = who === "nam" ? "nam" : who === "nu" ? "nữ" : "chung";
+  return { value, reason: `Bảng size phổ biến (${label}): ${body}${rong ? ", thích mặc rộng nên tăng một size" : ""}. ${CHECK_SHOP}` };
 }

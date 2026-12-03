@@ -3,25 +3,26 @@
 import Link from "next/link";
 import type { CheckResult } from "@/lib/schema/check";
 import { ResultCard } from "./result-card";
-import { btn, Shell, Wordmark } from "./ui";
+import { btn, Shell } from "./ui";
+import { AppHeader } from "./app-header";
 
 // Trang chia sẻ /r/[id] (SAA-36, docs/03 mục 3.6): cùng thẻ kết quả, thêm giờ kiểm và "Kiểm tra lại".
 // Nút chia sẻ dùng địa chỉ hiện tại (chính là /r/[id]).
 // Người nhận (thường là con cháu) bấm "Kiểm tra lại" → trang chủ chạy lại với link sản phẩm (cache 24h nên thường có ngay).
 
-export function SharedView({ id, result, checkedAt, tryOn = false, watch = false }: { id: string; result: CheckResult; checkedAt: number; tryOn?: boolean; watch?: boolean }) {
+export function SharedView({ id, result, checkedAt, tryOn = false, watch = false, gemini = false }: { id: string; result: CheckResult; checkedAt: number; tryOn?: boolean; watch?: boolean; gemini?: boolean }) {
   const at = new Date(checkedAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" });
-  const again = `/kiem-tra?q=${encodeURIComponent(result.product.url ?? result.product.name)}`;
+  const again = `/?q=${encodeURIComponent(result.product.url ?? result.product.name)}`;
   const go = (href: string) => window.location.assign(href);
   return (
-    <Shell header={<Wordmark href="/" />}>
+    <Shell header={<AppHeader mode="mua" />}>
       <p className="mb-5 flex flex-wrap items-center justify-between gap-x-3 rounded-2xl bg-surface px-4 py-2.5 shadow-card text-base text-ink-2">
         <span>Người thân gửi bạn kết quả TuTin kiểm lúc {at}</span>
         <Link href={again} className={`${btn.quiet} text-base`}>
           Kiểm tra lại
         </Link>
       </p>
-      <ResultCard result={result} onRecheck={() => go(again)} onNew={() => go("/")} onRetryByName={() => go("/")} tryOn={tryOn} watch={watch} checkId={id} />
+      <ResultCard result={result} onRecheck={() => go(again)} onNew={() => go("/")} onRetryByName={() => go("/")} tryOn={tryOn} watch={watch} checkId={id} gemini={gemini} />
     </Shell>
   );
 }
