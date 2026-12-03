@@ -1279,3 +1279,61 @@ describe("hỏi câu mới sau một lượt: không bị kéo về giỏ / danh
     expect(textOf(black)).toMatch(/áo thun nam/);
   });
 });
+
+describe("hỏi bồi theo ngữ cảnh lượt trước (memory gửi lại mỗi lượt)", () => {
+  const cartOf = (r: AssistantResponse) => block(r, "cart")?.cart;
+  const route = (r: AssistantResponse) => r.usage.route;
+
+  it("sau danh sách tìm: “món 1 bảo hành bao lâu”, “cái thứ 2 thì sao”, “có màu trắng không”, “vậy còn loa thì sao”", async () => {
+    const list = await ask("tìm tai nghe bluetooth dưới 500k");
+    const ids = list.memory!.shown!;
+    const name = (id: string) => PRODUCTS.find((p) => p.id === id)!.name.slice(0, 30);
+
+    const w = await ask("món 1 bảo hành bao lâu", { memory: list.memory });
+    expect(route(w)).toBe("luat:bao_hanh");
+    expect(textOf(w)).toContain(name(ids[0]));
+    // Hỏi tiếp món khác ngay sau đó: danh sách cũ vẫn còn trong memory.
+    const second = await ask("cái thứ 2 thì sao", { memory: w.memory });
+    expect(route(second)).toBe("luat:danh_gia_nhanh");
+    expect(textOf(second)).toContain(name(ids[1]));
+
+    const white = await ask("có màu trắng không", { memory: list.memory });
+    expect(textOf(white)).toMatch(/có màu trắng:/);
+    expect(textOf(white)).not.toMatch(/màu có màu/);
+
+    const speakers = await ask("vậy còn loa thì sao", { memory: list.memory });
+    expect(block(speakers, "products")?.items[0].product.name).toMatch(/loa/i);
+    expect(speakers.memory?.max).toBeLessThanOrEqual(500_000);
+  });
+
+  it("sau giỏ soạn: hỏi về một món trong giỏ, tổng tiền, vì sao thiếu món", async () => {
+    const beach = await ask("Soạn giỏ đi biển 3 ngày dưới 1 triệu");
+    const c = cartOf(beach)!;
+    const hat = c.items.find((i) => /mũ|nón/i.test(i.slot))!;
+    const h = await ask("cái mũ có màu khác không", { memory: beach.memory });
+    expect(route(h)).toBe("luat:phan_loai");
+    expect(textOf(h)).toContain(hat.product.name.slice(0, 30));
+
+    const total = await ask("tổng bao nhiêu tiền", { memory: beach.memory });
+    expect(textOf(total)).toContain(c.total.toLocaleString("vi-VN"));
+
+    const have = await ask(`sao không có ${c.items[0].slot.split("/")[0].trim().toLowerCase()}`, { memory: beach.memory });
+    expect(textOf(have)).toMatch(/^Giỏ có/);
+    const missing = c.missing[0]?.slot.split("/")[0].trim().toLowerCase();
+    if (missing) {
+      const m = await ask(`sao không có ${missing}`, { memory: beach.memory });
+      expect(textOf(m)).toMatch(/chưa có/);
+      expect(block(m, "suggest")?.items[0]).toMatch(/^Thêm /);
+    }
+  });
+
+  it("giỏ quà: “vậy còn bố thì sao” đổi người nhận, “mẹ thích nấu ăn” soạn lại theo sở thích", async () => {
+    const mom = await ask("quà sinh nhật cho mẹ 500k");
+    const dad = cartOf(await ask("vậy còn bố thì sao", { memory: mom.memory }));
+    expect(dad?.recipient ?? dad?.need).toMatch(/bố/);
+    const cook = cartOf(await ask("mẹ thích nấu ăn", { memory: mom.memory }));
+    expect(cook?.recipient).toMatch(/mẹ/);
+    expect(cook?.need).toMatch(/bếp|nấu/i);
+    expect(cook?.budget).toBe(500_000);
+  });
+});
