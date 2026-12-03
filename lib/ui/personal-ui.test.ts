@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { CancelWatch } from "@/components/cancel-watch";
 import { Home } from "@/components/home";
 import { BudgetView } from "@/components/personal/budget-page";
 import { OnDevice } from "@/components/personal/on-device";
@@ -79,5 +80,15 @@ describe("Câu hỏi lại khi tư vấn (F6)", () => {
     const out = renderToStaticMarkup(createElement(Ask, { question: "Bạn muốn kiểm mẫu nào?", quickReplies: [], onAnswer: () => {}, onSkip: () => {} }));
     expect(out).toContain("Tiếp tục kiểm tra");
     expect(out).not.toContain("ngân sách tháng còn lại");
+  });
+});
+
+describe("Trang hủy canh giá", () => {
+  it("mở thiếu mã hủy: nói rõ cần mở lại link trong email, không hiện nút bấm không được", () => {
+    const out = renderToStaticMarkup(createElement(CancelWatch, { token: "" }));
+    expect(out).toContain("thiếu mã hủy");
+    expect(out).not.toContain(">Hủy canh giá</button>");
+    const ok = renderToStaticMarkup(createElement(CancelWatch, { token: "abc" }));
+    expect(ok).toContain(">Hủy canh giá</button>");
   });
 });

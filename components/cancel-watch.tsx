@@ -31,19 +31,21 @@ export function CancelWatch({ token }: { token: string }) {
         <>
           <h1 className="text-[1.875rem] font-extrabold tracking-[-0.03em] leading-tight text-ink">Hủy canh giá?</h1>
           <p className="text-lg leading-relaxed text-ink-2">Bấm nút dưới đây, TuTin sẽ dừng canh giá và xóa email của bạn.</p>
+          {!token && (
+            <p role="alert" className="rounded-2xl bg-wait-soft px-4 py-3 text-lg leading-relaxed text-wait">
+              Link này thiếu mã hủy. Bạn mở lại đúng link “Hủy canh giá” trong email TuTin đã gửi nhé.
+            </p>
+          )}
           {state.phase === "error" && (
             <p role="alert" className="text-lg font-semibold text-stop">
               {state.text}
             </p>
           )}
-          <button
-            type="button"
-            onClick={cancel}
-            disabled={state.phase === "busy" || !token}
-            className={btn.primary}
-          >
-            {state.phase === "busy" ? "Đang hủy…" : "Hủy canh giá"}
-          </button>
+          {token && (
+            <button type="button" onClick={cancel} disabled={state.phase === "busy"} className={btn.primary}>
+              {state.phase === "busy" ? "Đang hủy…" : "Hủy canh giá"}
+            </button>
+          )}
         </>
       )}
       <Link href="/" className={btn.secondary}>

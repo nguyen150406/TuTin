@@ -371,6 +371,14 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
   return outcome("result", { advice, submitted: true });
 }
 
+/** Loại hàng theo tên (để lời khuyên đúng loại: quần áo hỏi size / đổi trả, đồ điện hỏi bảo hành). */
+export function wearCategory(name: string): "quan_ao" | "giay" | "khac" {
+  const t = name.toLowerCase();
+  if (/(?<![\p{L}])(giày|dép|sandal|sneaker|boot|guốc)(?![\p{L}])/u.test(t)) return "giay";
+  if (/(?<![\p{L}])(áo|quần|váy|đầm|jean|kaki|hoodie|sơ mi|đồ bộ|đồ ngủ|bikini|đồ lót)(?![\p{L}])/u.test(t)) return "quan_ao";
+  return "khac";
+}
+
 /** Một lựa chọn dựng bằng code từ dữ liệu Tiki (+ nhà bán lẻ lớn nếu có cùng món). */
 function buildOption(
   p: Awaited<ReturnType<typeof tikiProduct>>,
@@ -382,7 +390,7 @@ function buildOption(
   const sources: SubmitInput["sources"] = [{ id: "s1", title: `Tiki – ${p.seller?.name ?? "Tiki"}`, url: p.url, kind: "san" }];
   const reasons: SubmitInput["reasons"] = [];
   reasons.push({
-    text: official ? `${p.seller?.name ?? "Tiki Trading"} bán${p.authentic ? ", có nhãn chính hãng" : ""}` : `Shop ${p.seller?.name ?? "thường"} bán trên Tiki, không phải gian hàng chính hãng`,
+    text: official ? `${p.seller?.name ?? "Tiki Trading"} bán${p.authentic ? ", có nhãn chính hãng" : ""}` : `Shop ${p.seller?.name ?? "thường"} bán trên Tiki, chưa có nhãn gian hàng chính hãng`,
     source_ids: ["s1"],
   });
   if (p.rating && p.review_count)
@@ -396,6 +404,7 @@ function buildOption(
   } else if (budget?.max) {
     reasons.push({ text: `Giá ${vnd(p.price_vnd)}, trong ngân sách`, source_ids: ["s1"] });
   }
+  const category = wearCategory(p.name);
   const trusted = official || Boolean(retail);
   const good = (p.rating ?? 0) >= 4.5 && p.review_count >= 20;
   const verdict: SubmitInput["verdict"] = signals.some((s) => s.severity === "nang") ? "dung_mua" : trusted && good ? "nen_mua" : "can_nhac";
@@ -404,10 +413,12 @@ function buildOption(
       ? `${official ? "Gian hàng chính hãng" : "Có ở nhà bán lẻ lớn"}, ${p.rating!.toLocaleString("vi-VN")}★ – đáng cân nhắc mua`
       : trusted
         ? "Người bán uy tín nhưng còn ít đánh giá"
-        : "Shop thường trên Tiki – hỏi kỹ bảo hành trước khi mua";
+        : category === "khac"
+          ? "Shop thường trên Tiki – hỏi kỹ bảo hành trước khi mua"
+          : "Shop thường trên Tiki – hỏi kỹ chất liệu, size và đổi trả trước khi mua";
   return {
     input: {
-      product: { name: p.name, platform: "tiki", category: "khac", url: p.url, price: { vnd: p.price_vnd }, rating: p.rating, rating_count: p.review_count, sold: p.sold, seller_name: p.seller?.name },
+      product: { name: p.name, platform: "tiki", category, url: p.url, price: { vnd: p.price_vnd }, rating: p.rating, rating_count: p.review_count, sold: p.sold, seller_name: p.seller?.name },
       verdict,
       headline,
       reasons: reasons.slice(0, 3),

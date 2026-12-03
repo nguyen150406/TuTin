@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { runAdvice } from "@/lib/agent/advice";
 import type { runCheck } from "@/lib/agent/runner";
 import type { LlmClient } from "@/lib/llm";
@@ -253,6 +253,9 @@ describe("tư vấn hỏi lại (F6)", () => {
       emit({ event: "done", data: {} });
       return { ...base, status: "result", advice: ADVICE, submitted: true };
     };
+    const logs: unknown[] = [];
+    const spy = vi.spyOn(console, "log").mockImplementation((l) => void logs.push(l));
+    onTestFinished(() => spy.mockRestore());
     const deps = { store, repo: null, llm: fakeLlm, run, advise, limits: null };
     const s1 = await startCheck({ input: "áo nam" }, deps);
     if ("error" in s1) throw new Error("x");
@@ -265,6 +268,8 @@ describe("tư vấn hỏi lại (F6)", () => {
     if ("error" in s2) throw new Error("x");
     await s2.done;
     expect(ran).toEqual(["run:áo nam", "advise:áo nam:", "advise:áo nam:Dưới 300.000 đ"]);
+    const modes = logs.flatMap((l) => (typeof l === "string" && l.includes("check_done") ? [JSON.parse(l).mode] : []));
+    expect(modes).toEqual(["tu_van", "tu_van"]);
     expect(store.view(s1.record.id)?.status).toBe("done");
   });
 });

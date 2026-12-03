@@ -148,6 +148,8 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
   // Chạy nền: lỗi bất ngờ vẫn kết thúc luồng bằng error + done.
   const done = (async () => {
     let out: RunOutcome | undefined;
+    // Lượt tư vấn (kể cả lượt mới hỏi lại ngân sách, chưa có kết quả) ghi log là tu_van.
+    let adviceRan = false;
     try {
       const isCaseRoute = route?.kind === "case" || route?.kind === "ambiguous";
       let llm: LlmClient;
@@ -176,7 +178,10 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
       const answers = r.answer ? r.answer.split("\n") : [];
       // Bước của tư vấn mang tiền tố "a" để không đè bước cùng id của lượt kiểm một món (khi chuyển sang tư vấn giữa chừng).
       const adviceEmit = (e: CheckEvent) => emit(e.event === "step" ? { ...e, data: { ...e.data, id: `a${e.data.id}` } } : e);
-      const advise = (a: string[]) => (deps.advise ?? runAdvice)(r.input, adviceEmit, { ...deps.runDeps, llm }, { answers: a, profile: req.profile });
+      const advise = (a: string[]) => {
+        adviceRan = true;
+        return (deps.advise ?? runAdvice)(r.input, adviceEmit, { ...deps.runDeps, llm }, { answers: a, profile: req.profile });
+      };
       const caseRoute = route?.kind === "case" || route?.kind === "ambiguous" ? route : undefined;
       if ((advice || caseRoute) && gated?.cacheOnly) {
         emit({ event: "error", data: gated.cacheOnly });
@@ -208,7 +213,7 @@ export async function startCheck(req: CheckRequest, deps: StartDeps = {}): Promi
         }
       }
       if (out?.cached && !out.evidence && cachedFrom) out.evidence = (await getCheckEvidence(cachedFrom, { repo: repo ?? null })) ?? undefined;
-      if (out) log(r.id, out, gated?.cacheOnly?.code);
+      if (out) log(r.id, out, gated?.cacheOnly?.code, adviceRan);
     } catch (e) {
       console.error(JSON.stringify({ msg: "check_failed", check_id: r.id, error: e instanceof Error ? e.message : String(e) }));
       emit({ event: "error", data: { code: "loi_he_thong", message: "Có lỗi hệ thống, bạn thử lại sau nhé" } });
@@ -264,7 +269,7 @@ function maybePurgeEvidence(repo: CheckRepo, now = Date.now()): void {
     .catch((e) => console.error(JSON.stringify({ msg: "evidence_purge_failed", error: e instanceof Error ? e.message : String(e) })));
 }
 
-function log(id: string, out: RunOutcome, limited?: string): void {
+function log(id: string, out: RunOutcome, limited?: string, advice = false): void {
   // Log một dòng JSON cho Render. Không ghi chữ người dùng.
   console.log(
     JSON.stringify({
@@ -272,7 +277,7 @@ function log(id: string, out: RunOutcome, limited?: string): void {
       check_id: id,
       status: out.status,
       verdict: out.result?.verdict ?? out.case?.verdict,
-      mode: out.case ? "bao_ve" : out.advice ? "tu_van" : "tham_dinh",
+      mode: out.case ? "bao_ve" : out.advice || advice ? "tu_van" : "tham_dinh",
       agents: out.case?.agents,
       partial: out.result?.partial,
       cached: out.cached ?? false,

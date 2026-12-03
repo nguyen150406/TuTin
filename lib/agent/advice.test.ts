@@ -119,7 +119,7 @@ describe("runAdvice", () => {
     expect(first.product.seller_tier).toBe(1);
     expect(first.cheaper[0]).toMatchObject({ seller: "CellphoneS", price: { vnd: 2_790_000 } });
     expect(second.verdict).toBe("can_nhac");
-    expect(second.reasons[0].text).toContain("không phải gian hàng chính hãng");
+    expect(second.reasons[0].text).toContain("chưa có nhãn gian hàng chính hãng");
     expect(events.find((e) => e.event === "result")).toBeTruthy();
     expect(events[0]).toMatchObject({ event: "plan" });
   });
@@ -245,5 +245,24 @@ describe("tư vấn quần áo: giữ người mặc, mức giá không trùng",
     expect(tiers).toBeDefined();
     expect(new Set(tiers).size).toBe(tiers!.length);
     expect(tiers!.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("tư vấn quần áo: lời khuyên theo loại hàng", () => {
+  const SHIRT = item("21", "Áo thun nam Cotton Compact Premium", 155_000, 4.8, 191);
+  const shirtTools: RunDeps["tools"] = {
+    tikiSearch: async () => [SHIRT],
+    tikiProduct: async () => ({ ...product("21", SHIRT.name, 155_000, false, 4.8, 191), seller: { name: "MRM Manlywear Official", official: false } }),
+    searchWeb: async () => [],
+    readPage: async (url) => ({ url, status: 404, title: "", text: "", fetched_at: new Date().toISOString() }),
+  };
+  it("shop thường bán áo: nhắc hỏi size / đổi trả (không phải bảo hành); tên shop có 'Official' vẫn nói rõ chưa có nhãn chính hãng", async () => {
+    const llm = fakeLlm({ understand_need: { search_query: "áo thun nam", need_summary: "Áo thun nam dưới 200k", assumptions: [] }, pick_options: { picks: [0] } });
+    const out = await runAdvice("cần mua áo thun nam dưới 200k", () => {}, { llm, tools: shirtTools });
+    const o = out.advice!.options[0];
+    expect(o.headline).toMatch(/đổi trả/);
+    expect(o.headline).not.toMatch(/bảo hành/);
+    expect(o.reasons[0].text).toContain("chưa có nhãn gian hàng chính hãng");
+    expect(o.product.category).toBe("quan_ao");
   });
 });

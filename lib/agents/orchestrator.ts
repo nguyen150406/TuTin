@@ -41,7 +41,7 @@ const PLAN_LABEL: Record<string, string> = {
 };
 const AGENT_PLAN: Partial<Record<AgentName, string>> = { shopping: "p_shop", payment_scam: "p_pay", after_sales: "p_after", family_guardian: "p_family" };
 
-const AFTER_RE = /(?<![\p{L}])(nhận (được )?hàng|giao (sai|nhầm|thiếu)|nhận (sai|nhầm)|bị lỗi|bị hỏng|hàng lỗi|đổi trả|trả hàng|đổi hàng|khiếu nại|hoàn hàng|khác mô tả|không giống (hình|mô tả))(?![\p{L}])|(?<![\p{L}])(đặt|order|mua)(?![\p{L}])[^.\n]{0,80}(nhưng|mà|lại|thì)\s+(lại\s+)?(nhận|giao|ship|gửi)(?![\p{L}])/iu;
+const AFTER_RE = /(?<![\p{L}])(nhận (được )?hàng|giao (sai|nhầm|thiếu)|nhận (sai|nhầm)|bị lỗi(?!\s*(?:hệ thống|thanh toán|giao dịch|tài khoản|kỹ thuật))|bị hỏng|hàng lỗi(?!\s*(?:hệ thống|thanh toán|giao dịch))|đổi trả|trả hàng|đổi hàng|khiếu nại|hoàn hàng|khác mô tả|không giống (hình|mô tả))(?![\p{L}])|(?<![\p{L}])(đặt|order|mua)(?![\p{L}])[^.\n]{0,80}(nhưng|mà|lại|thì)\s+(lại\s+)?(nhận|giao|ship|gửi)(?![\p{L}])/iu;
 const MESSAGE_RE = /\n|(?<![\p{L}])(?:chao (?:anh|chi|em|ban)|(?:anh|chi|em|ban|con|chau) oi|(?:toi|tui|minh|to) (?:co|da|dang|vua|nhan|muon|thay|mua|bi)|(?:shop|ho) (?:bao|noi|keu|nhan|gui|yeu cau)|hom (?:qua|truoc)|nhan tin|vui long|kinh gui|quy khach|giup (?:em|minh|anh|chi))(?![\p{L}])/iu;
 const MESSAGE_END_RE = /(?<![\p{L}])(?:nhé|nha|ạ)\s*[.!?]?$/iu;
 
