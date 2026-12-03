@@ -127,6 +127,83 @@ describe("luật thanh toán", () => {
   });
 });
 
+describe("tin bình thường không báo động giả, tin lừa không kèm phần đổi trả", () => {
+  it.each([
+    "Shop xác nhận đơn hàng của bạn: Áo thun nam size L, giá 199k, giao hàng COD, bạn thanh toán khi nhận hàng nhé.",
+    "Shop giao hàng miễn phí toàn quốc, bạn thanh toán khi nhận nha",
+    "Đơn của bạn đã đóng gói, shipper sẽ thu phí ship 30k khi giao, bạn kiểm hàng rồi trả tiền mặt nhé",
+  ])("shop xác nhận đơn trả khi nhận hàng: không báo shipper đòi tiền, không kèm phần đổi trả – %s", async (text) => {
+    const { result } = await run(text, { hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).not.toContain("shipper_payment_request");
+    expect(["chua_thay_dau_hieu", "chua_du_du_lieu"]).toContain(result.verdict);
+    expect(result.task).toBe("thanh_toan");
+    expect(result.agents).not.toContain("after_sales");
+    expect(result.after_sales).toBeUndefined();
+    // Bằng chứng của phần đổi trả đã bỏ (chính sách đổi trả, luật người tiêu dùng) không còn sót trong phiếu.
+    expect(result.evidence.filter((e) => e.source_type === "knowledge_base")).toEqual([]);
+  });
+
+  it("vẫn bắt shipper đòi chuyển khoản / đòi thêm phí", () => {
+    const codes = (t: string) => detectPaymentSignals(t).map((h) => h.code);
+    expect(codes("Shipper bảo chị đóng thêm phí 20k mới giao")).toContain("shipper_payment_request");
+    expect(codes("Bên giao hàng nhắn chị chuyển khoản 250k tiền hàng trước")).toContain("shipper_payment_request");
+    // "chưa" phủ định việc nhận hàng, không phủ định yêu cầu chuyển khoản sau "mà".
+    expect(codes("Chưa nhận hàng mà shipper bảo chuyển khoản 30k phí ship trước")).toContain("shipper_payment_request");
+  });
+
+  it("tin shipper đòi chuyển khoản có chữ \"nhận hàng\": không kèm bảng bằng chứng mở hộp", async () => {
+    const { result } = await run("Em là shipper, chị chuyển khoản 30k phí ship giúp em nhé, nhận hàng rồi kiểm tra", { hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).toContain("shipper_payment_request");
+    expect(result.after_sales).toBeUndefined();
+    expect(result.missing_information.join(" ")).not.toMatch(/Video quay lúc mở hộp|đã đặt gì/);
+  });
+
+  it.each([
+    "Bên mình hỗ trợ hoàn tiền đơn lỗi, bạn tải app SupportShopee.apk về để làm thủ tục",
+    "Đơn hàng của bạn bị lỗi, bạn chuyển 300k phí kích hoạt để được hoàn tiền nhé",
+  ])("\"đơn (hàng) lỗi\" trong tin lừa không phải hàng lỗi → không soạn khiếu nại – %s", async (text) => {
+    const { result } = await run(text, { hints: { task: "thanh_toan" } });
+    expect(result.verdict).toBe("rui_ro_cao");
+    expect(result.after_sales).toBeUndefined();
+    expect(result.actions.some((a) => a.type === "copy_complaint")).toBe(false);
+    expect(result.evidence.some((e) => /người tiêu dùng|đổi trả|trả hàng/i.test(e.label))).toBe(false);
+  });
+
+  it("nhận hàng lỗi thật kèm đòi phí: vẫn đủ cả hai phần", async () => {
+    const { result } = await run("Mình nhận hàng bị lỗi màn hình, shop bảo chuyển 50k phí xác minh để được hoàn tiền", { hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).toEqual(expect.arrayContaining(["refund_fee", "issue_hang_loi"]));
+    expect(result.task).toBe("tong_hop");
+    expect(result.after_sales?.complaint_draft).toBeTruthy();
+  });
+});
+
+describe("Gemini lỗi: luật vẫn bắt tin lừa rõ ràng", () => {
+  it.each([
+    "Chúc mừng bạn đã trúng thưởng iPhone 15 trong chương trình tri ân khách hàng. Vui lòng nộp phí 500k để nhận quà",
+    "Chuc mung ban trung thuong xe SH, dong phi 2tr de nhan giai",
+    "Shop báo: đơn của chị bị giữ ở kho, chị nộp 150k phí lưu kho để được giao",
+    "Bưu kiện quốc tế của bạn đang bị giữ, cần đóng 1tr2 phí thông quan để nhận hàng",
+  ])("đòi nộp phí trước để nhận thưởng / nhận hàng → rủi ro cao – %s", async (text) => {
+    const { result } = await run(text, { hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).toContain("fee_to_receive");
+    expect(result.verdict).toBe("rui_ro_cao");
+  });
+
+  it("phí ship trả khi nhận hàng không phải đòi phí trước", () => {
+    const codes = (t: string) => detectPaymentSignals(t).map((h) => h.code);
+    expect(codes("Bạn thanh toán phí ship 30k khi nhận hàng nhé")).not.toContain("fee_to_receive");
+    expect(codes("Shop không thu phí nhận quà, quà gửi kèm đơn")).not.toContain("fee_to_receive");
+    expect(codes("Chương trình khách hàng may mắn: quà gửi kèm đơn sau, bạn không cần đóng tiền")).not.toContain("fee_to_receive");
+  });
+
+  it("giả CSKH sàn kéo sang Zalo để hoàn tiền → rủi ro cao", async () => {
+    const { result } = await run("Chào bạn, mình là nhân viên CSKH Shopee. Đơn hàng của bạn gặp sự cố, bạn kết bạn Zalo 0912345678 để được hỗ trợ hoàn tiền nhé", { hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).toEqual(expect.arrayContaining(["unverified_support_channel", "off_platform_transfer"]));
+    expect(result.verdict).toBe("rui_ro_cao");
+    expect(JSON.stringify(result)).not.toContain("0912345678");
+  });
+});
+
 describe("Risk Policy Engine", () => {
   it("không hạ mức; NO_MATCH không thành an toàn; thiếu ngữ cảnh → chưa đủ dữ liệu", () => {
     const f = (severity: "nang" | "vua" | "nhe") => ({ id: "x", agent: "payment_scam" as const, code: "c" + severity, text: "t", severity, evidence_ids: ["e1"], assessment: "observed_risk_signal" as const });
@@ -192,6 +269,43 @@ describe("kịch bản demo", () => {
     expect(result.after_sales?.policy_notes.length).toBeGreaterThan(0);
   });
 
+  it.each([
+    ["Mình đặt mẫu hoa nhí mà shop giao mẫu kẻ sọc", "giao_sai"],
+    ["Đặt 3 hộp mà chỉ nhận được 2 hộp", "giao_sai"],
+    ["Order váy dài nhưng bên bán gửi váy ngắn", "giao_sai"],
+  ])("Gemini lỗi: \"đặt X mà shop giao Y\" vẫn ra vấn đề và bản nháp khiếu nại – %s", async (text, issue) => {
+    expect(routeByRules(text)).toMatchObject({ kind: "case", task: "sau_mua" });
+    const { result } = await run(text, { hints: { task: "sau_mua" } });
+    expect(result.after_sales?.issue).toBe(issue);
+    expect(result.verdict).toBe("can_bo_sung");
+    expect(result.after_sales?.complaint_draft).toContain("Hàng giao không đúng đơn đã đặt");
+  });
+
+  it("đơn chưa giao / giao chậm: không đòi ảnh hàng nhận, video mở hộp; bản nháp nói chưa nhận được hàng", async () => {
+    const { result } = await run("Mình đặt nồi cơm điện trên Lazada 10 ngày rồi mà vẫn chưa giao, nhắn shop không trả lời", { hints: { task: "sau_mua" } });
+    expect(result.after_sales?.issue).toBe("chua_giao");
+    expect(result.verdict).toBe("can_bo_sung");
+    expect(result.headline).not.toMatch(/đổi trả/);
+    expect(result.after_sales?.checklist.map((c) => c.item).join(" ")).not.toMatch(/mở hộp|sản phẩm nhận được/);
+    expect(result.missing_information.join(" ")).not.toMatch(/đã đặt gì|nhận được gì|ngày nhận hàng/);
+    expect(result.after_sales?.complaint_draft).toMatch(/chưa nhận được hàng/);
+    expect(result.after_sales?.complaint_draft).not.toMatch(/Tôi đã nhận đơn hàng/);
+  });
+
+  it("muốn trả hàng vì không vừa: có vấn đề và bản nháp, nhắc điều kiện tem mác", async () => {
+    const { result } = await run("Mình muốn trả hàng vì áo không vừa", { hints: { task: "sau_mua" } });
+    expect(result.after_sales?.issue).toBe("doi_y");
+    expect(result.verdict).toBe("can_bo_sung");
+    expect(result.after_sales?.complaint_draft).toMatch(/không vừa/);
+    expect(result.missing_information.join(" ")).toMatch(/tem mác/);
+  });
+
+  it("\"chưa nhận hàng\" trong tin shipper đòi tiền không thành khiếu nại giao chậm", async () => {
+    const { result } = await run("Chưa nhận hàng mà shipper bảo chuyển khoản 30k phí ship trước", { hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).toContain("shipper_payment_request");
+    expect(result.after_sales).toBeUndefined();
+  });
+
   it("D05b – thiếu ngày nhận: không tự đặt hạn", async () => {
     const { result } = await run("Mình đặt áo màu đen nhưng nhận áo trắng");
     expect(result.after_sales?.deadline).toBeUndefined();
@@ -199,11 +313,12 @@ describe("kịch bản demo", () => {
     expect(result.missing_information.join(" ")).toMatch(/ngày nhận/);
   });
 
-  it("D07 – giả nhân viên sàn đòi phí hoàn tiền: Payment + After-Sales phối hợp", async () => {
+  it("D07 – giả nhân viên sàn đòi phí hoàn tiền: rủi ro cao, \"đơn hàng lỗi\" không thành khiếu nại hàng lỗi", async () => {
     const { result } = await run("Em là nhân viên Shopee, đơn hàng lỗi sẽ được hoàn tiền, chị chuyển 200k phí xác minh để được hoàn tiền nhé");
-    expect(result.agents).toEqual(expect.arrayContaining(["payment_scam", "after_sales"]));
     expect(result.findings.map((f) => f.code)).toContain("refund_fee");
     expect(result.verdict).toBe("rui_ro_cao");
+    expect(result.agents).not.toContain("after_sales");
+    expect(result.actions.some((a) => a.type === "copy_complaint")).toBe(false);
   });
 
   it("D08 – chỉ có QR và thiếu quyền tra cứu: chưa đủ dữ liệu", async () => {
@@ -285,6 +400,22 @@ describe("kịch bản demo", () => {
     expect(result.findings.find((f) => f.code === "qr_mismatch")?.assessment).toBe("contradiction");
   });
 
+  it("QR số tiền gấp 10 lần số ghi không đơn vị \"1.250.000\" → mâu thuẫn", async () => {
+    const qr = buildVietQr({ bin: "970436", account: "0011223344", amount: 12_500_000 });
+    const { result } = await run("Bạn chuyển 1.250.000 tiền hàng theo mã này nhé", { qrs: [qr], hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).toContain("qr_mismatch");
+  });
+
+  it.each([
+    ["Áo 350k, ship 30k nhé bạn, chuyển khoản theo mã QR", 380_000],
+    ["Tổng đơn 1tr250 bạn chuyển giúp shop nha", 1_250_000],
+    ["Tiền hàng 1 triệu 250 nghìn, chuyển theo mã nhé", 1_250_000],
+  ])("QR đúng tổng tiền đã nói không bị báo lệch – %s", async (text, amount) => {
+    const qr = buildVietQr({ bin: "970436", account: "0011223344", amount });
+    const { result } = await run(text, { qrs: [qr], hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).not.toContain("qr_mismatch");
+  });
+
   it("kiểm đủ ba mã VietQR, giữ bằng chứng riêng và nhận ra mâu thuẫn từ các mã sau", async () => {
     const qrs = [
       buildVietQr({ bin: "970436", account: "0011223344", amount: 500000 }),
@@ -351,6 +482,16 @@ describe("kịch bản demo", () => {
     for (const value of ["NGUYEN MAU A", "TRAN MAU B", "buyer@example.invalid", "3344"]) expect(serialized).not.toContain(value);
   });
 
+  it("tiêu đề phiếu dài được cắt ở ranh giới từ, không cụt chữ", async () => {
+    const { result } = await run("Bạn nhận được hoàn tiền 500.000đ, bấm vào link https://shopee-refund.top/claim để nhận", { hints: { task: "thanh_toan" } });
+    const top = result.findings[0];
+    const full = `Dấu hiệu chính: ${top.text[0].toLowerCase()}${top.text.slice(1)}`;
+    expect(result.headline.endsWith("…")).toBe(true);
+    const kept = result.headline.slice(0, -1);
+    expect(full.startsWith(kept)).toBe(true);
+    expect(full[kept.length]).toBe(" ");
+  });
+
   it("link giả trang sàn → dấu hiệu nặng (không mở link)", async () => {
     const { result } = await run("Bấm vào shopee-hoantien.xyz/nhan-tien để nhận lại tiền đơn hàng");
     expect(result.findings.find((f) => f.code === "suspicious_link")?.severity).toBe("nang");
@@ -378,9 +519,45 @@ describe("LLM chỉ được thêm tín hiệu có trích dẫn thật", () => {
     expect(llm.calls).toContain("report_payment_signals");
   });
 
+  it("shop nhờ chuyển khoản theo mã QR đúng số tiền: Gemini gắn \"giao dịch ngoài sàn\" mà tin không nhắc sàn / Zalo thì bỏ", async () => {
+    const quote = "chuyển khoản 350k tiền áo theo mã QR này giúp shop nha";
+    const llm = scripted({ report_payment_signals: { signals: [{ code: "off_platform_transfer", quote }], claimed_role: "nguoi_ban", asks_money: true } });
+    const qr = buildVietQr({ bin: "970436", account: "0011223344", amount: 350_000 });
+    const { result, out } = await run(`Dạ chị ${quote}, shop gửi hàng trong ngày ạ`, { qrs: [qr], llm, hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).not.toContain("off_platform_transfer");
+    expect(result.verdict).not.toBe("rui_ro_cao");
+    expect(out.trace.join("\n")).toMatch(/off_platform_transfer/);
+
+    const kept = await run("Chị hủy đơn trên Shopee rồi chuyển khoản 350k cho em theo mã này nhé", {
+      qrs: [qr],
+      llm: scripted({ report_payment_signals: { signals: [{ code: "off_platform_transfer", quote: "hủy đơn trên Shopee rồi chuyển khoản" }], claimed_role: "nguoi_ban", asks_money: true } }),
+      hints: { task: "thanh_toan" },
+    });
+    expect(kept.result.findings.map((f) => f.code)).toContain("off_platform_transfer");
+  });
+
   it("LLM lỗi → vẫn có kết quả bằng luật (fail safely)", async () => {
     const { result } = await run("Chuyển khoản trước 1tr5 cho shop qua Zalo nhé");
     expect(result.verdict).toBe("rui_ro_cao");
+  });
+
+  it("định tuyến mơ hồ chuyển sang kiểm món hàng: chữ gửi tiếp cho model vẫn là bản đã che", async () => {
+    const seen: string[] = [];
+    const llm: LlmClient = {
+      provider: "groq",
+      model: "fake",
+      parallelTools: false,
+      chat: async (req: ChatRequest): Promise<ChatResponse> => {
+        seen.push(JSON.stringify(req.messages));
+        const name = req.tools[0]?.name;
+        if (name !== "route_request") throw new LlmError("dừng", "loi_api");
+        return { message: { role: "assistant", content: "", tool_calls: [{ id: "1", name, arguments: JSON.stringify({ intent: "kiem_mon_hang" }) }] }, stop: "tool_calls", usage: { input_tokens: 1, output_tokens: 1 }, model: "fake", ms: 1 };
+      },
+    };
+    const text = "Chào shop, mình muốn hỏi nồi chiên Philips HD9252 còn hàng không, mình ở gần, sđt mình 0912345678 nhé";
+    await run(text, { llm });
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen.join("\n")).not.toContain("0912345678");
   });
 
   it("định tuyến mơ hồ: LLM chọn sau_mua", async () => {

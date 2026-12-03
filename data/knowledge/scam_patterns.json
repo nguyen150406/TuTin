@@ -123,6 +123,17 @@
       "review_status": "draft"
     },
     {
+      "pattern_id": "SC_ADVANCE_FEE",
+      "category": "advance_fee",
+      "title": "Đòi nộp phí trước để nhận quà / nhận hàng",
+      "signals": ["fee_to_receive"],
+      "counterexamples": ["Phí ship trả cho shipper khi nhận hàng (COD)", "Phí ghi rõ trong đơn trên app sàn"],
+      "required_evidence": ["message_excerpt"],
+      "guidance": "Quà, tiền hoàn hay bưu kiện thật không bắt chuyển khoản phí trước qua tin nhắn. Tự tra mã vận đơn trên trang hãng vận chuyển hoặc gọi tổng đài chính thức, đừng chuyển tiền theo tin nhắn.",
+      "source": null,
+      "review_status": "draft"
+    },
+    {
       "pattern_id": "SC_REMOTE_APP",
       "category": "malware",
       "title": "Bảo cài ứng dụng lạ / điều khiển máy từ xa",

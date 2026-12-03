@@ -254,7 +254,7 @@ export const PaymentSummary = z.object({
 export type PaymentSummary = z.infer<typeof PaymentSummary>;
 
 export const AfterSalesSummary = z.object({
-  issue: z.enum(["giao_sai", "hang_loi", "thieu_hang", "khac_mo_ta", "khong_ro"]),
+  issue: z.enum(["giao_sai", "hang_loi", "thieu_hang", "khac_mo_ta", "chua_giao", "doi_y", "khong_ro"]),
   differences: z.array(z.object({ attribute: z.string(), ordered: z.string(), received: z.string(), evidence_ids: z.array(z.string()) })),
   checklist: z.array(z.object({ item: z.string(), have: z.boolean() })),
   complaint_draft: z.string().optional(),

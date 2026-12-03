@@ -17,16 +17,34 @@ const W = "(?![\\p{L}\\d])";
 const COLOR_RE = new RegExp(`(?:đặt|order|mua|chọn)[^.\\n]{0,50}?(?:màu\\s+)?(${COLORS})${W}[^.\\n]{0,80}?(?:nhận|giao|ship|gửi)(?:\\s+(?:được|về|cho|lại))?[^.\\n]{0,30}?(?:màu\\s+)?(${COLORS})${W}`, "iu");
 const SIZE_RE = /(?:đặt|order|mua|chọn)[^.\n]{0,60}?(?:size|sz|cỡ)\s*([a-z0-9]{1,4})(?![\p{L}\d])[^.\n]{0,80}?(?:nhận|giao|ship|gửi)[^.\n]{0,40}?(?:size|sz|cỡ)\s*([a-z0-9]{1,4})(?![\p{L}\d])/iu;
 
-const ISSUE_RULES: { issue: AfterSalesSummary["issue"]; re: RegExp; text: string }[] = [
+// weak: chỉ dùng khi chưa thấy vấn đề nào rõ hơn (hàng sai / lỗi / thiếu / khác mô tả).
+const ISSUE_RULES: { issue: AfterSalesSummary["issue"]; re: RegExp; text: string; weak?: boolean }[] = [
   { issue: "giao_sai", re: /(giao|gửi|ship) (sai|nhầm|lộn)|nhận (sai|nhầm)|không đúng (màu|size|mẫu|loại|phân loại)/iu, text: "Hàng giao không đúng đơn đã đặt" },
-  // Có ranh giới từ; "xin lỗi" (lời xin lỗi của shop) không phải hàng lỗi.
-  { issue: "hang_loi", re: /(?<![\p{L}])(?<!xin )(bị |hàng )?(lỗi(?!\s*(?:hệ thống|thanh toán|giao dịch|tài khoản|kỹ thuật))|hỏng|vỡ|móp|rách|bể|không lên nguồn|không hoạt động|chảy nước|trầy)(?![\p{L}])/iu, text: "Hàng nhận bị lỗi / hư hỏng (theo mô tả của bạn)" },
+  // Có ranh giới từ; "xin lỗi" (lời xin lỗi của shop) không phải hàng lỗi. "Đơn (hàng của bạn) bị lỗi" là lỗi đơn – câu quen
+  // của tin giả hoàn tiền – không phải món hàng bị lỗi.
+  { issue: "hang_loi", re: /(?<![\p{L}])(?<!xin )(?<!đơn(?: hàng)?(?: của (?:bạn|chị|anh|em|quý khách|mình))? (?:đã )?(?:bị |gặp )?)(bị |hàng )?(lỗi(?!\s*(?:hệ thống|thanh toán|giao dịch|tài khoản|kỹ thuật))|hỏng|vỡ|móp|rách|bể|không lên nguồn|không hoạt động|chảy nước|trầy)(?![\p{L}])/iu, text: "Hàng nhận bị lỗi / hư hỏng (theo mô tả của bạn)" },
   { issue: "thieu_hang", re: /(?<![\p{L}])(thiếu|không đủ|giao thiếu|thiếu hàng|thiếu phụ kiện)(?![\p{L}])/iu, text: "Giao thiếu hàng / phụ kiện" },
   { issue: "khac_mo_ta", re: /(khác|không giống) (mô tả|hình|ảnh|quảng cáo)|không như (hình|quảng cáo)/iu, text: "Hàng khác mô tả / hình ảnh" },
+  // Đơn chưa tới tay: không có hàng để chụp, không tính hạn đổi trả.
+  {
+    issue: "chua_giao",
+    re: /(?<![\p{L}])(?:(?:chưa|không|chẳng) (?:thấy )?(?:giao|ship|tới|đến)(?! (?:hạn|lúc|ngày|giờ|lượt))|(?:chưa|không|chẳng) (?:thấy )?nhận(?: được)? (?:hàng|đơn|kiện)|giao (?:chậm|trễ|lâu)|chậm giao|trễ hẹn|quá hạn giao|(?:đợi|chờ) (?:\d+|mấy|cả|hơn \d+) (?:ngày|tuần|tháng))(?![\p{L}])/iu,
+    text: "Chưa nhận được hàng / giao chậm so với hẹn",
+    weak: true,
+  },
+  {
+    issue: "doi_y",
+    re: /(?<![\p{L}])(?:không vừa|bị chật|chật quá|bị rộng|rộng quá|không hợp|đổi ý|không thích|muốn (?:đổi|trả)(?: hàng| lại| size| mẫu)?|xin đổi size)(?![\p{L}])/iu,
+    text: "Muốn đổi / trả hàng (không vừa, không hợp, đổi ý…)",
+    weak: true,
+  },
 ];
 
+/** "Đặt mẫu hoa mà shop giao mẫu kẻ", "đặt 3 hộp mà chỉ nhận 2": hàng nhận khác đơn dù luật màu / size không đọc được. */
+const ORDERED_BUT_RE = /(?<![\p{L}])(?:đặt|order|mua|chọn)(?![\p{L}])[^.\n]{0,80}?(?:nhưng|mà|lại)\s+(?:(?:lại|shop|bên bán|người bán|họ|chỉ|được|em|mình|tôi)\s+){0,3}(?:nhận|giao|ship|gửi)(?![\p{L}])/iu;
+
 const FactsInput = z.object({
-  issue: z.enum(["giao_sai", "hang_loi", "thieu_hang", "khac_mo_ta", "khong_ro"]).default("khong_ro"),
+  issue: z.enum(["giao_sai", "hang_loi", "thieu_hang", "khac_mo_ta", "chua_giao", "doi_y", "khong_ro"]).default("khong_ro"),
   differences: z
     .array(z.object({ attribute: z.string().min(1).max(30), ordered: z.string().min(1).max(60), received: z.string().min(1).max(60), quote: z.string().min(3).max(200) }))
     .max(5)
@@ -118,11 +136,21 @@ export async function runAfterSales(ctx: AgentContext): Promise<AgentReport> {
 
   let issue: AfterSalesSummary["issue"] = differences.length ? "giao_sai" : "khong_ro";
   for (const r of ISSUE_RULES) {
+    if (r.weak && issue !== "khong_ro") continue;
     const m = r.re.exec(text);
     if (!m) continue;
     if (issue === "khong_ro") issue = r.issue;
     const ev = ctx.evidence.quote(snippetAround(text, m.index, m[0].length));
     if (ev && !findings.some((f) => f.code === `issue_${r.issue}`)) findings.push({ id: `as${++seq}`, agent: "after_sales", code: `issue_${r.issue}`, text: r.text, severity: "nhe", evidence_ids: [ev], assessment: "observed_risk_signal" });
+  }
+
+  if (issue === "khong_ro") {
+    const m = ORDERED_BUT_RE.exec(text);
+    const ev = m && ctx.evidence.quote(snippetAround(text, m.index, m[0].length));
+    if (ev) {
+      issue = "giao_sai";
+      findings.push({ id: `as${++seq}`, agent: "after_sales", code: "issue_giao_sai", text: ISSUE_RULES.find((r) => r.issue === "giao_sai")!.text, severity: "nhe", evidence_ids: [ev], assessment: "observed_risk_signal" });
+    }
   }
 
   let platform: Platform | undefined = ctx.hints.platform;
@@ -138,7 +166,7 @@ export async function runAfterSales(ctx: AgentContext): Promise<AgentReport> {
       timeoutMs: Math.min(14_000, timeLeft - 3_000),
       prompt: [
         `Người mua mô tả (đã che thông tin cá nhân):\n"""${text.slice(0, 2500)}"""`,
-        "issue: giao_sai | hang_loi | thieu_hang | khac_mo_ta | khong_ro.",
+        "issue: giao_sai | hang_loi | thieu_hang | khac_mo_ta | chua_giao (chưa nhận được hàng / giao chậm) | doi_y (muốn đổi / trả vì không vừa, không hợp, đổi ý) | khong_ro.",
         "differences: mỗi thuộc tính khác nhau (Màu, Size, Mẫu, Dung tích, Số lượng…); ordered/received chép đúng chữ người mua viết; quote là câu nguyên văn chứa cả hai. Không có thì [].",
         "platform: sàn người mua nhắc tới, không có thì khong_ro. Không đoán.",
       ].join("\n"),
@@ -162,14 +190,24 @@ export async function runAfterSales(ctx: AgentContext): Promise<AgentReport> {
 
   // Checklist bằng chứng.
   const has = (re: RegExp) => re.test(text);
-  const checklist: AfterSalesSummary["checklist"] = [
-    { item: "Ảnh trang chi tiết đơn hàng (có phân loại đã chọn)", have: has(/(ảnh|chụp|hình)[^.\n]{0,20}(đơn|order)|mã đơn/iu) },
-    { item: "Ảnh sản phẩm nhận được", have: has(/(ảnh|chụp|hình)[^.\n]{0,20}(sản phẩm|hàng|áo|quần|giày|món)/iu) },
-    { item: "Video quay lúc mở hộp", have: has(/video|quay (lại|lúc|khi)/iu) },
-  ];
+  const notDelivered = issue === "chua_giao";
+  const checklist: AfterSalesSummary["checklist"] = notDelivered
+    ? [
+        { item: "Ảnh trang chi tiết đơn hàng (ngày đặt, trạng thái giao hàng)", have: has(/(ảnh|chụp|hình)[^.\n]{0,20}(đơn|order)|mã đơn/iu) },
+        { item: "Ảnh tin nhắn shop hẹn ngày giao", have: has(/(ảnh|chụp|hình)[^.\n]{0,20}(tin nhắn|chat|đoạn chat)/iu) },
+      ]
+    : [
+        { item: "Ảnh trang chi tiết đơn hàng (có phân loại đã chọn)", have: has(/(ảnh|chụp|hình)[^.\n]{0,20}(đơn|order)|mã đơn/iu) },
+        { item: "Ảnh sản phẩm nhận được", have: has(/(ảnh|chụp|hình)[^.\n]{0,20}(sản phẩm|hàng|áo|quần|giày|món)/iu) },
+        { item: "Video quay lúc mở hộp", have: has(/video|quay (lại|lúc|khi)/iu) },
+      ];
   if (issue === "giao_sai" || differences.length) checklist.push({ item: "Ảnh nhãn / tem ghi màu, size trên sản phẩm", have: has(/(nhãn|tem|mác)/iu) });
   if (issue === "hang_loi") checklist.push({ item: "Ảnh / video cận chỗ lỗi", have: has(/(cận|zoom|chỗ lỗi|vết)/iu) });
   if (issue === "thieu_hang") checklist.push({ item: "Ảnh toàn bộ hàng trong hộp + phiếu đóng gói", have: has(/(phiếu|toàn bộ)/iu) });
+  if (issue === "doi_y") {
+    checklist.push({ item: "Ảnh tem mác, bao bì còn nguyên", have: has(/(tem|mác|nhãn)/iu) });
+    missing.push("Đổi ý / không vừa thường chỉ được đổi trả khi hàng còn nguyên tem mác và chính sách của shop / sàn cho phép – xem trong trang đơn hàng.");
+  }
   const missingItems = checklist.filter((c) => !c.have).map((c) => c.item);
   if (missingItems.length) missing.push(`Nên chuẩn bị thêm: ${missingItems.join("; ")}.`);
 
@@ -191,7 +229,9 @@ export async function runAfterSales(ctx: AgentContext): Promise<AgentReport> {
   const reviewedDays = policies.find((p) => p.review_status === "reviewed" && p.return_days)?.return_days ?? undefined;
   const days = ctx.hints.return_days ?? reviewedDays;
   const receivedAt = ctx.hints.received_at;
-  if (receivedAt && days) {
+  if (notDelivered) {
+    // Chưa nhận hàng: không có ngày nhận, không tính hạn đổi trả.
+  } else if (receivedAt && days) {
     const date = addDays(receivedAt, days);
     const basis = ctx.hints.return_days
       ? `${days} ngày (theo số bạn đọc trong ứng dụng) tính từ ngày nhận ${fmtDate(receivedAt)}`
@@ -210,18 +250,31 @@ export async function runAfterSales(ctx: AgentContext): Promise<AgentReport> {
   let complaint_draft: string | undefined;
   if (differences.length || issue !== "khong_ro") {
     const where = platform ? PLATFORM_NAME[platform] : "sàn";
-    const lines = [
+    const attach = `Tôi gửi kèm: ${checklist.map((c) => c.item.toLowerCase()).join("; ")}.`;
+    const lines = notDelivered ? [
+      `Chào Shop và bộ phận hỗ trợ ${where},`,
+      "Tôi đặt đơn hàng [mã đơn hàng] ngày [ngày đặt] nhưng đến nay vẫn chưa nhận được hàng.",
+      attach,
+      `Đề nghị Shop / ${where} kiểm tra và giao hàng sớm, hoặc hủy đơn và hoàn tiền theo chính sách của ${where}.`,
+      "Cảm ơn.",
+    ] : [
       `Chào Shop và bộ phận hỗ trợ ${where},`,
       `Tôi đã nhận đơn hàng [mã đơn hàng]${receivedAt ? ` ngày ${fmtDate(receivedAt)}` : " ngày [ngày nhận]"}.`,
       differences.length ? "Sản phẩm nhận được không đúng với đơn đã đặt:" : `Vấn đề: ${ISSUE_RULES.find((r) => r.issue === issue)?.text ?? "hàng có vấn đề"}.`,
       ...differences.map((d) => `- ${d.attribute}: đặt "${d.ordered}", nhận "${d.received}"`),
-      `Tôi gửi kèm: ${checklist.map((c) => c.item.toLowerCase()).join("; ")}.`,
-      `Đề nghị Shop / ${where} hỗ trợ đổi đúng sản phẩm hoặc trả hàng, hoàn tiền theo chính sách trả hàng của ${where}.`,
+      attach,
+      issue === "doi_y"
+        ? `Đề nghị Shop / ${where} hỗ trợ đổi size / mẫu khác hoặc trả hàng, hoàn tiền theo chính sách trả hàng của ${where}.`
+        : `Đề nghị Shop / ${where} hỗ trợ đổi đúng sản phẩm hoặc trả hàng, hoàn tiền theo chính sách trả hàng của ${where}.`,
       "Cảm ơn.",
     ];
     complaint_draft = lines.join("\n");
     actions.push({ type: "copy_complaint", label: "Chép bản nháp khiếu nại", text: complaint_draft, requires_authorization: true });
-    actions.push({ type: "verify_official", label: "Gửi yêu cầu trong ứng dụng sàn", text: `Mở ứng dụng ${where} → đơn hàng → yêu cầu Trả hàng/Hoàn tiền, dán bản nháp và đính kèm ảnh/video. Hoàn tiền thật chỉ xử lý trong ứng dụng, không qua tin nhắn riêng.`, requires_authorization: false });
+    actions.push(
+      notDelivered
+        ? { type: "verify_official", label: "Hỏi shop và gửi yêu cầu trong ứng dụng sàn", text: `Mở ứng dụng ${where} → đơn hàng → xem trạng thái giao hàng; quá hẹn thì bấm Liên hệ shop hoặc yêu cầu hủy đơn / hỗ trợ, dán bản nháp. Hoàn tiền thật chỉ xử lý trong ứng dụng, không qua tin nhắn riêng.`, requires_authorization: false }
+        : { type: "verify_official", label: "Gửi yêu cầu trong ứng dụng sàn", text: `Mở ứng dụng ${where} → đơn hàng → yêu cầu Trả hàng/Hoàn tiền, dán bản nháp và đính kèm ảnh/video. Hoàn tiền thật chỉ xử lý trong ứng dụng, không qua tin nhắn riêng.`, requires_authorization: false },
+    );
   }
 
   const core = checklist.slice(0, 3).some((c) => c.have);

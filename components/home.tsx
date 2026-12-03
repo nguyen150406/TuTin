@@ -137,9 +137,9 @@ export function Home({
                   {effectiveTab === "mua" || !onCase ? (
                     <ProductHome onSubmit={onSubmit} initial={initial} imageInput={imageInput} />
                   ) : effectiveTab === "chuyen_tien" ? (
-                    <PaymentForm onSubmit={onCase} />
+                    <PaymentForm onSubmit={onCase} gemini={imageInput} />
                   ) : (
-                    <AfterSalesForm onSubmit={onCase} />
+                    <AfterSalesForm onSubmit={onCase} gemini={imageInput} />
                   )}
                 </div>
               </div>

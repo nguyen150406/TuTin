@@ -326,7 +326,11 @@ export function CaseCard({
           <h2 className="text-lg font-extrabold text-ink">{result.task === "sau_mua" ? "Điểm đối chiếu được" : "Dấu hiệu TuTin thấy"}</h2>
           <ul className="mt-3 flex flex-col gap-4">
             {result.findings.slice(0, 6).map((f) => {
-              const quote = f.evidence_ids.map((id) => result.evidence.find((e) => e.id === id)?.excerpt).find(Boolean);
+              // Bong bóng trích dẫn chỉ cho chữ trong tin nhắn / mã QR của người dùng; đoạn trang web, kịch bản hay ghi chú
+              // của TuTin nằm ở mục Bằng chứng (số [n]) – tránh trông như câu trong tin nhắn.
+              const quote = f.evidence_ids
+                .map((id) => result.evidence.find((e) => e.id === id))
+                .find((e) => e?.excerpt && (e.source_type === "user_text" || e.source_type === "user_qr"))?.excerpt;
               return (
                 <li key={f.id} className="flex flex-col gap-2">
                   <div className="flex items-start gap-3 text-lg leading-relaxed text-ink">

@@ -27,6 +27,18 @@ describe("PII masking", () => {
     expect(s.entities.find((e) => e.type === "account")?.raw).toBe("0123456789");
   });
 
+  it("STK viết theo nhóm có nhóm cuối ngắn hoặc dùng dấu chấm vẫn che hết, đuôi hiển thị đúng; số tiền giữ nguyên", () => {
+    const a = scanPii("STK: 1903 5555 6666 77 Techcombank");
+    expect(a.masked).toBe("STK: [STK •••• 6677] Techcombank");
+    expect(a.entities[0].raw.replace(/\D/g, "")).toBe("19035555666677");
+    expect(scanPii("số tk 0011 2233 44 VCB").masked).toBe("số tk [STK •••• 3344] VCB");
+    const d = scanPii("STK 0123.456.789 Vietcombank, chuyển 1.250.000đ hoặc 350.000.000");
+    expect(d.masked).toBe("STK [STK •••• 6789] Vietcombank, chuyển 1.250.000đ hoặc 350.000.000");
+    expect(d.entities[0].raw.replace(/\D/g, "")).toBe("0123456789");
+    expect(scanPii("Gọi (+84) 912345678 nhé").masked).toBe("Gọi [SĐT •••678] nhé");
+    expect(scanPii("ngày 03.12.2026, mã đơn 2412039, size 42").entities).toHaveLength(0);
+  });
+
   it("số thẻ chỉ che khi qua Luhn; mật khẩu, CVV, CCCD", () => {
     expect(luhn("4111 1111 1111 1111")).toBe(true);
     const s = scanPii("thẻ 4111 1111 1111 1111 cvv 123, mật khẩu: abc@123, CCCD 001234567890");
@@ -54,6 +66,14 @@ describe("money", () => {
     expect(parseMoney("cọc 500k, còn 1tr5 và 2.500.000đ, 3 triệu").map((m) => m.vnd)).toEqual([500_000, 1_500_000, 2_500_000, 3_000_000]);
     expect(parseMoney("giảm 30% nhé")).toEqual([]);
   });
+
+  it("số tiền không ghi đơn vị và kiểu \"1tr250\"", () => {
+    expect(parseMoney("Bạn chuyển 1.250.000 tiền hàng nhé").map((m) => m.vnd)).toEqual([1_250_000]);
+    expect(parseMoney("tổng 350,000 nha").map((m) => m.vnd)).toEqual([350_000]);
+    expect(parseMoney("1tr250, 1tr25, 2tr5, 1tr05").map((m) => m.vnd)).toEqual([1_250_000, 1_250_000, 2_500_000, 1_050_000]);
+    // Không phải tiền: số lẻ không nhóm, ngày, phần trăm, mã.
+    expect(parseMoney("mã đơn 2412039, ngày 03.12.2026, giảm 10%, size 42")).toEqual([]);
+  });
 });
 
 describe("VietQR", () => {
@@ -79,6 +99,13 @@ describe("VietQR", () => {
   it("QR là link / chữ thường", () => {
     expect(decodeQrPayload("https://shopee-hoantien.xyz/a").kind).toBe("url");
     expect(decodeQrPayload("hello").kind).toBe("text");
+  });
+
+  it("mã QR thanh toán bị cắt / hỏng không bị coi là mã chỉ chứa chữ", () => {
+    const broken = payload.slice(0, 40);
+    const q = decodeQrPayload(broken);
+    expect(q.kind).toBe("emv_other");
+    expect(q.kind === "emv_other" && q.note).toMatch(/hỏng|không đọc đủ/);
   });
 
   it("QR chứa link không có https:// vẫn là link; số có dấu chấm không phải link", () => {
@@ -137,6 +164,12 @@ describe("URL check", () => {
     const c = await checkUrl("https://shopee.vn/abc", { provider: "disabled" });
     expect(c?.signals).toEqual([]);
     expect(c?.official).toBeDefined();
+  });
+  it("ShopeeFood / ShopeePay là tên miền thật của Shopee, không bị coi là giả", () => {
+    for (const u of ["https://shopeefood.vn/ho-chi-minh/quan-a", "https://shopeepay.vn/uu-dai", "https://help.shopeepay.vn/"]) {
+      expect(heuristics(u)?.signals.map((s) => s.code), u).not.toContain("lookalike_domain");
+    }
+    expect(heuristics("https://shopeefood-hoantien.com/x")?.signals.map((s) => s.code)).toContain("lookalike_domain");
   });
   it("Safe Browsing chỉ nhận URL đã bỏ query", async () => {
     let body = "";
