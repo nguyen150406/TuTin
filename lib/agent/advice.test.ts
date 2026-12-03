@@ -124,6 +124,22 @@ describe("runAdvice", () => {
     expect(events[0]).toMatchObject({ event: "plan" });
   });
 
+  it("lựa chọn có ảnh Tiki (chỉ https), món không có ảnh thì không có image_urls", async () => {
+    const withImages: RunDeps["tools"] = {
+      ...tools,
+      tikiProduct: async (id) =>
+        id === "1"
+          ? { ...product("1", "Máy lọc không khí Xiaomi 4 Lite", 2_990_000, true, 4.8, 2000), images: ["http://x.vn/a.jpg", "https://salt.tikicdn.com/ts/a.jpg"] }
+          : product("4", "Máy lọc không khí Levoit Core 300S", 3_200_000, false, 4.7, 300),
+    };
+    const llm = fakeLlm({ understand_need: { search_query: "máy lọc không khí", need_summary: "Máy lọc không khí, khoảng 3 triệu", assumptions: [] }, pick_options: { picks: [0, 1] } });
+    const out = await runAdvice("Mình cần mua máy lọc không khí cho phòng 20m², khoảng 3 triệu", () => {}, { llm, tools: withImages });
+    const opt1 = out.advice!.options.find((o) => o.product.name.includes("Xiaomi"))!;
+    const opt4 = out.advice!.options.find((o) => o.product.name.includes("Levoit"))!;
+    expect(opt1.product.image_urls).toEqual(["https://salt.tikicdn.com/ts/a.jpg"]);
+    expect(opt4.product.image_urls).toBeUndefined();
+  });
+
   it("model lỗi → code tự đọc nhu cầu và chọn theo điểm", async () => {
     const out = await runAdvice("tư vấn máy lọc không khí dưới 4 triệu", () => {}, { llm: fakeLlm({}), tools });
     expect(out.status).toBe("result");
