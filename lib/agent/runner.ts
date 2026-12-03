@@ -10,17 +10,14 @@ import { Ledger, type CheckEvidence } from "./ledger";
 import { matchProduct, normalize } from "./match";
 import { NUDGE_SUBMIT, SYSTEM_PROMPT, TIME_UP_MESSAGE } from "./prompt";
 import { scamRules, type RuleSignal } from "./scam-rules";
-import { sellerQuestions } from "./seller-questions";
-import { brandFirstQuery, isVagueName, vagueQuestion, vagueSuggestions } from "./vague";
-import { attachReviewCheck, reviewCheck } from "./review-check";
-import { strengthen } from "./facts";
+import { attachReviewCheck, reviewItems, type ReviewItem } from "./review-check";
 import { compare, findTool, pricesInText, readPageTool, reviewQuery, stripNulls, tikiProductTool, toolDefs, toolErrorMessage, type ToolDeps, type ToolOutput } from "./tools";
 import { sanitizeSubmit, verify, type SubmitInput, type VerifyNote } from "./verify";
 
-// Vòng agent (SAA-22, docs/02 mục 3).
-// Bước 0 (code): đọc link, hỏi tên nếu cần, đọc sản phẩm gốc, tìm + đọc 2–3 nhà bán lẻ lớn, so khớp.
-// Bước 1 (model): đọc bằng chứng đã gom, gọi thêm công cụ nếu thiếu, nộp submit_result.
-// Bước 2 (code): kiểm chứng (verify) rồi trả kết quả.
+// Vòng agent (SAA-22, docs/02 mục 3; agent-first từ 03/12, spec mục 4.1).
+// Bước 0 (code): đọc link, hỏi tên nếu cần, đọc sản phẩm gốc, tìm + đọc 2–3 nhà bán lẻ lớn, so khớp, đánh số đánh giá, gợi ý dấu hiệu.
+// Bước 1 (model): tự suy luận – kết luận, lý do, loại shop, nhãn đánh giá, câu hỏi cho shop – gọi thêm công cụ nếu thiếu, nộp submit_result.
+// Bước 2 (code): lớp chặn bịa (verify), tính điểm sau lọc từ nhãn của agent, rồi trả kết quả.
 // Gom bằng chứng bằng code trước giúp ít vòng model hơn: nhanh hơn và vừa giới hạn token/phút của gói free.
 
 export type RunLimits = {
@@ -233,15 +230,6 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
     emit({ event: "done", data: {} });
     return outcome("ask");
   }
-  // Gõ tên quá chung chung ("tai nghe bluetooth"): hỏi 1 câu, gợi ý 3 mẫu cụ thể trên Tiki (SAA-23). Bỏ qua = kiểm theo tên đã gõ.
-  const typed = link.name_only ? link.name_guess : undefined;
-  if (typed && !nameHint && isVagueName(typed)) {
-    linkDone("done", "Tên còn chung chung");
-    const items = await withTimeout((deps.tools?.tikiSearch ?? tikiSearch)(brandFirstQuery(typed)), Math.min(limits.toolMs, 5_000)).catch(() => []);
-    emit({ event: "ask", data: { question: vagueQuestion(typed), quick_replies: vagueSuggestions(items, typed) } });
-    emit({ event: "done", data: {} });
-    return outcome("ask");
-  }
   linkDone("done", link.name_only ? "Tìm theo tên bạn gõ" : platformLabel(link.platform));
   const cacheKey = cacheKeyOf(link, nameHint);
 
@@ -249,7 +237,6 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   if (deps.cache) {
     const hit = await deps.cache(cacheKey).catch(() => undefined);
     if (hit) {
-      hit.seller_questions ??= sellerQuestions(hit); // kết quả lưu trước khi có SAA-35
       const at = hit.sources[0]?.fetched_at;
       step("Dùng kết quả TuTin đã kiểm tra gần đây", "p1")("done", at ? `lúc ${new Date(at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}` : undefined);
       emit({ event: "result", data: hit });
@@ -384,9 +371,6 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
     if (picks.length === 0) picks = pickRetailers((hits = await search(q1, LOCAL_SEARCH_DOMAINS)), link.canonical_url, limits.prefetchOffers);
     const q2 = shortQuery(q1);
     if (picks.length === 0 && q2 !== q1) picks = pickRetailers((hits = await search(q2, LOCAL_SEARCH_DOMAINS)), link.canonical_url, limits.prefetchOffers);
-    // Gõ loại hàng trước + tên hãng ("sữa rửa mặt paula choice"): đưa tên hãng lên trước rồi tìm lại một lần.
-    const q3 = brandFirstQuery(q1);
-    if (picks.length === 0 && q3 !== q1 && q3 !== q2) picks = pickRetailers((hits = await search(q3, LOCAL_SEARCH_DOMAINS)), link.canonical_url, limits.prefetchOffers);
     searchDone("done", picks.length ? picks.map((h) => h.seller ?? h.domain).join(", ") : "Chưa thấy nhà bán lẻ lớn bán món này");
 
     const readAll = (list: SearchHit[]) =>
@@ -436,11 +420,11 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   const refPrice = Math.max(0, ...offers.filter((o) => o.match !== "khac_mon").map((o) => o.price_vnd ?? 0));
   const reviewHits = await (reviewsEarly ?? (productName && !toolDeps.originalPrice && refPrice >= REVIEW_MIN_PRICE ? findReviews(productName) : Promise.resolve([])));
 
-  // ---- Bước 0d: dấu hiệu lừa đảo bằng luật (SAA-30) ----
+  // ---- Bước 0d: gợi ý dấu hiệu lừa đảo (SAA-30) – agent tự đánh giá ----
   const scamDone = step("Soi dấu hiệu lừa đảo", "p3");
   // Tiki: URL chuẩn từ API có thể khác đường dẫn người dùng dán.
   const origOffer = ledger.offer(link.canonical_url) ?? (link.platform === "tiki" ? [...ledger.offers.values()].find((o) => o.source === "tiki") : undefined);
-  const ruleSignals: RuleSignal[] = scamRules({
+  const hints: RuleSignal[] = scamRules({
     // Tên người dùng tự gõ không phải lời người bán → không soi (vd gõ "viên uống chữa khỏi tiểu đường").
     name: link.name_only ? "" : [productName, link.name_guess].filter(Boolean).join(" · "),
     text: originalMeta?.description ?? (link.platform === "tiki" ? undefined : ledger.pages.get(Ledger.key(link.canonical_url))),
@@ -450,11 +434,20 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
     reviews: originalMeta?.reviews,
     refPrices: offers.filter((o) => o.match === "chac_chan" && o.tier && o.tier <= 2 && o.price_vnd).map((o) => o.price_vnd!),
   });
-  scamDone("done", ruleSignals.length ? `Phát hiện ${ruleSignals.length} dấu hiệu` : "Chưa thấy dấu hiệu rõ ràng");
-  if (ruleSignals.length) trace.push(`luật: ${ruleSignals.map((r) => r.code).join(", ")}`);
+  scamDone("done", hints.length ? `Thấy ${hints.length} điểm đáng ngờ, trợ lý sẽ xem xét` : "Chưa thấy dấu hiệu rõ ràng");
+  if (hints.length) trace.push(`gợi ý: ${hints.map((r) => r.code).join(", ")}`);
+
+  // F1: đánh giá Tiki của đúng món (trang gốc Tiki, hoặc món khớp chắc chắn trên Tiki) đánh số r1… cho agent gắn nhãn.
+  const reviewSrc =
+    origOffer?.source === "tiki"
+      ? { url: origOffer.url, list: originalMeta?.reviewItems ?? [] }
+      : tiki.offer && tiki.reviews && ledger.match(tiki.offer.url) === "chac_chan"
+        ? { url: tiki.offer.url, list: tiki.reviews }
+        : undefined;
+  const reviews = reviewItems(reviewSrc?.list ?? []);
 
   // ---- Bước 1: model ----
-  const messages: Message[] = [{ role: "user", content: firstMessage(input.text, link, productName, nameHint, original, offers, ruleSignals, reviewHits, tiki.offer && tiki.offer.match !== "khac_mon" ? tiki.data : undefined) }];
+  const messages: Message[] = [{ role: "user", content: firstMessage(input.text, link, productName, nameHint, original, offers, hints, reviewHits, tiki.offer && tiki.offer.match !== "khac_mon" ? tiki.data : undefined, reviews) }];
   const tools = toolDefs();
   let submitted: SubmitInput | undefined;
   let nudged = false;
@@ -489,7 +482,16 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
       let res;
       try {
         res = await withTimeout(
-          deps.llm.chat({ system: SYSTEM_PROMPT, messages, tools, toolChoice, maxTokens: deps.llm.provider === "groq" ? limits.maxTokens : undefined, signal: abort.signal }),
+          deps.llm.chat({
+            system: SYSTEM_PROMPT,
+            messages,
+            tools,
+            toolChoice,
+            maxTokens: deps.llm.provider === "groq" ? limits.maxTokens : undefined,
+            // Gemini: suy luận vừa phải cho phần agent quyết (spec 4.1). Groq giữ LLM_EFFORT (gói free giới hạn token/phút).
+            effort: deps.llm.provider === "gemini" ? "medium" : undefined,
+            signal: abort.signal,
+          }),
           Math.max(limits.hardMs - elapsed(), rounds === 0 ? LAST_CHANCE_MS : 1000),
         );
       } catch (e) {
@@ -562,7 +564,7 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   // ---- Bước 2: kiểm chứng + trả kết quả ----
   const verifyDone = step("Kiểm tra lại bằng chứng", "p4");
   const productImages = ledger.images.get(Ledger.key(link.canonical_url)) ?? (origOffer ? ledger.images.get(Ledger.key(origOffer.url)) : undefined);
-  const vopts = { platform: link.platform, productUrl: link.canonical_url || undefined, nameOnly: link.name_only, ruleSignals, productImages };
+  const vopts = { platform: link.platform, productUrl: link.canonical_url || undefined, offerUrl: origOffer?.url, nameOnly: link.name_only, hints, productImages, reviewsRead: reviews.length };
   const check = (input: SubmitInput | undefined) => {
     try {
       return verify(input ?? fallbackInput(link, productName, ledger, offers), ledger, { ...vopts, partial: !input || hitHard });
@@ -608,20 +610,14 @@ export async function runCheck(input: RunInput, emit: Emit, deps: RunDeps): Prom
   }
 
   verifyDone("done", verified.notes.length ? `Đã bỏ ${verified.notes.length} chi tiết thiếu bằng chứng` : repaired ? "Đã viết lại cho khớp bằng chứng" : "Đủ bằng chứng");
-  const questions = sellerQuestions(verified.result);
-  if (questions) verified.result.seller_questions = questions;
-  // Soi review Tiki của món gốc (SAA-29): điểm sau khi bỏ đánh giá đáng ngờ do code tính.
-  if (origOffer?.source === "tiki") attachReviewCheck(verified.result, reviewCheck(originalMeta?.reviewItems ?? []), origOffer.url, ledger);
-  // Không có trang Tiki gốc (gõ tên, Shopee, trang khác): soi đánh giá của đúng món trên Tiki.
-  else if (tiki.offer && tiki.reviews && ledger.match(tiki.offer.url) === "chac_chan") attachReviewCheck(verified.result, reviewCheck(tiki.reviews), tiki.offer.url, ledger);
-  // Nơi mua uy tín, lý do từ số liệu, hiệu chỉnh kết luận / độ tin cậy (facts.ts).
-  const extra = strengthen(verified.result, ledger);
-  if (extra.length) trace.push(`bổ sung: ${extra.map((n) => n.detail).join("; ")}`);
+  // F1: điểm sau lọc tính từ nhãn agent gắn (chỉ id có thật); agent không gắn nhãn thì dùng gợi ý của code.
+  attachReviewCheck(verified.result, reviews, submitted?.review_labels, reviewSrc?.url, ledger);
+  if (reviews.length && !submitted?.review_labels) trace.push("nhãn đánh giá: dùng gợi ý của code");
   emit({ event: "result", data: verified.result });
   emit({ event: "done", data: {} });
   return outcome("result", {
     result: verified.result,
-    notes: [...verified.notes, ...extra],
+    notes: verified.notes,
     submitted: Boolean(submitted),
     error: swallowed,
     cacheKey,
@@ -741,7 +737,8 @@ export function pickRetailers(hits: SearchHit[], originalUrl: string, n: number)
 }
 
 export function needsRepair(sub: SubmitInput, res: CheckResult, notes: VerifyNote[]): boolean {
-  if (notes.some((n) => n.rule === "ket_luan")) return true;
+  // Kết luận bị hạ, agent bỏ qua dấu hiệu nặng, câu nhận Mall / số sao không có bằng chứng: chữ còn lại có thể sai lệch.
+  if (notes.some((n) => ["ket_luan", "goi_y", "mall", "sao"].includes(n.rule))) return true;
   if (sub.reasons.length > 0 && res.reasons.length === 0) return true;
   const kept = new Set(res.cheaper.map((c) => c.seller.toLowerCase()));
   const keptUrls = new Set(res.cheaper.map((c) => Ledger.key(c.url)));
@@ -756,9 +753,10 @@ function richness(r: CheckResult): number {
 
 function repairMessage(notes: VerifyNote[]): string {
   return [
-    "Bước kiểm chứng tự động đã BỎ các chi tiết sau vì không có bằng chứng hoặc không đạt điều kiện:",
+    "Bước kiểm chứng tự động đã BỎ / SỬA các chi tiết sau vì không có bằng chứng hoặc không đạt điều kiện:",
     ...notes.slice(0, 8).map((n) => `- ${n.detail}`),
-    "Gọi submit_result lại: headline, reasons, verdict, cheaper chỉ dựa trên phần còn lại; không nhắc tới nơi bán / giá đã bị bỏ. Không gọi công cụ khác.",
+    "Gọi submit_result lại: headline, reasons, verdict, cheaper, shop chỉ dựa trên phần còn lại; không nhắc tới nơi bán / giá / nhãn đã bị bỏ.",
+    "Dấu hiệu nặng hệ thống thấy (nếu có ở trên) phải được xem xét: đúng thì đưa vào scam_signals và kết luận theo đó. Không gọi công cụ khác.",
   ].join("\n");
 }
 
@@ -772,8 +770,9 @@ export function cacheKeyOf(link: ParsedLink, nameHint?: string): string {
 /**
  * Tăng khi cách kết luận đổi lớn để không trả lại kết quả cũ từ cache (kết quả cũ vẫn giữ cho link /r/[id]).
  * v2 (01/12): nơi mua uy tín, lý do từ số liệu, phân tích món (PR #42).
+ * v3 (03/12): agent-first – loại shop, nhãn đánh giá, câu hỏi shop do agent viết.
  */
-export const CACHE_VERSION = "v2:";
+export const CACHE_VERSION = "v3:";
 
 function platformLabel(p: ParsedLink["platform"]): string {
   return { shopee: "Shopee", tiktok: "TikTok Shop", lazada: "Lazada", tiki: "Tiki", khac: "Trang bán hàng" }[p];
@@ -786,17 +785,27 @@ function firstMessage(
   nameHint: string | undefined,
   original: unknown,
   offers: OfferBrief[],
-  ruleSignals: RuleSignal[] = [],
+  hints: RuleSignal[] = [],
   reviews: SearchHit[] = [],
   tikiListing?: unknown,
+  toLabel: ReviewItem[] = [],
 ): string {
+  // Đánh giá đã có trong reviews_to_label (đủ, có id) → bỏ bản rút gọn trong dữ liệu Tiki cho đỡ trùng.
+  const lean = (o: unknown) => {
+    if (!o || typeof o !== "object") return o;
+    const x = fewReviews(o as { rating?: number; review_count?: number }) as Record<string, unknown>;
+    if (!toLabel.length || !("reviews" in x)) return x;
+    const rest = { ...x };
+    delete rest.reviews;
+    return rest;
+  };
   const info = {
     product: {
       platform: link.platform,
       url: link.canonical_url || undefined,
       name,
       name_from_user: nameHint,
-      data: original && typeof original === "object" ? fewReviews(original as { rating?: number; review_count?: number }) : original,
+      data: lean(original),
       note:
         link.name_only
           ? "Người dùng chỉ gõ tên, không có link: không có trang gốc. Không điền product.url / product.price. Thiếu trang gốc KHÔNG phải lý do để chua_du_du_lieu: other_sellers có nơi tier 1–2 bán đúng món (chac_chan / kha_chac) thì kết luận theo nơi đó (thường nen_mua, khuyên mua ở đó). Tên mơ hồ (nhiều mẫu khác nhau) hoặc không tìm được nguồn nào → chua_du_du_lieu. Món quảng cáo công dụng chữa bệnh: tìm trang bán / quảng cáo để soi dấu hiệu."
@@ -806,9 +815,11 @@ function firstMessage(
     },
     other_sellers: offers.map(fewReviews),
     // Cùng món trên Tiki (đã có trong other_sellers): thông số, mô tả, đánh giá thật để viết insight.
-    same_product_on_tiki: tikiListing && typeof tikiListing === "object" ? fewReviews(tikiListing as { rating?: number; review_count?: number }) : undefined,
-    // Code đã phát hiện; hệ thống tự gắn vào scam_signals (nguồn s1), model chỉ cần dùng khi kết luận.
-    system_scam_signals: ruleSignals.length ? ruleSignals : undefined,
+    same_product_on_tiki: tikiListing && typeof tikiListing === "object" ? lean(tikiListing) : undefined,
+    // Gợi ý code thấy bằng mẫu chữ / số: agent tự đánh giá, dùng thì chép vào scam_signals kèm nguồn.
+    scam_hints: hints.length ? hints : undefined,
+    // F1: đánh giá Tiki của đúng món, có id để gắn nhãn (hints = điều code thấy, chỉ để tham khảo).
+    reviews_to_label: toLabel.length ? toLabel : undefined,
     // Review độc lập hệ thống đã tìm (SAA-20): chỉ có tiêu đề + đoạn trích.
     independent_reviews: reviews.length ? reviews.map((h) => ({ url: h.url, site: h.domain, title: h.title, snippet: h.snippet.slice(0, 220) })) : undefined,
   };
@@ -867,5 +878,6 @@ function fallbackInput(link: ParsedLink, name: string | undefined, ledger: Ledge
     alternatives: [],
     sources,
     confidence: "thap",
+    seller_questions: [],
   };
 }

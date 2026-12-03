@@ -8,7 +8,6 @@ import { Ledger } from "./ledger";
 import { matchProduct, normalize } from "./match";
 import { pickRetailers, type RunDeps, type RunOutcome } from "./runner";
 import { scamRules } from "./scam-rules";
-import { sellerQuestions } from "./seller-questions";
 import { allowNullOptional, dropFormats, readPageTool, type ToolDeps } from "./tools";
 import { verify, type SubmitInput } from "./verify";
 
@@ -297,7 +296,7 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
   const finals: AdviceResult["options"] = [];
   for (const o of options) {
     if (!o) continue;
-    const { result } = verify(o.input, ledger, { platform: "tiki", productUrl: o.input.product.url, ruleSignals: o.signals });
+    const { result } = verify(o.input, ledger, { platform: "tiki", productUrl: o.input.product.url });
     if (result.scam_signals.some((s) => s.severity === "nang")) {
       trace.push(`bỏ ${result.product.name}: dấu hiệu nặng`);
       continue;
@@ -312,7 +311,7 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
       cheaper: result.cheaper,
       sources: result.sources,
       confidence: result.confidence,
-      seller_questions: sellerQuestions(result),
+      // Câu hỏi cho shop: agent viết ở chế độ thẩm định; tư vấn sẽ có lại khi làm F6 (spec 03/12 mục 5).
     };
     finals.push(opt);
   }
@@ -349,7 +348,7 @@ function buildOption(
   p: Awaited<ReturnType<typeof tikiProduct>>,
   retail: { url: string; seller: string; tier: 1 | 2; price: number } | undefined,
   budget: Budget | undefined,
-): { input: SubmitInput; signals: ReturnType<typeof scamRules> } {
+): { input: SubmitInput } {
   const official = Boolean(p.seller?.official);
   const signals = scamRules({ name: p.name, text: p.description, tier: official ? 1 : 4, price: p.price_vnd, reviewCount: p.review_count, reviews: p.reviews.map((r) => r.content) });
   const sources: SubmitInput["sources"] = [{ id: "s1", title: `Tiki – ${p.seller?.name ?? "Tiki"}`, url: p.url, kind: "san" }];
@@ -379,17 +378,18 @@ function buildOption(
         ? "Người bán uy tín nhưng còn ít đánh giá"
         : "Shop thường trên Tiki – hỏi kỹ bảo hành trước khi mua";
   return {
-    signals,
     input: {
       product: { name: p.name, platform: "tiki", category: "khac", url: p.url, price: { vnd: p.price_vnd }, rating: p.rating, rating_count: p.review_count, sold: p.sold, seller_name: p.seller?.name },
       verdict,
       headline,
       reasons: reasons.slice(0, 3),
-      scam_signals: [],
+      // Tư vấn dựng bằng code (chưa qua agent tới F6): dấu hiệu bắt bằng mẫu chữ gắn thẳng, nguồn là trang Tiki.
+      scam_signals: signals.map((x) => ({ ...x, source_ids: ["s1"] })),
       cheaper,
       alternatives: [],
       sources,
       confidence: trusted && good ? "vua" : "thap",
+      seller_questions: [],
     },
   };
 }

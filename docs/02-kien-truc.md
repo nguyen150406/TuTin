@@ -162,9 +162,12 @@ interface CheckResult {
   reasons: { text: string; source_ids: string[] }[];   // 1–3, ưu tiên 3
   scam_signals: { code: ScamCode; severity: "nang" | "vua" | "nhe"; evidence: string; source_ids: string[] }[];
   review_insight?: {
-    on_platform?: string;              // "4,9★ / 2.300 đánh giá"
-    adjusted_rating?: number;          // chỉ Tiki: sau khi bỏ review đáng ngờ
-    independent_summary?: string;      // review ngoài sàn nói gì
+    on_platform?: string;              // "4,9★ / 2.300 đánh giá" – code viết từ sổ bằng chứng
+    adjusted_rating?: number;          // F1: điểm sau khi bỏ đánh giá agent gắn nhãn đáng ngờ (code tính, ≥ 5 đánh giá)
+    independent_summary?: string;      // review ngoài sàn nói gì (agent tóm tắt, có nguồn)
+    checked?: string;                  // "Đọc 20 đánh giá trên Tiki · 4 đáng ngờ · còn 4,2★ (gốc 4,6★)" – code viết
+    read?: number; suspicious?: number; avg_all?: number;
+    flagged?: { quote: string; why: string }[];   // ≤ 3 ví dụ: quote do code chép từ đánh giá, why là lý do của agent
     source_ids: string[];
   };
   insight?: {                          // 01/12: phân tích món – mỗi ý có nguồn (thông số / mô tả / đánh giá Tiki, review độc lập)
@@ -172,16 +175,21 @@ interface CheckResult {
     cons: { text: string; source_ids: string[] }[];   // 0–3 điểm cần lưu ý
     best_for?: string;                 // hợp với ai, ≤ 140 ký tự
   };
-  cheaper: {                           // 0–3; đã qua match_product = "chac_chan". Gõ tên (không có giá gốc): "nơi mua uy tín", code tự điền (lib/agent/facts.ts)
+  cheaper: {                           // 0–3; đã qua match_product = "chac_chan". Gõ tên (không có giá gốc): "nơi mua uy tín" do agent chọn
     seller: string;
     tier: TrustTier;
     price: Price;
     url: string;
-    trust_reason: string;              // "Nhà bán lẻ lớn", "Shopee Mall, 4,9★"
+    trust_reason: string;              // "Nhà bán lẻ lớn", "Shopee Mall, 4,9★" – nhãn Mall không có bằng chứng thì code đổi theo mức tin cậy
     source_id: string;
   }[];
   alternatives: { name: string; price?: Price; why_better: string; url?: string; source_ids: string[] }[];  // 0–3
-  seller_questions?: string[];         // SAA-35: code soạn từ mẫu theo ngành hàng (lib/agent/seller-questions.ts), không qua model; không có khi Đừng mua
+  seller_questions?: string[];         // ≤ 3 câu nên hỏi shop, agent viết theo đúng món (03/12); không chứa giá / link; không có khi Đừng mua
+  shop?: {                             // F7: loại người bán của món gốc (agent xếp, lib/agent/verify.ts hạ loại khi thiếu bằng chứng)
+    type: "mall_chinh_hang" | "nha_ban_le_lon" | "shop_thuong" | "khong_ro";
+    reason: string;
+    source_ids: string[];
+  };
   sources: Source[];
   confidence: "cao" | "vua" | "thap";
 }
