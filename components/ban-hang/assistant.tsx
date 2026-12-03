@@ -6,7 +6,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ChatCard } from "@/lib/ban-hang/api-types";
 import { ActionCardView, isActionCard } from "./agent-cards";
-import { api } from "./api";
+import { api, uploadTooBig } from "./api";
 import { shrink } from "./listing";
 import { ChannelChip, dec, StockBadge, vnd } from "./ui";
 
@@ -33,7 +33,6 @@ export const SUGGESTIONS: { text: string; fill?: boolean }[] = [
   { text: "Vì sao doanh thu 30 ngày qua thay đổi? Nên tập trung vào đâu?" },
 ];
 
-const FILE_MAX = 6 * 1024 * 1024;
 const toBase64 = (buf: ArrayBuffer) => {
   const bytes = new Uint8Array(buf);
   let s = "";
@@ -107,8 +106,9 @@ export function SellerAssistant({ accountId, shopName, initialPrompt, clearPromp
           const big = await shrink(f, 1024, 0.85);
           add.push({ kind: "image", name: f.name, mimeType: "image/jpeg", data: big.slice(big.indexOf(",") + 1), thumb: await shrink(f, 160, 0.7) });
         } else if (/\.(csv|txt|xlsx|xls)$/i.test(f.name)) {
-          if (f.size > FILE_MAX) {
-            setErr(`File ${f.name} lớn quá (tối đa 6 MB).`);
+          const big = uploadTooBig(f);
+          if (big) {
+            setErr(big);
             continue;
           }
           add.push(/\.(csv|txt)$/i.test(f.name) ? { kind: "file", name: f.name, content: await f.text(), encoding: "text" } : { kind: "file", name: f.name, content: toBase64(await f.arrayBuffer()), encoding: "base64" });

@@ -3,7 +3,7 @@
 import { ArrowRight, Bot, Download, FileSpreadsheet, History, Loader2, Lock, Shuffle, Undo2, Unlock, Upload } from "lucide-react";
 import { useState } from "react";
 import type { AllocPlanRes, AllocRes, AllocRunRow } from "@/lib/ban-hang/api-types";
-import { api, useApi } from "./api";
+import { api, uploadTooBig, useApi } from "./api";
 import { ChannelChip, dateTimeVi, dec, ErrorBox, Kpi, Spinner, TONE } from "./ui";
 
 // Chia tồn kho giữa các sàn: mỗi sàn một hạn mức, trợ lý chia lại theo tốc độ bán (code tính), ghi nhật ký có hoàn tác.
@@ -236,7 +236,8 @@ function ExportBlock({ plan }: { plan: AllocPlanRes }) {
     setBusy(ch);
     setRes(null);
     try {
-      if (file.size > 10_000_000) throw new Error("File quá lớn (tối đa 10MB).");
+      const big = uploadTooBig(file);
+      if (big) throw new Error(big);
       const content = await new Promise<string>((ok, bad) => {
         const r = new FileReader();
         r.onload = () => ok(String(r.result).split(",")[1] ?? "");
@@ -244,7 +245,7 @@ function ExportBlock({ plan }: { plan: AllocPlanRes }) {
         r.readAsDataURL(file);
       });
       const resp = await fetch("/api/ban-hang/phan-bo/dien-mau", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kenh: ch, file: { name: file.name, content } }), cache: "no-store" });
-      if (!resp.ok) throw new Error(((await resp.json().catch(() => ({}))) as { message?: string }).message || "Không điền được file.");
+      if (!resp.ok) throw new Error(((await resp.json().catch(() => ({}))) as { message?: string }).message || (resp.status === 413 ? "File quá lớn để gửi lên máy chủ – xóa bớt sheet / dòng không cần rồi thử lại." : "Không điền được file."));
       const sum = JSON.parse(decodeURIComponent(resp.headers.get("X-TuTin-Ket-Qua") ?? "%7B%7D")) as FillSummary;
       const blob = await resp.blob();
       const fname = /filename="([^"]+)"/.exec(resp.headers.get("Content-Disposition") ?? "")?.[1] ?? `ton-kho-${ch}.xlsx`;

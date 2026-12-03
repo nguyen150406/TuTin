@@ -3,7 +3,7 @@
 import { Bot, CheckCircle2, FileSpreadsheet, FileUp, History, Info, Loader2, Percent, RefreshCw, Save, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import type { FeeRow, ImportsRes } from "@/lib/ban-hang/api-types";
-import { api, useApi } from "./api";
+import { api, uploadTooBig, useApi } from "./api";
 import { channelColor, dateTimeVi, ErrorBox, Spinner, vnd } from "./ui";
 
 // Nhập dữ liệu thật của shop: file xuất từ trang quản lý người bán của từng sàn (CSV / Excel).
@@ -112,7 +112,8 @@ export function ImportData({ onSaved }: { onSaved: () => void }) {
     const f = list?.[0];
     if (!f) return;
     if (!/\.(csv|txt|xlsx|xls)$/i.test(f.name)) return setErr("Hỗ trợ file CSV hoặc Excel (.xlsx, .xls).");
-    if (f.size > 5_500_000) return setErr("File lớn hơn 5MB – hãy xuất theo từng tháng.");
+    const big = uploadTooBig(f);
+    if (big) return setErr(big);
     const p = await readPicked(f);
     setFile(p);
     void runPreview(p);
