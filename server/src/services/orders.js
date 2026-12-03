@@ -8,7 +8,8 @@ export class HttpError extends Error {
 }
 
 const hmac = (s) => crypto.createHmac('sha256', config.jwtSecret).update(s).digest('hex');
-export const cartHash = (lines) => crypto.createHash('sha256').update(lines.map((l) => `${l.listingId}:${l.quantity}:${l.priceVnd}:${l.shippingFeeVnd}`).sort().join('|')).digest('hex');
+export const variantKey = (variant = []) => variant.map((v) => `${v.name}=${v.value}`).sort().join(';');
+export const cartHash = (lines) => crypto.createHash('sha256').update(lines.map((l) => `${l.listingId}:${variantKey(l.variant)}:${l.quantity}:${l.priceVnd}:${l.shippingFeeVnd}`).sort().join('|')).digest('hex');
 
 export function makeConfirmToken(userId, hash, totalVnd, ttlMs = 15 * 60 * 1000) {
   const exp = Date.now() + ttlMs;
@@ -25,7 +26,11 @@ export function verifyConfirmToken(token, userId, hash, totalVnd) {
 
 export async function getCartView(userId) {
   const cart = (await Cart.findOne({ userId }).lean()) || { items: [] };
-  const priced = await priceItems(cart.items.map((i) => ({ listingId: i.listingId, quantity: i.quantity, itemId: i._id })));
+  const priced = await priceItems(cart.items.map((i) => ({ listingId: i.listingId, quantity: i.quantity, itemId: i._id, variant: i.variant })));
+  for (const l of priced.lines) { // a product with options (size/colour) cannot be ordered until every option is chosen
+    const missing = (l.optionGroups || []).filter((g) => !l.variant.some((v) => v.name === g.name)).map((g) => g.name);
+    if (missing.length) priced.issues.push({ code: 'VARIANT_REQUIRED', itemId: l.itemId, listingId: l.listingId, listingCode: l.listingCode, missing, message: `Chọn ${missing.join(', ').toLowerCase()} cho “${String(l.name).slice(0, 50)}” trong giỏ hàng.` });
+  }
   return { items: priced.lines, issues: priced.issues, subtotalVnd: priced.subtotalVnd, shippingTotalVnd: priced.shippingTotalVnd, totalVnd: priced.totalVnd };
 }
 
@@ -68,7 +73,7 @@ export async function createOrder(userId, { confirmToken, confirm, idempotencyKe
       code: newCode(), userId, idempotencyKey, status: 'PENDING_PAYMENT', stockReserved: true, placedAt: new Date(),
       subtotalVnd: view.subtotalVnd, shippingTotalVnd: view.shippingTotalVnd, totalVnd: view.totalVnd,
       shippingAddress: { fullName: String(shippingAddress?.fullName || '').slice(0, 100), phone: String(shippingAddress?.phone || '').slice(0, 20), line: String(shippingAddress?.line || '').slice(0, 300) },
-      items: view.items.map((l) => ({ listingId: l.listingId, productId: l.productId, sellerId: l.sellerId, nameSnapshot: l.name, sellerNameSnapshot: l.sellerName, priceSnapshot: l.priceVnd, shippingFeeSnapshot: l.shippingFeeVnd, quantity: l.quantity })),
+      items: view.items.map((l) => ({ listingId: l.listingId, productId: l.productId, sellerId: l.sellerId, nameSnapshot: l.name, sellerNameSnapshot: l.sellerName, priceSnapshot: l.priceVnd, shippingFeeSnapshot: l.shippingFeeVnd, quantity: l.quantity, variantSnapshot: l.variant?.length ? l.variant : undefined })),
     });
     await Cart.updateOne({ userId }, { $set: { items: [] } });
     await audit(userId, 'ORDER_CREATED', 'Order', order._id, { code: order.code, totalVnd: order.totalVnd });

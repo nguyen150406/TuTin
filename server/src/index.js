@@ -7,6 +7,7 @@ import { generateDataset, writeDataset, SEED_DIR } from './seed/generate.js';
 import { mongoose } from './models/index.js';
 import { startTrustScheduler } from './routes/trust.js';
 import fs from 'node:fs';
+import { syncChoMau } from './tutin/catalog.js';
 
 if (config.isProd && !config.jwtSecret) { console.error('JWT_SECRET is required in production.'); process.exit(1); }
 
@@ -18,6 +19,10 @@ try {
     const counts = await seedIfEmpty(SEED_DIR);
     if (counts) logger.info('Seeded demo data (database was empty)', counts);
     else await ensureDemoUsers().catch((e) => logger.warn('ensureDemoUsers failed', { err: e.message }));
+  }
+  if (process.env.TUTIN_CATALOG !== 'off') { // TuTin assistant: put the Chợ Mẫu catalogue (real product data, fictional shops) into the store
+    const cm = await syncChoMau().catch((e) => { logger.warn('Chợ Mẫu catalogue sync failed', { err: e.message }); return null; });
+    if (cm) logger.info('Synced Chợ Mẫu catalogue for TuTin', cm);
   }
   const app = createApp();
   startTrustScheduler(logger); // Trust & Safety self-check: first scan at boot if none yet, then every FRAUD_SCAN_INTERVAL_MINUTES

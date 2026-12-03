@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BadgeCheck, Bot, ChevronRight, CookingPot, Flame, Headphones, Keyboard, PawPrint, PiggyBank, Plug, Receipt, RotateCcw, Scale, ShieldCheck, Shirt, Smartphone, Sparkles, Star, TrendingUp, Truck, Wallet, type LucideIcon } from 'lucide-react';
+import { Baby, BadgeCheck, Bike, Bot, ChevronRight, CookingPot, Dumbbell, Flame, Gift, Headphones, HeartPulse, Keyboard, Lamp, PawPrint, Pencil, PiggyBank, Plug, Receipt, RotateCcw, Scale, ShieldCheck, Shirt, Smartphone, Sparkles, Star, TrendingUp, Truck, Wallet, type LucideIcon } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAsync } from '../lib/useAsync';
 import { ErrorBox, ProductCard, Spinner } from '../components/ui';
@@ -10,6 +10,9 @@ const CAT_ICON: Record<string, [LucideIcon, string]> = {
   'phones-tablets': [Smartphone, 'from-[#4f8cff] to-[#2563eb]'], audio: [Headphones, 'from-[#a78bfa] to-[#7c3aed]'], 'home-appliances': [Plug, 'from-[#38bdf8] to-[#0284c7]'],
   'home-kitchen': [CookingPot, 'from-[#fb923c] to-[#ea580c]'], beauty: [Sparkles, 'from-[#f472b6] to-[#db2777]'], fashion: [Shirt, 'from-[#2dd4bf] to-[#0d9488]'],
   pets: [PawPrint, 'from-[#fbbf24] to-[#d97706]'], computing: [Keyboard, 'from-[#94a3b8] to-[#475569]'],
+  // danh mục thêm cùng hàng Chợ Mẫu (trợ lý TuTin)
+  'sports-outdoor': [Dumbbell, 'from-[#4ade80] to-[#16a34a]'], 'mom-baby': [Baby, 'from-[#fda4af] to-[#e11d48]'], 'home-living': [Lamp, 'from-[#fcd34d] to-[#b45309]'],
+  stationery: [Pencil, 'from-[#93c5fd] to-[#2563eb]'], health: [HeartPulse, 'from-[#fb7185] to-[#be123c]'], 'snacks-gifts': [Gift, 'from-[#f9a8d4] to-[#c026d3]'], 'auto-moto': [Bike, 'from-[#a3a3a3] to-[#404040]'],
 };
 const QUICK: [LucideIcon, string, string, string][] = [
   [Flame, 'Giá sốc', '/products?sort=discount', 'from-[#ff7a59] to-[#f43f5e]'], [BadgeCheck, 'Shop xác minh', '/products?verifiedOnly=true&sort=sold', 'from-[#38bdf8] to-[#0369a1]'],

@@ -13,7 +13,7 @@ export function computeTotals(lines) {
 /** items: [{listingId, quantity}] -> priced lines + issues, based on live DB state. */
 export async function priceItems(items) {
   const ids = items.map((i) => i.listingId).filter(isId);
-  const docs = await Listing.find({ _id: { $in: ids } }).populate('productId', 'name sku imageUrl').populate('sellerId', 'displayName verificationStatus code').lean();
+  const docs = await Listing.find({ _id: { $in: ids } }).populate('productId', 'name sku imageUrl optionGroups').populate('sellerId', 'displayName verificationStatus code').lean();
   const map = new Map(docs.map((d) => [String(d._id), d]));
   const lines = [];
   const issues = [];
@@ -28,6 +28,7 @@ export async function priceItems(items) {
       itemId: it.itemId ? String(it.itemId) : undefined, listingId: String(d._id), listingCode: d.code, productId: String(d.productId?._id), name: d.productId?.name || d.listingTitle,
       sku: d.productId?.sku, imageUrl: d.productId?.imageUrl, sellerId: String(d.sellerId?._id), sellerName: d.sellerId?.displayName, sellerCode: d.sellerId?.code,
       sellerVerification: d.sellerId?.verificationStatus, priceVnd: d.priceVnd, shippingFeeVnd: d.shippingFeeVnd, quantity: qty, stockQuantity: d.stockQuantity, lineTotalVnd: d.priceVnd * qty,
+      variant: (it.variant || []).map(({ name, value }) => ({ name, value })), optionGroups: d.productId?.optionGroups?.length ? d.productId.optionGroups.map(({ name, values }) => ({ name, values })) : undefined,
     });
   }
   return { lines, issues, ...computeTotals(lines) };

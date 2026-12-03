@@ -10,6 +10,7 @@ import { router as shopRouter } from './routes/shop.js';
 import { aiRouter } from './routes/ai.js';
 import { sellerRouter, adminRouter } from './routes/admin.js';
 import { returnsRouter } from './routes/returns.js';
+import { tutinRouter } from './routes/tutin.js';
 import { trustRouter, cronRouter } from './routes/trust.js';
 import { errorHandler } from './middleware/auth.js';
 import { CATEGORIES } from './seed/catalog.js';
@@ -51,6 +52,7 @@ export function createApp() {
     } catch (e) { return next(e); }
   });
   app.use('/api/v1/ai', aiRouter);
+  app.use('/api/v1/tutin', tutinRouter);
   app.use('/api/v1/returns', returnsRouter);
   app.use('/api/v1/seller', sellerRouter);
   app.use('/api/v1/admin/trust', trustRouter);

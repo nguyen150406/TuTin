@@ -5,12 +5,12 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import rateLimit from 'express-rate-limit';
 import { config } from '../config.js';
-import { User, Seller, Category, Cart, Order, Listing, PaymentSession, RiskReport, RiskFeedback, audit, mongoose } from '../models/index.js';
+import { User, Seller, Category, Cart, Order, Listing, Product, PaymentSession, RiskReport, RiskFeedback, audit, mongoose } from '../models/index.js';
 import { authOptional, authRequired, validate, signAccess, signRefresh, publicUser, requireBuyer } from '../middleware/auth.js';
 import { searchProducts, getProductDetail, getSellerPublic, listReviews, isId } from '../services/catalog.js';
 import { searchListings, getListingDetail } from '../services/listings.js';
 import { analyzeListing, analyzeSeller, persistReport } from '../services/risk.js';
-import { getCartView, validateCheckout, createOrder, cancelOrder, receiveOrder, createMockSession, simulatePayment, HttpError, MOCK_LABEL } from '../services/orders.js';
+import { getCartView, validateCheckout, createOrder, cancelOrder, receiveOrder, createMockSession, simulatePayment, HttpError, MOCK_LABEL, variantKey } from '../services/orders.js';
 import { getUserBudget } from '../services/finance.js';
 
 export const router = Router();
@@ -114,24 +114,48 @@ router.post('/risk/analyze', authOptional, validate(z.object({ targetType: z.enu
 // ---------- cart ----------
 router.use(['/cart', '/checkout', '/orders', '/payments'], authRequired, requireBuyer); // buyer-only area (seller/admin accounts cannot buy)
 router.get('/cart', authRequired, wrap(async (req, res) => res.json(await getCartView(req.user._id))));
-router.post('/cart/items', authRequired, validate(z.object({ listingId: z.string(), quantity: z.number().int().min(1).max(20).default(1) })), wrap(async (req, res) => {
+const variantSchema = z.array(z.object({ name: z.string().trim().min(1).max(60), value: z.string().trim().min(1).max(80) })).max(4);
+/** Keep only real options of the product (name and value must exist), one value per option, in the product's order. */
+async function cleanVariant(listing, variant = []) {
+  if (!variant.length) return [];
+  const p = await Product.findById(listing.productId, 'optionGroups').lean();
+  const out = [];
+  for (const g of p?.optionGroups || []) {
+    const v = variant.find((x) => x.name === g.name);
+    if (!v) continue;
+    if (!g.values.includes(v.value)) throw new HttpError(400, 'INVALID_VARIANT', `“${v.value}” không có trong lựa chọn ${g.name.toLowerCase()} của sản phẩm này.`);
+    out.push({ name: g.name, value: v.value });
+  }
+  if (out.length !== variant.length) throw new HttpError(400, 'INVALID_VARIANT', 'Sản phẩm không có phân loại này.');
+  return out;
+}
+router.post('/cart/items', authRequired, validate(z.object({ listingId: z.string(), quantity: z.number().int().min(1).max(20).default(1), variant: variantSchema.optional() })), wrap(async (req, res) => {
   const l = isId(req.body.listingId) ? await Listing.findById(req.body.listingId) : null;
   if (!l || l.status !== 'ACTIVE') throw new HttpError(404, 'LISTING_NOT_FOUND', 'Niêm yết không tồn tại hoặc không còn bán.');
+  const variant = await cleanVariant(l, req.body.variant);
   const cart = (await Cart.findOne({ userId: req.user._id })) || new Cart({ userId: req.user._id, items: [] });
-  const ex = cart.items.find((i) => String(i.listingId) === String(l._id));
+  const ex = cart.items.find((i) => String(i.listingId) === String(l._id) && variantKey(i.variant) === variantKey(variant)); // same product, different size = separate line
+  const inCart = cart.items.filter((i) => String(i.listingId) === String(l._id)).reduce((s, i) => s + i.quantity, 0);
   const want = Math.min(20, (ex?.quantity || 0) + req.body.quantity);
-  if (l.stockQuantity < want) throw new HttpError(409, 'INSUFFICIENT_STOCK', `Chỉ còn ${l.stockQuantity} sản phẩm.`, { available: l.stockQuantity });
-  if (ex) ex.quantity = want; else cart.items.push({ listingId: l._id, quantity: req.body.quantity });
+  if (l.stockQuantity < inCart - (ex?.quantity || 0) + want) throw new HttpError(409, 'INSUFFICIENT_STOCK', `Chỉ còn ${l.stockQuantity} sản phẩm.`, { available: l.stockQuantity });
+  if (ex) ex.quantity = want; else cart.items.push({ listingId: l._id, quantity: req.body.quantity, variant: variant.length ? variant : undefined });
   await cart.save();
   res.status(201).json(await getCartView(req.user._id));
 }));
-router.patch('/cart/items/:id', authRequired, validate(z.object({ quantity: z.number().int().min(1).max(20) })), wrap(async (req, res) => {
+router.patch('/cart/items/:id', authRequired, validate(z.object({ quantity: z.number().int().min(1).max(20).optional(), variant: variantSchema.optional() })), wrap(async (req, res) => {
   const cart = await Cart.findOne({ userId: req.user._id });
   const item = cart?.items.id(req.params.id);
   if (!item) throw new HttpError(404, 'ITEM_NOT_FOUND', 'Không có mục này trong giỏ.');
   const l = await Listing.findById(item.listingId);
-  if (!l || l.stockQuantity < req.body.quantity) throw new HttpError(409, 'INSUFFICIENT_STOCK', `Chỉ còn ${l?.stockQuantity ?? 0} sản phẩm.`, { available: l?.stockQuantity ?? 0 });
-  item.quantity = req.body.quantity;
+  const qty = req.body.quantity ?? item.quantity;
+  if (!l || l.stockQuantity < qty) throw new HttpError(409, 'INSUFFICIENT_STOCK', `Chỉ còn ${l?.stockQuantity ?? 0} sản phẩm.`, { available: l?.stockQuantity ?? 0 });
+  item.quantity = qty;
+  if (req.body.variant) {
+    const v = await cleanVariant(l, req.body.variant);
+    const twin = cart.items.find((i) => i !== item && String(i.listingId) === String(item.listingId) && variantKey(i.variant) === variantKey(v));
+    if (twin) { twin.quantity = Math.min(20, twin.quantity + qty); item.deleteOne(); } // switched to a size already in the cart: merge the two lines
+    else item.variant = v.length ? v : undefined;
+  }
   await cart.save();
   res.json(await getCartView(req.user._id));
 }));
@@ -167,7 +191,7 @@ router.post('/orders/:id/receive', authRequired, wrap(async (req, res) => {
 }));
 
 export const serializeOrder = (o) => { const x = o.toObject ? o.toObject() : o; return { id: String(x._id), code: x.code, status: x.status, subtotalVnd: x.subtotalVnd, shippingTotalVnd: x.shippingTotalVnd, totalVnd: x.totalVnd, placedAt: x.placedAt, shippingAddress: x.shippingAddress, isSynthetic: x.isSynthetic,
-  items: x.items.map((i) => ({ itemId: String(i._id), returnedQty: i.returnedQty || 0, listingId: String(i.listingId), productId: String(i.productId), name: i.nameSnapshot, seller: i.sellerNameSnapshot, priceVnd: i.priceSnapshot, quantity: i.quantity })) }; };
+  items: x.items.map((i) => ({ itemId: String(i._id), returnedQty: i.returnedQty || 0, listingId: String(i.listingId), productId: String(i.productId), name: i.nameSnapshot, seller: i.sellerNameSnapshot, priceVnd: i.priceSnapshot, quantity: i.quantity, variant: i.variantSnapshot?.length ? i.variantSnapshot.map(({ name, value }) => ({ name, value })) : undefined })) }; };
 const serializeSession = (s) => ({ id: String(s._id), orderId: String(s.orderId), status: s.status, amountVnd: s.amountVnd, provider: s.provider, providerRef: s.providerRef, demoCode: s.demoCode, finalizedAt: s.finalizedAt, label: MOCK_LABEL });
 
 // ---------- mock payments ----------

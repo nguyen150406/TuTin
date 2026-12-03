@@ -87,6 +87,7 @@ export async function getListingDetail(id) {
     product: {
       id: String(p._id), sku: p.sku, name: p.name, brand: p.brand, description: p.description, specifications: p.specifications, unverifiedSpecs: p.unverifiedSpecs, imageUrl: p.imageUrl,
       imageCredit: p.imageCredit, imageSource: p.imageSource, imageLicense: p.imageLicense, warrantyMonths: p.warrantyMonths, isSynthetic: p.isSynthetic, dataSource: p.dataSource,
+      optionGroups: (p.optionGroups || []).map(({ name, values }) => ({ name, values })),
       category: cat ? { slug: cat.slug, name: cat.name } : null,
     },
     seller: {

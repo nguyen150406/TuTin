@@ -6,6 +6,7 @@ import { useAsync } from '../lib/useAsync';
 import { useApp } from '../lib/store';
 import { dateVi, pct, specLabel, specValue, vnd } from '../lib/format';
 import { DemoBadge, Empty, ErrorBox, Price, RiskBadge, Spinner, Stars, VerifyBadge, fmtSold } from '../components/ui';
+import { askTutin } from '../tutin/tutin';
 
 const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div className="flex gap-4 py-2 text-sm"><dt className="w-28 shrink-0 text-ink-mute">{label}</dt><dd className="flex-1">{children}</dd></div>
@@ -15,6 +16,7 @@ export default function Item() {
   const { id } = useParams(); const nav = useNavigate(); const { user, refreshCart } = useApp();
   const d = useAsync(() => api(`/listings/${id}`), [id]);
   const [qty, setQty] = useState(1);
+  const [opts, setOpts] = useState<Record<string, string>>({});
   const [star, setStar] = useState(''); const [sort, setSort] = useState('recent'); const [page, setPage] = useState(1);
   const rv = useAsync(() => api(`/listings/${id}/reviews`, { query: { rating: star, sort, page, limit: 6 } }), [id, star, sort, page]);
   const [risk, setRisk] = useState<any>(null); const [busy, setBusy] = useState<string | null>(null); const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -24,8 +26,10 @@ export default function Item() {
   const { listing: l, product: p, seller: s, otherShops } = d.data;
   const add = async (buyNow = false) => {
     if (!user) return nav('/login', { state: { from: `/item/${id}` } });
+    const need = (p.optionGroups || []).filter((g: any) => !opts[g.name]).map((g: any) => g.name.toLowerCase());
+    if (need.length) { setMsg({ ok: false, text: `Chọn ${need.join(', ')} trước khi thêm vào giỏ.` }); return; }
     setBusy(buyNow ? 'buy' : 'add'); setMsg(null);
-    try { await api('/cart/items', { method: 'POST', body: { listingId: l.id, quantity: qty } }); await refreshCart(); if (buyNow) nav('/cart'); else setMsg({ ok: true, text: 'Đã thêm vào giỏ hàng.' }); }
+    try { await api('/cart/items', { method: 'POST', body: { listingId: l.id, quantity: qty, variant: Object.entries(opts).map(([name, value]) => ({ name, value })) } }); await refreshCart(); if (buyNow) nav('/cart'); else setMsg({ ok: true, text: 'Đã thêm vào giỏ hàng.' }); }
     catch (e: any) { setMsg({ ok: false, text: e.message }); } finally { setBusy(null); }
   };
   const check = async () => { setBusy('risk'); try { setRisk(await api('/risk/analyze', { method: 'POST', body: { targetType: 'LISTING', targetId: l.id } })); } catch (e: any) { setMsg({ ok: false, text: e.message }); } finally { setBusy(null); } };
@@ -53,6 +57,14 @@ export default function Item() {
             <Row label="Vận chuyển"><span className="inline-flex items-center gap-1"><Truck size={15} className="text-brand" aria-hidden /> {l.shippingFeeVnd ? `Phí ${vnd(l.shippingFeeVnd)}` : 'Miễn phí vận chuyển'}</span></Row>
             <Row label="Đổi trả"><span className="inline-flex items-center gap-1"><Undo2 size={15} aria-hidden /> {l.returnPolicy}</span></Row>
             {p.warrantyMonths > 0 && <Row label="Bảo hành">{p.warrantyMonths} tháng</Row>}
+            {(p.optionGroups || []).map((g: any) => (
+              <Row key={g.name} label={g.name}>
+                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={g.name}>{g.values.map((v: string) => (
+                  <button key={v} type="button" role="radio" aria-checked={opts[g.name] === v} onClick={() => setOpts((o) => ({ ...o, [g.name]: v }))}
+                    className={`rounded-lg border px-2.5 py-1 text-sm transition ${opts[g.name] === v ? 'border-brand bg-brand-soft font-semibold text-brand' : 'border-line hover:border-brand/50'}`}>{v}</button>))}
+                </div>
+                {/size|cỡ|kích/i.test(g.name) && <button type="button" className="mt-1.5 text-xs font-semibold text-brand underline underline-offset-2" onClick={() => askTutin('Mình nên lấy size nào?')}>TuTin chọn size giúp theo số đo của bạn</button>}
+              </Row>))}
             <Row label="Số lượng">
               <span className="inline-flex items-center"><button className="grid h-8 w-8 place-items-center border border-line hover:bg-cream disabled:opacity-40" aria-label="Giảm" disabled={qty <= 1} onClick={() => setQty(qty - 1)}><Minus size={14} /></button>
                 <input className="h-8 w-14 border-y border-line text-center text-sm" aria-label="Số lượng" value={qty} readOnly />

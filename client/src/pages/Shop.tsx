@@ -67,6 +67,10 @@ export function Cart() {
             <ul className="divide-y divide-line">{g.items.map((l: any) => (
               <li key={l.itemId} className="flex gap-4 p-4"><img src={l.imageUrl} alt="" className="h-20 w-20 rounded-sm border border-line object-cover" />
                 <div className="flex-1"><Link to={`/item/${l.listingId}`} className="text-sm hover:text-brand">{l.name}</Link><p className="text-xs text-ink-mute">{l.listingCode}</p>
+                  {l.optionGroups?.length > 0 && <div className="mt-1.5 flex flex-wrap gap-2">{l.optionGroups.map((g: any) => { const cur = l.variant?.find((v: any) => v.name === g.name)?.value || ''; return (
+                    <label key={g.name} className={`flex items-center gap-1.5 text-xs ${cur ? 'text-ink-soft' : 'font-semibold text-warn'}`}>{g.name}
+                      <select className="rounded-lg border border-line bg-white px-2 py-1 text-xs" value={cur} onChange={(e) => act(() => api(`/cart/items/${l.itemId}`, { method: 'PATCH', body: { variant: [...(l.variant || []).filter((v: any) => v.name !== g.name), { name: g.name, value: e.target.value }] } }))}>
+                        {!cur && <option value="">Chọn…</option>}{g.values.map((v: string) => <option key={v} value={v}>{v}</option>)}</select></label>); })}</div>}
                   {l.quantity > l.stockQuantity && <p className="mt-1 text-xs text-danger" role="alert">Chỉ còn {l.stockQuantity} sản phẩm.</p>}
                   <div className="mt-2 flex items-center gap-2"><button className="btn-ghost !p-1.5" aria-label="Giảm số lượng" disabled={l.quantity <= 1} onClick={() => act(() => api(`/cart/items/${l.itemId}`, { method: 'PATCH', body: { quantity: l.quantity - 1 } }))}><Minus size={14} /></button><span className="w-8 text-center text-sm font-semibold" aria-live="polite">{l.quantity}</span><button className="btn-ghost !p-1.5" aria-label="Tăng số lượng" onClick={() => act(() => api(`/cart/items/${l.itemId}`, { method: 'PATCH', body: { quantity: l.quantity + 1 } }))}><Plus size={14} /></button>
                     <button className="ml-3 flex items-center gap-1 text-sm text-danger" onClick={() => act(() => api(`/cart/items/${l.itemId}`, { method: 'DELETE' }))}><Trash2 size={14} aria-hidden /> Xóa</button></div></div>
@@ -140,7 +144,7 @@ export function OrderDetail() {
       <PageTitle sub={`Đặt lúc ${dateTimeVi(order.placedAt)}`}>Đơn {order.code}</PageTitle>
       <div className="card space-y-3 p-5">
         <div className="flex items-center justify-between"><span className={`chip border ${TONE[st.tone]}`}>{st.label}</span><b className="text-xl text-price">{vnd(order.totalVnd)}</b></div>
-        <ul className="divide-y divide-line text-sm">{order.items.map((i: any, k: number) => <li key={k} className="flex justify-between py-2"><span>{i.name} × {i.quantity}<br /><span className="text-xs text-ink-mute">{i.seller}</span></span><b>{vnd(i.priceVnd * i.quantity)}</b></li>)}</ul>
+        <ul className="divide-y divide-line text-sm">{order.items.map((i: any, k: number) => <li key={k} className="flex justify-between py-2"><span>{i.name} × {i.quantity}<br /><span className="text-xs text-ink-mute">{i.seller}{i.variant?.length ? ` · ${i.variant.map((v: any) => `${v.name}: ${v.value}`).join(', ')}` : ''}</span></span><b>{vnd(i.priceVnd * i.quantity)}</b></li>)}</ul>
         <p className="text-xs text-ink-mute">Tạm tính {vnd(order.subtotalVnd)} + vận chuyển {vnd(order.shippingTotalVnd)}. Giao tới: {order.shippingAddress?.fullName}, {order.shippingAddress?.line}.</p>
       </div>
       {err && <p className="rounded-lg bg-danger-soft p-3 text-sm text-danger" role="alert">{err}</p>}

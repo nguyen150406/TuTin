@@ -8,9 +8,12 @@ import { ChatCard } from '../components/ChatCards';
 import { useAsync } from '../lib/useAsync';
 
 import { fileToImage, type Img } from '../lib/image';
-interface Msg { id: string; role: 'user' | 'assistant'; content: string; mode?: string; agents?: string[]; cards?: any[]; error?: { code: string; message?: string; retryable?: boolean }; plan?: string[]; image?: string }
+import { TutinBadge, TutinBlocks } from '../tutin/Blocks';
+import { plainOf, useTutinTurn, type Action, type TBlock } from '../tutin/tutin';
+interface Msg { id: string; role: 'user' | 'assistant'; content: string; mode?: string; agents?: string[]; cards?: any[]; error?: { code: string; message?: string; retryable?: boolean }; plan?: string[]; image?: string; tutin?: TBlock[]; ms?: number }
 const AGENT_LABEL: Record<string, string> = { shopping: 'Shopping', fraud: 'Fraud & Trust', finance: 'Finance', checkout: 'Checkout', deals: 'Deal Finder', returns: 'Trả hàng & Hoàn tiền', support: 'CSKH' };
 const SUGGESTIONS = [
+  'Soạn giỏ đi cắm trại 2 người dưới 1,5 triệu', 'Quà sinh nhật cho mẹ tầm 500k', 'Mua ngay tai nghe bluetooth rẻ nhất dưới 300k', 'Shop nhắn zalo bảo chuyển khoản trước 500k để giữ hàng', 'Tháng này tôi tiêu bao nhiêu?',
   'Cách dùng sản phẩm này cụ thể như thế nào? (mở từ trang sản phẩm)', 'Đơn hàng của tôi đang ở đâu, khi nào giao?',
   'Tôi muốn trả hàng món này vì nó giao sai màu', 'Tìm mua sản phẩm trong ảnh ở chỗ rẻ nhất và uy tín nhất (đính kèm ảnh chụp màn hình)',
   'Tìm tai nghe Bluetooth dưới 1 triệu, pin tốt, dùng với iPhone.', 'So sánh ba máy lọc không khí phù hợp phòng 25 m².', 'Tôi có 3 triệu, chọn giúp một bàn phím và một con chuột, không vượt ngân sách.',
@@ -30,6 +33,12 @@ export default function Assistant() {
   const [last, setLast] = useState<{ message: string; image: Img | null } | null>(null); const end = useRef<HTMLDivElement>(null); const file = useRef<HTMLInputElement>(null);
   const convs = useAsync(() => (user ? api('/ai/conversations') : Promise.resolve({ items: [] })), [user?.id, msgs.length]);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [msgs, busy]);
+  const tutin = useTutinTurn(`p:${user?.id || 'guest'}`);
+  const buyerMode = !user || user.role === 'buyer';
+  const runAct = async (a: Action) => {
+    const r = await tutin.run(a);
+    if (r.blocks && !(a.quiet && r.ok)) setMsgs((m) => [...m, { id: `r${Date.now()}`, role: 'assistant', content: plainOf(r.blocks!), tutin: r.blocks }]);
+  };
 
   const attach = useCallback(async (f?: File | null) => {
     if (!f) return; setImgErr(null);
@@ -44,6 +53,13 @@ export default function Assistant() {
     setBusy(true); setLast({ message: msg, image: img }); setText(''); setImage(null); setImgErr(null);
     setMsgs((m) => [...m, { id: `u${Date.now()}`, role: 'user', content: msg, image: img?.preview }]);
     try {
+      if (buyerMode && !img) { // TuTin trước (luật, 0 token); câu nó chưa lo được thì hỏi trợ lý AI
+        try {
+          const history = msgs.slice(-8).filter((m) => m.content && !m.error).map((m) => ({ role: m.role, text: m.content.slice(0, 1200) }));
+          const t = await tutin.turn(msg, history, { path: '/assistant', listingId: ctx.listingId, orderId: ctx.orderId });
+          if (t) { setMsgs((m) => [...m, ...t.replies.map((blocks, k) => ({ id: `t${Date.now()}-${k}`, role: 'assistant' as const, content: plainOf(blocks), tutin: blocks, ms: k === 0 ? t.ms : undefined }))]); return; }
+        } catch { /* TuTin lỗi: để trợ lý AI trả lời */ }
+      }
       const r = await api('/ai/chat', { method: 'POST', body: { message: msg, conversationId: convId, context: Object.values(ctx).some(Boolean) ? ctx : undefined, image: img ? { mimeType: img.mimeType, data: img.data } : undefined } });
       setConvId(r.conversationId);
       setMsgs((m) => [...m, { id: r.message.id, role: 'assistant', content: r.message.content, agents: r.message.agents, cards: r.message.cards, plan: r.message.plan, mode: r.message.mode }]);
@@ -54,7 +70,7 @@ export default function Assistant() {
   };
   const submit = (e: FormEvent) => { e.preventDefault(); void send(text); };
   const open = async (id: string) => { const c = await api(`/ai/conversations/${id}`); setConvId(id); setMsgs(c.messages.map((m: any) => ({ id: m.id, role: m.role, content: m.content, agents: m.agents, cards: m.cards, error: m.error }))); };
-  const reset = () => { setMsgs([]); setConvId(undefined); setImage(null); };
+  const reset = () => { setMsgs([]); setConvId(undefined); setImage(null); tutin.reset(); };
   const ctxLabels = [ctx.productId && 'sản phẩm đang xem', ctx.listingId && 'niêm yết đang xem', ctx.sellerId && 'người bán đang xem', ctx.orderId && 'đơn hàng đang xem'].filter(Boolean);
 
   return (
@@ -64,7 +80,7 @@ export default function Assistant() {
         <div className="card p-4"><h2 className="mb-2 text-sm font-semibold">Lịch sử</h2>
           {!user ? <p className="text-xs text-ink-soft"><Link className="font-semibold text-brand underline" to="/login" state={{ from: '/assistant' }}>Đăng nhập</Link> để lưu lịch sử, dùng giỏ hàng và trả hàng qua trợ lý.</p>
             : convs.data?.items.length ? <ul className="space-y-1">{convs.data.items.map((c: any) => <li key={c.id}><button onClick={() => open(c.id)} className={`w-full truncate rounded-sm px-2 py-1.5 text-left text-sm hover:bg-cream ${c.id === convId ? 'bg-brand-soft' : ''}`}>{c.title}</button></li>)}</ul> : <p className="text-xs text-ink-mute">Chưa có cuộc trò chuyện nào.</p>}</div>
-        <div className="card p-4 text-xs text-ink-soft"><b className="flex items-center gap-1 text-ink"><ShieldCheck size={14} aria-hidden /> Cách trợ lý làm việc</b><ul className="mt-2 list-disc space-y-1 pl-4"><li>Truy vấn dữ liệu thật qua công cụ; số tiền do máy chủ tính.</li><li>Gửi ảnh chụp màn hình sản phẩm: trợ lý tìm shop rẻ nhất và uy tín nhất.</li><li>Trả hàng: chỉ cần nhắn lý do, trợ lý tự làm hết (hoàn tiền là mô phỏng).</li><li>Hỏi cách dùng, bảo hành, còn hàng, đơn ở đâu: trợ lý tra dữ liệu thật trước khi trả lời; câu khó được chuyển cho shop.</li><li>Không tự đặt hàng hay thanh toán.</li></ul></div>
+        <div className="card p-4 text-xs text-ink-soft"><b className="flex items-center gap-1 text-ink"><ShieldCheck size={14} aria-hidden /> Cách trợ lý làm việc</b><ul className="mt-2 list-disc space-y-1 pl-4"><li>Việc quen thuộc (soạn giỏ theo ngân sách, size theo số đo, đơn, trả hàng, ngân sách, soi tin nhắn đòi chuyển tiền) do TuTin làm bằng luật – không tốn token, phản hồi tức thì; câu lạ mới hỏi AI.</li><li>Truy vấn dữ liệu thật qua công cụ; số tiền do máy chủ tính.</li><li>Gửi ảnh chụp màn hình sản phẩm: trợ lý tìm shop rẻ nhất và uy tín nhất.</li><li>Trả hàng: chỉ cần nhắn lý do, trợ lý tự làm hết (hoàn tiền là mô phỏng).</li><li>Hỏi cách dùng, bảo hành, còn hàng, đơn ở đâu: trợ lý tra dữ liệu thật trước khi trả lời; câu khó được chuyển cho shop.</li><li>Không tự đặt hàng hay thanh toán.</li></ul></div>
       </aside>
 
       <section className={`card flex min-h-[70vh] flex-col ${drag ? 'ring-2 ring-sky' : ''}`} aria-label="Khung trò chuyện với trợ lý TrustMart" onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}>
@@ -81,6 +97,9 @@ export default function Assistant() {
               <div className="max-w-[90%] rounded-2xl rounded-bl-sm border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger" role="alert"><b>{ERR_TITLE[m.error.code] || 'Có lỗi xảy ra'}</b><p className="mt-0.5">{m.content}</p>
                 {m.error.retryable && last && <button className="btn-ghost mt-2 !py-1.5" disabled={busy} onClick={() => send(last.message, last.image)}><RefreshCw size={14} aria-hidden /> Thử lại</button>}
                 {m.error.code === 'AI_NOT_CONFIGURED' && <p className="mt-1 text-xs">Bạn vẫn có thể duyệt sản phẩm, dùng nút “Kiểm tra rủi ro” và gửi yêu cầu trả hàng thủ công (không cần AI).</p>}</div></div>
+          ) : m.tutin ? (
+            <div key={m.id} className="flex gap-2"><span className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-soft text-brand"><Bot size={14} aria-hidden /></span>
+              <div className="min-w-0 max-w-[92%] flex-1 space-y-1.5"><TutinBlocks blocks={m.tutin} onSend={(t) => void send(t, null)} onRun={(a) => void runAct(a)} />{m.ms != null && <TutinBadge ms={m.ms} />}</div></div>
           ) : (
             <div key={m.id} className="flex gap-2"><span className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-soft text-brand"><Bot size={14} aria-hidden /></span>
               <div className="min-w-0 max-w-[92%] space-y-2">

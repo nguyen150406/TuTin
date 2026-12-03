@@ -8,6 +8,8 @@ import { useApp } from '../lib/store';
 import { fileToImage, type Img } from '../lib/image';
 import { ChatCard } from './ChatCards';
 import { SellerChatCard } from './SellerCards';
+import { TutinBadge, TutinBlocks } from '../tutin/Blocks';
+import { plainOf, useTutinTurn, type Action, type TBlock } from '../tutin/tutin';
 
 /** Bé Tín — TrustMart's mascot: a small rounded robot with a visor face, blinking eyes and a glowing antenna. */
 export function Mascot({ size = 56, waving = false, className = '' }: { size?: number; waving?: boolean; className?: string }) {
@@ -35,7 +37,7 @@ export function Mascot({ size = 56, waving = false, className = '' }: { size?: n
 }
 
 type Mode = 'buyer' | 'seller' | 'admin'; // one assistant per role: shopping / Seller Copilot / Trust & Safety
-interface Msg { id: string; role: 'user' | 'assistant'; content: string; image?: string; cards?: any[]; steps?: { label: string; ok: boolean }[]; mode?: string; error?: { code: string; retryable?: boolean } }
+interface Msg { id: string; role: 'user' | 'assistant'; content: string; image?: string; cards?: any[]; steps?: { label: string; ok: boolean }[]; mode?: string; error?: { code: string; retryable?: boolean }; tutin?: TBlock[]; ms?: number }
 interface Conv { msgs: Msg[]; convId?: string }
 const KEY = (m: Mode) => `tm_widget_${m}`;
 const load = (m: Mode): Conv => { try { return JSON.parse(sessionStorage.getItem(KEY(m)) || '') as Conv; } catch { return { msgs: [] }; } };
@@ -60,10 +62,10 @@ function suggestions(mode: Mode, where: string | null, pathname: string): string
   if (mode === 'seller') return pathname.startsWith('/seller') && /tab=reconcile/.test(window.location.search)
     ? ['Sàn nào đang trả thiếu tiền cho tôi, vì sao?', 'Soạn giúp thư khiếu nại cho ShopGo', 'Hôm nay shop cần ưu tiên làm gì?']
     : ['Sản phẩm nào sắp hết hàng, cần nhập bao nhiêu để bán 1 tháng?', 'Vì sao doanh thu tháng này giảm? Nên làm gì?', 'Khách đang chê gì nhiều nhất?', 'Sàn nào đang trả thiếu tiền cho tôi?'];
-  if (where === 'sản phẩm đang xem') return ['Cách dùng sản phẩm này cụ thể như thế nào?', 'Mua sản phẩm này ở shop nào rẻ và uy tín nhất?', 'Shop này có đáng tin không?'];
+  if (where === 'sản phẩm đang xem') return ['Mình nên lấy size nào?', 'Món này có đáng mua không?', 'Có món nào rẻ hơn không?', 'Mua sản phẩm này ở shop nào rẻ và uy tín nhất?'];
   if (where === 'shop đang xem') return ['Shop này có đáng tin không? Giải thích bằng bằng chứng.', 'Shop này bán sản phẩm nào tốt?'];
   if (where === 'đơn hàng đang xem') return ['Đơn này khi nào giao?', 'Tôi muốn trả hàng đơn này vì giao sai màu'];
-  return ['Tìm tai nghe Bluetooth dưới 1 triệu, pin tốt', 'Đơn hàng của tôi đang ở đâu?', 'Tôi có 3 triệu, chọn giúp bàn phím + chuột', 'Chính sách đổi trả thế nào?'];
+  return ['Soạn giỏ đi biển 3 ngày dưới 1 triệu', 'Quà sinh nhật cho mẹ tầm 500k', 'Đơn hàng của tôi đang ở đâu?', 'Shop bảo chuyển khoản trước 500k, có sao không?', 'Tháng này tôi tiêu bao nhiêu?'];
 }
 
 const ERR: Record<string, string> = { QUOTA_EXCEEDED: 'Trợ lý đang quá tải, thử lại sau ít phút nhé.', AI_NOT_CONFIGURED: 'Trợ lý AI chưa được cấu hình trên máy chủ.', RATE_LIMITED: 'Bạn gửi hơi nhanh, chờ một chút nhé.', NETWORK_ERROR: 'Mất kết nối máy chủ.' };
@@ -78,6 +80,12 @@ export default function AssistantWidget() {
   const [image, setImage] = useState<Img | null>(null); const [imgErr, setImgErr] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null); const input = useRef<HTMLInputElement>(null); const file = useRef<HTMLInputElement>(null);
   const hidden = loc.pathname === '/assistant' || (loc.pathname.startsWith('/seller') && new URLSearchParams(loc.search).get('tab') === 'ai');
+  const tutin = useTutinTurn(`w:${user?.id || 'guest'}`);
+  const sendRef = useRef<(raw: string, img?: Img | null) => Promise<void>>();
+  useEffect(() => { // "TuTin chọn size giúp" và các nút khác trong trang: mở khung chat rồi hỏi
+    const h = (e: Event) => { setOpen(true); void sendRef.current?.(String((e as CustomEvent).detail || ''), null); };
+    window.addEventListener('tutin:ask', h); return () => window.removeEventListener('tutin:ask', h);
+  }, []);
 
   useEffect(() => { setConv(load(mode)); }, [mode, user?.id]);
   useEffect(() => { save(mode, conv); }, [mode, conv]);
@@ -92,6 +100,11 @@ export default function AssistantWidget() {
 
   if (hidden) return null;
   const attach = async (f?: File | null) => { if (!f) return; setImgErr(null); try { setImage(await fileToImage(f, mode === 'seller' ? 1024 : 1280)); } catch (e: any) { setImgErr(e.message); } };
+  const push = (m: Msg) => setConv((c) => ({ ...c, msgs: [...c.msgs, m] }));
+  const runAct = async (a: Action) => {
+    const r = await tutin.run(a);
+    if (r.blocks && !(a.quiet && r.ok)) push({ id: `r${Date.now()}`, role: 'assistant', content: plainOf(r.blocks), tutin: r.blocks });
+  };
   const send = async (raw: string, img: Img | null = image) => {
     const msg = raw.trim() || (img && mode !== 'admin' ? (mode === 'seller' ? 'Hãy tự tạo thông tin mô tả cho sản phẩm này của tôi' : 'Tìm mua sản phẩm này ở chỗ rẻ nhất và uy tín nhất') : '');
     if (!msg || busy) return;
@@ -99,6 +112,17 @@ export default function AssistantWidget() {
     const sentMode = mode;
     setConv((c) => ({ ...c, msgs: [...c.msgs, { id: `u${Date.now()}`, role: 'user', content: msg, image: img?.preview }] }));
     try {
+      if (sentMode === 'buyer' && !img) { // TuTin trước (luật, 0 token); câu nó chưa lo được thì hỏi trợ lý AI như cũ
+        try {
+          const history = conv.msgs.slice(-8).filter((m) => m.content && !m.error).map((m) => ({ role: m.role, text: m.content.slice(0, 1200) }));
+          const t = await tutin.turn(msg, history, { path: loc.pathname, listingId: ctx.listingId, orderId: ctx.orderId });
+          if (t) {
+            t.replies.forEach((blocks, k) => push({ id: `t${Date.now()}-${k}`, role: 'assistant', content: plainOf(blocks), tutin: blocks, ms: k === 0 ? t.ms : undefined }));
+            if (!open) setUnread((n) => n + 1);
+            return;
+          }
+        } catch { /* TuTin lỗi mạng / máy chủ: để trợ lý AI trả lời */ }
+      }
       const body: any = { message: msg, conversationId: conv.convId, image: img ? { mimeType: img.mimeType, data: img.data } : undefined };
       if (sentMode === 'buyer' && Object.keys(ctx).length) body.context = ctx;
       const r = await api(sentMode === 'seller' ? '/seller/ai/chat' : '/ai/chat', { method: 'POST', body });
@@ -109,6 +133,7 @@ export default function AssistantWidget() {
       setConv((c) => ({ ...c, convId: (err.details as any)?.conversationId || c.convId, msgs: [...c.msgs, { id: `e${Date.now()}`, role: 'assistant', content: ERR[err.code] || (err.status >= 500 && err.code === 'HTTP_ERROR' ? 'Máy chủ đang khởi động lại, bạn thử lại sau vài giây nhé.' : err.message), error: { code: err.code, retryable: err.retryable || err.status >= 500 || err.code === 'NETWORK_ERROR' } }] }));
     } finally { setBusy(false); }
   };
+  sendRef.current = send;
   const submit = (e: FormEvent) => { e.preventDefault(); void send(text); };
   const lastUser = [...conv.msgs].reverse().find((m) => m.role === 'user');
   const fullHref = mode === 'seller' ? '/seller?tab=ai' : mode === 'admin' ? '/admin' : `/assistant${Object.keys(ctx).length ? `?${new URLSearchParams(ctx).toString()}` : ''}`;
@@ -123,7 +148,7 @@ export default function AssistantWidget() {
               <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/15"><Mascot size={38} /></span>
               <div className="min-w-0 flex-1"><p className="font-bold leading-tight">Bé Tín <span className="font-normal text-white/80">· trợ lý AI</span></p>
                 <p className="flex items-center gap-1.5 text-xs text-white/85"><span className="h-2 w-2 rounded-full bg-[#6ee7a8]" aria-hidden /> {mode !== 'buyer' ? GREET[mode] : where ? `Đang xem cùng bạn: ${where}` : 'Sẵn sàng giúp bạn mua sắm'}</p></div>
-              <button type="button" className="rounded-full p-1.5 hover:bg-white/15" onClick={() => { setConv({ msgs: [] }); }} aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới"><RotateCcw size={16} /></button>
+              <button type="button" className="rounded-full p-1.5 hover:bg-white/15" onClick={() => { setConv({ msgs: [] }); tutin.reset(); }} aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới"><RotateCcw size={16} /></button>
               <Link to={fullHref} onClick={() => setOpen(false)} className="rounded-full p-1.5 hover:bg-white/15" aria-label="Mở toàn màn hình" title="Mở toàn màn hình"><Maximize2 size={16} /></Link>
               <button type="button" className="rounded-full p-1.5 hover:bg-white/15" onClick={() => setOpen(false)} aria-label="Thu nhỏ trợ lý"><X size={18} /></button>
             </div>
@@ -135,7 +160,7 @@ export default function AssistantWidget() {
               <div className="space-y-3 py-2">
                 <div className="flex items-end gap-2"><Mascot size={40} waving className="shrink-0" />
                   <div className="rounded-2xl rounded-bl-sm bg-white px-3.5 py-2.5 text-sm shadow-sm ring-1 ring-black/5">
-                    {mode === 'admin' ? <>Chào quản trị viên! Mình theo dõi <b>các ca gian lận</b> agent tự phát hiện: shop tự mua đẩy lượt bán, kéo khách ngoài sàn, hàng giả, không giao hàng, người mua lạm dụng hoàn tiền… Hỏi mình để biết nên xử lý ca nào trước.</> : mode === 'seller' ? <>Chào chủ shop! Mình kiểm tra tồn kho, doanh thu, đánh giá, đối soát sàn… và <b>gửi ảnh sản phẩm</b> là mình viết sẵn mô tả để đăng bán.</> : <>Xin chào! Mình là <b>Bé Tín</b>. Hỏi mình về sản phẩm, cách dùng, shop uy tín, đơn hàng, trả hàng… hoặc <b>gửi ảnh chụp sản phẩm</b> để mình tìm chỗ mua tốt nhất.</>}
+                    {mode === 'admin' ? <>Chào quản trị viên! Mình theo dõi <b>các ca gian lận</b> agent tự phát hiện: shop tự mua đẩy lượt bán, kéo khách ngoài sàn, hàng giả, không giao hàng, người mua lạm dụng hoàn tiền… Hỏi mình để biết nên xử lý ca nào trước.</> : mode === 'seller' ? <>Chào chủ shop! Mình kiểm tra tồn kho, doanh thu, đánh giá, đối soát sàn… và <b>gửi ảnh sản phẩm</b> là mình viết sẵn mô tả để đăng bán.</> : <>Xin chào! Mình là <b>Bé Tín</b>, chạy trợ lý <b>TuTin</b>: nói nhu cầu và ngân sách là mình <b>soạn cả giỏ</b>, chọn size theo số đo, theo dõi đơn, soạn phiếu trả hàng, soi tin nhắn đòi chuyển tiền… Bạn chỉ bấm xác nhận.</>}
                   </div></div>
                 <div className="flex flex-wrap gap-1.5 pl-12">{sugg.map((s) => <button key={s} type="button" onClick={() => send(s, null)} className="rounded-full border border-brand/20 bg-white px-3 py-1.5 text-left text-xs text-brand transition hover:border-brand hover:bg-brand-soft">{s}</button>)}</div>
               </div>)}
@@ -143,6 +168,12 @@ export default function AssistantWidget() {
               <div key={m.id} className="flex justify-end"><div className="max-w-[85%] space-y-1.5 rounded-2xl rounded-br-sm bg-brand px-3.5 py-2 text-sm text-white">{m.image && <img src={m.image} alt="Ảnh bạn đã gửi" className="max-h-36 rounded-lg" />}<p>{m.content}</p></div></div>
             ) : m.error ? (
               <div key={m.id} className="flex items-start gap-2"><Mascot size={28} className="mt-0.5 shrink-0" /><div className="rounded-2xl rounded-bl-sm bg-danger-soft px-3.5 py-2 text-sm text-danger" role="alert">{m.content}{m.error.retryable && lastUser && <button type="button" className="ml-2 inline-flex items-center gap-1 font-semibold underline" onClick={() => send(lastUser.content, null)}><RefreshCw size={12} aria-hidden /> Thử lại</button>}</div></div>
+            ) : m.tutin ? (
+              <div key={m.id} className="flex items-start gap-2"><Mascot size={28} className="mt-0.5 shrink-0" />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <TutinBlocks blocks={m.tutin} onSend={(t) => void send(t, null)} onRun={(a) => void runAct(a)} />
+                  {m.ms != null && <TutinBadge ms={m.ms} />}
+                </div></div>
             ) : (
               <div key={m.id} className="flex items-start gap-2"><Mascot size={28} className="mt-0.5 shrink-0" />
                 <div className="min-w-0 flex-1 space-y-2">

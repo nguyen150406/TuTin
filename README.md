@@ -64,11 +64,21 @@ AI chat cần `GEMINI_API_KEY` (xem `.env.example`). Không có key thì chat b�
 - `server/src/services/orders.js` — tạo đơn cần token xác nhận gắn với đúng giỏ và tổng tiền, idempotency key, giữ/hoàn tồn kho nguyên tử, thanh toán mô phỏng chống xử lý trùng. **AI không thể tự tạo đơn hay thanh toán.**
 - Review/mô tả của bên thứ ba bị coi là dữ liệu không tin cậy: lọc prompt-injection trước khi tới model.
 
+### Trợ lý TuTin (phía người mua)
+Khung chat Bé Tín và trang Trợ lý hỏi **TuTin** trước: bộ luật của repo TuTin chạy ngay trong máy chủ (không gọi model, ≈ vài chục ms). Câu TuTin chưa lo được (câu lạ, kiểm link ngoài sàn) mới chuyển cho các agent Gemini như cũ.
+- `server/src/tutin/engine.mjs` — engine TuTin đóng gói sẵn (file sinh ra, đừng sửa tay). Đổi luật thì sửa ở repo TuTin rồi chạy `node scripts/build-tutin-engine.mjs /đường/dẫn/TuTin`.
+- `server/src/tutin/catalog.js` — đưa 781 món Chợ Mẫu vào MongoDB lúc khởi động (`CM-<id>`, shop hư cấu `CM-SHOP-…`, 7 danh mục mới); chạy lại không nhân bản. Tắt bằng `TUTIN_CATALOG=off`.
+- `server/src/tutin/bridge.js` + `POST /api/v1/tutin/chat` — đọc giỏ, đơn, ngân sách tháng thật của người dùng; đổi câu trả lời về đường dẫn / quy trình TrustMart: trả hàng dùng đúng `previewReturn` (thẻ xác nhận có ô ảnh), soi tin nhắn đòi chuyển tiền bằng luật (che số tài khoản trước), "món này có đáng mua không" dùng báo cáo rủi ro của TrustMart, chính sách là chính sách TrustMart.
+- `client/src/tutin/` — vẽ các khối trả lời (giỏ soạn theo ngân sách, gợi ý size, phiếu đặt hàng, đơn, ngân sách, so sánh…) và làm việc bằng API TrustMart khi người dùng bấm. Việc đảo ngược được (thêm giỏ, sửa giỏ, mở trang) làm ngay; đặt đơn, trả hàng, chuyển tiền luôn chờ người dùng xác nhận.
+- Giỏ và đơn có thêm phân loại (size / màu): chọn ở trang sản phẩm, đổi trong giỏ, lưu vào đơn; thiếu phân loại thì chưa thanh toán được.
+- Số đo cơ thể và hạn mức từng danh mục chỉ lưu trên máy người dùng (localStorage), gửi kèm từng lượt; máy chủ không lưu, không ghi log nội dung tin nhắn.
+
 ## Nguồn dữ liệu
 - Sản phẩm thật từ **DummyJSON** (API dữ liệu mẫu công khai, dùng cho nguyên mẫu; giá đổi USD→VND tỉ giá 25.000) — kèm ảnh.
 - Nhóm DummyJSON không có (máy lọc không khí, bàn phím/chuột, tai nghe/loa, đồ thú cưng…): sản phẩm thương hiệu hư cấu, ảnh minh họa loại hàng từ **Wikimedia Commons** (CC BY / CC BY-SA / CC0), tác giả và giấy phép hiển thị trên trang sản phẩm.
 - Người bán, đánh giá (1–5★ đa dạng), đơn hàng lịch sử, tình huống rủi ro: tự sinh bằng `server/src/seed/` (seed cố định). Nguồn + SHA-256: `server/data/seed/sources_manifest.csv`, trang Quản trị.
-- Không thu thập dữ liệu từ Shopee/Lazada/Tiki. Lấy lại dữ liệu/ảnh: `node server/scripts/fetch-real-data.mjs` rồi `node server/scripts/curate-images.mjs`.
+- Hàng **Chợ Mẫu** (781 món, đi kèm trợ lý TuTin): dữ liệu sản phẩm công khai lấy từ Tiki ngày 03/12/2026 (tên, giá lúc lấy, ảnh qua CDN Tiki có ghi nguồn, phân loại, vài đánh giá đã bỏ tên người viết). Người bán thật không xuất hiện: mỗi món gán một shop hư cấu. Ngoài phần này không thu thập dữ liệu từ Shopee/Lazada/Tiki.
+- Lấy lại dữ liệu/ảnh của nhóm DummyJSON/Wikimedia: `node server/scripts/fetch-real-data.mjs` rồi `node server/scripts/curate-images.mjs`.
 
 ## Deploy
 Xem [docs/DEPLOY.md](docs/DEPLOY.md) (Vercel + MongoDB Atlas).

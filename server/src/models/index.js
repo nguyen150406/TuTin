@@ -4,6 +4,8 @@ const { Schema } = mongoose;
 const oid = (ref, extra = {}) => ({ type: Schema.Types.ObjectId, ref, ...extra });
 const money = { type: Number, min: 0, validate: Number.isInteger };
 const opts = { timestamps: true };
+// one chosen product option, e.g. { name: 'Kích cỡ', value: 'L' } (TuTin picks sizes from the buyer's measurements)
+const variantPair = new Schema({ name: { type: String, maxlength: 60 }, value: { type: String, maxlength: 80 } }, { _id: false });
 
 export const User = mongoose.model('User', new Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -40,6 +42,7 @@ export const Product = mongoose.model('Product', new Schema({
   imageLicense: String,
   officialProductUrl: String,
   warrantyMonths: { type: Number, min: 0, default: 0 },
+  optionGroups: [new Schema({ name: String, values: [String] }, { _id: false })], // buyer-selectable options (size/colour); empty = none
   searchNorm: { type: String, index: true },
   isSynthetic: { type: Boolean, default: true },
   dataSource: String,
@@ -137,7 +140,7 @@ export const EvidenceSource = mongoose.model('EvidenceSource', new Schema({
   dataType: String, licenseOrPermission: String, usageNotes: String, contentHash: String,
 }));
 
-const cartItem = new Schema({ listingId: oid('Listing', { required: true }), quantity: { type: Number, min: 1, max: 20, default: 1, validate: Number.isInteger } }, { _id: true });
+const cartItem = new Schema({ listingId: oid('Listing', { required: true }), quantity: { type: Number, min: 1, max: 20, default: 1, validate: Number.isInteger }, variant: { type: [variantPair], default: undefined } }, { _id: true });
 export const Cart = mongoose.model('Cart', new Schema({ userId: oid('User', { unique: true, required: true }), items: [cartItem] }, opts));
 
 const orderItem = new Schema({
@@ -146,6 +149,7 @@ const orderItem = new Schema({
   priceSnapshot: { ...money, required: true }, shippingFeeSnapshot: { ...money, default: 0 },
   quantity: { type: Number, min: 1, validate: Number.isInteger, required: true },
   returnedQty: { type: Number, min: 0, default: 0 },
+  variantSnapshot: { type: [variantPair], default: undefined },
 }, { _id: true });
 const orderSchema = new Schema({
   code: { type: String, unique: true, required: true },
