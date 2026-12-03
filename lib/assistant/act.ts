@@ -216,7 +216,9 @@ export async function act(req: AssistantRequest, t: string, who: Who, deps: { or
 
   const wantsAdd = ACT.addCart.test(t);
   const wantsFav = ACT.fav.test(t) && !wantsAdd;
-  const wantsBuy = !wantsAdd && !wantsFav && !deps.skipBuy && ACT.buy.test(t);
+  // "mua mùa này có gì hot", "mua gì cho mẹ": câu hỏi, không phải lệnh mua.
+  const asking = /\b(co gi|gi hot|nao hot|mua gi|nen mua (gi|cai nao|loai nao))\b/.test(t);
+  const wantsBuy = !wantsAdd && !wantsFav && !deps.skipBuy && !asking && ACT.buy.test(t);
   if (!wantsAdd && !wantsFav && !wantsBuy) return undefined;
 
   const { p, how, query } = resolveProduct(req, t, who);

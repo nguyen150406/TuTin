@@ -23,7 +23,14 @@ export type Slot = {
 
 export type Plan = { need: string; slots: Slot[]; source: "mau" | "model"; recipient?: string };
 
-type Template = { id: string; match: RegExp; need: string; slots: Slot[] };
+/** `typed`: gõ có dấu thì câu phải có chữ này ("mùa mưa" ≠ "mua mùa này", "nóng" ≠ "nồng"). */
+type Template = { id: string; match: RegExp; typed?: RegExp; need: string; slots: Slot[] };
+
+function findTemplate(text: string, t: string): Template | undefined {
+  const lower = text.normalize("NFC").toLowerCase();
+  const accented = fold(lower) !== lower;
+  return T.find((x) => x.match.test(t) && (!x.typed || !accented || x.typed.test(lower)));
+}
 
 const RAW: Template[] = [
   {
@@ -68,7 +75,7 @@ const RAW: Template[] = [
   },
   {
     id: "lam_viec",
-    match: /lam viec tai nha|work from home|wfh|goc lam viec|ban lam viec|setup ban|setup goc/,
+    match: /lam viec tai nha|work from home|wfh|goc lam viec|ban lam viec|setup ban|setup goc|hoc online|hoc truc tuyen|hoc tu xa|lam viec online|hop online/,
     need: "Góc làm việc tại nhà",
     slots: [
       { slot: "Ghế công thái học", heads: ["ghe cong thai"], cats: ["noi-that"], priority: 1, why: "ngồi lâu đỡ đau lưng" },
@@ -129,7 +136,7 @@ const RAW: Template[] = [
   },
   {
     id: "nha_bep",
-    match: /(do|dung cu|vat dung|do dung|set|bo do) (nha bep|lam bep|nau an|vao bep|bep)\b|tap nau an|moi vao bep|bep moi|sam do bep/,
+    match: /(do|dung cu|vat dung|do dung|set|bo do) (nha bep|lam bep|nau an|vao bep|bep)\b|tap nau an|moi vao bep|bep moi|sam do bep|(cho|de|giup) .{0,20}(nau an|nau nuong|vao bep|lam bep)\b/,
     need: "Đồ dùng nhà bếp",
     slots: [
       { slot: "Chảo chống dính", heads: ["chao chong dinh", "chao"], cats: ["nha-bep"], priority: 1 },
@@ -171,6 +178,29 @@ const RAW: Template[] = [
       { slot: "Áo sơ mi", heads: ["ao so mi"], cats: ["thoi-trang"], priority: 2, why: "mặc đi làm" },
       { slot: "Sổ tay", heads: ["so bia da", "so da", "so"], cats: ["van-phong-pham"], priority: 2, why: "ghi chép công việc" },
       { slot: "Chuột không dây", heads: ["chuot khong day"], priority: 3, why: "làm việc với laptop" },
+    ],
+  },
+  {
+    // Mùa mưa: đồ che mưa cho người, balo, xe. "đi mưa" không có ở đây vì trùng "đi mua".
+    id: "mua_mua",
+    match: /\b(mua mua|troi mua|chong mua|che mua|di duoi mua)\b/,
+    typed: /mưa/u,
+    need: "Đồ mùa mưa",
+    slots: [
+      { slot: "Áo mưa", heads: ["ao mua"], avoid: ["balo"], cats: ["da-ngoai"], priority: 1 },
+      { slot: "Áo mưa balo / túi chống nước", heads: ["ao mua balo", "tui chong nuoc"], cats: ["da-ngoai", "balo-tui"], priority: 2, why: "giữ sách vở, laptop khô" },
+      { slot: "Bạt phủ xe máy", heads: ["bat phu", "ao trum xe"], cats: ["phu-kien-xe"], priority: 3 },
+    ],
+  },
+  {
+    // Nóng bức: quạt, chiếu mát.
+    id: "chong_nong",
+    match: /\b(nong qua|nong buc|oi buc|oi qua|nong nuc|chong nong|giai nhiet|troi nong|mua nong|phong nong)\b/,
+    typed: /nóng|oi|nực|nhiệt/u,
+    need: "Đồ chống nóng",
+    slots: [
+      { slot: "Quạt", heads: ["quat phun suong", "quat mini tich dien", "quat tich dien", "quat sac", "quat"], avoid: ["lien treo", "hinh quat", "a80", "chong muoi"], cats: ["gia-dung", "trang-tri"], priority: 1 },
+      { slot: "Chiếu mát", heads: ["chieu may", "chieu dieu hoa", "chieu"], prefer: ["chieu may", "dieu hoa"], avoid: ["chieu hau", "chieu sang"], cats: ["noi-that", "do-choi"], priority: 2, why: "nằm mát hơn nệm" },
     ],
   },
   {
@@ -402,7 +432,7 @@ function weddingOutfit(g?: "nam" | "nu"): Slot[] {
 
 export function templatePlan(text: string, recipient?: Recipient, self?: "nam" | "nu"): Plan | undefined {
   const t = fold(text);
-  let tpl = T.find((x) => x.match.test(t));
+  let tpl = findTemplate(text, t);
   // "đồ đi đám cưới bạn thân, mình là nam": đồ cho chính người hỏi, người nhận (bạn thân) không phải người mặc.
   if (tpl?.id === "di_dam_cuoi") {
     const g = /\b(minh|toi|em|anh|chi|con)( la)? (nu|con gai)\b|\b(cho|danh cho|do) nu\b/.test(t) ? "nu" : /\b(minh|toi|em|anh|con)( la)? (nam|con trai)\b|\b(cho|danh cho|do) nam\b/.test(t) ? "nam" : self;
@@ -412,7 +442,7 @@ export function templatePlan(text: string, recipient?: Recipient, self?: "nam" |
   if (tpl?.id === "em_be" && !/so sinh|me bau|bim sua|chao don be|cham be/.test(t) && ((recipient?.age ?? 0) >= 3 || giftLike(text, t))) tpl = undefined;
   if (tpl) return { need: tpl.need, slots: tpl.slots, source: "mau", recipient: recipient && (recipient.age !== undefined && recipient.age > 0 ? `${recipient.relation} ${recipient.age} tuổi` : recipient.relation) };
   // "con trai 10 tuổi thích gì", "mẹ nên mua gì": hỏi mua gì cho một người cụ thể → giỏ quà hợp người đó.
-  if (giftLike(text, t) || (recipient?.group === "tre_em" && (recipient.age ?? 0) >= 3) || (recipient && /\b(thich gi|nen mua gi|mua gi( cho| tang)?)\W*$/.test(t)))
+  if (giftLike(text, t) || (recipient?.group === "tre_em" && (recipient.age ?? 0) >= 3) || (recipient && /\b(thich gi|(nen )?(mua|tang|bieu) gi)\b/.test(t)) || (recipient?.group === "lon_tuoi" && /^(do|do dung|vat dung|mon|thu|qua) (gi |nao )?(cho|tang)\b/.test(t)))
     return { need: recipient ? `Quà cho ${recipient.relation}` : "Quà tặng", slots: giftSlots(recipient), source: "mau", recipient: recipient && (recipient.age !== undefined && recipient.age > 0 ? `${recipient.relation} ${recipient.age} tuổi` : recipient.relation) };
   return undefined;
 }
@@ -428,7 +458,7 @@ export function templateRest(text: string, contextOnly = false): string[] {
   const words = text.normalize("NFC").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const folded = words.map(fold);
   const joined = folded.join(" ");
-  const tpl = T.find((x) => x.match.test(joined));
+  const tpl = findTemplate(text, joined);
   if (!tpl) return [];
   if (contextOnly && !CONTEXT_ONLY.has(tpl.id)) return words;
   const cut = new Array<boolean>(joined.length).fill(false);

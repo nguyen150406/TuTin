@@ -73,6 +73,7 @@ export type Recipient = { relation: string; gender?: "nam" | "nu"; age?: number;
 
 const RELATIONS: [RegExp, Omit<Recipient, "relation"> & { label: string }][] = [
   [/\b(ong ba|ông bà|ong ba noi|ong ba ngoai)\b/, { label: "ông bà", group: "lon_tuoi" }],
+  [/\b(nguoi gia|người già|nguoi lon tuoi|người lớn tuổi|nguoi cao tuoi|người cao tuổi)\b/, { label: "người lớn tuổi", group: "lon_tuoi" }],
   [/\b(bo me|ba me|ba ma|bố mẹ|cha me)\b/, { label: "bố mẹ", group: "trung_nien" }],
   [/\b(me|ma|mẹ|má|mami)\b/, { label: "mẹ", gender: "nu", group: "trung_nien" }],
   [/\b(bo|ba|bố|cha|papa)\b/, { label: "bố", gender: "nam", group: "trung_nien" }],
@@ -86,6 +87,7 @@ const RELATIONS: [RegExp, Omit<Recipient, "relation"> & { label: string }][] = [
   [/\b(em trai|anh trai)\b/, { label: "anh / em trai", gender: "nam" }],
   [/\b(be|con|em be|so sinh|tre em|tre nho)\b/, { label: "bé", group: "tre_em" }],
   [/\b(sep|sếp|giam doc|truong phong|dong nghiep|đồng nghiệp|doi tac|khach hang)\b/, { label: "sếp / đồng nghiệp" }],
+  [/\b(nguoi yeu|người yêu|ny|crush|nguoi thuong|người thương)\b/, { label: "người yêu", group: "thanh_nien" }],
   [/\b(ban than|ban)\b/, { label: "bạn" }],
 ];
 
@@ -116,6 +118,12 @@ export function parseRecipient(text: string): Recipient | undefined {
       const gender = r.gender ?? (said("nam") ? "nam" : said("nữ") ? "nu" : undefined);
       return { relation: r.label, gender, age, group };
     }
+  }
+  // "con mình 8 tuổi thích lego, tặng gì": người nhận nói trước chữ "tặng" → đọc cả câu, chỉ khi có tuổi rõ.
+  const kid = t.match(/\b(con|be|chau)( trai| gai)?( (minh|toi|em|nha minh|nha toi))? (\d{1,2}) tuoi\b/);
+  if (kid && Number(kid[5]) < 14) {
+    const gender = kid[2]?.trim() === "trai" ? "nam" : kid[2]?.trim() === "gai" ? "nu" : undefined;
+    return { relation: gender === "nam" ? "bé trai" : gender === "nu" ? "bé gái" : "bé", gender, age: Number(kid[5]), group: "tre_em" };
   }
   return undefined;
 }

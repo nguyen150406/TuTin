@@ -1211,3 +1211,28 @@ describe("TuTin – đám cưới, đi biển, tìm tiếp cho người nhận",
     expect(textOf(n2)).toMatch(/nồi cơm điện.*cho mẹ/);
   });
 });
+
+describe("TuTin – câu đời thường ngoài bộ thử", () => {
+  it("người nhận nói trước chữ “tặng”, người yêu, người già → giỏ quà đúng người", async () => {
+    for (const [m, need] of [
+      ["con mình 8 tuổi thích lego, tặng gì", /quà cho bé/],
+      ["ny mình thích gì nhỉ", /quà cho người yêu/],
+      ["đồ dùng cho người già", /quà cho người lớn tuổi/],
+      ["mua gì cho mẹ 500k", /Quà cho mẹ/],
+    ] as const) {
+      const r = await ask(m);
+      expect(r.usage.route).toBe("luat:soan_gio");
+      expect(textOf(r)).toMatch(need);
+    }
+  });
+  it("mùa mưa, nóng bức, học online → giỏ theo mẫu; “mua mùa này”, “nồng” không bị nhầm", async () => {
+    expect(block(await ask("chuẩn bị đồ cho mùa mưa 300k"), "cart")!.cart.need).toBe("Đồ mùa mưa");
+    expect(block(await ask("phòng ngủ nóng quá 500k"), "cart")!.cart.need).toBe("Đồ chống nóng");
+    expect(block(await ask("học online cần mua gì 2 triệu"), "cart")!.cart.need).toBe("Góc làm việc tại nhà");
+    expect(block(await ask("mua gì cho mẹ nấu ăn ngon 1 triệu"), "cart")!.cart.need).toBe("Đồ dùng nhà bếp");
+    const hot = await ask("mua mùa này có gì hot");
+    expect(hot.usage.route).not.toBe("hanh_dong:mua_ngay");
+    expect(hot.usage.route).not.toBe("luat:soan_gio");
+    expect((await ask("mùi nồng quá")).usage.route).not.toBe("luat:soan_gio");
+  });
+});
