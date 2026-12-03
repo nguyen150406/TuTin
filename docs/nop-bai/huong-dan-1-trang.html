@@ -1,0 +1,178 @@
+<!doctype html>
+<!--
+  Hướng dẫn sử dụng 1 trang A4 nộp Ban tổ chức (PDF ≤ 1 MB, ghi rõ link sản phẩm và tài khoản dùng thử).
+  Bản trong repo để chỗ mã giám khảo là ⟨MÃ⟩ và chừa ô mã QR. Bản PDF nộp thay ⟨MÃ⟩ bằng mã trong JUDGE_CODES
+  và chèn QR của link đó (không commit mã). Sửa nội dung thì giữ đúng 1 trang: in thử, xem số trang.
+-->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>TuTin – Hướng dẫn sử dụng</title>
+<style>
+  @font-face { font-family: "BVP"; font-weight: 500; src: url("../../assets/fonts/BeVietnamPro-Medium.ttf"); }
+  @font-face { font-family: "BVP"; font-weight: 700; src: url("../../assets/fonts/BeVietnamPro-Bold.ttf"); }
+  @page { size: A4; margin: 0; }
+  :root {
+    --ink: #0f2854; --ink2: #2b3f61; --ink3: #4f6687; --brand: #1c4d8d; --sky: #4988c4; --soft: #e7f5fb;
+    --alt: #eaf1f8; --line: #dce7f2; --warn: #a86a0c; --warnsoft: #fbf0dc;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 210mm; height: 297mm; }
+  body { font-family: "BVP", system-ui, sans-serif; font-weight: 500; color: var(--ink2); font-size: 8.6pt; line-height: 1.42;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff; }
+  .page { width: 210mm; height: 297mm; padding: 9mm 11mm 8mm; display: flex; flex-direction: column; gap: 3.6mm; overflow: hidden; }
+  b, strong, h1, h2, h3 { font-weight: 700; color: var(--ink); }
+  .q { font-weight: 700; color: var(--brand); }
+
+  /* Đầu trang */
+  .hero { border-radius: 4mm; padding: 5mm 6mm; color: #fff; display: flex; align-items: center; gap: 5mm;
+    background: linear-gradient(120deg, #0f2854 0%, #1c4d8d 55%, #4988c4 100%); position: relative; overflow: hidden; }
+  .hero::after { content: ""; position: absolute; right: -18mm; top: -22mm; width: 70mm; height: 70mm; border-radius: 50%;
+    border: 1.2mm solid rgba(189, 232, 245, .18); box-shadow: 0 0 0 8mm rgba(189, 232, 245, .07); }
+  .mark { width: 13mm; height: 13mm; border-radius: 3.2mm; background: #bde8f5; display: grid; place-items: center; flex: none; }
+  .mark svg { width: 8mm; height: 8mm; }
+  .hero h1 { color: #fff; font-size: 19pt; line-height: 1.1; letter-spacing: -.01em; }
+  .hero h1 span { font-weight: 500; color: #bde8f5; font-size: 12pt; margin-left: 2mm; letter-spacing: 0; }
+  .hero p { color: #dbeef8; font-size: 9.2pt; margin-top: 1.2mm; max-width: 125mm; }
+  .tag { margin-left: auto; align-self: flex-start; white-space: nowrap; font-size: 7.4pt; color: #bde8f5; text-align: right; line-height: 1.35; position: relative; z-index: 1; }
+
+  /* Truy cập */
+  .access { display: grid; grid-template-columns: 1fr 1fr 27mm; gap: 3mm; }
+  .box { border: .3mm solid var(--line); border-radius: 3mm; padding: 3mm 3.6mm; background: #fff; }
+  .box h2 { font-size: 9.4pt; margin-bottom: 1.2mm; display: flex; align-items: center; gap: 1.6mm; }
+  .num { width: 4.6mm; height: 4.6mm; border-radius: 50%; background: var(--brand); color: #fff; font-size: 7.4pt; display: inline-grid; place-items: center; flex: none; }
+  .link { display: block; font-weight: 700; color: var(--brand); font-size: 10.6pt; overflow-wrap: anywhere; line-height: 1.3; margin: .6mm 0 1.4mm;
+    background: var(--soft); border-radius: 2mm; padding: 1.6mm 2.2mm; }
+  .nw { white-space: nowrap; }
+  .box ul { list-style: none; display: grid; gap: .8mm; }
+  .box li { padding-left: 3.2mm; position: relative; }
+  .box li::before { content: ""; position: absolute; left: .4mm; top: 1.9mm; width: 1.3mm; height: 1.3mm; border-radius: 50%; background: var(--sky); }
+  .acc { display: grid; gap: 1.6mm; }
+  .acc div { background: var(--alt); border-radius: 2mm; padding: 1.6mm 2.2mm; }
+  .qr { border: .3mm solid var(--line); border-radius: 3mm; padding: 2mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1mm; text-align: center; font-size: 7pt; color: var(--ink3); }
+  .qr svg, .qr .ph { width: 22mm; height: 22mm; display: block; }
+  .qr .ph { border: .3mm dashed var(--line); border-radius: 2mm; display: grid; place-items: center; }
+
+  /* Mục */
+  .sec-h { display: flex; align-items: baseline; gap: 2.4mm; margin-bottom: 1.8mm; }
+  .sec-h h2 { font-size: 11.4pt; }
+  .sec-h .pill { font-size: 7.4pt; font-weight: 700; color: var(--brand); background: var(--soft); border-radius: 99px; padding: .5mm 2.2mm; }
+  .sec-h p { color: var(--ink3); font-size: 8pt; margin-left: auto; }
+  .grid4 { display: grid; grid-template-columns: 1fr 1fr; gap: 2.4mm; }
+  .card { border: .3mm solid var(--line); border-radius: 3mm; padding: 2.6mm 3.2mm 2.8mm; display: flex; flex-direction: column; gap: 1mm; }
+  .card h3 { font-size: 9.6pt; display: flex; align-items: center; gap: 1.6mm; }
+  .ai { font-size: 6.4pt; color: #fff; background: var(--brand); border-radius: 99px; padding: .2mm 1.6mm; letter-spacing: .02em; }
+  .io { display: grid; grid-template-columns: 11mm 1fr; column-gap: 1.6mm; row-gap: .5mm; }
+  .io dt { font-size: 7.2pt; font-weight: 700; color: var(--ink3); text-transform: uppercase; letter-spacing: .04em; padding-top: .35mm; }
+  .try { margin-top: auto; background: var(--soft); border-radius: 2mm; padding: 1.3mm 2.2mm; font-size: 8.2pt; }
+  .try b { color: var(--brand); }
+  .strip { margin-top: 2.4mm; background: var(--alt); border-radius: 2.4mm; padding: 2mm 3.2mm; }
+
+  .seller { display: grid; grid-template-columns: 1.15fr 1fr; gap: 2.4mm; }
+  .steps { list-style: none; counter-reset: s; display: grid; gap: 1.5mm; }
+  .steps li { counter-increment: s; padding-left: 6.4mm; position: relative; }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: .2mm; width: 4.6mm; height: 4.6mm; border-radius: 50%; background: var(--ink); color: #fff;
+    font-size: 7.2pt; font-weight: 700; display: grid; place-items: center; }
+  .menu { display: grid; gap: 1.2mm; }
+  .menu div b { color: var(--ink); }
+
+  .notes { display: grid; grid-template-columns: 1fr 1fr; gap: 1mm 5mm; font-size: 7.9pt; color: var(--ink2); border-top: .3mm solid var(--line); padding-top: 2.4mm; }
+  .notes p { padding-left: 3.2mm; position: relative; }
+  .notes p::before { content: ""; position: absolute; left: .3mm; top: 1.7mm; width: 1.2mm; height: 1.2mm; border-radius: 50%; background: var(--ink3); }
+  .foot { margin-top: auto; display: flex; justify-content: space-between; font-size: 7.2pt; color: var(--ink3); }
+</style>
+</head>
+<body>
+<main class="page">
+
+  <header class="hero">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#0f2854" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 4.5 5.6v6.1c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V5.6Z"/><path d="m8.6 12.2 2.4 2.4 4.6-4.8"/></svg>
+    </div>
+    <div>
+      <h1>TuTin<span>Hướng dẫn sử dụng</span></h1>
+      <p>Trợ lý AI cho mua bán online. Người mua: kiểm món trước khi mua, chọn món hợp túi tiền, soi tin nhắn đòi chuyển tiền, soạn khiếu nại. Người bán: một nơi xem hết 4 sàn, trợ lý AI tự làm việc được giao.</p>
+    </div>
+    <div class="tag">MoMo Tech Contest 2026<br>Chủ đề: Trợ lý AI</div>
+  </header>
+
+  <section class="access">
+    <div class="box">
+      <h2><span class="num">1</span>Link sản phẩm</h2>
+      <span class="link"><span class="nw">https://tutin-one.vercel.app/</span><wbr><span class="nw">?code=⟨MÃ⟩</span></span>
+      <ul>
+        <li>Mở bằng trình duyệt trên điện thoại hoặc máy tính. Không cần cài đặt.</li>
+        <li>Mã trong link dành cho Ban giám khảo: <b>100 lượt kiểm mỗi ngày</b> (link không có mã: 15 lượt mỗi ngày cho mỗi mạng).</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h2><span class="num">2</span>Tài khoản dùng thử</h2>
+      <div class="acc">
+        <div><b>Người mua:</b> không cần tài khoản, dùng được ngay.</div>
+        <div><b>Người bán:</b> bấm <span class="q">Người bán</span> ở đầu trang, rồi bấm <span class="q">Vào shop này</span> (shop mẫu Gốm Lam Hà – Bát Tràng). Không cần đăng ký; dữ liệu riêng cho bạn, tự xóa sau 7 ngày.</div>
+      </div>
+    </div>
+    <div class="qr"><!--QR--><div class="ph">QR</div>Quét để mở trên điện thoại</div>
+  </section>
+
+  <section>
+    <div class="sec-h"><h2>Người mua</h2><span class="pill">4 việc ở menu bên trái</span><p>Trên điện thoại, menu là dải nút nằm ngang dưới đầu trang.</p></div>
+    <div class="grid4">
+      <article class="card">
+        <h3>Kiểm một món</h3>
+        <dl class="io"><dt>Nhập</dt><dd>Link Tiki, Shopee, Lazada, TikTok Shop; tên món; hoặc ảnh chụp màn hình.</dd>
+          <dt>Nhận</dt><dd>Kết luận Nên mua / Cân nhắc / Đừng mua, giá ở nơi bán uy tín, đánh giá đáng ngờ. Câu nào cũng có nguồn.</dd></dl>
+        <p class="try"><b>Thử:</b> bấm “Tai nghe không dây khoảng 300 nghìn” ở mục Thử ngay.</p>
+      </article>
+      <article class="card">
+        <h3>Tư vấn mua sắm <span class="ai">AI</span></h3>
+        <dl class="io"><dt>Nhập</dt><dd>Cần mua gì, tầm giá bao nhiêu.</dd>
+          <dt>Nhận</dt><dd>3 món đã kiểm người bán và giá, có ảnh. Hàng mặc có size gợi ý theo Hồ sơ.</dd></dl>
+        <p class="try"><b>Thử:</b> “Cần mua áo khoác nữ dưới 500k”.</p>
+      </article>
+      <article class="card">
+        <h3>Trước khi chuyển tiền</h3>
+        <dl class="io"><dt>Nhập</dt><dd>Tin nhắn đòi chuyển khoản, đặt cọc; thêm ảnh mã QR nếu có.</dd>
+          <dt>Nhận</dt><dd>Dấu hiệu lừa đảo, trích đúng câu trong tin nhắn, và việc nên làm.</dd></dl>
+        <p class="try"><b>Thử:</b> “Chị chuyển khoản trước 50% để giữ hàng, 30 phút không chuyển là shop hủy đơn.”</p>
+      </article>
+      <article class="card">
+        <h3>Đổi trả, khiếu nại</h3>
+        <dl class="io"><dt>Nhập</dt><dd>Đã đặt gì, nhận được gì, mua ở sàn nào.</dd>
+          <dt>Nhận</dt><dd>Chỗ lệch so với đơn và bản nháp khiếu nại để bạn tự gửi trong ứng dụng sàn.</dd></dl>
+        <p class="try"><b>Thử:</b> “Đặt áo đen size L nhưng nhận áo trắng size M, có quay video mở hộp.”</p>
+      </article>
+    </div>
+    <p class="strip"><b>Hồ sơ và Ngân sách</b> (cũng ở menu): nhập số đo, kiểu mặc, hạn mức tháng. TuTin gợi ý size và nhắc khi một món làm vượt ngân sách. Dữ liệu này chỉ lưu trên máy của bạn.</p>
+  </section>
+
+  <section>
+    <div class="sec-h"><h2>Người bán</h2><span class="pill">Shop trên Shopee, TikTok Shop, Lazada, Tiki</span></div>
+    <div class="seller">
+      <div class="box">
+        <ol class="steps">
+          <li><b>Việc hôm nay:</b> trợ lý quét đơn, phí, tồn kho của cả 4 sàn và liệt kê việc cần làm, mỗi việc có nút <span class="q">Vì sao?</span>.</li>
+          <li>Bấm <span class="q">Giao trợ lý xử lý</span>: trợ lý tự soạn thư khiếu nại, chia lại tồn kho, sửa giá. Thay đổi nào cũng hoàn tác được.</li>
+          <li>Hoặc giao việc bằng lời ở khung <b>Trợ lý AI</b>. Thử: <span class="q">“Món nào sắp hết hàng, cần nhập bao nhiêu?”</span> hoặc <span class="q">“Làm video TikTok 15 giây cho sản phẩm bán chạy nhất”</span>.</li>
+        </ol>
+      </div>
+      <div class="box menu">
+        <div><b>Lãi thật &amp; đối soát:</b> lãi từng sàn sau phí và giá vốn, sàn nào trả thiếu tiền.</div>
+        <div><b>Kho &amp; nguồn hàng:</b> món sắp hết, nên nhập bao nhiêu, so giá các xưởng.</div>
+        <div><b>Đăng sản phẩm &amp; video:</b> AI viết bài đăng, làm video ngắn từ ảnh sản phẩm.</div>
+        <div><b>Nhập dữ liệu:</b> tải file xuất từ trang quản lý của từng sàn, AI tự nhận các cột.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="notes">
+    <p>Mỗi lượt kiểm hoặc tư vấn mất khoảng 10–60 giây. Màn hình hiện từng bước TuTin đang làm.</p>
+    <p>TuTin không chuyển tiền, không đặt hàng, không tự gửi khiếu nại. Việc gửi đi luôn chờ bạn bấm.</p>
+    <p>AI dùng Google Gemini. Số tài khoản, số điện thoại được che trước khi gửi đi. Ảnh mã QR được đọc ngay trên máy.</p>
+    <p>Dữ liệu shop mẫu là mô phỏng. TuTin không liên kết với các sàn thương mại điện tử.</p>
+  </section>
+
+  <footer class="foot"><span>Hệ thống chạy liên tục đến hết 11/12/2026.</span><span>Mã nguồn và README: tệp .zip nộp kèm.</span></footer>
+</main>
+</body>
+</html>
