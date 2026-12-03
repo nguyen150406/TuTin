@@ -55,3 +55,9 @@ export function adviceInput(text: string): string {
   if (!t || /https?:\/\/|\b[a-z0-9-]+\.(vn|com|net)\//i.test(t) || isAdviceRequest(t)) return t;
   return `Cần mua ${t}`;
 }
+
+/** Dải menu cuộn ngang (điện thoại): vị trí cuộn để mục đang mở lọt vào khung nhìn; đã thấy trọn thì giữ nguyên. */
+export function stripScroll(scrollLeft: number, viewWidth: number, itemLeft: number, itemWidth: number, pad = 16): number {
+  if (itemLeft >= scrollLeft && itemLeft + itemWidth <= scrollLeft + viewWidth) return scrollLeft;
+  return Math.max(0, itemLeft - pad);
+}

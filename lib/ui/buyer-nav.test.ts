@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adviceInput, buyerNav, navItem, sectionFromSearch, sectionHref } from "./buyer-nav";
+import { adviceInput, buyerNav, navItem, sectionFromSearch, sectionHref, stripScroll } from "./buyer-nav";
 
 // Menu trái của người mua (03/12): nhãn, mô tả, link dùng chung cho menu và tiêu đề trang.
 
@@ -47,5 +47,15 @@ describe("adviceInput", () => {
     expect(adviceInput("https://tiki.vn/abc.html")).toBe("https://tiki.vn/abc.html");
     expect(adviceInput("tiki.vn/abc-p1.html")).toBe("tiki.vn/abc-p1.html");
     expect(adviceInput("  ")).toBe("");
+  });
+});
+
+describe("stripScroll (dải menu ngang trên điện thoại)", () => {
+  it("mục đang mở nằm ngoài khung nhìn thì cuộn tới, đã thấy thì giữ nguyên", () => {
+    // Khung rộng 360px, đang ở đầu dải; mục Hồ sơ ở x=820, rộng 110px.
+    expect(stripScroll(0, 360, 820, 110)).toBe(804);
+    expect(stripScroll(0, 360, 12, 150)).toBe(0);
+    expect(stripScroll(500, 360, 520, 100)).toBe(500);
+    expect(stripScroll(500, 360, 100, 100)).toBe(84);
   });
 });

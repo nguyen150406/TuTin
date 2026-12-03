@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { ComponentType, ReactNode } from "react";
-import { buyerNav, isHomeSection, navItem, type BuyerNavItem, type BuyerSection, type HomeSection } from "@/lib/ui/buyer-nav";
+import { useEffect, useRef, type ComponentType, type ReactNode } from "react";
+import { buyerNav, isHomeSection, navItem, stripScroll, type BuyerNavItem, type BuyerSection, type HomeSection } from "@/lib/ui/buyer-nav";
 import { AppHeader } from "./app-header";
 import { IconBox, IconClock, IconSearch, IconSend, IconSparkle, IconUser, IconUsers, IconWallet } from "./icons";
 
@@ -39,6 +39,15 @@ export function BuyerFrame({
   children: ReactNode;
 }) {
   const cur = navItem(active);
+  const navRef = useRef<HTMLElement>(null);
+  // Điện thoại: dải menu cuộn ngang tới mục đang mở (vd Hồ sơ nằm cuối dải), để người dùng thấy mình đang ở đâu.
+  useEffect(() => {
+    const nav = navRef.current;
+    const el = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !el || nav.scrollWidth <= nav.clientWidth) return;
+    const left = el.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft;
+    nav.scrollLeft = stripScroll(nav.scrollLeft, nav.clientWidth, left, el.offsetWidth);
+  }, [active]);
   return (
     <div className="flex flex-1 flex-col">
       <div className="bg-hero relative overflow-hidden">
@@ -51,6 +60,7 @@ export function BuyerFrame({
       <div className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 pb-16 sm:px-6 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-8 lg:pt-8">
         <aside className="sticky top-0 z-20 -mx-4 min-w-0 border-b border-line bg-paper/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6 lg:top-6 lg:z-auto lg:mx-0 lg:self-start lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
           <nav
+            ref={navRef}
             aria-label="Các mục của người mua"
             className="flex gap-2 overflow-x-auto [scrollbar-width:none] lg:block lg:overflow-visible lg:rounded-lg lg:bg-surface lg:p-3 lg:shadow-card [&::-webkit-scrollbar]:hidden"
           >
