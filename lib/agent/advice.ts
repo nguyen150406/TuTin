@@ -78,8 +78,7 @@ const NOT_KIND = new Set(["cho", "của", "dành", "loại", "tốt", "giá", "r
 
 /** Loại hàng chính của câu tìm, chữ thường có dấu như câu tìm. */
 export function productHead(query: string): string | undefined {
-  const words = query.normalize("NFC").toLowerCase().replace(/[^\p{L}\d\s]/gu, " ").split(/\s+/).filter(Boolean);
-  const [a, b] = words;
+  const [a, b] = query.normalize("NFC").toLowerCase().replace(/[^\p{L}\d\s]/gu, " ").split(/\s+/).filter(Boolean);
   if (!a) return undefined;
   // "sữa cho bé", "áo nam": chữ thứ hai không phải loại hàng → chỉ lấy chữ đầu.
   if (GROUP_WORD.has(a)) return !b ? undefined : NOT_KIND.has(b) ? a : VAGUE_HEAD.has(`${a} ${b}`) ? undefined : `${a} ${b}`;
@@ -194,6 +193,7 @@ async function callTool<T>(llm: LlmClient, name: string, description: string, sc
 // ---------- Vòng tư vấn ----------
 
 const vnd = (n: number) => `${n.toLocaleString("de-DE")} đ`;
+const tidy = (s: string) => s.replace(/\s+/g, " ").trim();
 const budgetText = (b: Budget) =>
   b.around ? `khoảng ${vnd(b.around)}` : b.min && b.max && !UP_TO.test(b.text) ? `${vnd(b.min)} – ${vnd(b.max)}` : b.max ? `tối đa ${vnd(b.max)}` : b.min ? `từ ${vnd(b.min)}` : "";
 
@@ -290,7 +290,8 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
   // Câu tìm Tiki (có thể thêm giới tính trong hồ sơ). Tóm tắt, chữ trên màn tiến trình và trace dùng `query`.
   const searchQuery = profileWho(asked, query, opts.profile);
   const who = whoOf(searchQuery);
-  const summary = understood?.need_summary?.trim() || [query, budget && budgetText(budget)].filter(Boolean).join(", ");
+  const fallbackSummary = [query, budget && budgetText(budget)].filter(Boolean).join(", ");
+  const summary = understood?.need_summary?.trim() || fallbackSummary.charAt(0).toUpperCase() + fallbackSummary.slice(1);
   // Trace vào log check_done và DB: không ghi câu tìm (dựng từ chữ người dùng gõ), chỉ số chữ và ngân sách.
   trace.push(`nhu cầu: ${query.split(" ").length} chữ${budget ? ` · ngân sách ${budget.min ?? 0}–${budget.max ?? "?"}` : ""}${understood ? "" : " (model không trả lời, code tự đọc)"}`);
   understandDone("done", budget ? `${query} · ${budgetText(budget)}` : query);
@@ -309,7 +310,8 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
   let searchFailed = 0;
   const find = async (q: string) => {
     try {
-      const items = await (impl.tikiSearch ?? tikiSearch)(q, {}, 20);
+      // Tên trên Tiki hay có khoảng trắng thừa (" Áo khoác nữ…  "): gọn lại trước khi hiện / đưa model.
+      const items = (await (impl.tikiSearch ?? tikiSearch)(q, {}, 20)).map((it) => ({ ...it, name: tidy(it.name) }));
       found.push(...items);
       return items;
     } catch (e) {
@@ -384,7 +386,8 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
     chosen.map(async (c) => {
       const done = step(`Thẩm định ${c.name.slice(0, 48)}`, "p3");
       try {
-        const p = await (impl.tikiProduct ?? tikiProduct)(c.id);
+        const raw = await (impl.tikiProduct ?? tikiProduct)(c.id);
+        const p = { ...raw, name: tidy(raw.name) };
         ledger.addOffer({ url: p.url, name: p.name, price_vnd: p.price_vnd, rating: p.rating, review_count: p.review_count, seller: p.seller?.name, tier: p.seller?.official ? 1 : 4, source: "tiki" });
         let retail: { url: string; seller: string; tier: 1 | 2; price: number } | undefined;
         if (searches < 3) {
@@ -511,7 +514,7 @@ function buildOption(
   const verdict: SubmitInput["verdict"] = signals.some((s) => s.severity === "nang") ? "dung_mua" : trusted && good ? "nen_mua" : "can_nhac";
   const headline =
     verdict === "nen_mua"
-      ? `${official ? "Gian hàng chính hãng" : "Có ở nhà bán lẻ lớn"}, ${p.rating!.toLocaleString("vi-VN")}★ – đáng cân nhắc mua`
+      ? `${official ? "Gian hàng chính hãng" : "Có ở nhà bán lẻ lớn"}, ${p.rating!.toLocaleString("vi-VN")}★ – đáng mua`
       : trusted
         ? "Người bán uy tín nhưng còn ít đánh giá"
         : category === "khac"

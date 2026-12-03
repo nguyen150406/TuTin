@@ -260,6 +260,30 @@ describe("model trả hơi sai mẫu (dài quá, chọn 4 món) vẫn dùng đư
   });
 });
 
+describe("chữ trên thẻ gọn gàng", () => {
+  it("tên Tiki có khoảng trắng thừa ở đầu / cuối (thấy 03/12) được cắt; bước 'Thẩm định' không có hai dấu cách", async () => {
+    const events: CheckEvent[] = [];
+    const tools = toolsFor([item("1", " Áo khoác nữ dù BUECLION GIRL  ", 220_750, 4.6, 40)]);
+    const out = await runAdvice("tìm áo khoác nữ dưới 500k", (e) => events.push(e), { llm: fakeLlm({}), tools });
+    expect(out.advice!.options[0].product.name).toBe("Áo khoác nữ dù BUECLION GIRL");
+    const labels = events.flatMap((e) => (e.event === "step" ? [e.data.label] : []));
+    expect(labels.some((l) => l.startsWith("Thẩm định Áo khoác"))).toBe(true);
+    expect(labels.every((l) => !/\s{2}/.test(l))).toBe(true);
+  });
+
+  it("model lỗi: tóm tắt do code viết bắt đầu bằng chữ hoa", async () => {
+    const out = await runAdvice("cần mua tai nghe dưới 1 triệu", () => {}, { llm: fakeLlm({}), tools: toolsFor([item("1", "Tai nghe QCY T13", 299_000)]) });
+    expect(out.advice!.need_summary).toBe("Tai nghe, tối đa 1.000.000 đ");
+  });
+
+  it("món 'Nên mua' không ghi 'đáng cân nhắc' (trùng chữ nhãn Cân nhắc)", async () => {
+    const out = await runAdvice("cần mua tai nghe dưới 1 triệu", () => {}, { llm: fakeLlm({}), tools: toolsFor([item("1", "Tai nghe QCY T13", 299_000, 4.8, 500)]) });
+    const o = out.advice!.options[0];
+    expect(o.verdict).toBe("nen_mua");
+    expect(o.headline).not.toMatch(/cân nhắc/i);
+  });
+});
+
 describe("không ghi chữ người dùng gõ vào trace (trace vào log check_done và DB)", () => {
   it("câu tìm / tìm rộng không có trong trace", async () => {
     const tools = toolsFor([item("1", "Que thử thai Quickstick", 25_000, 4.8, 900)]);
