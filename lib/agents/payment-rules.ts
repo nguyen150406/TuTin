@@ -25,6 +25,7 @@ export type PaymentSignalCode =
   | "relative_emergency"
   | "personal_info_request"
   | "investment_lure"
+  | "fee_to_receive"
   | "suspicious_link"
   | "qr_mismatch"
   | "money_request";
@@ -48,6 +49,7 @@ export const SIGNAL_TEXT: Record<PaymentSignalCode, { text: string; severity: Se
   relative_emergency: { text: "Xưng người thân gặp nạn, cần tiền gấp", severity: "vua" },
   personal_info_request: { text: "Xin ảnh CCCD / thông tin cá nhân", severity: "vua" },
   investment_lure: { text: "Hứa lợi nhuận cao, chắc chắn", severity: "vua" },
+  fee_to_receive: { text: "Đòi nộp phí trước để nhận quà / nhận hàng / nhận tiền", severity: "nang" },
   suspicious_link: { text: "Link đáng ngờ", severity: "vua" },
   qr_mismatch: { text: "Mã QR không khớp với điều đã nói", severity: "vua" },
   money_request: { text: "Có yêu cầu chuyển tiền", severity: "nhe" },
@@ -63,6 +65,8 @@ const RULES: Partial<Record<PaymentSignalCode, string[]>> = {
     "(?:hủy|huỷ) đơn (?:trên|ở) (?:sàn|shopee|lazada|tiktok|tiki)",
     "không (?:cần |phải )?(?:đặt|mua|thanh toán) (?:qua|trên) (?:sàn|app|shopee|lazada|tiktok)",
     "(?:inbox|ib|nhắn tin|liên hệ|kết bạn|add) (?:shop )?(?:qua )?zalo (?:để )?(?:được )?(?:giá|đặt|mua|giảm|chốt)",
+    // Giả CSKH kéo sang Zalo để "hoàn tiền / xử lý đơn": sàn thật chỉ hỗ trợ trong app.
+    "(?:inbox|ib|nhắn tin|nhắn|liên hệ|kết bạn|add|chuyển sang|qua) (?:qua )?zalo(?! ?pay)[^.\\n]{0,60}(?:hoàn tiền|hoàn lại tiền|nhận tiền|bồi thường|xử lý đơn|hỗ trợ đơn)",
   ],
   deposit_request: ["(?:chuyển |đóng |gửi )?(?:tiền )?(?:đặt )?cọc(?: trước)?", "đặt cọc"],
   discount_for_transfer: [
@@ -104,6 +108,12 @@ const RULES: Partial<Record<PaymentSignalCode, string[]>> = {
   account_lock_threat: ["(?:khóa|khoá|đình chỉ|vô hiệu hóa|vô hiệu hoá) (?:tài khoản|thẻ|ví)", "tài khoản (?:của bạn )?(?:sẽ )?bị (?:khóa|khoá|phạt)"],
   relative_emergency: ["(?:cấp cứu|tai nạn|nằm viện|bị bắt|đổi số mới)[^.\\n]{0,60}(?:chuyển|gửi|tiền)", "(?:mẹ|bố|ba|má|con|cháu) ơi[^.\\n]{0,40}(?:chuyển gấp|gửi gấp|cần tiền)"],
   personal_info_request: ["(?:gửi|chụp|cung cấp)[^.\\n]{0,20}(?:cccd|cmnd|căn cước|ảnh chân dung|ảnh khuôn mặt|mặt trước mặt sau)"],
+  // Quà / tiền hoàn / bưu kiện "bị giữ" phải nộp phí trước mới nhận. Phí ship trả khi nhận hàng không tính.
+  fee_to_receive: [
+    "(?:nộp|đóng|chuyển|gửi|nạp)(?: trước)?[^.\\n]{0,30}(?:phí|thuế)[^.\\n]{0,50}(?:để|mới|thì|rồi)(?: (?:em|mình|bên em|shop|chị|anh|bạn))?(?: được| sẽ được| mới được)? (?:nhận|rút|lấy|giải ngân|kích hoạt|mở khóa|mở khoá)",
+    "phí (?:lưu kho|lưu hàng|nhận quà|nhận thưởng|nhận giải|giải ngân|rút tiền|mở khóa|mở khoá|kích hoạt|thông quan|hải quan)",
+    "(?:trúng thưởng|trúng giải|nhận quà|nhận thưởng|quà tri ân|khách hàng may mắn)[^\\n]{0,120}?(?<!(?:không|chẳng|chưa|đừng|ko)(?: [^\\s,.;!?]+){0,2} )(?:nộp|đóng)[^.\\n]{0,20}(?:phí|thuế|tiền)",
+  ],
   investment_lure: ["(?:lợi nhuận|lãi|hoa hồng)[^.\\n]{0,20}\\d{1,3} ?%[^.\\n]{0,20}(?:mỗi ngày|một ngày|/ngày|mỗi tuần)", "(?:cam kết|chắc chắn) (?:lãi|lời|có lời)"],
   money_request: ["(?:chuyển khoản|chuyển tiền|ck|thanh toán|stk|số tài khoản|nạp tiền)"],
 };

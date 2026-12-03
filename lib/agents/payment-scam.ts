@@ -38,6 +38,7 @@ const LLM_CODES = [
   "relative_emergency",
   "personal_info_request",
   "investment_lure",
+  "fee_to_receive",
 ] as const satisfies readonly PaymentSignalCode[];
 
 const AssessInput = z.object({

@@ -172,6 +172,33 @@ describe("tin bình thường không báo động giả, tin lừa không kèm p
   });
 });
 
+describe("Gemini lỗi: luật vẫn bắt tin lừa rõ ràng", () => {
+  it.each([
+    "Chúc mừng bạn đã trúng thưởng iPhone 15 trong chương trình tri ân khách hàng. Vui lòng nộp phí 500k để nhận quà",
+    "Chuc mung ban trung thuong xe SH, dong phi 2tr de nhan giai",
+    "Shop báo: đơn của chị bị giữ ở kho, chị nộp 150k phí lưu kho để được giao",
+    "Bưu kiện quốc tế của bạn đang bị giữ, cần đóng 1tr2 phí thông quan để nhận hàng",
+  ])("đòi nộp phí trước để nhận thưởng / nhận hàng → rủi ro cao – %s", async (text) => {
+    const { result } = await run(text, { hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).toContain("fee_to_receive");
+    expect(result.verdict).toBe("rui_ro_cao");
+  });
+
+  it("phí ship trả khi nhận hàng không phải đòi phí trước", () => {
+    const codes = (t: string) => detectPaymentSignals(t).map((h) => h.code);
+    expect(codes("Bạn thanh toán phí ship 30k khi nhận hàng nhé")).not.toContain("fee_to_receive");
+    expect(codes("Shop không thu phí nhận quà, quà gửi kèm đơn")).not.toContain("fee_to_receive");
+    expect(codes("Chương trình khách hàng may mắn: quà gửi kèm đơn sau, bạn không cần đóng tiền")).not.toContain("fee_to_receive");
+  });
+
+  it("giả CSKH sàn kéo sang Zalo để hoàn tiền → rủi ro cao", async () => {
+    const { result } = await run("Chào bạn, mình là nhân viên CSKH Shopee. Đơn hàng của bạn gặp sự cố, bạn kết bạn Zalo 0912345678 để được hỗ trợ hoàn tiền nhé", { hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).toEqual(expect.arrayContaining(["unverified_support_channel", "off_platform_transfer"]));
+    expect(result.verdict).toBe("rui_ro_cao");
+    expect(JSON.stringify(result)).not.toContain("0912345678");
+  });
+});
+
 describe("Risk Policy Engine", () => {
   it("không hạ mức; NO_MATCH không thành an toàn; thiếu ngữ cảnh → chưa đủ dữ liệu", () => {
     const f = (severity: "nang" | "vua" | "nhe") => ({ id: "x", agent: "payment_scam" as const, code: "c" + severity, text: "t", severity, evidence_ids: ["e1"], assessment: "observed_risk_signal" as const });
