@@ -1434,6 +1434,17 @@ function smallTalk(t: string, msg = t): Out | undefined {
   // Tài khoản / mật khẩu: Chợ Mẫu không cần đăng nhập.
   if (has(/\b(mat khau|dang nhap|dang ky|tao tai khoan|quen mat khau|doi mat khau|password)\b/, t))
     return { route: "luat:tro_chuyen", blocks: [text("Chợ Mẫu không cần tài khoản hay mật khẩu: giỏ hàng, đơn mua, hồ sơ và ngân sách gắn với trình duyệt trên máy này. Muốn xóa hết thì vào Tôi → “Xóa dữ liệu trên máy”."), suggest("Mở hồ sơ")] };
+  // Nói chuyện thời tiết ("hôm nay trời đẹp ghê", "nóng quá"): đáp vui, gợi ý món hợp trời – không cần model.
+  const wx = t.match(/^(hom nay |nay |o day |ngoai troi )?(troi )?(dep|nang|nong|oi buc|oi|mua|lanh|ret|gio|am u)( to| nhieu| nong)?( qua| ghe| that| the| vay| nhi| lam| vl| ghe gom| dua)*\W*$/);
+  if (wx && (wx[2] || /qua|ghe|that|lam/.test(t)) && !/^(dep|gio)\b/.test(t)) {
+    const w = wx[3];
+    const [say, ...sg] =
+      /mua|am u/.test(w) ? ["Trời mưa thì nhớ mang áo mưa, giữ điện thoại khô nhé. Cần thì mình tìm áo mưa hay túi chống nước cho bạn.", "Áo mưa dưới 200k", "Túi chống nước"]
+      : /lanh|ret|gio/.test(w) ? ["Trời lạnh nhớ giữ ấm cổ và chân nhé. Cần áo ấm hay tất thì mình tìm giúp.", "Áo ấm dưới 500k", "Tất giữ ấm"]
+      : /nang|nong|oi/.test(w) ? ["Nắng nóng nhớ uống đủ nước nhé. Cần quạt mini hay kem chống nắng thì mình tìm giúp.", "Quạt cầm tay dưới 300k", "Kem chống nắng dưới 300k"]
+      : ["Trời đẹp thế này đi dạo hay dã ngoại là hợp đó! Muốn thì mình soạn sẵn giỏ đồ dã ngoại cho bạn.", "Soạn giỏ đi cắm trại 2 người dưới 1,5 triệu"];
+    return { route: "luat:tro_chuyen", blocks: [text(say), suggest(...sg)] };
+  }
   // Ngoài phạm vi rõ ràng (thời tiết, tính toán, tin tức…): nói thẳng mình chỉ lo mua sắm.
   if (has(/\b(thoi tiet|du bao|bong da|ty so|tin tuc|gia vang|chung khoan|xo so|ke chuyen|lam tho|viet code|lap trinh|giai (bai|toan)|dich (cau|giup|sang))\b|^\s*\d+\s*[-+*/x:]\s*\d+\s*(bang|=|la)?\s*(may|bao nhieu|\?)?\W*$/, t))
     return { route: "luat:ngoai_pham_vi", blocks: [text("Câu này nằm ngoài việc của mình – TuTin chỉ lo mua sắm trên Chợ Mẫu: tìm hàng, soạn giỏ theo ngân sách, chọn size, đặt hàng, theo dõi đơn, đổi trả và soi tin nhắn đòi chuyển tiền."), suggest("Soạn giỏ đi cắm trại dưới 1,5 triệu", "Tai nghe bluetooth dưới 500k")] };

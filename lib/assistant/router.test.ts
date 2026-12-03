@@ -931,3 +931,17 @@ describe("TuTin – giỏ đúng người, đúng xe", () => {
     expect(c.items.some((i) => /xe đạp|tập gym|tập xà/i.test(i.product.name))).toBe(false);
   });
 });
+
+describe("TuTin – chuyện thời tiết, tìm đồ ấm", () => {
+  it("“hôm nay trời đẹp ghê”, “trời mưa to quá” → đáp bằng luật, gợi ý món hợp trời", async () => {
+    const r = await ask("hôm nay trời đẹp ghê");
+    expect(r.usage.route).toBe("luat:tro_chuyen");
+    expect(textOf(await ask("trời mưa to quá"))).toMatch(/áo mưa/);
+    expect(textOf(await ask("đẹp quá"))).not.toMatch(/Trời đẹp/);
+  });
+  it("“áo ấm dưới 500k” → áo sweater / áo nỉ; “áo mưa” không lẫn bạt phủ xe", async () => {
+    const r = await ask("Áo ấm dưới 500k");
+    expect(block(r, "products")!.items.length).toBeGreaterThan(0);
+    expect(block(await ask("Áo mưa dưới 200k"), "products")!.items.some((i) => /^Bạt/i.test(i.product.name))).toBe(false);
+  });
+});

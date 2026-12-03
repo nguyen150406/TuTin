@@ -65,7 +65,7 @@ function buyQuery(t: string): string {
     .replace(/^(tim kiem|tim|kiem)\b|\b(luu( lai)?|yeu thich|danh sach|tha tim)\b/g, " ")
     .replace(/\bmau\s+(den|trang|do|xanh( duong| la| navy| reu| ngoc| da troi)?|vang|hong|tim|xam|ghi|nau|be|cam|bac|kem|gold|vang dong)\b/g, " ")
     .replace(/\b(cho|tang|bieu)\s+(me|ma|bo|ba|ong|vo|chong|con|be|ban gai|ban trai|ban|nguoi yeu|em gai|em trai|em|anh trai|anh|chi gai|chi|sep|dong nghiep)(\s+(trai|gai))?(\s+\d{1,2}\s*tuoi)?\b/g, " ")
-    .replace(/\b(mua|dat|order|lay|chot|giup|ho|gium|cho|toi|minh|em|tui|luon|ngay|lien|don|hang|them|vao|vo|gio|bo|nhe|nha|voi|a|di|mot|cai|chiec|doi|bo|mon|nay|giao|hoa toc|nhanh|gap|cod|tien mat|khi nhan|thanh toan|size|sz|co|so|mau|tot nhat|re nhat|ban chay|loai)\b/g, " ")
+    .replace(/\b(mua|dat|order|lay|chot|giup|ho|gium|cho|toi|minh|em|tui|luon|ngay|lien|don|hang|them|vao|vo|gio|bo|nhe|nha|voi|a|di|mot|cai|chiec|doi|bo|mon|nay|giao|hoa toc|nhanh|gap|cod|tien mat|khi nhan|thanh toan|size|sz|co|so|mau|tot nhat|re nhat|ban chay nhat|ban chay|danh gia cao nhat|danh gia cao|nhieu nguoi mua nhat|loai)\b/g, " ")
     // Bỏ giá ("300k", "1,5 triệu", "500000") và số lượng đứng đầu ("2 áo thun"); giữ số đời máy ("airpods 4", "iphone 15").
     .replace(/\d+(?:[.,]\d+)*\s*(k|ngan|nghin|tr|trieu|cu|d|dong)\b|\b\d{4,}(?:[.,]\d+)*\b/g, " ")
     .replace(/^\s*\d{1,2}\s+/, " ")
@@ -98,7 +98,7 @@ export function resolveProduct(req: AssistantRequest, t: string, who: Who): { p?
   if (keywords(query).length) {
     const m = parseMoney(t);
     const max = m ? (m.max ?? m.approx) : undefined;
-    const sort = /re nhat/.test(t) ? "gia_thap" : /ban chay/.test(t) ? "ban_chay" : "phu_hop";
+    const sort = /re nhat/.test(t) ? "gia_thap" : /ban chay/.test(t) ? "ban_chay" : /(tot|xin|ngon|ben) nhat|danh gia cao/.test(t) ? "danh_gia" : "phu_hop";
     // Bỏ món chỉ là phụ kiện của thứ cần tìm ("túi đựng bình giữ nhiệt" khi cần bình giữ nhiệt).
     // Khớp yếu (rel < 8: "sữa" chỉ có trong "hạt điều nấu sữa") thì không mua bừa – để phần tìm hàng báo "chưa bán".
     const real = (xs: { p: Product; rel: number }[]) => xs.find((x) => x.rel >= 8 && !accessoryOf(fold(x.p.name), fold(query)));
@@ -218,7 +218,8 @@ export async function act(req: AssistantRequest, t: string, who: Who, deps: { or
   const a = autoOptions(p, who, how === "shown" && req.memory?.ctx ? `${t} ${fold(req.memory.ctx)}` : t);
   const quantity = qtyOf(t) ?? 1;
   const line: Line = { product_id: p.id, options: a.options, quantity };
-  const found = how === "search" ? `Mình chọn “${p.name.slice(0, 70)}${p.name.length > 70 ? "…" : ""}” (${v(p.price)}${p.rating ? `, ${p.rating.toLocaleString("vi-VN")}★` : ""}${p.sold ? `, đã bán ${p.sold.toLocaleString("vi-VN")}` : ""}) – khớp nhất với yêu cầu. ` : "";
+  const why = /re nhat/.test(t) ? "rẻ nhất trong các món khớp yêu cầu" : /ban chay/.test(t) ? "bán chạy nhất trong các món khớp yêu cầu" : /(tot|xin|ngon|ben) nhat|danh gia cao/.test(t) ? "được đánh giá tốt nhất trong các món khớp yêu cầu" : "khớp nhất với yêu cầu";
+  const found = how === "search" ? `Mình chọn “${p.name.slice(0, 70)}${p.name.length > 70 ? "…" : ""}” (${v(p.price)}${p.rating ? `, ${p.rating.toLocaleString("vi-VN")}★` : ""}${p.sold ? `, đã bán ${p.sold.toLocaleString("vi-VN")}` : ""}) – ${why}. ` : "";
   const notes = a.notes.length ? `Đã chọn ${a.notes.join(", ")}. ` : "";
 
   if (wantsAdd) {

@@ -14,6 +14,8 @@ export function fold(s: string): string {
 /** Từ đồng nghĩa (đã bỏ dấu): gõ bên trái thì tìm cả bên phải. */
 const SYNONYMS: Record<string, string[]> = {
   "tai nghe": ["headphone", "earbuds", "earphone", "airpods", "buds", "tws"],
+  "ao am": ["ao sweater", "ao ni", "ao len", "ao khoac", "hoodie", "ao gio", "ao giu nhiet", "ao thu dong"],
+  "tat giu am": ["tat cao co", "vo cao co", "tat"],
   "dien thoai": ["smartphone", "iphone", "galaxy", "phone"],
   "may tinh xach tay": ["laptop", "notebook", "macbook"],
   laptop: ["notebook", "macbook", "may tinh xach tay"],
@@ -115,7 +117,7 @@ export function keywords(q: string): string[] {
 }
 
 /** Chữ đầu tên hàng là phụ kiện / đồ đi kèm ("Dây sạc đồng hồ…", "Ốp lưng iPhone…"). */
-const ACCESSORY_LEAD = /^(tui chong soc|tui|balo|ba lo|ban phim|chuot|lot|day|cap|op|op lung|bao da|bao|tui dung|hop dung|mieng dan|kinh cuong luc|cuong luc|gia do|gia treo|de|chan de|chan ke|bo chuyen doi|cu sac|cuc sac|sac|phu kien|nap|vo boc|mieng|khay|bo dung cu|dung cu|bo ve sinh|nuoc ve sinh|nut|dem|dan|tem|mut|loi|cuon|thay the|linh kien|ke|moc|kep|bom|khoa|chuong|ao boc|ao goi|ao nem|ao trum)\b/;
+const ACCESSORY_LEAD = /^(tui chong soc|tui|balo|ba lo|ban phim|chuot|lot|day|cap|op|op lung|bao da|bao|tui dung|hop dung|mieng dan|kinh cuong luc|cuong luc|gia do|gia treo|de|chan de|chan ke|bo chuyen doi|cu sac|cuc sac|sac|phu kien|nap|vo boc|mieng|khay|bo dung cu|dung cu|bo ve sinh|nuoc ve sinh|nut|dem|dan|tem|mut|loi|cuon|thay the|linh kien|ke|moc|kep|bom|khoa|chuong|ao boc|ao goi|ao nem|ao trum|bat phu|bat che|bat trum)\b/;
 
 /** Bỏ phần đầu tên kiểu "[Hàng chính hãng]", "Combo 2", "Set" để biết món chính là gì. */
 const leadOf = (foldedName: string) =>
