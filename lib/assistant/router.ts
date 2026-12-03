@@ -10,6 +10,7 @@ import { autocorrect, catName, fashionCatsFor, findProducts, isTypeWord, mini, n
 import { act, navCommand } from "./act";
 import { composeCart, slotAvailable } from "./compose";
 import { answerAboutProduct, classify, Meter, planWithModel, type Classified } from "./llm";
+import { normalizeMessage } from "./normalize";
 import { budgetOf, orderCodeOf, parseBody, parseMoney, parseRecipient, vndShort, type Recipient } from "./parse";
 import { templatePlan, templateRest, type Plan } from "./templates";
 import type { AssistantRequest, AssistantResponse, Block, ClientAction, ComposedCart, Memory, OrderLite, Pick } from "./types";
@@ -29,7 +30,13 @@ export type Deps = {
   llmReady: boolean;
 };
 
-type Out = { blocks: Block[]; memory?: Memory; route: string };
+type Out = {
+  blocks: Block[];
+  memory?: Memory;
+  route: string;
+  /** Tìm hàng mà sàn không có món nào khớp câu này – được nhờ model hiểu lại câu (chỉ dùng trong server). */
+  miss?: string;
+};
 
 const v = (n: number) => `${Math.round(n).toLocaleString("de-DE")}đ`;
 const text = (t: string): Block => ({ type: "text", text: t });
@@ -41,21 +48,21 @@ const RE = {
   url: /https?:\/\/\S+|www\.\S+|\b[\w-]+\.(?:vn|com|net|shop|store)\/\S*|shp\.ee\/\S+|vt\.tiktok\.com\/\S+/i,
   hello: /^(xin )?chao( ban| tutin| shop)?\W*$|^(hi|hello|alo|hey|ê|e)\b.{0,12}$|ban (la ai|lam (duoc )?gi|giup (duoc )?gi|co the lam gi)|^(help|tro giup|huong dan)\W*$/,
   thanks: /^(cam on|thank|thanks|tuyet|hay qua|good)\b.{0,20}$|^(ok|oke|okela|duoc)\b.{0,8}\b(cam on|thank|thanks)\b/,
-  budget: /ngan sach|chi tieu|tieu (bao nhieu|het|nhieu|qua)|da tieu|da mua (bao nhieu|het)|con (bao nhieu|lai bao nhieu)( tien)?|han muc|tiet kiem (tien|chi tieu|hon)|giup (toi|minh|em) tiet kiem|qua tay|vuot (ngan sach|muc)|thang nay (mua|tieu|het)/,
+  budget: /ngan sach|chi tieu|tieu (bao nhieu|het|nhieu|qua)|da tieu|da mua (bao nhieu|het)|con (bao nhieu|lai bao nhieu)( tien)?|han muc|tiet kiem (tien|chi tieu|hon)|giup (toi|minh|em) tiet kiem|qua tay|vuot (ngan sach|muc)|thang nay (mua|tieu|het)|(tieu|xai|chi) lo\b|lo ngan sach|tieu hoang|(tieu|xai|chi) (qua |hoi )?(nhieu|tay) (qua|khong|chua|roi)|xai (bao nhieu|het)/,
   setBudget: /(dat|dat lai|set|dieu chinh|doi|gioi han|dat muc|tang|giam).{0,24}(ngan sach|han muc)|(ngan sach|han muc).{0,16}(la|moi thang|mot thang|thang nay|thanh|xuong|len)\s*\d|(nhac|bao|canh bao)\b.{0,30}\b(tieu|chi|xai|dung)\b.{0,20}\d{2,3}\s*(%|phan tram)/,
-  ret: /khong (tra|doi)( hang)? nua|huy yeu cau|tra hang|tra lai|doi hang|doi size|doi mau|doi sang|hoan tien|giao sai|sai (mau|size|co|mau ma|hang|phan loai)|bi loi|hang loi|hu hong|bi hu|bi vo|bi rach|bi moc|bi bung|thieu (hang|phu kien|mon|do)|khong giong (hinh|mo ta|anh)|khac mo ta|khieu nai|(muon|can|cho|duoc) tra( lai)?( hang| ve| shop)?$|(muon|can|xin) tra\b(?! (tien|gop|truoc|sau|bao nhieu|phi))|khong dung (hang|mau|size)/,
+  ret: /khong (tra|doi)( hang)? nua|huy yeu cau|tra hang|tra lai|doi hang|doi size|doi mau|doi sang|hoan tien|giao sai|sai (mau|size|co|mau ma|hang|phan loai)|bi loi|hang loi|hu hong|bi hu|bi vo|bi rach|bi moc|bi bung|thieu (hang|phu kien|mon|do)|khong giong (hinh|mo ta|anh)|khac mo ta|khieu nai|(muon|can|cho|duoc) tra( lai)?( hang| ve| shop)?$|(muon|can|xin) tra\b(?! (tien|gop|truoc|sau|bao nhieu|phi))|khong dung (hang|mau|size)|(moi mua|vua mua|mua ve|moi nhan|vua nhan|moi dung|dung duoc).{0,25}\b(da |bi |thi |lai )?(hu|hong|loi|vo|nut|be|chet|khong (chay|len|hoat dong|sac|dung duoc|len nguon|ket noi))\b|\b(da|bi) hu\b/,
   cancel: /huy don|huy dat|huy mon|khong muon mua nua|dat nham|bo don|khong mua nua/,
   received: /(da|vua|moi) nhan (duoc )?hang|xac nhan (da )?nhan|nhan duoc (hang )?roi|hang (da )?(toi|den|ve) roi|(toi|minh|em) nhan (duoc )?(hang|do|don) roi/,
-  orders: /don (hang|cua toi|cua minh|cua em|vua dat|moi dat|gan nhat|dang giao|nao)|toi dau( roi)?|giao chua|hang (van |sao )?(chua|chang) (toi|den|ve|giao|thay)|chua (nhan duoc|thay) hang|sao (giao )?lau (the|vay|qua)|giao lau (qua|the|vay)|bao gio (toi|giao|nhan|den)|khi nao (toi|giao|nhan|den)|giao (luc|khi|hom) nao|(toi|den|giao) chua\b|theo doi don|trang thai|kiem tra don|xem don|lich su mua/,
+  orders: /don (hang|cua toi|cua minh|cua em|vua dat|moi dat|gan nhat|dang giao|nao)|toi dau( roi)?|giao chua|hang (van |sao )?(chua|chang) (toi|den|ve|giao|thay)|chua (nhan duoc|thay) hang|sao (giao )?lau (the|vay|qua)|giao lau (qua|the|vay)|bao gio (toi|giao|nhan|den)|khi nao (toi|giao|nhan|den)|giao (luc|khi|hom) nao|(toi|den|giao) chua\b|theo doi don|trang thai|kiem tra don|xem don|lich su mua|(bao gio|khi nao|chung nao|may hom nua) hang (moi )?(ve|toi|den|giao)|hang (bao gio|khi nao|chung nao) (moi )?(ve|toi|den|giao)|chua thay (giao|hang|ship|don|shipper)|\bdat (tu |tu hom |hom )?(hom qua|hom kia|may hom|tuan truoc|lau roi|may ngay|\d ngay)( truoc| roi)?\b.{0,30}\b(chua|khong|sao|ma)\b/,
   pay: /chuyen khoan|chuyen tien|chuyen (coc|truoc)\b|\bck\b|\bstk\b|so tai khoan|dat coc|coc truoc|tien coc|\botp\b|ma xac (nhan|thuc)|nap tien|quet ma|ma qr|link thanh toan|trung thuong|nhan qua mien phi|phi (giu hang|kich hoat|mo khoa)|tai khoan ngan hang|thanh toan truoc|lua dao|scam|(nop|dong) (thue|phi) (de |moi |thi )?(nhan|lay)|(nhan|lay) (qua|thuong|giai).{0,30}(nop|dong) (thue|phi)/,
   size: /\bsize\b|\bsai?z\b|\bco nao\b|mac (vua|size|co|so|duoc)|so (may|bao nhieu)|vua khong|chon size|giay so|\bcỡ\b|\bco (s|m|l|xl)\b/,
   compare: /so sanh|khac (gi|nhau)|cai nao (tot|hon|ngon|ben|dang)|nen chon (cai|mon|loai) nao|\bvs\b|hay hon|so voi (cac )?(loai|mon|cai|hang|noi|may) (khac|tuong tu|cung loai)|(loai|mon|cai) (nao|khac) tot hon|\bcompare\b|\b(hay|hoac)\b.{2,40}\b(tot|ngon|ben|xin|on|dang tien|dang mua|manh|em) hon\b/,
   deep: /kiem tra (gia|do tin cay|mon nay|san pham nay|sau|ky)|so gia|gia (o|tren) (cho|noi|san) khac|(re|thap) hon (o|tren) (cho|noi|san|shop|trang|web) khac|(cho|noi|san|shop) khac (co )?(ban )?(re|thap) hon|(o|tren) (tiki|shopee|lazada|tiktok)( shop)? (co )?(re|bao nhieu|gia)|co bi (lua|dat)|gia (co )?that khong|hang that|hang gia|chinh hang khong/,
   worth: /dang (mua|tien)|co nen mua|nen mua khong|co tot khong|co on khong|co ben khong|chat luong (the nao|ra sao|sao)|review|danh gia (the nao|ra sao|sao)|co xin khong|mua duoc khong|nen lay khong|(gia|mon|cai)( nay)? (co )?(dat|chat|mac) (khong|qua|vay|the)|gia (nay )?(co )?(hop ly|on|re) khong|co bi hot khong/,
   // Nhờ gợi ý chung, không gọi tên món: "gợi ý cho mình vài món", "có gì hot", "món nào bán chạy nhất", "deal hôm nay".
-  recommend: /^(goi y|de xuat|recommend)( cho (minh|toi|em|tui|to))?( (vai|mot so|it|may|vai ba))?( (mon|san pham|thu|do|mon do|mon hang))?( (hay|tot|dep|hot|di|nhe|voi|gi|nao|duoc|khong))*\W*$|co (gi|mon gi|san pham gi|hang gi) (hot|moi|hay|dang giam|giam gia|re)|(mon|san pham|hang|cai|thu) (nao|gi) (dang )?(hot|ban chay|duoc mua nhieu|pho bien|dang giam)|ban chay nhat|hot nhat|dang hot|\bdeal\b|flash ?sale|(giam gia|khuyen mai|sale) (sau|nhieu|manh|soc|lon)|nen mua gi\W*$|mua gi (bay gio|bgio|hom nay|di)\W*$|^(cho (minh|toi|em|tui) )?(xem|coi|tim)? ?(do|mon|hang|san pham|nhung mon|cac mon)( nao)? (dang )?(giam gia|khuyen mai|sale|giam)( nhieu| sau| manh)?( nhat)?\W*$|goi y (do|mon|vai mon) (cho|hop voi) (minh|toi|em|tui)\b/,
+  recommend: /^(goi y|de xuat|recommend)( cho (minh|toi|em|tui|to))?( (vai|mot so|it|may|vai ba))?( (mon|san pham|thu|do|mon do|mon hang))?( (hay|tot|dep|hot|di|nhe|voi|gi|nao|duoc|khong))*\W*$|co (gi|mon gi|san pham gi|hang gi) (hot|moi|hay|dang giam|giam gia|re)|(mon|san pham|hang|cai|thu) (nao|gi) (dang )?(hot|ban chay|duoc mua nhieu|pho bien|dang giam)|ban chay nhat|hot nhat|dang hot|\bdeal\b|flash ?sale|(giam gia|khuyen mai|sale) (sau|nhieu|manh|soc|lon)|nen mua gi\W*$|mua gi (bay gio|bgio|hom nay|di)\W*$|^(cho (minh|toi|em|tui) )?(xem|coi|tim)? ?(do|mon|hang|san pham|nhung mon|cac mon)( nao)? (dang )?(giam gia|khuyen mai|sale|giam)( nhieu| sau| manh)?( nhat)?\W*$|goi y (do|mon|vai mon) (cho|hop voi) (minh|toi|em|tui)\b|^(dang |co )?(sale|giam gia|khuyen mai) (gi|nhung gi|mon gi|mon nao|cai gi)( vay| the| nhi| a| khong)?\W*$/,
   // Hỏi chính sách sàn: mã giảm, phí giao, thời gian giao, trả hàng, cách thanh toán (0 token).
-  policy: /(giao|ship|van chuyen)( hang)? (co )?(mat|ton|tinh|lay) (phi|tien)|(mat|ton) phi (giao|ship)|(giao|ship)( hang)? (co )?(mien phi|free)|ma giam|voucher|coupon|(dung|ap|chon|nhap) ma (nao|gi)|\bma nao (loi|tot|re)|ma (khuyen mai|uu dai)|(chuong trinh|dang co|co gi) khuyen mai|khuyen mai (gi|nao)|phi (giao|ship|van chuyen)|tien (ship|giao hang)|mien phi (giao|ship|van chuyen)|free ?ship|giao (hang )?(mat |trong )?(bao lau|may ngay|nhanh khong)|bao lau (thi |moi )?(giao|nhan|toi|den|co hang)|giao (hang )?(toi|den|ve|ra) .{1,30}(mat |trong )?(bao lau|may ngay|may hom)|(doi|sua|thay) dia chi( giao| nhan)?|giao hoa toc|(cach|hinh thuc|phuong thuc) thanh toan|thanh toan (bang (gi|cach nao)|the nao|kieu gi|cach nao|qua (gi|dau))|tra gop|\bcod\b|chinh sach (san|doi|tra|hoan|giao|cua san|cho mau|khac)|chinh sach\W*$/,
+  policy: /(giao|ship|van chuyen)( hang)? (co )?(mat|ton|tinh|lay) (phi|tien)|(mat|ton) phi (giao|ship)|(giao|ship)( hang)? (co )?(mien phi|free)|ma giam|voucher|coupon|(dung|ap|chon|nhap) ma (nao|gi)|\bma nao (loi|tot|re)|ma (khuyen mai|uu dai)|(chuong trinh|dang co|co gi) khuyen mai|khuyen mai (gi|nao)|phi (giao|ship|van chuyen)|tien (ship|giao hang)|mien phi (giao|ship|van chuyen)|free ?ship|(giao|ship)( hang)? (mat |trong )?(bao lau|may ngay|bao nhieu ngay|nhanh khong)|bao lau (thi |moi )?(giao|nhan|toi|den|co hang)|giao (hang )?(toi|den|ve|ra) .{1,30}(mat |trong )?(bao lau|may ngay|may hom)|(doi|sua|thay) dia chi( giao| nhan)?|giao hoa toc|(cach|hinh thuc|phuong thuc) thanh toan|thanh toan (bang (gi|cach nao)|the nao|kieu gi|cach nao|qua (gi|dau))|tra gop|\bcod\b|chinh sach (san|doi|tra|hoan|giao|cua san|cho mau|khac)|chinh sach\W*$/,
   retPolicy: /(doi|tra)( hang)?( duoc)? (trong )?(bao lau|may ngay|bao nhieu ngay)|chinh sach (doi|tra|hoan)|(duoc|co duoc|cho) (doi|tra)( hang)? khong|tra hang (the nao|nhu the nao|ra sao)|muon tra hang thi (lam sao|sao)/,
   cart: /ma giam|voucher|ma khuyen mai|thieu gi|toi uu|giam (gia|tien|bot)|mien phi (giao|ship)|freeship|phi (giao|ship)/,
   compose: /(can|nen) (mang|chuan bi|mua|sam|co) (theo )?(nhung )?gi\b|mang (theo )?nhung gi|soan (ca |lai |mot |1 )?gio|soan (giup|giup minh|cho minh)|len (gio|danh sach|list)|combo|tron bo|tron goi|bo do (de|cho)|chuan bi (do|cho|di)|sam (do|sua|tet|cho)|can (nhung )?gi (de|khi|cho)|mua (gi|nhung gi) (de|khi|cho)|qua (tang|sinh nhat|cho|tet|noel|8\/3|20\/10)|\btang (me|bo|ba|ban|vo|chong|con|ong|sep|dong nghiep|nguoi yeu|em|chi|anh)|nen mua gi|goi y (vai|mot so|nhieu) mon|setup/,
@@ -64,7 +71,7 @@ const RE = {
   other: /^(cai |mon |loai )?(khac|nua)\b|^(show )?(more|others?|something else)$|loai khac|mau khac|xem them|them (nua|mon)|con (gi|nua|loai nao) khong|goi y khac|doi (mon|cai) khac/,
   women: /\b(cho |cua |danh cho )?(nu|con gai|phu nu)\b/,
   men: /\b(cho |cua |danh cho )?(nam|con trai|dan ong)\b/,
-  search: /\b(tim|co ban|co (cai|mon|loai)|muon mua|can mua|can tim|goi y|nen mua|loai nao|mua (cai|mon|chiec|doi|bo)|ban (cai|mon)|xem)\b/,
+  search: /\b(tim|co ban|cho xin|xem (may|vai)|(khong|chua) biet (nen )?(mua|chon|lay)|co (cai|mon|loai)|muon mua|can mua|can tim|goi y|nen mua|loai nao|mua (cai|mon|chiec|doi|bo)|ban (cai|mon)|xem)\b/,
   qa: /\?|co (duoc|phai|bi)|bao lau|the nao|ra sao|dung (duoc|cho)|pin|chong nuoc|chat lieu|bao hanh|kich thuoc|nang bao nhieu|cong suat|xuat xu|co kem|bao nhieu (w|gb|ml|lit|cm|kg)|hop gom|phu kien|giat may|may giat/,
 };
 
@@ -109,6 +116,14 @@ function recipientWho(r: Recipient): Who {
 const SMALL_PARTS = /\b(robot|bien hinh|xep hinh|lap rap|lap ghep|chi tiet|nam cham|dieu khien|co vua|sung|may bay)\b/;
 const hasPhraseFold = (name: string, phrase: string) => new RegExp(`(^|[^a-z0-9])${fold(phrase)}([^a-z0-9]|$)`).test(fold(name));
 
+/**
+ * Câu tìm không ra món nào: còn nghi luật đọc sai không? Câu bắt đầu bằng tên một loại hàng có thật trên sàn
+ * ("nồi chiên không dầu", "son môi màu đỏ") thì luật đã hiểu đúng, chỉ là sàn không bán → không tốn lượt model.
+ */
+function unsure(q: string): string | undefined {
+  return q && !isTypeWord(q) ? q : undefined;
+}
+
 /** Câu tìm sau khi bỏ phần giá, lời đệm. */
 function cleanQuery(msg: string): string {
   // "không dầu", "không dây"… là đặc tính hàng, không phải lời hỏi: cất đi rồi trả lại sau khi lọc lời đệm.
@@ -141,7 +156,7 @@ function cleanQuery(msg: string): string {
     .replace(/(?<![\p{L}\d])\d{1,2}\s*(cái|chiếc|hộp|gói|đôi|bộ|cuộn|chai|lọ|túi|thùng|cặp|món|người|nguoi|cai|chiec|hop|goi|doi|bo|cuon|chai|lo|tui|thung|cap|mon)(?![\p{L}])/giu, " ")
     .replace(/(?<![\p{L}])(size|sz|cỡ|số)\s*(\d{2}|[1-6]?x{0,4}l|[1-6]?x{1,4}s|s|m|l)(?![\p{L}\d])/giu, " ")
     .replace(/(dưới|trên|tầm|khoảng|từ|đến|tới|không quá|tối đa|ngân sách|giá|chỉ có|có|budget|duoi|tren|tam|khoang|khong qua|toi da|ngan sach|gia)?\s*(?<![\d.,])\d+(?:[.,]\d+)*(?!\d)\s*(k|ngàn|nghìn|tr|triệu|củ|m|đ|đồng|vnd|ngan|nghin|trieu|cu|dong)?(\s*\d{1,3})?(?![\p{L}])/giu, " ")
-    .replace(/(?<![\p{L}])(tìm|giúp|mình|tôi|em|cho|với|nhé|nha|ạ|ơi|muốn|cần|mua|xem|gợi ý|có|không|nào|loại|cái|chiếc|đôi|bộ|hộ|giùm|tutin|shop|bán|kiếm|đang|nên|thử|hãy|đi|vài|một|những|các|nhất|tốt|đẹp|rẻ|xịn|ngon|chất lượng|hàng|sản phẩm)(?![\p{L}])/giu, " ")
+    .replace(/(?<![\p{L}])(tìm|giúp|mình|tôi|em|cho|với|nhé|nha|ạ|ơi|muốn|cần|mua|xem|gợi ý|có|không|nào|loại|cái|chiếc|đôi|bộ|hộ|giùm|tutin|shop|bán|kiếm|đang|nên|thử|hãy|đi|vài|một|những|các|nhất|tốt|đẹp|rẻ|xịn|ngon|chất lượng|hàng|sản phẩm|xin|mẫu|mấy|biết|ơi)(?![\p{L}])/giu, " ")
     .replace(/[?!.,]+/g, " ")
     .replace(/\u0001([a-z])\u0001/g, (_, c: string) => kept[c.charCodeAt(0) - 97] ?? "")
     .replace(/\s+/g, " ")
@@ -1102,7 +1117,7 @@ function doSearch(req: AssistantRequest, t: string, opts: { reason?: string; f?:
       const k = lists.findIndex((l) => l.length);
       const r1 = parseRecipient(req.message);
       const who0 = r1 ? ` cho ${r1.relation}${r1.age ? ` ${r1.age} tuổi` : ""}` : "";
-      if (k < 0) return { route: "luat:tim_hang", memory: { intent: "tim_hang", query: sides.join(" hay "), shown: [] }, blocks: [text(`Chợ Mẫu chưa có “${sides[0]}” hay “${sides[1]}”${who0}. Bạn thử tên khác, hoặc nói nhu cầu để mình soạn giỏ từ những món sàn đang có.`), suggest("Quà cho mẹ tầm 500k", "Tai nghe bluetooth dưới 500k")] };
+      if (k < 0) return { route: "luat:tim_hang", miss: sides.every((x) => isTypeWord(x)) ? undefined : sides.join(" hay "), memory: { intent: "tim_hang", query: sides.join(" hay "), shown: [] }, blocks: [text(`Chợ Mẫu chưa có “${sides[0]}” hay “${sides[1]}”${who0}. Bạn thử tên khác, hoặc nói nhu cầu để mình soạn giỏ từ những món sàn đang có.`), suggest("Quà cho mẹ tầm 500k", "Tai nghe bluetooth dưới 500k")] };
       const r = rs[k];
       const tb = r.blocks.find((b) => b.type === "text");
       if (tb && tb.type === "text") tb.text = `Chợ Mẫu chưa có “${sides[1 - k]}”${who0}, chỉ có “${sides[k]}”. ${tb.text}`;
@@ -1118,6 +1133,15 @@ function doSearch(req: AssistantRequest, t: string, opts: { reason?: string; f?:
     };
   }
   const m = money(req.message);
+  // Chỉ còn một chữ chung chung ("cái máy để làm mát khi đi nắng" → "máy"): đừng đưa 24 món "máy" bất kỳ – hỏi lại loại hàng
+  // (có model thì model hiểu lại cả câu).
+  const q1 = fold(opts.f?.query ?? cleanQuery(req.message)).trim();
+  if (!opts.reason && !opts.f?.query && /^(may|do|cai|hang|thu|mon|bo|set|chiec|dung cu|thiet bi|vat dung|do dung)$/.test(q1) && req.message.trim().split(/\s+/).length >= 3)
+    return {
+      route: "luat:tim_hang",
+      miss: q1,
+      blocks: [text(`Bạn muốn tìm loại ${q1 === "may" ? "máy" : "đồ"} nào? Nói rõ tên loại hàng (vd “quạt cầm tay”, “máy xay sinh tố”, “bình giữ nhiệt”) để mình tìm đúng.`), suggest("Quạt cầm tay", "Máy xay sinh tố", "Bình giữ nhiệt")],
+    };
   // "loa hay bass mạnh": "hay" ở đây là khen, không phải tên hàng.
   const q = (opts.f?.query ?? cleanQuery(req.message)).replace(/(?<![\p{L}])(hay|hoặc)(?![\p{L}])/gu, " ").replace(/\s+/g, " ").trim();
   // "áo cho mẹ", "giày tặng vợ": lọc theo người nhận (không dùng hồ sơ của chính người hỏi).
@@ -1193,6 +1217,7 @@ function doSearch(req: AssistantRequest, t: string, opts: { reason?: string; f?:
       return { route: "luat:tim_hang", memory: { intent: "tim_hang", query: q, shown: [] }, blocks: [text(`Chợ Mẫu chưa có “${q}” dành cho bé – các món đang bán đều là cỡ người lớn.`), suggest("Soạn giỏ quà cho bé tầm 500k", "Đồ chơi cho bé")] };
     return {
       route: "luat:tim_hang",
+      miss: unsure(q),
       blocks: [text(q ? `Chợ Mẫu chưa có món nào khớp “${q}”${ctx && rcp ? ` ${ctx}` : ""}. Bạn thử gọi tên khác (vd “tai nghe”, “nồi cơm điện”), hoặc nói nhu cầu để mình soạn giỏ.` : "Bạn muốn tìm món gì?"), suggest("Tai nghe bluetooth dưới 500k", "Nồi cơm điện", "Quà cho mẹ tầm 500k")],
     };
   }
@@ -1230,6 +1255,7 @@ function doSearch(req: AssistantRequest, t: string, opts: { reason?: string; f?:
         ? { route: "luat:tim_hang", blocks: [] }
         : {
             route: "luat:tim_hang",
+            miss: unsure(q),
             memory: { intent: "tim_hang", query: q, shown: [] },
             blocks: [text(`Chợ Mẫu chưa bán “${q}”. Bạn thử gọi tên khác, hoặc nói nhu cầu để mình soạn giỏ từ những món sàn đang có.`), suggest("Tai nghe bluetooth dưới 500k", "Quà cho mẹ tầm 500k")],
           };
@@ -1529,6 +1555,9 @@ function swapSubject(req: AssistantRequest, t: string): AssistantRequest | undef
   if (!x || x.split(" ").length > 5 || /^(hang|khong|gi|bao nhieu)\b/.test(x)) return undefined;
   const raw = req.message.normalize("NFC").replace(/^\s*(vậy|thế|vay|the)?\s*(thì|thi)?\s*(còn|con)\s+/iu, "").replace(/\s+(thì sao|thì thế nào|thì|nữa|sao|thi sao|thi the nao|thi|nua)\s*\??\s*$/iu, "").trim();
   if (!raw) return undefined;
+  // "thế còn cho 2 người thì sao": đổi số người của giỏ vừa soạn, không phải tên hàng ("cho" không dấu không phải "chó").
+  if (/^(cho\s+)?\d{1,2}\s*(người|nguoi|người lớn|nguoi lon|bé|be|đứa|dua)(?![\p{L}])/iu.test(raw))
+    return mem.intent === "soan_gio" ? { ...req, message: /^cho\s/iu.test(raw) ? raw : `cho ${raw}` } : undefined;
   const rcp = parseRecipient(`cho ${raw}`);
   if (rcp && (rcp.group || rcp.gender) && !namesType(keywords(raw)) && !findProducts({ query: raw }, 3).some((h) => h.rel >= 10)) {
     if (mem.intent === "soan_gio" && (mem.plan as Plan | undefined)?.recipient) return { ...req, message: `cho ${raw}` };
@@ -1821,10 +1850,15 @@ function smallTalk(t: string, msg = t): Out | undefined {
 
 // ---------- Điều phối ----------
 
-export async function respond(req: AssistantRequest, deps: Deps): Promise<AssistantResponse> {
+export async function respond(req0: AssistantRequest, deps: Deps): Promise<AssistantResponse> {
   const started = performance.now();
   const meter = new Meter();
-  const out = await dispatch(req, deps, meter);
+  // Câu gõ kiểu nhắn tin ("ko", "dc", "mik", "đt") → chữ đầy đủ trước khi luật đọc.
+  const message = normalizeMessage(req0.message);
+  const req = message && message !== req0.message ? { ...req0, message } : req0;
+  let out = await dispatch(req, deps, meter);
+  // Luật tưởng là tìm hàng mà không ra món nào → nhờ model hiểu lại câu (một lượt nhỏ) trước khi báo "chưa có".
+  if (out.miss && deps.llmReady && meter.calls === 0) out = (await reread(req, deps, meter)) ?? out;
   // Lượt không đưa ra món nào thì giữ danh sách cũ: "so sánh món 1 và 2" vẫn chỉ đúng các món người dùng vừa thấy.
   let memory = out.memory;
   if (memory && !memory.shown?.length && req.memory?.shown?.length && !out.blocks.some((b) => b.type === "products" || b.type === "cart" || b.type === "compare"))
@@ -2029,12 +2063,24 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
       // "balo đi học chống gù": cả câu chỉ khớp lơ mơ ("balo học sinh") thì tìm lại bỏ phần hoàn cảnh ("balo chống gù").
       const restQ = cleanQuery(templateRest(msg, true).join(" "));
       const top = (query: string) => Math.max(0, ...findProducts({ query }, 5).map((h) => h.rel));
+      // Bỏ dần tối đa 2 chữ cuối (giữ ≥ 2 chữ) như khi tìm hàng: "sữa rửa mặt cho da dầu" vẫn có sữa rửa mặt để đưa.
+      // Chữ bị bỏ là đối tượng dùng ("đồ chơi cho mèo", "sữa cho bé") thì không bỏ – bỏ đi là ra món cho người khác.
+      const loose = (query: string) => {
+        const w = query.split(/\s+/).filter(Boolean);
+        let best = 0;
+        for (let n = w.length; n >= Math.min(w.length, Math.max(2, w.length - 2)) && best < 8; n--) {
+          if (/\b(meo|cho|cun|thu cung|pet|hamster|ca canh|be|tre em|tre so sinh|so sinh|nguoi gia|ba bau|me bau)\b/.test(fold(w.slice(n).join(" ")))) break;
+          best = Math.max(best, top(w.slice(0, n).join(" ")));
+        }
+        return best;
+      };
       const full = top(q);
       const rest = restQ && restQ !== q ? top(restQ) : 0;
       // Sàn không bán loại hàng đó cho đúng đối tượng ("đồ chơi cho mèo") → nói thật, không đưa đồ chơi trẻ em.
-      if (full < 8 && rest < 8)
+      if (full < 8 && rest < 8 && loose(q) < 8 && (!restQ || restQ === q || loose(restQ) < 8))
         return {
           route: "luat:tim_hang",
+          miss: unsure(q),
           memory: { intent: "tim_hang", query: q, shown: [] },
           blocks: [text(`Chợ Mẫu chưa bán “${msg.length <= 60 ? msg.trim().replace(/[?.!…]+$/u, "").replace(/^(mua|đặt|lấy|tìm|kiếm|tim|kiem|dat|lay)\s+(giúp|giup|cho)?\s*(mình|minh|tôi|toi|em)?\s*/iu, "") : q}”. Mình có thể soạn giỏ ${plan.need.toLowerCase()} từ những món sàn đang có.`), suggest(`Soạn cả giỏ ${plan.need.toLowerCase()}`)],
         };
@@ -2084,6 +2130,40 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
   }
   if (hits.length) return doSearch(req, t);
   return fallback(req, ctxProduct);
+}
+
+/**
+ * Luật đọc câu thành tên một loại hàng mà sàn không có món nào khớp ("đồ giữ ấm cho bé đi học", "cái để sạc
+ * điện thoại trên xe máy"): hỏi model người mua thật ra muốn gì. Model đưa ra cách gọi khác tìm được món thì
+ * dùng (nói rõ đang tìm theo cách gọi nào); không thì giữ câu trả lời "chưa có" của luật – không đưa món sai loại.
+ */
+async function reread(req: AssistantRequest, deps: Deps, meter: Meter): Promise<Out | undefined> {
+  if (req.message.trim().length < 4 || !(await deps.allowLlm())) return undefined;
+  const c = await classify(req.message, req.history, req.context.page, meter, seenOf(req.memory));
+  if (!c) return undefined;
+  const t = fold(req.message);
+  const tag = (o: Out): Out => ({ ...o, route: `${meter.cached ? "cache" : "model"}:hieu_lai>${o.route}` });
+  if (c.intent === "tim_hang") {
+    const q = c.query?.trim();
+    const asked = cleanQuery(req.message);
+    if (!q || fold(q) === fold(asked)) return undefined;
+    const m = money(req.message);
+    // Chỉ nhận khi cách gọi của model khớp rõ món trên sàn (không nhận món "gần giống" – dễ sai loại).
+    if (!findProducts({ query: q }, 3).some((h) => h.rel >= 8)) return undefined;
+    const s = doSearch(req, t, { f: { query: q, min: c.min_price ?? m.min, max: c.max_price ?? m.max } });
+    if (!s.blocks.some((b) => b.type === "products")) return undefined;
+    const first = s.blocks.findIndex((b) => b.type === "text");
+    const lead = `Mình hiểu là bạn đang tìm “${q}”.`;
+    if (first >= 0) {
+      const b = s.blocks[first] as Extract<Block, { type: "text" }>;
+      s.blocks[first] = { ...b, text: `${lead} ${b.text}` };
+    } else s.blocks.unshift(text(lead));
+    return tag(s);
+  }
+  // Thật ra là việc khác (soạn giỏ, hỏi đơn, đổi trả…) → xử lý theo ý model hiểu; vẫn không ra gì thì giữ câu của luật.
+  if (c.intent === "tro_chuyen") return undefined;
+  const again = await fromClassified(c, req, deps, meter);
+  return again.miss || again.route.endsWith("luat:chua_hieu") || (again.route.endsWith("luat:tim_hang") && !again.blocks.some((b) => b.type === "products")) ? undefined : again;
 }
 
 /** Câu luật không hiểu (và không gọi được model): nói thật là chưa hiểu, gợi ý việc làm được ở trang này. */

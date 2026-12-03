@@ -277,7 +277,7 @@ const RAW: Template[] = [
   {
     // Đi chỗ lạnh (Đà Lạt, Sa Pa, mùa đông): áo ấm trước kem chống nắng.
     id: "di_lanh",
-    match: /da lat|sa ?pa|moc chau|ha giang|tam dao|y ty|mau son|mua dong|troi lanh|cho lanh|di lanh|ngam tuyet|san may/,
+    match: /da lat|sa ?pa|moc chau|ha giang|tam dao|y ty|mau son|mua dong(?! ?(ho|phuc)\b)|troi lanh|cho lanh|di lanh|ngam tuyet|san may/,
     need: "Đồ đi chỗ lạnh",
     slots: [
       { slot: "Áo ấm", heads: ["ao khoac", "ao gio", "ao sweater", "sweater", "hoodie", "ao len", "ao ni"], cats: ["thoi-trang", "the-thao"], priority: 1, why: "sáng tối ở vùng cao thường dưới 15°C" },
