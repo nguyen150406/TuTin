@@ -111,6 +111,9 @@ function whoOf(text: string): string | undefined {
   return raw ? (WHO_VI[normalize(raw)] ?? raw.toLowerCase()) : undefined;
 }
 
+/** Giả định của model nói về giới tính người dùng ("chưa rõ giới tính", "áo nam nữ", "nam hay nữ"). */
+const GENDER_GUESS = /giới tính|gioi tinh|nam\s*(?:\/|hay|hoặc|và|,)?\s*nữ|unisex/i;
+
 /** Mua cho người khác ("cho bố", "tặng mẹ", "quà"): theo câu hỏi, không theo hồ sơ người hỏi. "cho em / cho mình" là cho mình. */
 const RECIPIENT =
   /(?<![\p{L}])(cho|tặng|biếu|tang|bieu)\s+(mẹ|má|bố|ba|bà|cha|vợ|chồng|con|bé|ông|bạn|người yêu|cô|chú|dì|cậu|sếp|me|bo|vo|chong|be|ong|ban|nguoi yeu|co|chu|di|cau|sep)(?![\p{L}])|(?<![\p{L}])(quà|qua tang|làm quà)(?![\p{L}])/iu;
@@ -279,7 +282,7 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
       ...(answers.length ? [`Người dùng trả lời thêm khi TuTin hỏi lại: """${answers.join(" · ").slice(0, 300)}"""`] : []),
       "search_query: 2–6 từ để tìm trên sàn: LOẠI SẢN PHẨM + 1 thông số quan trọng nếu có (vd \"máy lọc không khí\", \"tai nghe chống ồn\", \"áo thun nam\"). Giữ người dùng món nếu người dùng nói (nam, nữ, trẻ em). Không ghi giá, không ghi hãng nếu người dùng không nhắc.",
       "need_summary: 1 câu tóm tắt nhu cầu, gồm cả điều người dùng trả lời thêm (vd \"Máy lọc không khí cho phòng 20m², khoảng 3 triệu\").",
-      "assumptions: tối đa 2 giả định bạn phải tự đặt vì người dùng chưa nói (vd \"Chưa nói ngân sách: chọn món bán chạy, đánh giá cao\"). Không có thì [].",
+      `assumptions: tối đa 2 giả định bạn phải tự đặt vì người dùng chưa nói (vd \"Chưa nói ngân sách: chọn món bán chạy, đánh giá cao\"). Không có thì [].${knowsGender ? " Không ghi giả định về giới tính (TuTin đã biết từ hồ sơ người hỏi)." : ""}`,
       answers.length < maxAsk
         ? `clarify: CHỈ khi nhu cầu quá chung để chọn đúng món (không rõ dùng để làm gì, cho ai) – 1 câu hỏi ngắn về mục đích dùng và 2–3 lựa chọn ngắn. Đủ rõ thì bỏ trống. Không hỏi về giá.${knowsGender ? " Không hỏi nam hay nữ (TuTin đã biết từ hồ sơ người hỏi)." : ""}`
         : "clarify: bỏ trống.",
@@ -460,9 +463,11 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
     return fail("khong_co_lua_chon", "Các món tìm được đều chưa đủ tin cậy. Bạn thử ghi rõ loại sản phẩm hơn nhé.");
   }
 
+  // Đã biết giới tính từ hồ sơ: bỏ giả định "chưa rõ giới tính" của model (mâu thuẫn với "Đã chọn theo hồ sơ: nữ" trên màn).
+  const modelAssumptions = (understood?.assumptions ?? []).filter((a) => !(knowsGender && GENDER_GUESS.test(a.normalize("NFC"))));
   const assumptions = [
-    ...(understood?.assumptions ?? []),
-    ...(budget ? [] : understood?.assumptions?.length ? [] : ["Bạn chưa nói ngân sách: TuTin chọn món đánh giá tốt ở nhiều mức giá."]),
+    ...modelAssumptions,
+    ...(budget ? [] : modelAssumptions.length ? [] : ["Bạn chưa nói ngân sách: TuTin chọn món đánh giá tốt ở nhiều mức giá."]),
     "Chỉ so trên Tiki và nhà bán lẻ lớn; chưa so Shopee / TikTok Shop.",
   ].slice(0, 3);
   const advice: AdviceResult = {

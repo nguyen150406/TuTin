@@ -246,6 +246,29 @@ describe("runAdvice F6: hỏi lại", () => {
   });
 });
 
+describe("hồ sơ có giới tính: không ghi giả định 'chưa rõ giới tính' (mâu thuẫn với 'Đã chọn theo hồ sơ: nữ')", () => {
+  const GENDER = "Chưa rõ kiểu dáng và giới tính, chọn mẫu áo khoác nam nữ phổ biến bán chạy";
+  const COLOR = "Chưa nói màu: chọn màu dễ phối";
+  const reply = () => ({ understand_need: { search_query: "áo khoác", need_summary: "Áo khoác dưới 500k", assumptions: [GENDER, COLOR] }, pick_options: { picks: [0] } });
+
+  it("có hồ sơ: lời nhắc dặn không giả định giới tính, và code bỏ giả định đó nếu model vẫn ghi", async () => {
+    const llm = fakeLlm(reply());
+    const out = await runAdvice("cần mua áo khoác dưới 500k", () => {}, { llm, tools: phoneTools }, { profile: { gender: "nu" } });
+    expect(out.status).toBe("result");
+    const understandReq = llm.requests.find((r) => (r.toolChoice as { name: string }).name === "understand_need")!;
+    expect(understandReq.messages[0].content).toContain("Không ghi giả định về giới tính");
+    expect(out.advice!.assumptions).not.toContain(GENDER);
+    expect(out.advice!.assumptions).toContain(COLOR);
+  });
+
+  it("không có hồ sơ (hoặc mua cho người khác): giữ nguyên giả định của model", async () => {
+    const out = await runAdvice("cần mua áo khoác dưới 500k", () => {}, { llm: fakeLlm(reply()), tools: phoneTools });
+    expect(out.advice!.assumptions).toContain(GENDER);
+    const gift = await runAdvice("cần mua áo khoác dưới 500k tặng bạn", () => {}, { llm: fakeLlm(reply()), tools: phoneTools }, { profile: { gender: "nu" } });
+    expect(gift.advice!.assumptions).toContain(GENDER);
+  });
+});
+
 describe("tư vấn quần áo: giữ người mặc, mức giá không trùng", () => {
   it("model bỏ chữ 'nam' trong câu tìm → code giữ lại người mặc", async () => {
     const queries: string[] = [];
