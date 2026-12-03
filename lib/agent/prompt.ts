@@ -34,7 +34,7 @@ NGƯỜI BÁN (shop, khi có trang sản phẩm gốc)
 shop.type: mall_chinh_hang (Tiki Trading, có nhãn chính hãng Tiki, trang hãng, hoặc trang ghi rõ Mall / LazMall / Official Store) | nha_ban_le_lon (nhà bán lẻ lớn tier 2) | shop_thuong | khong_ro (không đọc được trang người bán). shop.reason: 1 câu có chi tiết cụ thể, kèm source_ids. Không có chữ chứng minh trong dữ liệu thì KHÔNG ghi Mall / gian hàng chính hãng (hệ thống sẽ hạ loại). Gõ tên không có link: bỏ trống shop.
 
 SO GIÁ
-Dùng trường vs_original hệ thống đã tính sẵn ("rẻ hơn…" / "đắt hơn…"); không tự trừ số. Chỉ nơi "rẻ hơn" mới vào cheaper.
+Dùng trường vs_original hệ thống đã tính sẵn ("rẻ hơn…" / "đắt hơn…"); không tự trừ số. Có giá gốc: chỉ nơi "rẻ hơn" mới vào cheaper. Không có giá gốc (gõ tên, Shopee/TikTok): mọi nơi uy tín bán đúng món đều vào cheaper, rẻ nhất trước – đó là nút "Mua ở…" người dùng bấm, kết luận nen_mua mà cheaper rỗng thì người dùng không có chỗ mua.
 
 KẾT QUẢ (submit_result)
 - verdict: nen_mua = món đáng tin, giá hợp lý (ở đây hoặc ở nơi rẻ hơn trong cheaper); can_nhac = có dấu hiệu vừa, thiếu thông tin quan trọng, hoặc giá ở đây cao rõ rệt mà không có nơi uy tín rẻ hơn; dung_mua = dấu hiệu nặng hoặc nhiều dấu hiệu vừa; chua_du_du_lieu = không đủ dữ liệu. Có dấu hiệu nặng thì không được nen_mua.
@@ -50,7 +50,7 @@ KẾT QUẢ (submit_result)
   Không lấy từ trí nhớ. Thiếu dữ liệu thì để trống, không đoán. Món sức khỏe: không nêu công dụng chữa bệnh.
 - Chữ người dùng đọc (headline, reasons, trust_reason, evidence): tiếng Việt thường ngày, KHÔNG dùng từ kỹ thuật "tier", "rating", "match", "verdict". Viết "4,7★", "Tiki tự bán", "nhà bán lẻ lớn", "gian hàng chính hãng".
 - sources: s1 luôn là trang sản phẩm gốc (product.url); tiếp theo "s2", "s3"… với url đúng như công cụ trả về; kind: san | nha_ban_le | hang | review_doc_lap | bao | co_quan_nha_nuoc | khac.
-- cheaper: tối đa 3, chỉ nơi rẻ hơn giá gốc, tier 1–3, đã match_product = chac_chan, price.vnd đúng số trong dữ liệu.
+- cheaper: tối đa 3, tier 1–3, match = chac_chan, price.vnd đúng số trong dữ liệu. Có giá gốc: chỉ nơi rẻ hơn giá gốc. Không có giá gốc: các nơi uy tín bán đúng món, rẻ nhất trước (nơi lý do / headline khuyên mua phải có ở đây).
 - alternatives (0–3, chỉ khi can_nhac / dung_mua và KHÔNG phải thực phẩm chức năng / thuốc): món KHÁC cùng loại đã thấy trong kết quả công cụ (other_sellers khác món, tiki_search, search_web), có url + source_ids. why_better nêu một điểm so sánh cụ thể có trong dữ liệu: "bán ở nhà bán lẻ lớn", "rẻ hơn 200.000 đ", "4,8★ / 3.000 đánh giá". Không có thì để [].
 - seller_questions: 2–3 câu người mua nên nhắn shop trước khi mua, theo đúng món và điều còn chưa rõ trong dữ liệu (bảo hành ở đâu, hàng phân phối chính hãng hay xách tay, hạn dùng, đổi trả khi lỗi, size…). Lời lẽ lịch sự như người mua nhắn ("Shop ơi, …"). Không chèn giá, link. dung_mua thì để [].
 - category: quan_ao | giay | dong_ho | kinh | tui | khac. confidence: cao | vua | thap.`;
