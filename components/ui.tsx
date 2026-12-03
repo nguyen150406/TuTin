@@ -33,7 +33,7 @@ export function Wordmark({ onClick, href, subtitle, light = false }: { onClick?:
       >
         <IconLogo className="size-6" />
       </span>
-      <span className={`text-[1.5rem] font-extrabold tracking-[-0.03em] ${light ? "text-white" : "text-ink"}`}>TuTin</span>
+      <span className={`text-[24px] font-extrabold tracking-[-0.03em] ${light ? "text-white" : "text-ink"}`}>TuTin</span>
       {subtitle && (
         <span className={`hidden border-l pl-3 text-base font-medium lg:inline ${light ? "border-sky/35 text-white/75" : "border-line-strong text-ink-3"}`}>{subtitle}</span>
       )}
@@ -64,7 +64,7 @@ export function TextSizeToggle({ large, onToggle, light = false }: { large: bool
           : "bg-surface text-ink shadow-card hover:bg-surface-alt aria-pressed:bg-brand-soft aria-pressed:text-brand-ink"
       }`}
     >
-      <IconTextSize className="size-5" />
+      <IconTextSize className="size-5 shrink-0 max-[379px]:hidden" />
       {large ? "Chữ thường" : "Chữ lớn"}
     </button>
   );
