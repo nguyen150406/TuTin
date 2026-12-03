@@ -17,7 +17,10 @@ export function toAnthropicMessages(req: ChatRequest): Anthropic.MessageParam[] 
     else out.push({ role: "user", content: blocks });
   };
   for (const m of req.messages) {
-    if (m.role === "user") pushUser([{ type: "text", text: m.content }]);
+    if (m.role === "user") {
+      if (m.images?.length) throw new LlmError("Model này chưa đọc được ảnh", "loi_api");
+      pushUser([{ type: "text", text: m.content }]);
+    }
     else if (m.role === "tool") {
       pushUser([{ type: "tool_result", tool_use_id: m.tool_call_id, content: m.content, ...(m.is_error ? { is_error: true } : {}) }]);
     } else if (m.provider_data?.provider === "anthropic") {

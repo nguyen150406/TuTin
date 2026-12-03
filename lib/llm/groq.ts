@@ -7,10 +7,15 @@ import { type ChatRequest, type ChatResponse, type LlmClient, LlmError, type Sto
 
 export const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
 
-export function toOpenAiMessages(req: ChatRequest): ChatCompletionMessageParam[] {
+/** `images: true` khi model nhận ảnh (Gemini): tin nhắn có ảnh thành các phần text + image_url. */
+export function toOpenAiMessages(req: ChatRequest, opts: { images?: boolean } = {}): ChatCompletionMessageParam[] {
   const out: ChatCompletionMessageParam[] = [{ role: "system", content: req.system }];
   for (const m of req.messages) {
-    if (m.role === "user") out.push({ role: "user", content: m.content });
+    if (m.role === "user") {
+      if (!m.images?.length) out.push({ role: "user", content: m.content });
+      else if (!opts.images) throw new LlmError("Model này chưa đọc được ảnh", "loi_api");
+      else out.push({ role: "user", content: [{ type: "text", text: m.content }, ...m.images.map((url) => ({ type: "image_url" as const, image_url: { url } }))] });
+    }
     else if (m.role === "assistant") {
       out.push({
         role: "assistant",

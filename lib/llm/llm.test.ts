@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type OpenAI from "openai";
 import { parseEnv } from "@/lib/env";
 import { GeminiClient, THINKING_HEADROOM } from "./gemini";
-import { toLlmError } from "./groq";
+import { toAnthropicMessages } from "./anthropic";
+import { GroqClient, toLlmError } from "./groq";
 import { LlmError, RoutedLlm, clientFor, providerKey, type ChatRequest, type ChatResponse, type LlmClient } from "./index";
 
 function client(model: string, behaviour: "ok" | LlmError, seen: ChatRequest[] = []): LlmClient {
@@ -106,5 +107,35 @@ describe("GeminiClient (lớp tương thích OpenAI)", () => {
     expect(clientFor(e, "gemini-3.8-flash").provider).toBe("gemini");
     expect(providerKey(parseEnv({ LLM_PROVIDER: "gemini", GROQ_API_KEY: "g" }))).toBeUndefined();
     expect(() => clientFor(parseEnv({ LLM_PROVIDER: "gemini" }), "gemini-3.8-flash")).toThrow(/GEMINI_API_KEY/);
+  });
+});
+
+describe("ảnh trong tin nhắn người dùng (F4)", () => {
+  function fake(sent: Record<string, unknown>[]) {
+    const reply = { model: "gemini-3.8-flash", choices: [{ finish_reason: "stop", message: { content: "ok" } }], usage: { prompt_tokens: 1, completion_tokens: 1 } };
+    return { chat: { completions: { create: async (body: Record<string, unknown>) => (sent.push(body), reply) } } } as unknown as OpenAI;
+  }
+  const IMG = "data:image/jpeg;base64,AAAA";
+
+  it("Gemini gửi chữ và ảnh thành các phần text + image_url", async () => {
+    const sent: Record<string, unknown>[] = [];
+    const g = new GeminiClient("gemini-3.8-flash", undefined, fake(sent));
+    await g.chat({ system: "s", messages: [{ role: "user", content: "đọc ảnh này", images: [IMG] }], tools: [] });
+    const msgs = sent[0].messages as { role: string; content: unknown }[];
+    expect(msgs[1]).toEqual({ role: "user", content: [{ type: "text", text: "đọc ảnh này" }, { type: "image_url", image_url: { url: IMG } }] });
+  });
+
+  it("Gemini: tin nhắn không có ảnh vẫn là chuỗi như cũ", async () => {
+    const sent: Record<string, unknown>[] = [];
+    await new GeminiClient("gemini-3.8-flash", undefined, fake(sent)).chat({ system: "s", messages: [{ role: "user", content: "hi" }], tools: [] });
+    expect((sent[0].messages as { content: unknown }[])[1].content).toBe("hi");
+  });
+
+  it("Groq và Claude chưa nhận ảnh: báo lỗi rõ, không lặng lẽ bỏ ảnh", async () => {
+    const sent: Record<string, unknown>[] = [];
+    const req: ChatRequest = { system: "s", messages: [{ role: "user", content: "x", images: [IMG] }], tools: [] };
+    await expect(new GroqClient("llama-x", undefined, fake(sent)).chat(req)).rejects.toBeInstanceOf(LlmError);
+    expect(sent).toHaveLength(0);
+    expect(() => toAnthropicMessages(req)).toThrow(LlmError);
   });
 });
