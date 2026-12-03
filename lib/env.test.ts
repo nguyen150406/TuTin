@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { llmFallbackModels, llmModel, parseEnv, parseEnvLenient } from "./env";
+import { deployCommit, llmFallbackModels, llmModel, parseEnv, parseEnvLenient } from "./env";
 
 describe("model dự phòng", () => {
   it("mặc định gpt-oss-20b rồi qwen; nhận danh sách cách dấu phẩy, bỏ trùng và trùng model chính; none = tắt", () => {
@@ -75,4 +75,9 @@ describe("chạy trên máy chủ (Vercel / Render)", () => {
     expect(parseEnvLenient({ LLM_PROVIDER: "gemini" }).invalid).toEqual([]);
   });
 
+  it("mã commit đang chạy: Render hoặc Vercel", () => {
+    expect(deployCommit({ RENDER_GIT_COMMIT: "abcdef1234" })).toBe("abcdef1");
+    expect(deployCommit({ VERCEL_GIT_COMMIT_SHA: "1234567890" })).toBe("1234567");
+    expect(deployCommit({})).toBe("local");
+  });
 });

@@ -137,6 +137,11 @@ export function parseEnvLenient(source: Record<string, string | undefined>): { e
   }
 }
 
+/** Mã commit đang chạy (cho /api/health): Render hoặc Vercel tự đặt biến này. */
+export function deployCommit(source: Record<string, string | undefined> = process.env): string {
+  return (source.RENDER_GIT_COMMIT ?? source.VERCEL_GIT_COMMIT_SHA)?.slice(0, 7) ?? "local";
+}
+
 let cached: Env | undefined;
 
 export function env(): Env {
