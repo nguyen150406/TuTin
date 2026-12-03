@@ -489,6 +489,6 @@ export async function deleteImport(db: Db, accountId: string, importId: string) 
 export const FileInput = z.object({
   channel: z.enum(CHANNEL_KEYS),
   kind: z.enum(KINDS),
-  file: z.object({ name: z.string().min(1).max(200), content: z.string().min(1).max(8_000_000), encoding: z.enum(["text", "base64"]) }),
+  file: z.object({ name: z.string().min(1).max(200), content: z.string().min(1, "File rỗng – không có dữ liệu để đọc.").max(8_000_000, "File quá lớn – hãy xuất theo từng tháng."), encoding: z.enum(["text", "base64"]) }),
   mapping: z.record(z.string(), z.string()).optional(),
 });

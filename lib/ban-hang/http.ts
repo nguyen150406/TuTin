@@ -39,10 +39,14 @@ export async function requireAccount(): Promise<{ db: Db; account: Account }> {
   return { db, account };
 }
 
+const INVALID = "Dữ liệu gửi lên chưa hợp lệ, bạn kiểm tra lại nhé.";
+
+/** Đọc JSON và kiểm theo schema. Câu báo lỗi riêng trong schema được giữ; chỗ không có câu riêng dùng câu chung tiếng Việt
+ * (không để lộ câu mặc định tiếng Anh của Zod như "Too small: expected string…" ra form). */
 export async function parseBody<T>(req: Request, schema: ZodType<T>): Promise<T> {
   const raw = await req.json().catch(() => undefined);
-  const r = schema.safeParse(raw);
-  if (!r.success) throw new BhError(400, "loi_dau_vao", r.error.issues[0]?.message ?? "Dữ liệu gửi lên chưa hợp lệ");
+  const r = schema.safeParse(raw, { error: () => INVALID });
+  if (!r.success) throw new BhError(400, "loi_dau_vao", r.error.issues[0]?.message ?? INVALID);
   return r.data;
 }
 
