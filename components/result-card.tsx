@@ -119,6 +119,9 @@ function lowestPrice(r: CheckResult): number | undefined {
 /** Thẻ "Cho bạn" (ngân sách, "Tôi đã mua", size) chỉ có nghĩa khi đã biết món và không khuyên tránh. */
 export const showPersonal = (r: CheckResult) => r.verdict !== "dung_mua" && r.verdict !== "chua_du_du_lieu";
 
+/** Kiểm theo tên người dùng gõ (không link, không ảnh): "thử lại bằng tên" chỉ chạy lại y hệt → mời sửa tên. */
+export const isTypedName = (r: CheckResult) => !r.product.url && r.product.platform === "khac" && !r.sources.some((s) => s.kind === "anh_chup");
+
 export function ResultCard({
   result,
   onRecheck,
@@ -133,6 +136,7 @@ export function ResultCard({
   result: CheckResult;
   onRecheck: () => void;
   onNew: () => void;
+  /** Chưa đủ dữ liệu: link sàn → kiểm lại bằng tên món; gõ tên (isTypedName) → về ô nhập, giữ tên để sửa. */
   onRetryByName: () => void;
   /** Link trang chia sẻ /r/[id] (SAA-36); không có thì dùng địa chỉ hiện tại. */
   shareUrl?: string;
@@ -196,7 +200,7 @@ export function ResultCard({
       </a>
     ) : result.verdict === "chua_du_du_lieu" ? (
       <button type="button" onClick={onRetryByName} className={`${btn.primary} w-full`}>
-        Thử lại bằng tên sản phẩm
+        {isTypedName(result) ? "Sửa tên rồi kiểm lại" : "Thử lại bằng tên sản phẩm"}
       </button>
     ) : watchPrimary ? (
       <WatchForm result={result} checkId={checkId!} primary />
@@ -278,7 +282,7 @@ export function ResultCard({
                 </p>
                 {p.rating_count ? <p className="mt-1.5 text-base text-ink-3">{p.rating_count.toLocaleString("de-DE")} lượt</p> : null}
                 {/* Điểm của mẫu đã đọc có thể khác điểm sàn: luôn in cả hai số của mẫu để không tưởng lọc làm tụt điểm sàn */}
-                {ri?.adjusted_rating !== undefined && ri.avg_all !== undefined && ri.read && ri.suspicious ? (
+                {ri?.adjusted_rating !== undefined && ri.avg_all !== undefined && ri.read && ri.suspicious && star1(ri.avg_all) !== star1(ri.adjusted_rating) ? (
                   <p className="mt-1 text-base font-semibold text-ink-2">
                     {ri.read} đánh giá đã đọc: {star1(ri.avg_all)} → {star1(ri.adjusted_rating)} sau lọc
                   </p>
@@ -439,7 +443,7 @@ export function ResultCard({
               <ul className="-mx-3 flex flex-col gap-1">
                 {result.cheaper.map((c) => {
                   const save = p.price && p.price.vnd > c.price.vnd ? p.price.vnd - c.price.vnd : 0;
-                  const note = [c.trust_reason.toLowerCase() !== TIER_LABEL[c.tier].toLowerCase() && c.trust_reason, at(c.source_id) && `giá lúc ${at(c.source_id)}`, c.price.variant]
+                  const note = [trustNote(c.trust_reason, TIER_LABEL[c.tier]), at(c.source_id) && `giá lúc ${at(c.source_id)}`, c.price.variant]
                     .filter(Boolean)
                     .join(" · ");
                   return (
@@ -549,6 +553,15 @@ export function ResultCard({
       </p>
     </article>
   );
+}
+
+/** Lý do tin được bỏ phần trùng nhãn mức người bán in ngay trên ("Nhà bán lẻ lớn uy tín" dưới "Nhà bán lẻ lớn"). */
+function trustNote(reason: string, tierLabel: string): string | undefined {
+  const r = reason.trim();
+  if (!r.toLowerCase().startsWith(tierLabel.toLowerCase())) return r || undefined;
+  const rest = r.slice(tierLabel.length).replace(/^[\s,.;:–-]+/, "");
+  // Phần còn lại chỉ là chữ đệm ("uy tín", "lớn") → bỏ; còn chi tiết ("4,9★ / 300 đánh giá") thì giữ cả câu.
+  return rest.length >= 8 ? r : undefined;
 }
 
 function stripLabel(headline: string, label: string): string {

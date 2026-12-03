@@ -65,11 +65,28 @@ describe("parseProductUrl", () => {
   });
 });
 
+describe("tên đoán từ đường dẫn nhà bán lẻ (trang chặn đọc vẫn có tên để tìm)", () => {
+  it("lấy đoạn cuối, bỏ đuôi .html và mã số; đoạn không giống tên thì bỏ", () => {
+    expect(parseProductUrl("https://www.thegioididong.com/dtdd/iphone-15-128gb")?.name_guess).toBe("iphone 15 128gb");
+    expect(parseProductUrl("https://hasaki.vn/san-pham/kem-chong-nang-la-roche-posay-anthelios-50ml-123456.html")?.name_guess).toBe("kem chong nang la roche posay anthelios 50ml");
+    expect(parseProductUrl("https://cellphones.com.vn/iphone-15.html?utm=x")?.name_guess).toBe("iphone 15");
+    expect(parseProductUrl("https://www.facebook.com/groups/123/posts/456")?.name_guess).toBeUndefined();
+    expect(parseProductUrl("https://example.com/product?id=1")?.name_guess).toBeUndefined();
+    expect(parseProductUrl("https://example.com/")?.name_guess).toBeUndefined();
+  });
+});
+
 describe("extractUrl", () => {
   it("lấy link trong câu, bỏ dấu câu ở cuối", () => {
     expect(extractUrl("Mua cái này được không? https://s.shopee.vn/AbC123.")).toBe("https://s.shopee.vn/AbC123");
     expect(extractUrl("xem vt.tiktok.com/ZSabc/ nha")).toBe("https://vt.tiktok.com/ZSabc/");
     expect(extractUrl("tai nghe redmi buds 6")).toBeUndefined();
+  });
+  it("link nhà bán lẻ dán thiếu https:// → vẫn là link, không bị tìm như một tên món", () => {
+    expect(extractUrl("fptshop.com.vn/dien-thoai/iphone-15")).toBe("https://fptshop.com.vn/dien-thoai/iphone-15");
+    expect(extractUrl("xem giúp www.dienmayxanh.com/noi-chien/philips-hd9252 nhé")).toBe("https://www.dienmayxanh.com/noi-chien/philips-hd9252");
+    expect(extractUrl("Redmi Buds 6.0 Play")).toBeUndefined();
+    expect(extractUrl("máy lọc 4.2 lít")).toBeUndefined();
   });
 });
 

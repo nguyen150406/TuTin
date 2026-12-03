@@ -1,5 +1,6 @@
 import { PaymentSummary, type AnyResult, type CaseResult } from "@/lib/schema/check";
 import type { CheckEvent, PlanStep, StepStatus } from "@/lib/schema/events";
+import { planChanged } from "@/lib/ui/check-state";
 
 // Kho lượt kiểm trong bộ nhớ (SAA-26). Đủ cho một instance Render free; SAA-13 thay bằng Postgres
 // (bảng checks / check_steps) với cùng giao diện CheckStore.
@@ -139,8 +140,11 @@ export function toView(r: CheckRecord): CheckView {
   const view: CheckView = { id: r.id, status: r.status, steps: [] };
   let legacyQr = false;
   for (const e of r.events) {
-    if (e.event === "plan") view.plan = e.data.steps;
-    else if (e.event === "step") steps.set(e.data.id, { ...steps.get(e.data.id), ...e.data });
+    if (e.event === "plan") {
+      // Kiểm một món chuyển sang tư vấn giữa chừng: bước của kế hoạch cũ không thuộc kế hoạch mới.
+      if (planChanged(view.plan, e.data.steps)) steps.clear();
+      view.plan = e.data.steps;
+    } else if (e.event === "step") steps.set(e.data.id, { ...steps.get(e.data.id), ...e.data });
     else if (e.event === "ask") view.question = e.data;
     else if (e.event === "result") {
       if (e.data.mode === "bao_ve") {

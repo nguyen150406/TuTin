@@ -5,7 +5,7 @@ import { hostCooling, resetHostHealth } from "@/lib/tools/host-health";
 import { PageError } from "@/lib/tools/read-page";
 import type { SearchHit } from "@/lib/tools/search-web";
 import type { TikiProduct } from "@/lib/tools/tiki";
-import { cacheKeyOf, depthFor, pickRetailers, runCheck, searchQuery, shortQuery, type RunDeps } from "./runner";
+import { cacheKeyOf, depthFor, pickRetailers, refineTypedName, runCheck, searchQuery, shortQuery, type RunDeps } from "./runner";
 import { compare, pricesInText, toolDefs } from "./tools";
 
 const TIKI = "https://tiki.vn/tai-nghe-redmi-buds-6-play-p279323604.html";
@@ -450,12 +450,38 @@ describe("runCheck (SAA-22)", () => {
     expect(out.trace.join(" ")).toContain("chưa đủ dữ liệu → tư vấn");
   });
 
+  it("lọc tên cho qua một loại hàng kèm size / màu (\"áo thun nam size L màu đen\", Gemini thật 03/12) mà lượt chính chưa đủ dữ liệu → tư vấn", async () => {
+    const llm = fakeLlm([[], [VAGUE_SUBMIT]]);
+    const { out, events } = await run(llm, "áo thun nam size L màu đen", { tools: { ...tools, tikiSearch: async () => [] } });
+    expect(out.status).toBe("advise");
+    expect(events.some((e) => e.event === "result" || e.event === "done")).toBe(false);
+  });
+
   it("lọc tên chạy xong (tên đủ rõ) mà lượt chính chưa đủ dữ liệu → vẫn trả kết quả chưa đủ dữ liệu", async () => {
     const llm = fakeLlm([[], [VAGUE_SUBMIT]]);
     const { out, types } = await run(llm, "Áo thun nam Coolmate Excool CM123", { tools: { ...tools, tikiSearch: async () => [] } });
     expect(out.status).toBe("result");
     expect(out.result?.verdict).toBe("chua_du_du_lieu");
     expect(types).toContain("result");
+  });
+
+  it("gõ tên rồi trả lời câu hỏi lại bằng chữ tự do (\"loại chống ồn\") → tìm theo tên đã gõ + câu trả lời, không chỉ câu trả lời (thấy 03/12)", async () => {
+    const queries: string[] = [];
+    const tikiQ: string[] = [];
+    const t: RunDeps["tools"] = { ...tools, searchWeb: async (q) => (queries.push(q), HITS), tikiSearch: async (q) => (tikiQ.push(q), []) };
+    const { out } = await run(fakeLlm([[]]), "tai nghe sony", { tools: t }, "loại chống ồn");
+    expect(queries[0]).toBe("tai nghe sony loại chống ồn");
+    expect(tikiQ[0]).toBe("tai nghe sony loại chống ồn");
+    // Khóa cache theo cả hai: người sau trả lời "loại chống ồn" cho "tai nghe jbl" không nhận kết quả Sony.
+    expect(out.cacheKey).toBe("v3:ten:tai nghe sony loai chong on");
+  });
+
+  it("câu trả lời đã là một mẫu cụ thể / trùng tên đã gõ → giữ nguyên", () => {
+    expect(refineTypedName("tai nghe bluetooth", "Redmi Buds 6 Play")).toBe("Redmi Buds 6 Play");
+    expect(refineTypedName("tai nghe sony", "Sony WH-1000XM5")).toBe("Sony WH-1000XM5");
+    expect(refineTypedName("tai nghe sony", "tai nghe sony")).toBe("tai nghe sony"); // Bỏ qua
+    expect(refineTypedName("tai nghe sony", "XM5")).toBe("tai nghe sony XM5");
+    expect(refineTypedName("Nồi chiên Philips", "loại 4 lít PHILIPS")).toBe("Nồi chiên Philips loại 4 lít");
   });
 
   it("khóa cache khi gõ tên: dùng tên đã chọn khi trả lời câu hỏi lại", () => {
@@ -480,6 +506,25 @@ describe("runCheck (SAA-22)", () => {
     expect(first).toContain("Tiki Trading (Tiki)");
     expect(out.status).toBe("result");
     expect(resultOf(events).sources.map((x) => x.url)).toContain(TIKI); // kết quả dở vẫn có nguồn Tiki
+  });
+
+  it("dán link nhà bán lẻ mà trang chặn đọc (TGDĐ / FPT từ Vercel) → vẫn tìm theo tên trong đường dẫn, không trả 'chưa đủ dữ liệu' trắng", async () => {
+    const queries: string[] = [];
+    const tikiQ: string[] = [];
+    const blocked: RunDeps["tools"] = {
+      ...tools,
+      searchWeb: async (q) => (queries.push(q), HITS),
+      tikiSearch: async (q) => (tikiQ.push(q), []),
+      readPage: async (url) => {
+        if (url.includes("thegioididong")) throw new PageError("Trang chặn đọc tự động (HTTP 403)", "bi_chan");
+        return tools.readPage!(url);
+      },
+    };
+    const llm = fakeLlm([[]]);
+    await run(llm, "https://www.thegioididong.com/tai-nghe/xiaomi-redmi-buds-6-play", { tools: blocked });
+    expect(queries[0]).toBe("xiaomi redmi buds 6 play");
+    expect(tikiQ[0]).toBe("xiaomi redmi buds 6 play");
+    expect(mainReq(llm).messages[0].content).toContain("269000"); // giá FPT Shop đọc được cho model so
   });
 
   it("có nhà bán lẻ cho giá → không cần Tiki", async () => {

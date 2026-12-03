@@ -1,7 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ResultCard, showPersonal } from "@/components/result-card";
+import { isTypedName, ResultCard, showPersonal } from "@/components/result-card";
+import { retryByNameHref } from "@/components/shared-view";
 import type { CheckResult } from "@/lib/schema/check";
 
 const AT = "2026-12-01T00:00:00.000Z";
@@ -39,7 +40,7 @@ describe("ResultCard", () => {
       headline: "Vui lòng nhập tên cụ thể",
       reasons: [],
       sources: [],
-      review_insight: { checked: "TuTin chưa đọc được đánh giá của người mua cho món này.", source_ids: [] },
+      review_insight: { checked: "TuTin chưa đọc được nội dung đánh giá của người mua, nên chưa lọc được đánh giá ảo.", source_ids: [] },
     };
     expect(showPersonal(vague)).toBe(false);
     expect(showPersonal({ ...base, verdict: "dung_mua" })).toBe(false);
@@ -48,6 +49,23 @@ describe("ResultCard", () => {
     expect(html(vague)).not.toContain("Đánh giá của người mua");
     // Đã đọc được đánh giá thì vẫn hiện, kể cả khi chưa kết luận
     expect(html({ ...vague, review_insight: { checked: "Mới đọc được 3 đánh giá trên Tiki", read: 3, source_ids: [] } })).toContain("Đánh giá của người mua");
+  });
+  it("Chưa đủ dữ liệu khi gõ tên: nút chính mời sửa tên (thử lại đúng tên cũ chỉ chạy lại y hệt); link sàn vẫn thử lại bằng tên", () => {
+    const typed: CheckResult = { ...base, product: { name: "Redmi Buds 9 Ultra", platform: "khac", category: "khac" }, verdict: "chua_du_du_lieu", headline: "Chưa tìm được nguồn", reasons: [], sources: [] };
+    expect(isTypedName(typed)).toBe(true);
+    expect(html(typed)).toContain("Sửa tên rồi kiểm lại");
+    expect(html(typed)).not.toContain("Thử lại bằng tên sản phẩm");
+    const tiktok: CheckResult = { ...typed, product: { name: "Tai nghe từ TikTok", platform: "tiktok", category: "khac" } };
+    expect(isTypedName(tiktok)).toBe(false);
+    expect(html(tiktok)).toContain("Thử lại bằng tên sản phẩm");
+    const shot: CheckResult = { ...typed, sources: [{ id: "s1", title: "Ảnh bạn gửi", url: "tutin:anh-chup", kind: "anh_chup", fetched_at: AT }] };
+    expect(isTypedName(shot)).toBe(false);
+  });
+  it("trang chia sẻ /r/[id]: 'Thử lại bằng tên sản phẩm' chạy lại bằng tên (trước đây chỉ mở trang chủ trống)", () => {
+    const tiktok: CheckResult = { ...base, product: { name: "Tai nghe Sony WH-1000XM5", platform: "tiktok", url: "https://vt.tiktok.com/ZS123/", category: "khac" }, verdict: "chua_du_du_lieu" };
+    expect(retryByNameHref(tiktok)).toBe("/?q=Tai%20nghe%20Sony%20WH-1000XM5");
+    const typed: CheckResult = { ...base, verdict: "chua_du_du_lieu", sources: [] };
+    expect(retryByNameHref(typed)).toBe("/");
   });
   it("hiện phần Món này thế nào", () => {
     const out = html({ ...base, insight: { pros: [{ text: "Chạy êm", source_ids: ["s1"] }], cons: [{ text: "Hút lông mèo yếu", source_ids: ["s1"] }], best_for: "Phòng ngủ 25 m²" } });
@@ -79,6 +97,21 @@ describe("ResultCard", () => {
     });
     expect(out).toContain("20 đánh giá đã đọc: 4,3★ → 4,2★ sau lọc");
     expect(out).not.toContain("Sau lọc: 4,2★");
+  });
+  it("ô Đánh giá: lọc xong điểm làm tròn không đổi → không in \"4,3★ → 4,3★\" (bản thật 03/12)", () => {
+    const out = html({
+      ...base,
+      product: { ...base.product, rating: 4.7, rating_count: 1657 },
+      review_insight: { checked: "x", read: 20, suspicious: 1, avg_all: 4.32, adjusted_rating: 4.28, source_ids: ["s1"] },
+    });
+    expect(out).not.toContain("4,3★ → 4,3★");
+  });
+  it("nơi mua: lý do tin được trùng nhãn mức người bán (\"Nhà bán lẻ lớn\" / \"Nhà bán lẻ lớn uy tín\") → không in lặp", () => {
+    const r = { ...base, cheaper: [{ seller: "CellphoneS", tier: 2 as const, price: { vnd: 265000 }, url: "https://cellphones.com.vn/x", trust_reason: "Nhà bán lẻ lớn uy tín", source_id: "s1" }] };
+    const out = html(r);
+    expect(out).not.toContain("Nhà bán lẻ lớn uy tín");
+    const rated = { ...base, cheaper: [{ ...r.cheaper[0], trust_reason: "Nhà bán lẻ lớn, 4,9★ / 300 đánh giá" }] };
+    expect(html(rated)).toContain("4,9★ / 300 đánh giá");
   });
   it("nguồn 'Ảnh bạn gửi' (F4): có nhãn, không thành link", () => {
     const out = html({ ...base, sources: [...base.sources, { id: "s2", title: "Ảnh bạn gửi", url: "tutin:anh-chup", kind: "anh_chup", fetched_at: AT }] });

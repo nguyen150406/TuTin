@@ -324,9 +324,16 @@ export function verify(input: SubmitInput, ledger: Ledger, opts: VerifyOpts = {}
     note("ket_luan", "Không còn lý do có nguồn → chua_du_du_lieu");
     verdict = "chua_du_du_lieu";
   }
+  let headline = clipWords(plainText(input.headline), LIMITS.headlineMaxChars);
+  // Gõ tên / ảnh chụp (không có trang gốc): "Nên mua" mà không còn nơi mua nào đã kiểm (cùng món, giá có nguồn) thì phiếu
+  // không có nút mua, chỉ có "Gửi người thân" (bản thật 03/12: "Đáng mua ở Tiki Trading" cho món agent tự tìm, chưa so khớp).
+  if (verdict === "nen_mua" && !product.url && cheaper.length === 0) {
+    note("ket_luan", "Gõ tên: nen_mua mà cheaper rỗng (không có nơi uy tín bán đúng món đã kiểm) → can_nhac");
+    verdict = "can_nhac";
+    headline = "Chưa xác minh được nơi bán uy tín đúng món này, xem lý do bên dưới";
+  }
 
   // Headline không có nguồn riêng: số tiền / sao / nhãn Mall phải khớp một nguồn nào đó; không thì thay câu trung tính.
-  let headline = clipWords(plainText(input.headline), LIMITS.headlineMaxChars);
   const allIds = sources.map((s) => s.id);
   const headBad = [
     ...unprovenPrices(headline, allIds, sources, ledger, product.price?.vnd).map((v) => `giá ${v}`),

@@ -7,7 +7,7 @@ import { LOCAL_SEARCH_DOMAINS, REVIEW_DOMAINS } from "@/lib/tools/retailers";
 import { searchWeb, type SearchHit } from "@/lib/tools/search-web";
 import { tikiSearch, type TikiReview, type TikiSearchItem } from "@/lib/tools/tiki";
 import { Ledger, type CheckEvidence } from "./ledger";
-import { matchProduct, normalize } from "./match";
+import { matchProduct, modelTokens, normalize } from "./match";
 import { NUDGE_SUBMIT, SYSTEM_PROMPT, TIME_UP_MESSAGE, TRIAGE_PROMPT } from "./prompt";
 import { scamRules, type RuleSignal } from "./scam-rules";
 import { attachReviewCheck, reviewItems, type ReviewItem } from "./review-check";
@@ -275,7 +275,9 @@ export async function runCheck(input: RunInput, emitRaw: Emit, deps: RunDeps): P
   }
 
   // Tên trên ảnh thay cho câu hỏi tên khi không có trang gốc đọc được (gõ tên, Shopee / TikTok); link Tiki / Lazada dùng tên trên trang.
-  const nameHint = input.nameHint?.trim() || (shot && (link.name_only || needsName(link)) ? shot.ten_san_pham : undefined) || undefined;
+  // Gõ tên rồi trả lời câu hỏi lại: câu trả lời tự do ("loại chống ồn") bổ sung cho tên đã gõ, không thay hẳn tên đó.
+  const answered = input.nameHint?.trim();
+  const nameHint = (answered && link.name_only && !shot && link.name_guess ? refineTypedName(link.name_guess, answered) : answered) || (shot && (link.name_only || needsName(link)) ? shot.ten_san_pham : undefined) || undefined;
   if (shot && needsName(link) && !nameHint) {
     // Ảnh không được lưu nên không hỏi lại tên được (lượt trả lời không còn ảnh).
     linkDone("error", "Cần tên sản phẩm");
@@ -723,9 +725,10 @@ export async function runCheck(input: RunInput, emitRaw: Emit, deps: RunDeps): P
   // F1: điểm sau lọc tính từ nhãn agent gắn (chỉ id có thật); agent không gắn nhãn thì dùng gợi ý của code.
   attachReviewCheck(verified.result, reviews, submitted?.review_labels, reviewSrc?.url, ledger);
   if (reviews.length && !submitted?.review_labels) trace.push("nhãn đánh giá: dùng gợi ý của code");
-  // Lọc tên không kịp trả lời (Gemini từ Vercel quá giờ, thấy 03/12 với "Mua áo thun nam") và lượt chính cũng không kết luận được:
+  // Lọc tên không kịp trả lời (Gemini từ Vercel quá giờ, thấy 03/12 với "Mua áo thun nam"), hoặc cho qua một tên không có số
+  // nào (không mã mẫu / dung lượng: "áo thun nam size L màu đen" – Gemini thật 03/12), và lượt chính cũng không kết luận được:
   // tên gõ gần như chắc là một loại hàng chung → tư vấn vài lựa chọn thay vì trả phiếu "Chưa đủ dữ liệu" cụt.
-  if (triageFailed && verified.result.verdict === "chua_du_du_lieu") {
+  if ((triageFailed || (typed && !/\d/.test(typed))) && verified.result.verdict === "chua_du_du_lieu") {
     trace.push("gõ tên, chưa đủ dữ liệu → tư vấn");
     closed = true;
     return outcome("advise");
@@ -913,7 +916,22 @@ async function triageName(name: string, items: TikiSearchItem[], llm: LlmClient,
   }
 }
 
-/** Khóa cache: sàn + mã sản phẩm (hoặc URL chuẩn); kèm tên người dùng gõ khi link không có tên. */
+/**
+ * Tên để kiểm khi người dùng gõ tên rồi trả lời câu hỏi lại. Câu trả lời đã là một mẫu cụ thể (có mã mẫu, từ 2 chữ:
+ * gợi ý bấm nhanh "Sony WH-1000XM5") thì dùng nguyên; còn lại ("loại chống ồn", "XM5", Bỏ qua = gửi lại tên đã gõ) thì
+ * ghép vào tên đã gõ, bỏ chữ trùng. Trước 03/12 câu trả lời thay hẳn tên: "tai nghe sony" + "loại chống ồn" → tìm "loại chống ồn".
+ */
+export function refineTypedName(typed: string, answer: string): string {
+  const a = answer.replace(/\s+/g, " ").trim();
+  const t = typed.replace(/\s+/g, " ").trim();
+  // "4 lít", "128 GB" là thông số, không phải mã mẫu.
+  const n = normalize(a).replace(/(\d)\s+(gb|tb|ml|lit|l|g|kg|mg|w|mah|inch|cm|mm)\b/g, "$1$2");
+  if (!t || (modelTokens(n).size > 0 && n.split(" ").length >= 2)) return a;
+  const have = new Set(normalize(t).split(" "));
+  const extra = a.split(" ").filter((w) => normalize(w) && !have.has(normalize(w)));
+  return extra.length ? `${t} ${extra.join(" ")}` : t;
+}
+
 /** Ảnh không có link: tìm theo tên đọc được trên ảnh (như gõ tên, nhưng không chạy lượt lọc tên). */
 function screenshotLink(name: string): ParsedLink {
   return { platform: "khac", canonical_url: "", name_guess: name, input_url: "", resolved: false, name_only: true };
