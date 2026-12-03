@@ -946,13 +946,18 @@ async function doCompose(req: AssistantRequest, deps: Deps, t: string, meter: Me
       source = "monthly";
     }
   }
-  const tpl = opts.plan ? undefined : templatePlan(req.message, recipient);
+  const tpl = opts.plan ? undefined : templatePlan(req.message, recipient, req.profile?.gender);
   // "mèo nhà mình bị rụng lông": kể một vấn đề cụ thể thì mẫu giỏ chung chung không đúng ý → để model lập kế hoạch,
   // mẫu chỉ làm dự phòng khi không gọi được model.
   const problem = Boolean(tpl) && /\b(bi (rung|ngua|om|benh|dau|non|mun|kho|hoi|tieu chay|tao bon)|rung long|hay om|mat ngu|kho ngu|bieng an|luoi an|hoi chan|tao bon)\b/.test(t) && !has(RE.compose, t);
   // Mẫu viết riêng cho đúng vấn đề đó (đau lưng, mụn, muỗi) thì dùng luôn, không cần model.
   let plan = opts.plan ?? (problem && !/mỏi lưng|chăm sóc da|chống muỗi/u.test(tpl?.need ?? "") ? undefined : tpl);
   let route = "luat:soan_gio";
+  // Mẫu cần biết giới tính người mặc (đồ đi đám cưới) mà câu và hồ sơ đều chưa nói → hỏi, không đoán.
+  if (plan && !plan.slots.length) {
+    const b = budget ? ` ${vndShort(budget)}` : "";
+    return { route: "luat:soan_gio_hoi", blocks: [text(`${plan.need} cho nam hay nữ? Mình chọn áo, giày, phụ kiện cho hợp.`), suggest(`${plan.need} cho nam${b}`, `${plan.need} cho nữ${b}`)] };
+  }
   if (!plan) {
     if (deps.llmReady && (await deps.allowLlm())) {
       const mp = await planWithModel(
@@ -1161,7 +1166,7 @@ function doSearch(req: AssistantRequest, t: string, opts: { reason?: string; f?:
   }
   // "bếp từ tiết kiệm điện", "nồi cơm chính hãng": bỏ đặc tính ở cuối rồi tìm lại loại hàng.
   if (!found.length && !near.length) {
-    const bare = q.replace(/(?<![\p{L}])(loại nào|loai nao|tiết kiệm (điện|nước|pin)|tiet kiem (dien|nuoc|pin)|chính hãng|chinh hang|giá rẻ|gia re|bền|ben|tốt nhất|tot nhat|tốt|tot|xịn|xin|cao cấp|cao cap)(?![\p{L}])/giu, " ").replace(/\s+/g, " ").trim();
+    const bare = q.replace(/(?<![\p{L}])(loại nào|loai nao|tiết kiệm (điện|nước|pin)|tiet kiem (dien|nuoc|pin)|chính hãng|chinh hang|giá rẻ|gia re|bền|ben|tốt nhất|tot nhat|tốt|tot|xịn|xin|cao cấp|cao cap|bass (mạnh|manh|to|hay|sâu|sau)|bass|âm thanh (hay|to|lớn)|am thanh (hay|to|lon)|pin (trâu|trau|lâu|lau|khỏe|khoe)|nghe hay)(?![\p{L}])/giu, " ").replace(/\s+/g, " ").trim();
     if (bare && bare !== q && keywords(bare).length) {
       head = bare;
       near = findProducts({ ...f, query: bare, min: undefined, max: undefined }, 12).filter((x) => x.rel >= 8);
@@ -1560,6 +1565,9 @@ function followUp(req: AssistantRequest, deps: Deps, t: string, meter: Meter): P
     if (has(RE.better, t)) return orNoMore(doSearch({ ...req, message: again }, t, { f: { ...base, max: undefined, sort: "danh_gia", exclude: shown }, reason: `Các món “${mem.query}” được đánh giá cao nhất:` }), mem, "tốt hơn");
     if (has(RE.other, t)) return orNoMore(doSearch({ ...req, message: again }, t, { f: { ...base, exclude: shown }, reason: `Thêm vài món “${mem.query}” khác:` }), mem, "khác");
     if (has(/bo gioi han( gia)?|khong gioi han|gia nao cung duoc|bao nhieu cung duoc/, t)) return doSearch({ ...req, message: again }, t, { f: { ...base, min: undefined, max: undefined } });
+    // "cho bé", "tặng mẹ" sau khi tìm: tìm lại đúng món đó cho người nhận (không chuyển sang soạn giỏ).
+    const rcpF = /^(cho|tang|danh cho|mua cho|qua cho) /.test(t) && req.message.length < 30 ? parseRecipient(req.message) : undefined;
+    if (rcpF && (rcpF.group || !/^(nam|nu)$/.test(fold(rcpF.relation))) && !keywords(cleanQuery(req.message)).length) return doSearch({ ...req, message: `${mem.query} ${req.message}` }, t, { f: base });
     const g = has(/\b(nu|con gai)\b/, t) ? "nu" : has(/\b(nam|con trai)\b/, t) ? "nam" : undefined;
     if (g && req.message.length < 25) return doSearch({ ...req, message: `${mem.query} ${g === "nu" ? "nữ" : "nam"}${mem.ctx ? ` ${mem.ctx}` : ""}` }, t, { f: base });
     // "cái nào rẻ nhất", "loại nào tốt nhất", "cái nào bán chạy nhất": xếp lại danh sách đang xem.

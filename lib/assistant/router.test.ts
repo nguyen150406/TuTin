@@ -1172,3 +1172,42 @@ describe("TuTin – vấn đề có mẫu riêng thì không cần model", () =>
     }
   });
 });
+
+describe("TuTin – đám cưới, đi biển, tìm tiếp cho người nhận", () => {
+  it("quà cưới → đồ dùng gia đình mới; đồ đi đám cưới theo giới tính, chưa biết thì hỏi", async () => {
+    const gift = block(await ask("đi đám cưới tặng gì 1 triệu"), "cart")!.cart;
+    expect(gift.need).toBe("Quà mừng cưới");
+    expect(gift.items.map((i) => i.slot)).toContain("Ấm siêu tốc");
+    const men = block(await ask("chuẩn bị đồ đi đám cưới bạn thân, mình là nam, tầm 2 triệu"), "cart")!.cart;
+    expect(men.need).toBe("Đồ đi đám cưới");
+    expect(men.items.map((i) => i.slot)).toEqual(expect.arrayContaining(["Áo sơ mi nam", "Giày da"]));
+    expect(men.items.every((i) => !/nữ/i.test(i.product.name) || /nam/i.test(i.product.name))).toBe(true);
+    const women = block(await ask("đồ đi đám cưới cho nữ 1,5 triệu"), "cart")!.cart;
+    expect(women.items.map((i) => i.slot)).toContain("Đầm dự tiệc");
+    const q = await ask("mặc gì đi đám cưới 1 triệu");
+    expect(q.usage.route).toBe("luat:soan_gio_hoi");
+    expect(block(q, "suggest")?.items).toEqual(["Đồ đi đám cưới cho nam 1 triệu", "Đồ đi đám cưới cho nữ 1 triệu"]);
+  });
+  it("“đi cuối tuần” không bị hiểu là đám cưới", async () => {
+    expect(block(await ask("đi cuối tuần này nên mang gì 500k"), "cart")?.cart.need ?? "").not.toMatch(/cưới/);
+  });
+  it("giỏ đi biển 1 triệu có dép trước sạc dự phòng", async () => {
+    const c = block(await ask("soạn giỏ đi biển dưới 1 triệu"), "cart")!.cart;
+    expect(c.items.map((i) => i.slot)).toContain("Dép / sandal");
+  });
+  it("“loa bass mạnh” → các loa đang bán, nói rõ chưa khớp đủ", async () => {
+    const r = await ask("loa bass mạnh");
+    expect(textOf(r)).toMatch(/chưa có món khớp đủ/);
+    expect(block(r, "products")!.items.every((i) => /^loa/i.test(i.product.name))).toBe(true);
+  });
+  it("tìm xong nói “cho bé” / “tặng mẹ” → tìm lại món đó cho người nhận, không soạn giỏ", async () => {
+    const r1 = await ask("tìm áo thun");
+    const r2 = await ask("cho bé", { memory: r1.memory });
+    expect(r2.usage.route).toBe("luat:tim_hang");
+    expect(textOf(r2)).toMatch(/dành cho bé/);
+    const n1 = await ask("tìm nồi cơm điện");
+    const n2 = await ask("tặng mẹ", { memory: n1.memory });
+    expect(n2.usage.route).toBe("luat:tim_hang");
+    expect(textOf(n2)).toMatch(/nồi cơm điện.*cho mẹ/);
+  });
+});

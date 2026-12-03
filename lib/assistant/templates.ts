@@ -174,6 +174,26 @@ const RAW: Template[] = [
     ],
   },
   {
+    // Quà mừng cưới: đồ dùng cho gia đình mới, không phải gấu bông / tai nghe như quà sinh nhật.
+    id: "qua_cuoi",
+    match: /qua (dam |tiec |mung )?cuoi|qua .{0,12}(dam cuoi|tiec cuoi|dam hoi)|mung cuoi|qua tan hon|(tang|bieu|mua|qua|mung) gi .{0,25}(dam cuoi|tiec cuoi|dam hoi|le cuoi)|(dam cuoi|tiec cuoi|dam hoi|le cuoi) .{0,25}(tang|bieu|mung|qua) gi/,
+    need: "Quà mừng cưới",
+    slots: [
+      { slot: "Bộ nồi chảo", heads: ["bo noi chao", "bo noi"], cats: ["nha-bep"], priority: 1, why: "đồ dùng hằng ngày cho gia đình mới" },
+      { slot: "Ấm siêu tốc", heads: ["am sieu toc", "am dun nuoc"], cats: ["nha-bep"], priority: 1 },
+      { slot: "Máy xay sinh tố", heads: ["may xay sinh to", "may xay"], avoid: ["an dam", "thit"], cats: ["nha-bep"], priority: 2 },
+      { slot: "Bộ ga gối", heads: ["bo ga", "drap"], cats: ["noi-that"], priority: 2 },
+      { slot: "Bộ dao kéo", heads: ["bo dao"], cats: ["nha-bep"], priority: 3 },
+    ],
+  },
+  {
+    // Đi dự đám cưới: trang phục cho chính người hỏi (slot theo giới tính, xem `weddingOutfit`).
+    id: "di_dam_cuoi",
+    match: /(do|mac|trang phuc|quan ao|outfit|dien)\b.{0,15}\b(di |du |an )?(dam cuoi|tiec cuoi|dam hoi|an cuoi|du tiec|di tiec)|\b(di|du) (an cuoi|dam cuoi|tiec cuoi|dam hoi)\b/,
+    need: "Đồ đi đám cưới",
+    slots: [],
+  },
+  {
     id: "qua_thay_co",
     match: /(tang|qua|bieu|cho) (cac |cho )?(thay co|thay giao|co giao|giao vien|thay|co chu nhiem)\b|thay co giao|ngay nha giao|20\/11|tri an thay co/,
     need: "Quà tặng thầy cô",
@@ -220,8 +240,8 @@ const RAW: Template[] = [
       { slot: "Mũ / nón chống nắng", heads: ["mu tai beo", "mu chong nang", "mu di bien", "non"], cats: ["phu-kien-thoi-trang"], priority: 1 },
       { slot: "Túi chống nước", heads: ["tui chong nuoc"], cats: ["da-ngoai", "balo-tui"], priority: 2, why: "giữ điện thoại, giấy tờ khô khi xuống nước" },
       { slot: "Kính râm", heads: ["kinh ram", "kinh mat"], avoid: ["dien thoai", "may tinh", "anh sang xanh", "anh sang mau xanh", "can thi", "gong kinh"], cats: ["phu-kien-thoi-trang"], priority: 2 },
+      { slot: "Dép / sandal", heads: ["dep", "sandal"], cats: ["giay-dep"], priority: 2, why: "đi trên cát nóng, lội nước" },
       { slot: "Sạc dự phòng", heads: ["sac du phong", "pin sac du phong"], cats: ["phu-kien-so"], priority: 3 },
-      { slot: "Dép / sandal", heads: ["dep", "sandal"], cats: ["giay-dep"], priority: 3 },
     ],
   },
   {
@@ -360,9 +380,34 @@ function giftLike(text: string, t: string): boolean {
 }
 
 /** Kế hoạch có sẵn khớp với câu, không có thì undefined (để model lập). */
-export function templatePlan(text: string, recipient?: Recipient): Plan | undefined {
+function weddingOutfit(g?: "nam" | "nu"): Slot[] {
+  if (g === "nam")
+    return [
+      { slot: "Áo sơ mi nam", heads: ["ao so mi nam"], cats: ["thoi-trang"], priority: 1, why: "lịch sự, hợp tiệc cưới" },
+      { slot: "Giày da", heads: ["giay da", "giay tay", "giay luoi"], cats: ["giay-dep"], priority: 1 },
+      { slot: "Thắt lưng da", heads: ["that lung nam", "day nit"], cats: ["phu-kien-thoi-trang"], priority: 2 },
+      { slot: "Ví da nam", heads: ["vi nam"], cats: ["tui-xach"], priority: 3 },
+      { slot: "Đồng hồ nam", heads: ["dong ho nam"], cats: ["dong-ho"], priority: 3 },
+    ];
+  if (g === "nu")
+    return [
+      { slot: "Đầm dự tiệc", heads: ["dam"], avoid: ["dam dac", "ngu", "bau"], cats: ["thoi-trang"], priority: 1, why: "hợp tiệc cưới" },
+      { slot: "Giày / sandal nữ", heads: ["sandal nu", "giay nu", "giay cao got", "dep quai hau nu"], cats: ["giay-dep"], priority: 1 },
+      { slot: "Túi xách nữ", heads: ["tui xach nu", "tui xach"], cats: ["tui-xach"], priority: 2 },
+      { slot: "Đồng hồ nữ", heads: ["dong ho nu"], cats: ["dong-ho"], priority: 3 },
+    ];
+  // Chưa biết nam hay nữ: không đoán (áo nữ lẫn ví nam), doCompose sẽ hỏi lại.
+  return [];
+}
+
+export function templatePlan(text: string, recipient?: Recipient, self?: "nam" | "nu"): Plan | undefined {
   const t = fold(text);
   let tpl = T.find((x) => x.match.test(t));
+  // "đồ đi đám cưới bạn thân, mình là nam": đồ cho chính người hỏi, người nhận (bạn thân) không phải người mặc.
+  if (tpl?.id === "di_dam_cuoi") {
+    const g = /\b(minh|toi|em|anh|chi|con)( la)? (nu|con gai)\b|\b(cho|danh cho|do) nu\b/.test(t) ? "nu" : /\b(minh|toi|em|anh|con)( la)? (nam|con trai)\b|\b(cho|danh cho|do) nam\b/.test(t) ? "nam" : self;
+    return { need: tpl.need, slots: weddingOutfit(g), source: "mau" };
+  }
   // "quà cho bé trai 5 tuổi", "đồ cho bé 6 tuổi": bé đã lớn → quà / đồ chơi, không phải đồ chăm sóc sơ sinh.
   if (tpl?.id === "em_be" && !/so sinh|me bau|bim sua|chao don be|cham be/.test(t) && ((recipient?.age ?? 0) >= 3 || giftLike(text, t))) tpl = undefined;
   if (tpl) return { need: tpl.need, slots: tpl.slots, source: "mau", recipient: recipient && (recipient.age !== undefined && recipient.age > 0 ? `${recipient.relation} ${recipient.age} tuổi` : recipient.relation) };
