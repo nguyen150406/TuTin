@@ -70,4 +70,20 @@ export function profileSummary(p: Profile, now = new Date()): string {
     .join(", ");
 }
 
+/** Dòng ngắn cho người dùng thấy TuTin dùng gì trong hồ sơ (tư vấn): không liệt kê từng số đo trên màn hình. */
+export function profileBrief(p: Profile, now = new Date()): string {
+  const a = ageOf(p, now);
+  const measured = Boolean(p.weight_kg || p.chest_cm || p.waist_cm || p.hip_cm || p.foot_cm);
+  return [
+    p.gender === "nam" ? "nam" : p.gender === "nu" ? "nữ" : undefined,
+    a !== undefined ? `${a} tuổi` : undefined,
+    p.height_cm ? `cao ${(p.height_cm / 100).toFixed(2).replace(".", "m").replace(/0$/, "")}` : undefined,
+    measured ? "có số đo" : undefined,
+    p.fit ? FIT[p.fit] : undefined,
+    p.interests?.length ? `quan tâm ${p.interests.slice(0, 2).join(", ").toLowerCase()}` : undefined,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export const hasBody = (p?: Profile) => Boolean(p && (p.weight_kg || p.height_cm || p.foot_cm || p.waist_cm));

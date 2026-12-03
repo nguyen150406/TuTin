@@ -1,5 +1,7 @@
 "use client";
 
+import { profileBrief, type Profile } from "@/lib/personal/profile";
+import { sizeForProduct } from "@/lib/personal/size";
 import type { AdviceResult } from "@/lib/schema/check";
 import { vnd } from "@/lib/ui/check-state";
 import { IconAlert, IconCheckCircle, IconExternal, IconHelp, IconStop, IconUser } from "./icons";
@@ -16,7 +18,9 @@ const VERDICT = {
   chua_du_du_lieu: { label: "Chưa đủ dữ liệu", icon: IconHelp, cls: "border border-unknown-line bg-unknown-soft text-unknown" },
 } as const;
 
-export function AdviceCard({ advice, onCheck, onNew, personalized = false }: { advice: AdviceResult; onCheck: (url: string) => void; onNew: () => void; personalized?: boolean }) {
+/** profile: hồ sơ đã gửi kèm lượt tư vấn này (không có = không dùng hồ sơ). Dùng để ghi "đã chọn theo" và tính size trên máy. */
+export function AdviceCard({ advice, onCheck, onNew, profile }: { advice: AdviceResult; onCheck: (url: string) => void; onNew: () => void; profile?: Profile }) {
+  const brief = profile ? profileBrief(profile) : "";
   return (
     <article className="flex flex-col gap-6">
       <header className="flex flex-col gap-2 border-b border-line pb-4">
@@ -24,10 +28,12 @@ export function AdviceCard({ advice, onCheck, onNew, personalized = false }: { a
         <p className="text-lg leading-relaxed text-ink-2">
           {advice.options.length} lựa chọn TuTin đã kiểm người bán, điểm đánh giá và giá ở nơi khác.
         </p>
-        {personalized && (
-          <p className="inline-flex items-center gap-2 self-start rounded-full bg-brand-soft px-3 py-1 text-base font-semibold text-brand-ink">
-            <IconUser className="size-4" />
-            Đã chọn theo hồ sơ của bạn (gửi kèm câu hỏi, không lưu)
+        {brief && (
+          <p className="flex items-start gap-2 self-start rounded-2xl bg-brand-soft px-3 py-1.5 text-base leading-snug text-brand-ink">
+            <IconUser className="mt-0.5 size-4 shrink-0" />
+            <span>
+              <span className="font-bold">Đã chọn theo hồ sơ: {brief}</span> <span className="text-ink-2">(gửi kèm câu hỏi, không lưu)</span>
+            </span>
           </p>
         )}
       </header>
@@ -37,6 +43,7 @@ export function AdviceCard({ advice, onCheck, onNew, personalized = false }: { a
           const v = VERDICT[o.verdict];
           const best = o.cheaper[0];
           const order = new Map(o.sources.map((s, n) => [s.id, n + 1]));
+          const size = profile && (o.product.category === "quan_ao" || o.product.category === "giay") ? sizeForProduct(profile, { name: o.product.name, category: o.product.category }) : undefined;
           return (
             <li key={o.product.url ?? i} className={`${card} overflow-hidden`}>
               <div className="flex flex-col gap-3 p-5">
@@ -56,6 +63,12 @@ export function AdviceCard({ advice, onCheck, onNew, personalized = false }: { a
                       {o.product.price && <BudgetChip price={Math.min(o.product.price.vnd, best?.price.vnd ?? Infinity)} />}
                       {o.product.seller_name && <span>{o.product.seller_name} trên Tiki</span>}
                     </p>
+                    {size && (
+                      <p className="inline-flex items-center gap-1.5 self-start rounded-full bg-brand-soft px-3 py-1 text-base font-bold text-brand-ink" title={size.reason}>
+                        <IconUser className="size-4" />
+                        Size gợi ý cho bạn: {size.value}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <p className="text-lg font-semibold leading-relaxed text-ink">{o.headline}</p>
