@@ -139,7 +139,7 @@ export async function runPaymentScam(ctx: AgentContext): Promise<AgentReport> {
         continue;
       }
       if (q.kind === "text") {
-        ctx.evidence.add({ source_type: "user_qr", label, excerpt: "Không đọc được thông tin chuyển khoản hoặc đường dẫn từ mã này.", verification_status: "unverified" });
+        ctx.evidence.add({ source_type: "user_qr", label, excerpt: "Mã này chứa chữ, không phải mã chuyển khoản VietQR hay link. TuTin đọc phần chữ như một tin nhắn.", verification_status: "observed_not_independently_verified" });
       }
       if (q.kind !== "vietqr") continue;
 
@@ -321,9 +321,12 @@ export async function runPaymentScam(ctx: AgentContext): Promise<AgentReport> {
   });
 
   if (verdict === "chua_du_du_lieu") {
+    const textQr = ctx.qrs.some((q) => q.kind === "text");
     missing.push(hasPaymentContext
       ? "Chưa đủ thông tin để đánh giá yêu cầu thanh toán. Bạn có thể dán thêm đoạn trao đổi về khoản tiền này."
-      : "Chưa đọc được yêu cầu chuyển tiền, mã QR thanh toán hay link để kiểm. Bạn có thể dán thêm đoạn tin nhắn hoặc tải mã QR chuyển khoản.");
+      : textQr
+        ? "Mã QR này không phải mã chuyển khoản: bên trong chỉ có chữ, không có số tài khoản, số tiền hay link. Mã chuyển khoản thật thường là VietQR, mở được bằng app ngân hàng. Shop có gửi kèm tin nhắn thì bạn dán thêm vào ô tin nhắn."
+        : "Chưa đọc được yêu cầu chuyển tiền, mã QR thanh toán hay link để kiểm. Bạn có thể dán thêm đoạn tin nhắn hoặc tải mã QR chuyển khoản.");
   }
   if (hasPaymentContext) actions.push({ type: "verify_official", label: "Kiểm tra trong app chính thức", text: "Mở app ngân hàng / app sàn, đọc kỹ tên người nhận và số tiền trước khi bấm chuyển. Đơn trên sàn thì chỉ thanh toán trong app sàn.", requires_authorization: false });
   if (risk === "high")
