@@ -263,9 +263,9 @@ function ProductHome({ onSubmit, initial = "", imageInput = false }: { onSubmit:
       {image && (
         <div className="flex items-center gap-3 rounded-2xl bg-brand-soft p-2.5 pr-2">
           {/* eslint-disable-next-line @next/next/no-img-element -- ảnh data URI trên máy, không qua next/image */}
-          <img src={image} alt="Ảnh chụp màn hình bạn chọn" className="size-16 shrink-0 rounded-xl bg-white object-cover object-top" />
+          <img src={image} alt="Ảnh chụp màn hình bạn chọn" className="h-20 w-14 shrink-0 rounded-lg bg-white object-cover ring-1 ring-line" />
           <div className="min-w-0 flex-1">
-            <p className="text-base font-bold text-brand-ink">Ảnh chụp màn hình · {Math.max(1, Math.round(dataUriBytes(image) / 1024))} KB</p>
+            <p className="text-base font-bold text-brand-ink">Ảnh chụp · {Math.max(1, Math.round(dataUriBytes(image) / 1024))} KB</p>
             <p className="text-sm leading-snug text-ink-2">Ảnh được gửi cho Google Gemini để đọc, TuTin không lưu ảnh.</p>
           </div>
           <button type="button" onClick={() => setImage(undefined)} aria-label="Bỏ ảnh" className="flex size-12 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-white hover:text-ink">

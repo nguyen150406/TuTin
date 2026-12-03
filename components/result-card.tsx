@@ -137,6 +137,9 @@ export function ResultCard({
   const ui = VERDICT_UI[result.verdict];
   const order = new Map(result.sources.map((s, i) => [s.id, i + 1]));
   const p = result.product;
+  const fromShot = result.sources.some((s) => s.kind === "anh_chup");
+  // Model hay mở đầu kết luận bằng chính nhãn ("Đừng mua: …") trong khi nhãn đã in to ngay trên.
+  const headline = stripLabel(result.headline, ui.label);
   const best = result.cheaper[0];
   const watchable = watch && Boolean(checkId) && canWatch(result);
   const at = (sourceId: string) => {
@@ -156,7 +159,7 @@ export function ResultCard({
   const openSources = () => setSourcesOpen(true);
 
   const share = async () => {
-    const text = `TuTin kiểm tra "${p.name}": ${ui.label}. ${result.headline}`;
+    const text = `TuTin kiểm tra "${p.name}": ${ui.label}. ${headline}`;
     const url = shareUrl ?? window.location.href;
     try {
       if (navigator.share) await navigator.share({ title: "TuTin", text, url });
@@ -205,7 +208,7 @@ export function ResultCard({
           <h1 className="line-clamp-2 text-[1.25rem] font-extrabold leading-snug tracking-[-0.02em] text-ink">{p.name}</h1>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-base font-medium text-ink-3">
             <span>
-              {p.url || p.platform !== "khac" ? PLATFORM_LABEL[p.platform] : "Tìm theo tên"}
+              {p.url || p.platform !== "khac" ? PLATFORM_LABEL[p.platform] : fromShot ? "Từ ảnh chụp" : "Tìm theo tên"}
               {p.seller_name ? ` · ${p.seller_name}` : ""}
             </span>
             {p.price ? <span className="font-bold tabular-nums text-ink-2">· {vnd(p.price.vnd)}</span> : null}
@@ -230,7 +233,7 @@ export function ResultCard({
             <ui.icon className="size-4" /> Kết luận
           </span>
           <p className="relative mt-3 text-[2.5rem] font-extrabold leading-none tracking-[-0.045em] sm:text-[2.75rem]">{ui.label}</p>
-          <p className="relative mt-2.5 text-lg font-semibold leading-relaxed text-white/95">{result.headline}</p>
+          <p className="relative mt-2.5 text-lg font-semibold leading-relaxed text-white/95">{headline}</p>
           {result.partial && (
             <p className="relative mt-3 flex flex-wrap items-center gap-x-3 text-base text-white/95">
               Phần phân tích bị gián đoạn, kiểm lại thường sẽ có kết luận.
@@ -530,4 +533,11 @@ export function ResultCard({
       </p>
     </article>
   );
+}
+
+function stripLabel(headline: string, label: string): string {
+  const h = headline.trim();
+  if (!h.toLowerCase().startsWith(label.toLowerCase())) return h;
+  const rest = h.slice(label.length).replace(/^\s*[:\-–—,.]\s*/, "");
+  return rest && rest !== h.slice(label.length) ? rest.charAt(0).toUpperCase() + rest.slice(1) : h;
 }

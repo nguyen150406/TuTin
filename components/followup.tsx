@@ -128,7 +128,7 @@ export function Followup({ checkId, onRecheck, gemini = false }: { checkId: stri
             <label htmlFor={`hoi-${checkId}`} className="sr-only">
               Câu hỏi của bạn
             </label>
-            <input id={`hoi-${checkId}`} value={q} onChange={(e) => setQ(e.target.value)} maxLength={300} placeholder="Gõ câu hỏi, vd: pin dùng bao lâu?" className={`${field} min-h-13 flex-1`} />
+            <input id={`hoi-${checkId}`} value={q} onChange={(e) => setQ(e.target.value)} maxLength={300} placeholder="Gõ câu hỏi của bạn" className={`${field} min-h-13 flex-1`} />
             <button type="submit" disabled={!q.trim() || Boolean(asking)} className={`${btn.primary} min-h-13 shrink-0 px-5`} aria-label="Gửi câu hỏi">
               Hỏi
               <IconArrowRight className="size-5" />

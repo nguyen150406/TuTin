@@ -286,7 +286,7 @@ export async function runCheck(input: RunInput, emitRaw: Emit, deps: RunDeps): P
     emit({ event: "done", data: {} });
     return outcome("ask");
   }
-  linkDone("done", link.name_only ? "Tìm theo tên bạn gõ" : platformLabel(link.platform));
+  linkDone("done", link.name_only ? (shot?.ten_san_pham ? "Tìm theo tên trên ảnh" : "Tìm theo tên bạn gõ") : platformLabel(link.platform));
   // Kiểm từ ảnh: kết quả gắn với ảnh (giá, câu trên ảnh) → không tra, không ghi cache.
   const cacheKey = shot ? undefined : cacheKeyOf(link, nameHint);
 

@@ -707,6 +707,8 @@ describe("kiểm từ ảnh chụp màn hình (F4)", () => {
     expect(r.reasons.map((x) => x.text)).toEqual(["Giá trên ảnh 99.000 đ, FPT Shop bán 269.000 đ"]); // 79.000 đ không có trên ảnh → bỏ
     expect(r.scam_signals.map((x) => x.code)).toContain("chuyen_khoan_ngoai_san");
     expect(out.usage.input_tokens).toBe(200); // tính cả lượt đọc ảnh
+    expect(JSON.stringify(events)).toContain("Tìm theo tên trên ảnh");
+    expect(JSON.stringify(events)).not.toContain("Tìm theo tên bạn gõ");
     // Chữ đọc từ ảnh không lưu vào bằng chứng 24h (spec: không lưu ảnh chụp trên server).
     expect(out.evidence?.pages.some((p) => p.url.startsWith("tutin:"))).toBe(false);
   });
