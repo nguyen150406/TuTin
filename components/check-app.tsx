@@ -1,8 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { priceFit, vnd } from "@/lib/personal/budget";
+import type { Profile } from "@/lib/personal/profile";
+import { useBudget, usePurchases } from "@/lib/ui/budget";
 import { errorView } from "@/lib/ui/check-state";
 import { IMAGE_ONLY_INPUT } from "@/lib/ui/image";
+import { profileForRequest } from "@/lib/ui/profile";
 import { useCheck, type CaseExtra } from "@/lib/ui/use-check";
 import { AdviceCard } from "./advice-card";
 import { CaseCard } from "./case-card";
@@ -18,17 +22,43 @@ import { btn, field, Shell } from "./ui";
 /** Người dùng gõ tên (không dán link): Bỏ qua = kiểm tiếp theo đúng tên đã gõ. Dán link: Bỏ qua = về trang chủ. */
 const looksLikeLink = (s: string) => /https?:\/\/|www\.|\.vn\b|\.com\b|shp\.ee|tiktok/i.test(s);
 
-function Ask({ question, quickReplies, onAnswer, onSkip }: { question: string; quickReplies: string[]; onAnswer: (t: string) => void; onSkip: () => void }) {
+type AskKind = "ten" | "ngan_sach" | "nhu_cau";
+
+const ASK_COPY: Record<AskKind, { title: string; label: string; withReplies: string; placeholder: string; submit: string; skip: string }> = {
+  ten: { title: "TuTin cần bạn giúp một chút", label: "Tên sản phẩm", withReplies: "Hoặc gõ tên hãng và mẫu", placeholder: "Ví dụ: Tai nghe Redmi Buds 6 Play", submit: "Tiếp tục kiểm tra", skip: "Bỏ qua" },
+  ngan_sach: { title: "Cho TuTin hỏi thêm một chút", label: "Số tiền bạn định chi", withReplies: "Hoặc gõ số tiền, ví dụ 700k", placeholder: "Ví dụ: dưới 700k", submit: "Tiếp tục tư vấn", skip: "Chưa nghĩ ra, chọn giúp mình" },
+  nhu_cau: { title: "Cho TuTin hỏi thêm một chút", label: "Nhu cầu của bạn", withReplies: "Hoặc gõ ngắn: dùng để làm gì, cho ai", placeholder: "Ví dụ: chạy bộ buổi sáng", submit: "Tiếp tục tư vấn", skip: "Bỏ qua câu này" },
+};
+
+/** Câu TuTin hỏi lại: tên mẫu (lọc tên), hoặc ngân sách / nhu cầu khi tư vấn (F6). */
+export function Ask({
+  question,
+  quickReplies,
+  onAnswer,
+  onSkip,
+  kind = "ten",
+  remaining,
+}: {
+  question: string;
+  quickReplies: string[];
+  onAnswer: (t: string) => void;
+  onSkip: () => void;
+  kind?: AskKind;
+  /** Ngân sách tháng còn lại trên máy (khi hỏi ngân sách): thêm một lựa chọn nhanh. */
+  remaining?: number;
+}) {
   const [text, setText] = useState("");
+  const copy = ASK_COPY[kind];
+  const replies = kind === "ngan_sach" && remaining && remaining >= 50_000 ? [`Dưới ${vnd(remaining)} (ngân sách tháng còn lại)`, ...quickReplies] : quickReplies;
   return (
     <section className="flex flex-col gap-5 rounded-lg bg-surface p-5 shadow-card sm:p-6">
       <div className="flex flex-col gap-2">
-        <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">TuTin cần bạn giúp một chút</h1>
+        <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">{copy.title}</h1>
         <p className="text-lg leading-relaxed text-ink-2">{question}</p>
       </div>
-      {quickReplies.length > 0 && (
+      {replies.length > 0 && (
         <ul aria-label="Gợi ý trả lời nhanh" className="flex flex-col gap-2">
-          {quickReplies.map((r) => (
+          {replies.map((r) => (
             <li key={r}>
               <button type="button" onClick={() => onAnswer(r)} className="flex min-h-13 w-full items-center rounded-2xl bg-surface-alt px-4 py-3 text-left text-lg font-semibold leading-snug text-ink transition-colors hover:bg-sky">
                 {r}
@@ -45,21 +75,22 @@ function Ask({ question, quickReplies, onAnswer, onSkip }: { question: string; q
         }}
       >
         <label htmlFor="answer" className="sr-only">
-          Tên sản phẩm
+          {copy.label}
         </label>
         <input
           id="answer"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          autoFocus={quickReplies.length === 0 /* có gợi ý: không bật bàn phím che mất gợi ý */}
-          placeholder={quickReplies.length ? "Hoặc gõ tên hãng và mẫu" : "Ví dụ: Tai nghe Redmi Buds 6 Play"}
+          autoFocus={replies.length === 0 /* có gợi ý: không bật bàn phím che mất gợi ý */}
+          placeholder={replies.length ? copy.withReplies : copy.placeholder}
+          maxLength={200}
           className={`${field} min-h-14`}
         />
         <button type="submit" disabled={!text.trim()} className={btn.primary}>
-          Tiếp tục kiểm tra
+          {copy.submit}
         </button>
         <button type="button" onClick={onSkip} className={`${btn.quiet} self-center text-lg`}>
-          Bỏ qua
+          {copy.skip}
         </button>
       </form>
     </section>
@@ -114,6 +145,10 @@ function ErrorView({
 
 export function CheckApp({ tryOn = false, watch = false, imageInput = false, family = false }: { tryOn?: boolean; watch?: boolean; imageInput?: boolean; family?: boolean }) {
   const { state, start, answer, reset } = useCheck();
+  /** Hồ sơ gửi kèm lượt tư vấn đang chạy (F6): gửi lại khi trả lời câu hỏi lại; có thì kết quả ghi "đã chọn theo hồ sơ". */
+  const [profile, setProfile] = useState<Profile | undefined>(undefined);
+  const budget = useBudget();
+  const purchases = usePurchases();
   const [draft, setDraft] = useState("");
   const [startedAt, setStartedAt] = useState<number | undefined>(undefined);
   const [tab, setTab] = useState<HomeTab>("mua");
@@ -128,7 +163,9 @@ export function CheckApp({ tryOn = false, watch = false, imageInput = false, fam
     setTab("mua");
     setStartedAt(Date.now());
     setDraft(input);
-    start(input, undefined, image);
+    const p = image ? undefined : profileForRequest(input);
+    setProfile(p);
+    start(input, undefined, image, p);
   };
   /** Chạy lại lượt thẩm định gần nhất: kèm ảnh nếu còn; lượt chỉ có ảnh mà ảnh đã mất (tải lại trang) thì về trang chủ. */
   const again = () => {
@@ -190,8 +227,18 @@ export function CheckApp({ tryOn = false, watch = false, imageInput = false, fam
           <Ask
             question={state.question.question}
             quickReplies={state.question.quick_replies}
-            onAnswer={(t) => answer(t)}
-            onSkip={() => (state.input && !looksLikeLink(state.input) ? answer(state.input) : goHome())}
+            kind={state.question.kind}
+            remaining={state.question.kind === "ngan_sach" ? priceFit(budget, purchases, 0, new Date()).remaining : undefined}
+            onAnswer={(t) => answer(t, profile)}
+            onSkip={() =>
+              state.question?.kind === "ngan_sach"
+                ? answer("Chưa có ngân sách", profile)
+                : state.question?.kind === "nhu_cau"
+                  ? answer("Bỏ qua", profile)
+                  : state.input && !looksLikeLink(state.input)
+                    ? answer(state.input)
+                    : goHome()
+            }
           />
         )}
         {state.phase === "result" && state.result?.mode === "tham_dinh" && (
@@ -207,7 +254,7 @@ export function CheckApp({ tryOn = false, watch = false, imageInput = false, fam
             gemini={imageInput}
           />
         )}
-        {state.phase === "result" && state.result?.mode === "tu_van" && <AdviceCard advice={state.result} onCheck={begin} onNew={() => goHome()} />}
+        {state.phase === "result" && state.result?.mode === "tu_van" && <AdviceCard advice={state.result} onCheck={begin} onNew={() => goHome()} personalized={Boolean(profile)} />}
         {state.phase === "result" && state.result?.mode === "bao_ve" && (
           <CaseCard
             result={state.result}

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { getFamilyKey } from "@/lib/ui/family-key";
+import { decodeQrPayload, type DecodedQr } from "@/lib/services/vietqr";
 import { decodeQrFile } from "@/lib/ui/qr-decode";
 import type { CaseExtra } from "@/lib/ui/use-check";
 import { IconArrowRight, IconCheck, IconQr, IconShield } from "./icons";
@@ -11,6 +12,13 @@ import { btn, field } from "./ui";
 // Ảnh QR giải mã ngay trên trình duyệt, không gửi ảnh lên máy chủ; thông tin nhạy cảm được che trước khi xử lý.
 
 type Submit = (input: string, extra: CaseExtra) => void;
+
+const QR_LABEL: Record<DecodedQr["kind"], string> = {
+  vietqr: "Mã QR chuyển khoản",
+  emv_other: "Mã QR thanh toán (không theo chuẩn VietQR)",
+  url: "Mã QR chứa link (TuTin không mở link)",
+  text: "Mã QR chỉ chứa chữ, không phải mã chuyển khoản",
+};
 
 /** Ngày hôm nay theo giờ Việt Nam để không khóa nhầm ngày hiện tại từ 00:00–07:00 sáng. */
 const vnToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
@@ -53,7 +61,7 @@ export function PaymentForm({ onSubmit }: { onSubmit: Submit }) {
     try {
       const payload = await decodeQrFile(f);
       if (!payload) setQrError("Không đọc được mã QR trong ảnh này. Bạn thử ảnh rõ hơn, chụp thẳng mã nhé.");
-      else setQr({ payload, label: payload.startsWith("000201") ? "Mã QR chuyển khoản" : /^https?:/i.test(payload) ? "Mã QR chứa link (TuTin không mở link)" : "Mã QR chứa chữ" });
+      else setQr({ payload, label: QR_LABEL[decodeQrPayload(payload).kind] });
     } catch {
       setQrError("Trình duyệt chưa đọc được ảnh này.");
     } finally {

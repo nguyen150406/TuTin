@@ -56,6 +56,8 @@ const NAPAS_GUID = "A000000727";
 export function decodeQrPayload(payload: string): DecodedQr {
   const s = payload.trim();
   if (/^https?:\/\//i.test(s)) return { kind: "url", url: s };
+  // Link không ghi https:// (vd "shopee-hoantien.xyz/nhan-tien"): đuôi tên miền phải là chữ để "1.250.000" không thành link.
+  if (/^(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]\S*)?$/i.test(s)) return { kind: "url", url: `https://${s}` };
   if (!/^000201/.test(s)) return { kind: "text", text: s.slice(0, 500) };
   const tlv = parseTlv(s);
   if (!tlv) return { kind: "text", text: s.slice(0, 500) };

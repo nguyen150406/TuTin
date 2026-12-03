@@ -1,9 +1,11 @@
 import { z } from "zod";
 import type { LlmClient, Usage } from "@/lib/llm";
+import { profileSummary, type Profile } from "@/lib/personal/profile";
 import type { AdviceResult } from "@/lib/schema/check";
 import type { CheckEvent, PlanStep, StepStatus } from "@/lib/schema/events";
 import { searchWeb } from "@/lib/tools/search-web";
 import { tikiProduct, tikiSearch, type TikiSearchItem } from "@/lib/tools/tiki";
+import { NUM, parseBudget, type Budget } from "./advice-text";
 import { Ledger } from "./ledger";
 import { matchProduct, normalize } from "./match";
 import { pickRetailers, type RunDeps, type RunOutcome } from "./runner";
@@ -23,52 +25,8 @@ export const ADVICE_PLAN: PlanStep[] = [
   { id: "p4", label: "Kiểm tra lại bằng chứng" },
 ];
 
-// ---------- Nhận diện câu tư vấn + ngân sách (code) ----------
-
-const NUM = String.raw`(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(triệu|tr|củ|k|nghìn|ngàn|đ|vnđ)?(\d)?(?![\p{L}²])`;
-
-/** "3 triệu" → 3.000.000; "500k" → 500.000; "1tr5" → 1.500.000; "2.500.000đ" → 2.500.000. */
-function toVnd(num: string, unit: string | undefined, tail: string | undefined): number | undefined {
-  const u = (unit ?? "").toLowerCase();
-  if (/^(triệu|tr|củ)$/.test(u)) return Math.round((parseFloat(num.replace(",", ".")) + (tail ? Number(tail) / 10 : 0)) * 1_000_000);
-  if (/^(k|nghìn|ngàn)$/.test(u)) return Math.round(parseFloat(num.replace(",", ".")) * 1000);
-  const plain = Number(num.replace(/[.,]/g, ""));
-  return plain >= 10_000 ? plain : undefined; // số trần nhỏ (20m², 4 lít) không phải tiền
-}
-
-export type Budget = { min?: number; max?: number; /** "khoảng 3 triệu" → 3.000.000 */ around?: number; text: string };
-
-export function parseBudget(text: string): Budget | undefined {
-  const t = text.toLowerCase();
-  const range = t.match(new RegExp(String.raw`(?:từ\s*)?${NUM}\s*(?:-|–|đến|tới)\s*${NUM}`, "u"));
-  if (range) {
-    const a = toVnd(range[1], range[2] ?? range[5], range[3]);
-    const b = toVnd(range[4], range[5], range[6]);
-    if (a && b && b > a) return { min: a, max: b, text: range[0].trim() };
-  }
-  const m = t.match(new RegExp(String.raw`(dưới|tối đa|không quá|max|<=?|khoảng|tầm|cỡ|chừng|~|ngân sách|giá)?\s*${NUM}`, "gu"));
-  for (const hit of m ?? []) {
-    const p = hit.match(new RegExp(String.raw`(dưới|tối đa|không quá|max|<=?|khoảng|tầm|cỡ|chừng|~|ngân sách|giá)?\s*${NUM}`, "u"))!;
-    const v = toVnd(p[2], p[3], p[4]);
-    if (!v || (!p[3] && !p[1])) continue; // "20" trần không đơn vị, không từ chỉ giá → bỏ
-    if (v < 20_000 && !p[1]) continue; // "4K 60Hz" (độ phân giải) không phải ngân sách 4.000 đ
-    // "dưới 2 triệu": người hỏi thường muốn món gần mức đó → bỏ món quá rẻ (< 25%), thường là hàng không tên.
-    if (p[1] && /^(dưới|tối đa|không quá|max|<)/.test(p[1])) return { min: Math.round(v * 0.25), max: v, text: hit.trim() };
-    return { min: Math.round(v * 0.6), max: Math.round(v * 1.15), around: v, text: hit.trim() };
-  }
-  return undefined;
-}
-
-// Ranh giới từ cho tiếng Việt: \b của JS chỉ hiểu chữ ASCII ("gợi ý", "ốp" sẽ trượt).
-const ADVICE_RE = /(?<![\p{L}\d])(cần mua|muốn mua|định mua|nên mua (gì|loại|cái|hãng|mẫu|máy|con)|nên chọn|tư vấn|gợi ý|loại nào|hãng nào|mẫu nào|cái nào|máy nào|nào tốt|nào đáng mua|nào ngon)(?![\p{L}\d])/iu;
-
-/** Câu hỏi tư vấn (không có link): có ngân sách bằng tiền, hoặc hỏi "nên mua loại nào / tư vấn". */
-export function isAdviceRequest(text: string): boolean {
-  if (/https?:\/\/|\b[a-z0-9-]+\.(vn|com|net)\//i.test(text)) return false;
-  const t = text.trim();
-  if (t.length < 8 || t.length > 300) return false;
-  return ADVICE_RE.test(t) || Boolean(parseBudget(t));
-}
+// Nhận diện câu tư vấn + ngân sách: lib/agent/advice-text.ts (hàm thuần, trình duyệt cũng dùng để biết khi nào gửi hồ sơ).
+export { isAdviceRequest, parseBudget, type Budget } from "./advice-text";
 
 const FILLER = /(^|\s)(cho mình|cho tôi|tư vấn|gợi ý|không quá|tối đa|ngân sách|mình|tôi|em|anh|chị|cần|muốn|định|mua|một|cái|chiếc|nên|chọn|loại|hãng|mẫu|nào|tốt|ngon|đáng|giúp|với|ạ|nhé|nha|khoảng|tầm|dưới|giá|tiền|gì|thì|là)(?=\s|$)/gi;
 
@@ -117,6 +75,10 @@ const UnderstandInput = z.object({
   search_query: z.string().min(2).max(80),
   need_summary: z.string().min(2).max(140),
   assumptions: z.array(z.string().max(120)).max(3).default([]),
+  // F6: nhu cầu quá chung để chọn (vd "tai nghe" không rõ dùng làm gì) → một câu hỏi mục đích + 2–3 lựa chọn.
+  clarify: z
+    .object({ question: z.string().min(5).max(140), options: z.array(z.string().min(1).max(60)).min(2).max(3) })
+    .optional(),
 });
 const PickInput = z.object({ picks: z.array(z.number().int().min(0)).max(3) });
 
@@ -151,9 +113,31 @@ async function callTool<T>(llm: LlmClient, name: string, description: string, sc
 // ---------- Vòng tư vấn ----------
 
 const vnd = (n: number) => `${n.toLocaleString("de-DE")} đ`;
-const budgetText = (b: Budget) => (b.around ? `khoảng ${vnd(b.around)}` : b.min && b.max && !/dưới|tối đa|không quá|max|</.test(b.text) ? `${vnd(b.min)} – ${vnd(b.max)}` : b.max ? `tối đa ${vnd(b.max)}` : "");
+const budgetText = (b: Budget) =>
+  b.around ? `khoảng ${vnd(b.around)}` : b.min && b.max && !/dưới|tối đa|không quá|max|</.test(b.text) ? `${vnd(b.min)} – ${vnd(b.max)}` : b.max ? `tối đa ${vnd(b.max)}` : b.min ? `từ ${vnd(b.min)}` : "";
 
-export async function runAdvice(text: string, emit: (e: CheckEvent) => void, deps: RunDeps): Promise<RunOutcome> {
+/** Làm tròn mức giá cho dễ đọc: 487.000 → 500.000; 1.234.000 → 1.000.000. */
+export function niceRound(n: number): number {
+  const k = 10 ** Math.floor(Math.log10(n));
+  const steps = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 10];
+  return Math.round(steps.reduce((best, s) => (Math.abs(s * k - n) < Math.abs(best * k - n) ? s : best), 1) * k);
+}
+
+/** 3 mức giá cho câu hỏi ngân sách, lấy từ giá thật của các món tìm được (phân vị 1/3 và 2/3). */
+export function budgetTiers(prices: number[]): string[] | undefined {
+  const sorted = prices.filter((p) => p > 0).sort((a, b) => a - b);
+  if (sorted.length < 3) return undefined;
+  const a = niceRound(sorted[Math.floor(sorted.length / 3)]);
+  const b = niceRound(sorted[Math.floor((2 * sorted.length) / 3)]);
+  if (a >= b) return undefined;
+  return [`Dưới ${vnd(a)}`, `${vnd(a)} – ${vnd(b)}`, `Trên ${vnd(b)}`];
+}
+
+/** F6: câu trả lời cho các câu TuTin hỏi lại (theo thứ tự) và hồ sơ trên máy (chỉ dùng ở bước chọn món, không lưu). */
+export type AdviceOpts = { answers?: string[]; profile?: Profile };
+
+export async function runAdvice(text: string, emit: (e: CheckEvent) => void, deps: RunDeps, opts: AdviceOpts = {}): Promise<RunOutcome> {
+  const answers = (opts.answers ?? []).map((a) => a.trim()).filter(Boolean).slice(0, 2);
   const started = (deps.now ?? Date.now)();
   const elapsed = () => (deps.now ?? Date.now)() - started;
   const usage: Usage = { input_tokens: 0, output_tokens: 0 };
@@ -185,7 +169,15 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
 
   // 1. Hiểu nhu cầu: ngân sách do code đọc; câu tìm + tóm tắt do model (dự phòng: code).
   const understandDone = step("Đọc nhu cầu của bạn", "p1");
-  const budget = parseBudget(text);
+  // Ngân sách: trong câu hỏi, hoặc trong câu trả lời khi TuTin hỏi lại (F6). Câu hỏi có sẵn ngân sách thì chỉ hỏi tối đa 1 câu.
+  const textBudget = parseBudget(text);
+  const budget = textBudget ?? answers.map(parseBudget).find(Boolean);
+  const maxAsk = textBudget ? 1 : 2;
+  const ask = (kind: "ngan_sach" | "nhu_cau", question: string, quick_replies: string[]) => {
+    emit({ event: "ask", data: { kind, question, quick_replies } });
+    emit({ event: "done", data: {} });
+    return outcome("ask");
+  };
   const understood = await callTool(
     deps.llm,
     "understand_need",
@@ -193,9 +185,13 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
     UnderstandInput,
     [
       `Người dùng viết: """${text.slice(0, 300)}"""`,
+      ...(answers.length ? [`Người dùng trả lời thêm khi TuTin hỏi lại: """${answers.join(" · ").slice(0, 300)}"""`] : []),
       "search_query: 2–6 từ để tìm trên sàn: LOẠI SẢN PHẨM + 1 thông số quan trọng nếu có (vd \"máy lọc không khí\", \"tai nghe chống ồn\"). Không ghi giá, không ghi hãng nếu người dùng không nhắc.",
-      "need_summary: 1 câu tóm tắt nhu cầu (vd \"Máy lọc không khí cho phòng 20m², khoảng 3 triệu\").",
+      "need_summary: 1 câu tóm tắt nhu cầu, gồm cả điều người dùng trả lời thêm (vd \"Máy lọc không khí cho phòng 20m², khoảng 3 triệu\").",
       "assumptions: tối đa 2 giả định bạn phải tự đặt vì người dùng chưa nói (vd \"Chưa nói ngân sách: chọn món bán chạy, đánh giá cao\"). Không có thì [].",
+      answers.length < maxAsk
+        ? "clarify: CHỈ khi nhu cầu quá chung để chọn đúng món (không rõ dùng để làm gì, cho ai) – 1 câu hỏi ngắn về mục đích dùng và 2–3 lựa chọn ngắn. Đủ rõ thì bỏ trống. Không hỏi về giá."
+        : "clarify: bỏ trống.",
     ].join("\n"),
     usage,
     8_000,
@@ -206,6 +202,13 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
   const summary = understood?.need_summary?.trim() || [query, budget && budgetText(budget)].filter(Boolean).join(", ");
   trace.push(`nhu cầu: "${query}"${budget ? ` · ngân sách ${budget.min ?? 0}–${budget.max ?? "?"}` : ""}${understood ? "" : " (model không trả lời, code tự đọc)"}`);
   understandDone("done", budget ? `${query} · ${budgetText(budget)}` : query);
+
+  // F6: hỏi lại tối đa 2 câu – ngân sách trước (nếu câu hỏi chưa có), rồi mục đích dùng nếu model thấy nhu cầu quá chung.
+  const askBudgetFirst = !textBudget && answers.length === 0;
+  if (!askBudgetFirst && answers.length < maxAsk && understood?.clarify) {
+    trace.push("hỏi lại: mục đích dùng");
+    return ask("nhu_cau", understood.clarify.question, understood.clarify.options);
+  }
 
   // 2. Tìm ứng viên trên Tiki (API có giá, điểm, số đánh giá).
   const searchDone = step("Tìm trên Tiki", "p2");
@@ -226,6 +229,14 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
     ranked = [...ranked, ...more.filter((m) => !ids.has(m.id))];
     trace.push(`tìm rộng: "${broad}"`);
   }
+  if (askBudgetFirst) {
+    const tiers = budgetTiers(ranked.slice(0, 20).map((r) => r.price_vnd));
+    if (tiers) {
+      searchDone("done", `${ranked.length} món, giá từ ${vnd(Math.min(...ranked.map((r) => r.price_vnd)))}`);
+      trace.push("hỏi lại: ngân sách");
+      return ask("ngan_sach", "Bạn định chi khoảng bao nhiêu cho món này? TuTin sẽ chọn trong mức đó.", tiers);
+    }
+  }
   ranked = ranked.slice(0, 8);
   searchDone(ranked.length ? "done" : "error", ranked.length ? `${ranked.length} món hợp nhu cầu` : "Chưa tìm thấy món phù hợp");
   if (!ranked.length) {
@@ -243,6 +254,10 @@ export async function runAdvice(text: string, emit: (e: CheckEvent) => void, dep
     PickInput,
     [
       `Nhu cầu: ${summary}`,
+      // Hồ sơ dựng từ dữ liệu đã kiểm (ProfileSchema: số và lựa chọn cố định), chỉ dùng ở bước này, không vào kết quả hay log.
+      ...(opts.profile && profileSummary(opts.profile)
+        ? [`Người mua (hồ sơ họ tự nhập): ${profileSummary(opts.profile)}. Ưu tiên món hợp người mua nếu liên quan; nếu họ mua cho người khác (câu hỏi nói rõ) thì theo câu hỏi.`]
+        : []),
       "Danh sách (số thứ tự · tên · giá · điểm / số đánh giá):",
       ...ranked.map((it, i) => `${i} · ${it.name} · ${vnd(it.price_vnd)} · ${it.rating ?? "?"}★ / ${it.review_count}`),
       "Chọn tối đa 3 món ĐÚNG LOẠI người dùng cần (bỏ phụ kiện, món khác loại), ưu tiên đánh giá tốt, giá đa dạng. picks = mảng số thứ tự.",

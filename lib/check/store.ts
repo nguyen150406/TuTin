@@ -67,11 +67,13 @@ export class CheckStore {
     return copy;
   }
 
-  /** Mở lại lượt đang chờ trả lời (status "ask") để chạy tiếp với câu trả lời. */
+  /** Mở lại lượt đang chờ trả lời (status "ask") để chạy tiếp với câu trả lời. Tư vấn hỏi lại được 2 lần (F6):
+   * các câu trả lời nối bằng xuống dòng (ô trả lời một dòng nên không lẫn). */
   resume(id: string, answer: string): CheckRecord | undefined {
     const r = this.get(id);
     if (!r || r.status !== "ask") return undefined;
-    r.answer = answer;
+    const a = answer.replace(/\s+/g, " ").trim();
+    r.answer = r.answer ? `${r.answer}\n${a}` : a;
     r.status = "running";
     r.updated_at = this.now();
     return r;

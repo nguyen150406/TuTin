@@ -151,8 +151,10 @@ export async function runCase(req: CaseRequest, emit: (e: CheckEvent) => void, d
   // 1. Input Gateway.
   emit({ event: "plan", data: { steps: plan(req.route.kind === "ambiguous" ? ["p_in", "p_route"] : ["p_in", ...req.route.agents.map((a) => AGENT_PLAN[a]!), "p_family", "p_verify"]) } });
   const doneIn = step("Che số tài khoản, số điện thoại, mã bí mật", "p_in");
-  const pii = scanPii(req.raw);
   const qrs = req.qrs.slice(0, 3).map(decodeQrPayload);
+  // Mã QR chỉ chứa chữ (không phải VietQR / link): đọc phần chữ như tin nhắn, che thông tin nhạy cảm như chữ người dùng gõ.
+  const qrText = qrs.flatMap((q) => (q.kind === "text" ? [q.text] : []));
+  const pii = scanPii([req.raw.trim(), ...qrText].filter(Boolean).join("\n"));
   const piiDetail = describeCounts(pii.counts);
   doneIn("done", [piiDetail ? `Đã che ${piiDetail}` : "Không có thông tin nhạy cảm", qrs.length ? `${qrs.length} mã QR` : ""].filter(Boolean).join(" · "));
 

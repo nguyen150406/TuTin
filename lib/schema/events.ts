@@ -27,7 +27,8 @@ export const CheckEvent = z.discriminatedUnion("event", [
   }),
   z.object({
     event: z.literal("ask"),
-    data: z.object({ question: z.string(), quick_replies: z.array(z.string()) }),
+    // kind: "ten" hỏi tên mẫu (lọc tên), "ngan_sach" / "nhu_cau" khi tư vấn hỏi lại (F6). Không có = "ten".
+    data: z.object({ question: z.string(), quick_replies: z.array(z.string()), kind: z.enum(["ten", "ngan_sach", "nhu_cau"]).optional() }),
   }),
   z.object({ event: z.literal("result"), data: AnyResult }),
   z.object({ event: z.literal("error"), data: z.object({ code: ErrorCode, message: z.string() }) }),

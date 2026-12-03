@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { SHOP_LABEL, type CheckResult, type ShopType, type Source, type Verdict } from "@/lib/schema/check";
 import { PLATFORM_LABEL, vnd } from "@/lib/ui/check-state";
 import { isTryOnCategory } from "@/lib/schema/tryon";
+import { ForYou } from "./personal/for-you";
 import { TryOnEntry } from "./tryon/entry";
 import { canWatch, WatchForm } from "./watch-form";
 import { ReportDraft } from "./report-draft";
@@ -107,6 +108,12 @@ function Section({
       {isOpen && <div className="pb-5">{children}</div>}
     </div>
   );
+}
+
+/** Giá thấp nhất TuTin thấy cho món (giá trên trang hoặc nơi bán uy tín rẻ hơn). */
+function lowestPrice(r: CheckResult): number | undefined {
+  const all = [r.product.price?.vnd, ...r.cheaper.map((c) => c.price.vnd)].filter((v): v is number => typeof v === "number" && v > 0);
+  return all.length ? Math.min(...all) : undefined;
 }
 
 export function ResultCard({
@@ -305,6 +312,11 @@ export function ResultCard({
           </div>
         )}
       </section>
+
+      {/* Cá nhân hóa (trên máy): vừa ngân sách tháng không, "Tôi đã mua món này", size theo hồ sơ */}
+      {result.verdict !== "dung_mua" && (
+        <ForYou name={p.name} price={lowestPrice(result)} category={p.category} checkId={checkId} url={p.url} />
+      )}
 
       {/* Phân tích món: điểm mạnh, điểm cần lưu ý, hợp với ai – mỗi ý có nguồn */}
       {insight && (insight.pros.length > 0 || insight.cons.length > 0) && (

@@ -80,6 +80,13 @@ describe("VietQR", () => {
     expect(decodeQrPayload("https://shopee-hoantien.xyz/a").kind).toBe("url");
     expect(decodeQrPayload("hello").kind).toBe("text");
   });
+
+  it("QR chứa link không có https:// vẫn là link; số có dấu chấm không phải link", () => {
+    expect(decodeQrPayload("shopee-hoantien.xyz/nhan-tien")).toEqual({ kind: "url", url: "https://shopee-hoantien.xyz/nhan-tien" });
+    expect(decodeQrPayload("www.vietcombank.com.vn")).toEqual({ kind: "url", url: "https://www.vietcombank.com.vn" });
+    expect(decodeQrPayload("1.250.000").kind).toBe("text");
+    expect(decodeQrPayload("Chuyển khoản tại quầy").kind).toBe("text");
+  });
 });
 
 describe("danh bạ ngân hàng", () => {
