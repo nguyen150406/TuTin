@@ -1139,3 +1139,21 @@ describe("TuTin – nhu cầu đời thường, hỏi sàn", () => {
     for (const m of ["bao giờ có sale", "thanh toán bằng thẻ được không", "có giao ra Hà Nội không", "làm sao để biết hàng giả"]) expect((await ask(m)).usage.route).toBe("luat:hoi_san");
   });
 });
+
+describe("TuTin – chiêu lừa nói gọn, đã nhận hàng", () => {
+  it("“trúng thưởng bắt đóng phí”, “nhận quà phải nộp thuế” → cảnh báo ngay, không soạn giỏ quà", async () => {
+    for (const m of ["có người nhắn trúng thưởng iphone bắt đóng phí 500k", "nhận quà tri ân phải nộp thuế 200k"]) {
+      const r = await ask(m);
+      expect(r.usage.route).toBe("luat:lua_dao");
+      expect(textOf(r)).toMatch(/Đừng chuyển tiền/);
+    }
+  });
+  it("“tôi lỡ chuyển tiền rồi”, “chuyển nhầm tiền” → việc cần làm ngay", async () => {
+    expect((await ask("tôi lỡ chuyển tiền rồi, phải làm sao?")).usage.route).toBe("luat:bi_lua");
+    expect((await ask("chuyển nhầm tiền cho shop")).usage.route).toBe("luat:bi_lua");
+  });
+  it("“tôi nhận được hàng rồi” → nút xác nhận đã nhận cho đơn vừa giao", async () => {
+    const r = await ask("tôi nhận được hàng rồi");
+    expect(block(r, "actions")?.items[0].action.kind).toBe("confirm_received");
+  });
+});

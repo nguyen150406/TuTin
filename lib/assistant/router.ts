@@ -45,9 +45,9 @@ const RE = {
   setBudget: /(dat|dat lai|set|dieu chinh|doi|gioi han|dat muc|tang|giam).{0,24}(ngan sach|han muc)|(ngan sach|han muc).{0,16}(la|moi thang|mot thang|thang nay|thanh|xuong|len)\s*\d|(nhac|bao|canh bao)\b.{0,30}\b(tieu|chi|xai|dung)\b.{0,20}\d{2,3}\s*(%|phan tram)/,
   ret: /khong (tra|doi)( hang)? nua|huy yeu cau|tra hang|tra lai|doi hang|doi size|doi mau|doi sang|hoan tien|giao sai|sai (mau|size|co|mau ma|hang|phan loai)|bi loi|hang loi|hu hong|bi hu|bi vo|bi rach|bi moc|bi bung|thieu (hang|phu kien|mon|do)|khong giong (hinh|mo ta|anh)|khac mo ta|khieu nai|(muon|can|cho|duoc) tra( lai)?( hang| ve| shop)?$|(muon|can|xin) tra\b(?! (tien|gop|truoc|sau|bao nhieu|phi))|khong dung (hang|mau|size)/,
   cancel: /huy don|huy dat|huy mon|khong muon mua nua|dat nham|bo don|khong mua nua/,
-  received: /(da|vua|moi) nhan (duoc )?hang|xac nhan (da )?nhan|nhan duoc roi|hang (da )?(toi|den|ve) roi/,
+  received: /(da|vua|moi) nhan (duoc )?hang|xac nhan (da )?nhan|nhan duoc (hang )?roi|hang (da )?(toi|den|ve) roi|(toi|minh|em) nhan (duoc )?(hang|do|don) roi/,
   orders: /don (hang|cua toi|cua minh|cua em|vua dat|moi dat|gan nhat|dang giao|nao)|toi dau( roi)?|giao chua|hang (van |sao )?(chua|chang) (toi|den|ve|giao|thay)|chua (nhan duoc|thay) hang|sao (giao )?lau (the|vay|qua)|giao lau (qua|the|vay)|bao gio (toi|giao|nhan|den)|khi nao (toi|giao|nhan|den)|giao (luc|khi|hom) nao|(toi|den|giao) chua\b|theo doi don|trang thai|kiem tra don|xem don|lich su mua/,
-  pay: /chuyen khoan|chuyen tien|chuyen (coc|truoc)\b|\bck\b|\bstk\b|so tai khoan|dat coc|coc truoc|tien coc|\botp\b|ma xac (nhan|thuc)|nap tien|quet ma|ma qr|link thanh toan|trung thuong|nhan qua mien phi|phi (giu hang|kich hoat|mo khoa)|tai khoan ngan hang|thanh toan truoc|lua dao|scam/,
+  pay: /chuyen khoan|chuyen tien|chuyen (coc|truoc)\b|\bck\b|\bstk\b|so tai khoan|dat coc|coc truoc|tien coc|\botp\b|ma xac (nhan|thuc)|nap tien|quet ma|ma qr|link thanh toan|trung thuong|nhan qua mien phi|phi (giu hang|kich hoat|mo khoa)|tai khoan ngan hang|thanh toan truoc|lua dao|scam|(nop|dong) (thue|phi) (de |moi |thi )?(nhan|lay)|(nhan|lay) (qua|thuong|giai).{0,30}(nop|dong) (thue|phi)/,
   size: /\bsize\b|\bsai?z\b|\bco nao\b|mac (vua|size|co|so|duoc)|so (may|bao nhieu)|vua khong|chon size|giay so|\bcỡ\b|\bco (s|m|l|xl)\b/,
   compare: /so sanh|khac (gi|nhau)|cai nao (tot|hon|ngon|ben|dang)|nen chon (cai|mon|loai) nao|\bvs\b|hay hon|so voi (cac )?(loai|mon|cai|hang|noi|may) (khac|tuong tu|cung loai)|(loai|mon|cai) (nao|khac) tot hon|\bcompare\b|\b(hay|hoac)\b.{2,40}\b(tot|ngon|ben|xin|on|dang tien|dang mua|manh|em) hon\b/,
   deep: /kiem tra (gia|do tin cay|mon nay|san pham nay|sau|ky)|so gia|gia (o|tren) (cho|noi|san) khac|(re|thap) hon (o|tren) (cho|noi|san|shop|trang|web) khac|(cho|noi|san|shop) khac (co )?(ban )?(re|thap) hon|(o|tren) (tiki|shopee|lazada|tiktok)( shop)? (co )?(re|bao nhieu|gia)|co bi (lua|dat)|gia (co )?that khong|hang that|hang gia|chinh hang khong/,
@@ -1731,7 +1731,7 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
 
   // 3. Chuyển tiền / nghi lừa đảo → agent thanh toán.
   // Đã bị lừa, mất tiền: việc cần làm ngay (không cần model).
-  if (has(/\b(bi|da bi|vua bi|minh bi|toi bi) (lua|scam|chiem doat|lua dao)\b|\b(mat|bay) (het )?tien (roi|oan|vi)|\blay lai (duoc )?tien\b.*\b(lua|scam)\b|\b(shop|nguoi ban|ben ban|no) (lua|lua dao|scam)\b.*\b(khong|chua|chang) (giao|gui|tra)|da (chuyen|ck|chuyen khoan)\b.*\b(khong|chua) (giao|gui|tra loi|lien lac)|\b(chan|block) (so|zalo|lien lac|minh|toi)\b.*\b(chuyen|ck|tien)\b/, t)) {
+  if (has(/\b(bi|da bi|vua bi|minh bi|toi bi) (lua|scam|chiem doat|lua dao)\b|\b(mat|bay) (het )?tien (roi|oan|vi)|\blay lai (duoc )?tien\b.*\b(lua|scam)\b|\b(shop|nguoi ban|ben ban|no) (lua|lua dao|scam)\b.*\b(khong|chua|chang) (giao|gui|tra)|da (chuyen|ck|chuyen khoan)\b.*\b(khong|chua) (giao|gui|tra loi|lien lac)|\b(chan|block) (so|zalo|lien lac|minh|toi)\b.*\b(chuyen|ck|tien)\b|\blo (chuyen|ck|chuyen khoan|gui) (tien|khoan|roi)\b|\bchuyen (nham|lon) (tien|tai khoan|stk)\b|\b(da|lo) (chuyen|ck|chuyen khoan) (tien |khoan )?roi\b.{0,30}\b(lam sao|lam gi|phai lam|giup)/, t)) {
     return {
       route: "luat:bi_lua",
       blocks: [
@@ -1744,6 +1744,16 @@ async function dispatch(req: AssistantRequest, deps: Deps, meter: Meter): Promis
   }
   if (has(RE.pay, t)) {
     const detailed = msg.length >= 60 || /\d{6,}/.test(msg) || url;
+    // Chiêu quen thuộc nói gọn ("trúng thưởng bắt đóng phí", "nhận quà phải nộp thuế", "đặt cọc giữ hàng") → cảnh báo ngay, không cần model.
+    const known = /(trung thuong|trung giai|nhan qua|qua tang|qua tri an|hoan tien|hoan phi).{0,40}(dong|nop|chuyen|tra|mat) (phi|tien|thue|truoc)|(dong|nop) (phi|thue).{0,30}(nhan|lay) (qua|thuong|giai|hang)|(phi|tien) (kich hoat|mo khoa|giu hang|xac minh)/.test(t);
+    if (known && !/\d{6,}/.test(msg) && !url)
+      return {
+        route: "luat:lua_dao",
+        blocks: [
+          text("Đây là chiêu lừa quen thuộc: không có giải thưởng, quà tặng hay khoản hoàn tiền thật nào bắt bạn đóng phí / nộp thuế / chuyển tiền trước mới nhận.\n• Đừng chuyển tiền, đừng bấm link, đừng đọc mã OTP cho ai\n• Chặn số, báo cáo tin nhắn rác\n• Lỡ chuyển rồi: gọi ngay tổng đài ngân hàng để yêu cầu phong tỏa giao dịch\nCó số tài khoản hay link trong tin nhắn thì dán cả vào đây, mình kiểm giúp."),
+          suggest("Tôi lỡ chuyển tiền rồi, phải làm sao?"),
+        ],
+      };
     if (!detailed)
       return {
         route: "luat:chuyen_tien",
