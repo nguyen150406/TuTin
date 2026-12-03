@@ -179,7 +179,7 @@ function ChangeCard({ c, onUndone, onChanged }: { c: Extract<ActionCard, { type:
         )}
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[480px] text-left">
+        <table className="w-full text-left">
           <thead className="bg-cream text-ink-mute">
             <tr>
               <th className="p-2">Mục</th>
@@ -333,38 +333,42 @@ function VideoCard({ c, shopName, autoRender }: { c: Extract<ActionCard, { type:
   const { copied, copy } = useCopy();
   const s = c.data.script as unknown as Script;
   return (
-    <section className="card grid gap-4 p-4 text-sm sm:grid-cols-[auto_1fr]">
-      <VideoPlayer script={s} photos={c.data.photos} shopName={shopName} format={c.data.format} file={c.data.file} autoRender={autoRender} />
-      <div className="min-w-0 space-y-2">
-        <b>{c.title}</b>
-        <p className="text-xs text-ink-mute">{c.data.mode === "ai" ? "AI viết kịch bản" : "Kịch bản mẫu (AI không chạy)"} · {c.data.photos.length} ảnh · dựng ngay trên máy bạn</p>
-        <ol className="list-decimal space-y-0.5 pl-5 text-xs text-ink-soft">
-          {s.scenes.map((x, i) => (
-            <li key={i}>
-              <b className="text-ink">{x.headline}</b>
-              {x.sub ? ` – ${x.sub}` : ""} <span className="text-ink-mute">({x.seconds}s)</span>
-            </li>
-          ))}
-        </ol>
-        {c.data.issues.length > 0 && (
-          <p className={`rounded-xl border p-2 text-xs ${TONE.warn}`}>
-            <AlertTriangle size={12} className="mr-1 inline" aria-hidden />
-            Chữ trong video có từ dễ bị sàn phạt: {c.data.issues.map((i) => (i.terms.length ? i.terms.join(", ") : i.explanation)).join("; ")}
-          </p>
-        )}
-        {(s.caption || s.hashtags.length > 0) && (
-          <div className="rounded-2xl bg-cream p-2.5 text-xs">
-            <div className="mb-1 flex items-center justify-between">
-              <b>Caption đăng kèm</b>
-              <button type="button" className="font-semibold text-brand" onClick={() => void copy("cap", `${s.caption}\n${s.hashtags.join(" ")}`)}>
-                <ClipboardCopy size={12} className="mr-1 inline" aria-hidden />
-                {copied === "cap" ? "Đã chép" : "Sao chép"}
-              </button>
+    // Chia cột theo bề rộng của chính thẻ (container query), không theo cửa sổ: trong khung trợ lý hẹp ~400px
+    // video nằm trên, kịch bản bên dưới; chỉ khi thẻ đủ rộng (≥ 36rem) mới đặt hai cột cạnh nhau.
+    <section className="card @container p-4 text-sm">
+      <div className="grid gap-4 @xl:grid-cols-[auto_minmax(0,1fr)]">
+        <VideoPlayer script={s} photos={c.data.photos} shopName={shopName} format={c.data.format} file={c.data.file} autoRender={autoRender} />
+        <div className="min-w-0 space-y-2">
+          <b>{c.title}</b>
+          <p className="text-xs text-ink-mute">{c.data.mode === "ai" ? "AI viết kịch bản" : "Kịch bản mẫu (AI không chạy)"} · {c.data.photos.length} ảnh · dựng ngay trên máy bạn</p>
+          <ol className="list-decimal space-y-0.5 pl-5 text-xs text-ink-soft">
+            {s.scenes.map((x, i) => (
+              <li key={i}>
+                <b className="text-ink">{x.headline}</b>
+                {x.sub ? ` – ${x.sub}` : ""} <span className="text-ink-mute">({x.seconds}s)</span>
+              </li>
+            ))}
+          </ol>
+          {c.data.issues.length > 0 && (
+            <p className={`rounded-xl border p-2 text-xs ${TONE.warn}`}>
+              <AlertTriangle size={12} className="mr-1 inline" aria-hidden />
+              Chữ trong video có từ dễ bị sàn phạt: {c.data.issues.map((i) => (i.terms.length ? i.terms.join(", ") : i.explanation)).join("; ")}
+            </p>
+          )}
+          {(s.caption || s.hashtags.length > 0) && (
+            <div className="rounded-2xl bg-cream p-2.5 text-xs">
+              <div className="mb-1 flex items-center justify-between">
+                <b>Caption đăng kèm</b>
+                <button type="button" className="font-semibold text-brand" onClick={() => void copy("cap", `${s.caption}\n${s.hashtags.join(" ")}`)}>
+                  <ClipboardCopy size={12} className="mr-1 inline" aria-hidden />
+                  {copied === "cap" ? "Đã chép" : "Sao chép"}
+                </button>
+              </div>
+              <p>{s.caption}</p>
+              <p className="mt-1 text-brand">{s.hashtags.join(" ")}</p>
             </div>
-            <p>{s.caption}</p>
-            <p className="mt-1 text-brand">{s.hashtags.join(" ")}</p>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </section>
   );
