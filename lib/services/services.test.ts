@@ -27,6 +27,18 @@ describe("PII masking", () => {
     expect(s.entities.find((e) => e.type === "account")?.raw).toBe("0123456789");
   });
 
+  it("STK viết theo nhóm có nhóm cuối ngắn hoặc dùng dấu chấm vẫn che hết, đuôi hiển thị đúng; số tiền giữ nguyên", () => {
+    const a = scanPii("STK: 1903 5555 6666 77 Techcombank");
+    expect(a.masked).toBe("STK: [STK •••• 6677] Techcombank");
+    expect(a.entities[0].raw.replace(/\D/g, "")).toBe("19035555666677");
+    expect(scanPii("số tk 0011 2233 44 VCB").masked).toBe("số tk [STK •••• 3344] VCB");
+    const d = scanPii("STK 0123.456.789 Vietcombank, chuyển 1.250.000đ hoặc 350.000.000");
+    expect(d.masked).toBe("STK [STK •••• 6789] Vietcombank, chuyển 1.250.000đ hoặc 350.000.000");
+    expect(d.entities[0].raw.replace(/\D/g, "")).toBe("0123456789");
+    expect(scanPii("Gọi (+84) 912345678 nhé").masked).toBe("Gọi [SĐT •••678] nhé");
+    expect(scanPii("ngày 03.12.2026, mã đơn 2412039, size 42").entities).toHaveLength(0);
+  });
+
   it("số thẻ chỉ che khi qua Luhn; mật khẩu, CVV, CCCD", () => {
     expect(luhn("4111 1111 1111 1111")).toBe(true);
     const s = scanPii("thẻ 4111 1111 1111 1111 cvv 123, mật khẩu: abc@123, CCCD 001234567890");

@@ -91,7 +91,7 @@ const RULES: Rule[] = [
   {
     type: "phone",
     // Di động VN: 0[3|5|7|8|9]xxxxxxxx, +84 / 84 …; cho phép dấu cách / chấm giữa các nhóm.
-    re: /(?<![\d.,])((?:\+?84|0)[ .-]?[35789](?:[ .-]?\d){8})(?![.,]?\d)/g,
+    re: /(?<![\d.,])((?:\(\+?84\) ?|\+?84|0)[ .-]?[35789](?:[ .-]?\d){8})(?![.,]?\d)/g,
     mask: (m) => `[SĐT •••${tail(onlyDigits(m[1]), 3)}]`,
   },
   {
@@ -101,11 +101,13 @@ const RULES: Rule[] = [
   },
   {
     type: "account",
-    // Chuỗi 6–19 chữ số liền (giữ số 0 đầu), hoặc nhóm cách bằng dấu cách / gạch. Không bắt số tiền "1.500.000".
-    re: /(?<![\d.,])(\d{6,19}|\d{3,6}(?:[ -]\d{3,6}){1,4})(?![\d.,]?\d)/g,
+    // Chuỗi 6–19 chữ số liền (giữ số 0 đầu), hoặc nhóm cách bằng dấu cách / gạch / chấm; nhóm cuối có thể ngắn
+    // ("1903 5555 6666 77"). Không bắt số tiền "1.500.000", "350.000.000".
+    re: /(?<![\d.,])(\d{6,19}|\d{3,6}(?:[ .-]\d{3,6}){0,3}[ .-]\d{1,6})(?![\d.,]?\d)/g,
     mask: (m) => {
       const d = onlyDigits(m[1]);
       if (d.length < 8 || d.length > 19) return undefined;
+      if (/^[1-9]\d{0,2}(?:\.\d{3})+$/.test(m[1])) return undefined; // số tiền viết nhóm nghìn bằng dấu chấm
       return `[STK •••• ${tail(d, 4)}]`;
     },
   },
