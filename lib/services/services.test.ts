@@ -165,6 +165,12 @@ describe("URL check", () => {
     expect(c?.signals).toEqual([]);
     expect(c?.official).toBeDefined();
   });
+  it("ShopeeFood / ShopeePay là tên miền thật của Shopee, không bị coi là giả", () => {
+    for (const u of ["https://shopeefood.vn/ho-chi-minh/quan-a", "https://shopeepay.vn/uu-dai", "https://help.shopeepay.vn/"]) {
+      expect(heuristics(u)?.signals.map((s) => s.code), u).not.toContain("lookalike_domain");
+    }
+    expect(heuristics("https://shopeefood-hoantien.com/x")?.signals.map((s) => s.code)).toContain("lookalike_domain");
+  });
   it("Safe Browsing chỉ nhận URL đã bỏ query", async () => {
     let body = "";
     const f = (async (_u: string, init: RequestInit) => {
