@@ -109,6 +109,29 @@ describe("startCheck + checkStream (SAA-26)", () => {
     expect("error" in s3 && s3.error.status).toBe(404);
   });
 
+  it("trả lời rơi vào máy chủ khác khi bản ghi chờ trả lời chưa kịp lưu DB (Vercel 03/12) → đọc lại vài lần, không báo 404", async () => {
+    const first = new CheckStore();
+    const s1 = await startCheck({ input: "https://vt.tiktok.com/abc" }, { store: first, repo: null, llm: fakeLlm, run: fakeRun });
+    if ("error" in s1) throw new Error("x");
+    await readAll(checkStream(first, s1.record.id));
+    const saved = { ...s1.record, events: [...s1.record.events] };
+    let loads = 0;
+    const repo = {
+      save: async () => {},
+      load: async () => (++loads < 3 ? undefined : saved),
+      findCached: async () => undefined,
+      loadEvidence: async () => undefined,
+      purgeEvidence: async () => 0,
+    };
+    const other = new CheckStore();
+    const s2 = await startCheck({ check_id: s1.record.id, answer: "Redmi Buds 6 Play" }, { store: other, repo, llm: fakeLlm, run: fakeRun, limits: null });
+    expect("error" in s2).toBe(false);
+    expect(loads).toBe(3);
+    // Không có bản ghi thật thì vẫn 404 sau vài lần đọc
+    const none = await startCheck({ check_id: crypto.randomUUID(), answer: "x" }, { store: new CheckStore(), repo: { ...repo, load: async () => undefined }, llm: fakeLlm, run: fakeRun, limits: null });
+    expect("error" in none && none.error.status).toBe(404);
+  });
+
   it("runner ném lỗi bất ngờ → error loi_he_thong + done", async () => {
     const store = new CheckStore();
     const boom: typeof runCheck = async () => {
