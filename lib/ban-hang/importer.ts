@@ -7,6 +7,7 @@ import type { Db } from "@/lib/db";
 import { ban_hang_imports, ban_hang_orders, ban_hang_payouts, ban_hang_products } from "@/lib/db/schema";
 import { AiError, type AiProvider } from "./ai/gemini";
 import { BhError } from "./auth";
+import { isHttpsImage } from "./catalog";
 import { CHANNEL_KEYS, type Channel, type OrderStatus } from "./channels";
 
 // Nhập file người bán tải từ trang quản lý của từng sàn (CSV hoặc Excel). Mỗi sàn một kiểu cột, nên:
@@ -53,6 +54,7 @@ export const FIELDS: Record<Kind, Field[]> = {
     { key: "price", label: "Giá bán", type: "money", syn: ["gia ban", "gia niem yet", "selling price", "price", "gia"] },
     { key: "stock", label: "Tồn kho", type: "int", syn: ["ton kho", "so luong ton", "stock", "kho hang", "so luong"] },
     { key: "category", label: "Danh mục", type: "text", syn: ["danh muc", "nganh hang", "category"] },
+    { key: "image", label: "Link ảnh sản phẩm", type: "text", syn: ["link anh san pham", "hinh anh san pham", "anh san pham", "anh bia", "hinh anh", "link anh", "cover image", "main image", "image url", "image link", "image"] },
   ],
 };
 export const KIND_LABEL: Record<Kind, string> = { don_hang: "Đơn hàng", quyet_toan: "Quyết toán (tiền sàn trả)", san_pham: "Sản phẩm / tồn kho" };
@@ -226,6 +228,7 @@ export type Rec = {
   cost?: number | null;
   price?: number | null;
   stock?: number | null;
+  image?: string | null;
 };
 
 /** Chuẩn hóa một dòng theo ánh xạ. */
@@ -454,6 +457,7 @@ export async function commitImport(db: Db, accountId: string, input: { channel: 
       cost_vnd: r.cost,
       price_vnd: r.price,
       stock: r.stock,
+      image_url: firstHttpsImage(r.image),
     }));
     for (let i = 0; i < rows.length; i += 400) {
       await db
@@ -467,6 +471,8 @@ export async function commitImport(db: Db, accountId: string, input: { channel: 
             cost_vnd: sql`coalesce(excluded.cost_vnd, ${ban_hang_products.cost_vnd})`,
             price_vnd: sql`coalesce(excluded.price_vnd, ${ban_hang_products.price_vnd})`,
             stock: sql`coalesce(excluded.stock, ${ban_hang_products.stock})`,
+            // Ảnh người bán tự tải lên (data URL) giữ nguyên; còn lại lấy link mới trong file nếu có.
+            image_url: sql`case when ${ban_hang_products.image_url} like 'data:%' then ${ban_hang_products.image_url} else coalesce(excluded.image_url, ${ban_hang_products.image_url}) end`,
             updated_at: sql`now()`,
           },
         });
@@ -475,6 +481,12 @@ export async function commitImport(db: Db, accountId: string, input: { channel: 
   }
   await db.insert(ban_hang_imports).values({ id: importId, account_id: accountId, channel, kind, file_name: input.fileName.slice(0, 200), rows: saved, mapping: p.mapping, mapping_source: p.mapping_source, quality: p.quality });
   return { import_id: importId, saved, skipped };
+}
+
+/** Ô "link ảnh" của file sàn có thể chứa nhiều link (cách nhau bởi dấu phẩy, khoảng trắng…): lấy link https đầu tiên. */
+export function firstHttpsImage(v?: string | null): string | null {
+  const m = v?.match(/https:\/\/[^\s,;|"'<>]+/);
+  return m && isHttpsImage(m[0]) ? m[0] : null;
 }
 
 /** Xóa một lần nhập (đơn / dòng quyết toán của lần đó). Sản phẩm giữ lại. */

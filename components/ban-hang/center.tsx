@@ -1,11 +1,12 @@
 "use client";
 
-import { BadgeCheck, BarChart3, Bot, Boxes, Calculator, Clapperboard, Coins, FileUp, LayoutDashboard, Package, Pencil, Percent, Plus, QrCode, Receipt, Scale, Send, Sparkles, Store, TrendingUp, Wallet, Wand2 } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, BadgeCheck, BarChart3, BellRing, Bot, Boxes, Calculator, Coins, FileUp, LayoutDashboard, Package, Pencil, Percent, Plus, QrCode, Receipt, Sparkles, Store, TrendingUp, Wallet, Wand2 } from "lucide-react";
+import { useRef, useState, type ComponentType } from "react";
 import type { InventoryItem, InventoryRes, OverviewRes, ProductsRes } from "@/lib/ban-hang/api-types";
 import { AlertsPanel } from "./alerts-panel";
+import { ProductCatalog } from "./catalog";
 import { useApi } from "./api";
-import { SellerAssistant } from "./assistant";
+import { SellerAssistant, type AssistantHandle } from "./assistant";
 import { FundingPanel } from "./funding-panel";
 import { MomoPanel } from "./momo-panel";
 import { StockAllocPanel } from "./stock-alloc-panel";
@@ -18,22 +19,85 @@ import { ShareBar, StackedBars } from "./charts";
 import type { Account } from "./seller-app";
 import { ChannelChip, dateTimeVi, dec, Delta, ErrorBox, Kpi, Spinner, StockBadge, vnd, vndShort } from "./ui";
 
-// Khung Kênh người bán: thẻ đầu (tên shop + tab) theo kiểu TrustMart. Tab đầu là Trợ lý AI (agent nhận lệnh, tự làm việc);
-// các tab còn lại để xem số liệu và làm tay: phân tích, đăng sản phẩm, video, đối soát, nhập dữ liệu.
+// Khung Kênh người bán: menu dọc bên trái (3 nhóm), nội dung ở giữa, Trợ lý AI (agent) cố định bên phải mọi trang
+// (màn hẹp: ngăn kéo trượt ra từ nút "Trợ lý AI"). Trang đầu "Việc hôm nay": cảnh báo do code quét, mỗi việc giao được
+// cho agent làm luôn. Mỗi trang có dải "Giao trợ lý" với các việc hợp ngữ cảnh; agent biết người bán đang xem trang nào.
 
-const TABS = [
-  { key: "ai", label: "Trợ lý AI", Icon: Bot },
-  { key: "overview", label: "Tổng quan", Icon: LayoutDashboard },
-  { key: "profit", label: "Lãi thật & thuế", Icon: Calculator },
-  { key: "products", label: "Sản phẩm theo sàn", Icon: Package },
-  { key: "inventory", label: "Tồn kho & nhập hàng", Icon: Boxes },
-  { key: "momo", label: "Thu tiền MoMo", Icon: QrCode },
-  { key: "listing", label: "Đăng sản phẩm", Icon: Wand2 },
-  { key: "video", label: "Video quảng cáo", Icon: Clapperboard },
-  { key: "reconcile", label: "Đối soát", Icon: Scale },
-  { key: "import", label: "Nhập dữ liệu", Icon: FileUp },
-] as const;
-type Tab = (typeof TABS)[number]["key"];
+type Section = "today" | "overview" | "products" | "money" | "inventory" | "momo" | "studio" | "import";
+type Task = { text: string; fill?: boolean };
+type NavItem = { key: Section; label: string; desc: string; Icon: ComponentType<{ size?: number; "aria-hidden"?: boolean }>; ai?: boolean; tasks?: Task[] };
+
+const NAV: { group: string; items: NavItem[] }[] = [
+  {
+    group: "Kinh doanh",
+    items: [
+      { key: "today", label: "Việc hôm nay", desc: "Trợ lý quét số liệu cả 4 sàn và liệt kê việc cần làm. Bấm giao là nó tự làm.", Icon: BellRing, ai: true },
+      {
+        key: "overview",
+        label: "Tổng quan",
+        desc: "Doanh thu, phí, lãi gộp từng sàn, món bán chạy và món cần nhập.",
+        Icon: LayoutDashboard,
+        tasks: [{ text: "Vì sao doanh thu 30 ngày qua thay đổi? Nên tập trung vào đâu?" }, { text: "Sàn nào đang kéo doanh thu xuống?" }],
+      },
+      {
+        key: "products",
+        label: "Sản phẩm",
+        desc: "Mọi sản phẩm của shop kèm ảnh, giá, tồn kho và kết quả bán trên từng sàn.",
+        Icon: Package,
+        tasks: [{ text: "Sản phẩm nào bán chạy mà lãi thấp?" }, { text: "Sản phẩm nào không bán được, nên xả hàng thế nào?" }, { text: "Sản phẩm nào bị trả hàng nhiều nhất? Vì sao?" }],
+      },
+      {
+        key: "money",
+        label: "Lãi thật & đối soát",
+        desc: "Lãi sau phí sàn, quảng cáo, chi phí, thuế, và tiền sàn trả có đủ không.",
+        Icon: Calculator,
+        tasks: [{ text: "Sàn nào đang trả thiếu tiền cho shop? Soạn thư khiếu nại luôn" }, { text: "Kênh nào đang lỗ sau quảng cáo và chi phí? Tôi nên cắt giảm gì?" }],
+      },
+    ],
+  },
+  {
+    group: "Hàng & tiền",
+    items: [
+      {
+        key: "inventory",
+        label: "Tồn kho & nhập hàng",
+        desc: "Món nào sắp hết, nhập bao nhiêu, chia hàng giữa các sàn, vốn cần chuẩn bị.",
+        Icon: Boxes,
+        tasks: [{ text: "Món nào sắp hết hàng, cần nhập bao nhiêu để bán đủ 1 tháng?" }, { text: "Sàn nào sắp hết hạn mức tồn kho? Chia lại giúp mình theo tốc độ bán" }, { text: "Vừa nhập về 50 cái [tên sản phẩm], cộng vào tồn kho giúp mình", fill: true }],
+      },
+      {
+        key: "momo",
+        label: "Thu tiền MoMo",
+        desc: "Đơn bán ngoài sàn (Facebook, Zalo, tại chỗ): tạo mã QR, khách trả xong tự vào sổ.",
+        Icon: QrCode,
+        tasks: [{ text: "Tạo mã QR MoMo cho đơn: 2 cái [tên sản phẩm], khách [tên khách]", fill: true }],
+      },
+    ],
+  },
+  {
+    group: "Công cụ",
+    items: [
+      {
+        key: "studio",
+        label: "Đăng sản phẩm & video",
+        desc: "Soạn tiêu đề, mô tả cho từng sàn từ ảnh sản phẩm, làm video quảng cáo ngắn.",
+        Icon: Wand2,
+        ai: true,
+        tasks: [{ text: "Đăng sản phẩm trong ảnh lên Shopee và TikTok, giá 189k, tồn 50, rồi làm video 15 giây vui nhộn", fill: true }, { text: "Làm video TikTok 15 giây sang trọng cho sản phẩm bán chạy nhất" }, { text: "Xuất file đăng hàng loạt Shopee cho mọi sản phẩm đã soạn" }],
+      },
+      {
+        key: "import",
+        label: "Nhập dữ liệu",
+        desc: "Tải file đơn hàng, quyết toán, tồn kho xuất từ từng sàn. Hoặc thả file vào khung trợ lý để nó tự nhập.",
+        Icon: FileUp,
+        tasks: [{ text: "Nhập file đơn hàng Shopee này giúp mình", fill: true }],
+      },
+    ],
+  },
+];
+const ITEMS = NAV.flatMap((g) => g.items);
+const QUICK: string[] = ["Tháng này shop bán thế nào trên từng sàn? Sàn nào tăng, sàn nào giảm?", "Món nào sắp hết hàng, cần nhập bao nhiêu?", "Sàn nào đang trả thiếu tiền cho shop? Soạn thư khiếu nại luôn", "Làm video TikTok 15 giây cho sản phẩm bán chạy nhất"];
+
 const CH_FILTER = [
   ["", "Tất cả sàn"],
   ["shopee", "Shopee"],
@@ -43,128 +107,276 @@ const CH_FILTER = [
   ["momo", "QR MoMo"],
 ] as const;
 
+const AiBadge = () => <span className="rounded-full bg-gradient-to-r from-[#0b74c4] to-[#7a4fa3] px-1.5 text-[10px] leading-4 font-bold text-white">AI</span>;
+
 export function SellerCenter({ account }: { account: Account }) {
-  const [tab, setTab] = useState<Tab>("ai");
-  const [prompt, setPrompt] = useState<string | null>(null);
-  const [ver, setVer] = useState(0);
+  const [section, setSection] = useState<Section>("today");
+  const [moneySub, setMoneySub] = useState<"lai" | "doi_soat">("lai");
+  const [studioSub, setStudioSub] = useState<"listing" | "video">("listing");
   const [videoSku, setVideoSku] = useState<string | null>(null);
-  const ask = (q: string) => {
-    setPrompt(q);
-    setTab("ai");
+  const [ver, setVer] = useState(0);
+  const agent = useRef<AssistantHandle>(null);
+  // Màn rộng: trợ lý mở sẵn bên phải. Màn hẹp: đóng, bấm nút "Trợ lý AI" mới trượt ra (khỏi che nội dung).
+  const [open, setOpen] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 1280px)").matches);
+  const give = (text: string, send = true) => {
+    setOpen(true);
+    agent.current?.run(text, send);
   };
+  const ask = (q: string) => give(q);
+  const go = (s: Section) => {
+    setSection(s);
+    window.scrollTo({ top: 0 });
+  };
+  const changed = () => setVer((v) => v + 1);
+  const cur = ITEMS.find((i) => i.key === section)!;
+  const page = section === "money" ? (moneySub === "lai" ? "Lãi thật & thuế" : "Đối soát tiền sàn") : section === "studio" ? (studioSub === "listing" ? "Đăng sản phẩm" : "Video quảng cáo") : cur.label;
+
+  return (
+    <>
+      <div className={`grid gap-5 lg:grid-cols-[250px_minmax(0,1fr)] ${open ? "xl:grid-cols-[250px_minmax(0,1fr)_400px]" : ""}`}>
+        <aside className="lg:sticky lg:top-[84px] lg:self-start">
+          <div className="card p-3">
+            <div className="flex items-center gap-3 rounded-xl bg-cream p-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#123a6b] to-[#0b74c4] text-white">
+                <Store size={20} aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold" title={account.shop_name}>
+                  {account.shop_name}
+                </p>
+                <p className="flex items-center gap-1 text-[11px] text-ink-mute">
+                  {account.is_demo ? (
+                    "Shop mẫu · dữ liệu mô phỏng"
+                  ) : (
+                    <>
+                      <BadgeCheck size={11} aria-hidden /> Dữ liệu từ file của shop
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+            <nav className="mt-2 grid grid-cols-2 gap-1 sm:grid-cols-4 lg:block" aria-label="Các mục quản lý">
+              {NAV.map((g) => (
+                <div key={g.group} className="contents lg:mt-3 lg:block">
+                  <p className="hidden px-3 pb-1 text-[11px] font-bold tracking-wider text-ink-mute uppercase lg:block">{g.group}</p>
+                  {g.items.map(({ key, label, Icon, ai }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => go(key)}
+                      aria-current={section === key ? "page" : undefined}
+                      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${section === key ? "bg-brand-soft text-brand" : "text-ink-soft hover:bg-cream hover:text-ink"}`}
+                    >
+                      <Icon size={17} aria-hidden />
+                      <span className="min-w-0 flex-1 leading-tight">{label}</span>
+                      {ai && <AiBadge />}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </nav>
+          </div>
+        </aside>
+
+        <div className="min-w-0 space-y-5">
+          <div className="space-y-3">
+            <div>
+              <h1 className="text-2xl font-extrabold tracking-tight">{cur.label}</h1>
+              <p className="mt-0.5 text-sm text-ink-soft">{cur.desc}</p>
+            </div>
+            {section === "money" && (
+              <SubTabs
+                value={moneySub}
+                onChange={setMoneySub}
+                options={[
+                  ["lai", "Lãi thật & thuế"],
+                  ["doi_soat", "Đối soát tiền sàn"],
+                ]}
+              />
+            )}
+            {section === "studio" && (
+              <SubTabs
+                value={studioSub}
+                onChange={setStudioSub}
+                options={[
+                  ["listing", "Đăng sản phẩm"],
+                  ["video", "Video quảng cáo"],
+                ]}
+              />
+            )}
+            {cur.tasks && <AgentTasks tasks={cur.tasks} give={give} />}
+          </div>
+
+          {section === "today" && <Today key={`t${ver}`} ask={ask} go={go} />}
+          {section === "overview" && <Overview key={`o${ver}`} goImport={() => go("import")} goProducts={() => go("products")} />}
+          {section === "products" && (
+            <div key={`p${ver}`} className="space-y-5">
+              <ProductCatalog />
+              <Products />
+            </div>
+          )}
+          {section === "money" && (moneySub === "lai" ? <ProfitTax key={`l${ver}`} ask={ask} /> : <Reconcile key={`r${ver}`} ask={ask} goImport={() => go("import")} />)}
+          {section === "inventory" && <Inventory key={`i${ver}`} />}
+          {section === "momo" && <MomoPanel onChanged={changed} />}
+          {section === "studio" &&
+            (studioSub === "listing" ? (
+              <ListingStudio
+                onMakeVideo={(sku) => {
+                  setVideoSku(sku);
+                  setStudioSub("video");
+                }}
+              />
+            ) : (
+              <VideoStudio shopName={account.shop_name} initialSku={videoSku} />
+            ))}
+          {section === "import" && <ImportData onSaved={changed} />}
+        </div>
+
+        {open && <div className="fixed inset-0 z-30 bg-[#0b1f3a]/40 xl:hidden" onClick={() => setOpen(false)} aria-hidden />}
+        <div className={open ? "fixed inset-y-0 right-0 z-40 w-[min(100%,26rem)] p-2 xl:sticky xl:top-[84px] xl:right-auto xl:bottom-auto xl:z-auto xl:h-[calc(100dvh-104px)] xl:w-auto xl:self-start xl:p-0" : "hidden"}>
+          <SellerAssistant
+            accountId={account.id}
+            shopName={account.shop_name}
+            page={page}
+            handle={agent}
+            onChanged={changed}
+            onClose={() => setOpen(false)}
+            goTab={() => {
+              setStudioSub("listing");
+              go("studio");
+            }}
+          />
+        </div>
+      </div>
+      {!open && (
+        <button type="button" onClick={() => setOpen(true)} className="fixed right-5 bottom-5 z-30 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#0b74c4] to-[#7a4fa3] px-5 py-3 text-sm font-bold text-white shadow-[0_10px_30px_-10px_rgba(11,116,196,.8)] transition hover:brightness-110">
+          <Bot size={18} aria-hidden /> Trợ lý AI
+        </button>
+      )}
+    </>
+  );
+}
+
+function SubTabs<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
+  return (
+    <div className="inline-flex gap-1 rounded-full bg-white p-1 text-sm font-semibold shadow-sm" role="group">
+      {options.map(([k, l]) => (
+        <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} className={`rounded-full px-4 py-1.5 transition ${value === k ? "bg-brand text-white" : "text-ink-soft hover:text-brand"}`}>
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Dải "Giao trợ lý" đầu mỗi trang: việc hợp ngữ cảnh, bấm là gửi cho agent (việc cần ảnh/tên cụ thể thì chỉ điền sẵn). */
+function AgentTasks({ tasks, give }: { tasks: Task[]; give: (text: string, send?: boolean) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="flex items-center gap-1.5 text-xs font-bold text-ink-mute">
+        <Bot size={14} aria-hidden /> Giao trợ lý:
+      </span>
+      {tasks.map((t) => (
+        <button key={t.text} type="button" onClick={() => give(t.text, !t.fill)} title={t.fill ? "Điền sẵn vào ô lệnh của trợ lý để bạn sửa / kèm ảnh, file rồi gửi" : "Gửi ngay cho trợ lý"} className="inline-flex items-center gap-1.5 rounded-full border border-brand/25 bg-white px-3 py-1.5 text-left text-xs font-semibold text-brand transition hover:bg-brand-soft">
+          {t.fill ? <Pencil size={12} aria-hidden /> : <Sparkles size={12} aria-hidden />} {t.text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Onboarding({ goImport }: { goImport: () => void }) {
+  return (
+    <section className="card p-6">
+      <h2 className="text-lg font-bold">Bắt đầu với shop của bạn – 3 bước</h2>
+      <ol className="mt-4 grid gap-3 md:grid-cols-3">
+        {[
+          ["Xuất file từ từng sàn", "Trong trang quản lý người bán của Shopee, TikTok Shop, Lazada, Tiki: mục Đơn hàng → Xuất file (CSV hoặc Excel)."],
+          ["Tải lên TuTin", "Mục Nhập dữ liệu, hoặc thả thẳng file vào khung Trợ lý AI. AI tự nhận ra các cột, bạn xem trước rồi lưu."],
+          ["Giao việc cho trợ lý", "Trợ lý quét doanh thu, phí, tồn kho rồi báo việc cần làm. Thêm giá vốn để có lãi gộp và gợi ý nhập hàng."],
+        ].map(([t, x], i) => (
+          <li key={t} className="flex gap-3 rounded-2xl bg-cream p-4">
+            <b className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand text-sm text-white">{i + 1}</b>
+            <span>
+              <b className="text-sm">{t}</b>
+              <span className="mt-0.5 block text-xs text-ink-soft">{x}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" className="btn-primary" onClick={goImport}>
+          <FileUp size={16} aria-hidden /> Nhập dữ liệu ngay
+        </button>
+        <p className="self-center text-xs text-ink-mute">Muốn xem thử trước? Đăng xuất rồi bấm “Dùng thử ngay với shop mẫu”.</p>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- việc hôm nay
+function Today({ ask, go }: { ask: (q: string) => void; go: (s: Section) => void }) {
+  const q = useApi<OverviewRes>("/tong-quan?days=30");
+  if (q.data && !q.data.has_data) return <Onboarding goImport={() => go("import")} />;
+  const o = q.data?.has_data ? q.data.overview : null;
   return (
     <div className="space-y-5">
-      <header className="card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-[#123a6b] to-[#0b74c4] p-5 text-white">
-          <div className="flex items-center gap-4">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white/15">
-              <Store size={28} aria-hidden />
-            </span>
-            <div>
-              <p className="text-xs tracking-wider text-white/80 uppercase">Kênh người bán · nhiều sàn</p>
-              <h1 className="text-2xl font-extrabold !text-white">{account.shop_name}</h1>
-              <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-white/85">
-                {account.is_demo ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5">Shop mẫu để dùng thử · dữ liệu mô phỏng</span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5">
-                    <BadgeCheck size={12} aria-hidden /> Dữ liệu từ file của shop
-                  </span>
-                )}
-              </p>
-            </div>
+      <section className="card overflow-hidden">
+        <div className="flex flex-wrap items-center gap-4 bg-gradient-to-r from-[#123a6b] to-[#0b74c4] p-5 text-white">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/15">
+            <Bot size={26} aria-hidden />
+          </span>
+          <div className="min-w-[240px] flex-1">
+            <h2 className="text-lg font-extrabold !text-white">Trợ lý AI đang trông shop giúp bạn</h2>
+            <p className="mt-0.5 text-sm text-white/85">Nó đọc đơn hàng, phí, tồn kho của cả 4 sàn, tìm việc cần làm ở dưới. Bấm “Giao trợ lý xử lý” là nó tự làm: soạn thư khiếu nại, chia lại tồn kho, sửa giá… Thay đổi nào cũng hoàn tác được.</p>
           </div>
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-3" aria-label="Các mục quản lý">
-          {TABS.map(({ key, label, Icon }) => (
-            <button key={key} type="button" onClick={() => setTab(key)} aria-current={tab === key ? "page" : undefined} className={`flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold whitespace-nowrap transition ${tab === key ? "border-brand text-brand" : "border-transparent text-ink-soft hover:text-ink"}`}>
-              <Icon size={16} aria-hidden /> {label}
-              {(key === "ai" || key === "listing" || key === "video") && <span className="rounded-full bg-gradient-to-r from-[#0b74c4] to-[#7a4fa3] px-1.5 text-[10px] text-white">AI</span>}
+        <div className="flex flex-wrap items-center gap-2 p-4">
+          <span className="text-xs font-bold text-ink-mute">Hoặc giao nhanh:</span>
+          {QUICK.map((t) => (
+            <button key={t} type="button" onClick={() => ask(t)} className="inline-flex items-center gap-1.5 rounded-full border border-brand/25 bg-white px-3 py-1.5 text-left text-xs font-semibold text-brand transition hover:bg-brand-soft">
+              <Sparkles size={12} aria-hidden /> {t}
             </button>
           ))}
-        </nav>
-      </header>
-      {tab === "overview" && <Overview key={`o${ver}`} ask={ask} goImport={() => setTab("import")} />}
-      {tab === "profit" && <ProfitTax key={`l${ver}`} ask={ask} />}
-      {tab === "products" && <Products key={`p${ver}`} />}
-      {tab === "inventory" && <Inventory key={`i${ver}`} />}
-      {tab === "momo" && <MomoPanel onChanged={() => setVer((v) => v + 1)} />}
-      {tab === "import" && <ImportData onSaved={() => setVer((v) => v + 1)} />}
-      {tab === "listing" && (
-        <ListingStudio
-          onMakeVideo={(sku) => {
-            setVideoSku(sku);
-            setTab("video");
-          }}
-        />
+        </div>
+      </section>
+      <AlertsPanel ask={ask} />
+      {q.error ? (
+        <ErrorBox error={q.error} onRetry={q.reload} />
+      ) : o ? (
+        <section>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="font-bold">30 ngày qua · gộp {o.channels.length} sàn</h2>
+            <button type="button" className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline" onClick={() => go("overview")}>
+              Xem tổng quan <ArrowRight size={14} aria-hidden />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Kpi label="Doanh thu (tiền hàng)" icon={<Coins size={13} aria-hidden />} value={vndShort(o.current.revenue_vnd)} sub={<Delta pct={o.change.revenue_pct} />} />
+            <Kpi label="Đơn hàng" icon={<Receipt size={13} aria-hidden />} value={o.current.orders.toLocaleString("vi-VN")} sub={<Delta pct={o.change.orders_pct} />} />
+            <Kpi label="Thực nhận sau phí sàn" icon={<Wallet size={13} aria-hidden />} value={vndShort(o.current.net_vnd)} sub={<span className="text-xs text-ink-mute">phí sàn {dec(o.current.fee_rate_pct)}%</span>} />
+            <Kpi label="Lãi gộp" icon={<TrendingUp size={13} aria-hidden />} value={o.current.profit_vnd == null ? "—" : vndShort(o.current.profit_vnd)} sub={o.current.profit_vnd == null ? <span className="text-xs text-ink-mute">thiếu giá vốn</span> : <Delta pct={o.change.profit_pct} />} />
+          </div>
+        </section>
+      ) : (
+        <Spinner />
       )}
-      {tab === "video" && <VideoStudio shopName={account.shop_name} initialSku={videoSku} />}
-      {tab === "reconcile" && <Reconcile ask={ask} goImport={() => setTab("import")} />}
-      {tab === "ai" && <SellerAssistant accountId={account.id} shopName={account.shop_name} initialPrompt={prompt} clearPrompt={() => setPrompt(null)} onChanged={() => setVer((v) => v + 1)} goTab={setTab} />}
     </div>
   );
 }
 
 // ---------------------------------------------------------------- tổng quan
-function Overview({ ask, goImport }: { ask: (q: string) => void; goImport: () => void }) {
+function Overview({ goImport, goProducts }: { goImport: () => void; goProducts: () => void }) {
   const [days, setDays] = useState(30);
-  const [q2, setQ2] = useState("");
   const q = useApi<OverviewRes>(`/tong-quan?days=${days}`);
   if (q.error) return <ErrorBox error={q.error} onRetry={q.reload} />;
   if (!q.data) return <Spinner />;
   const d = q.data;
-  if (!d.has_data)
-    return (
-      <section className="card p-6">
-        <h2 className="text-lg font-bold">Bắt đầu với shop của bạn – 3 bước</h2>
-        <ol className="mt-4 grid gap-3 md:grid-cols-3">
-          {[
-            ["Xuất file từ từng sàn", "Trong trang quản lý người bán của Shopee, TikTok Shop, Lazada, Tiki: mục Đơn hàng → Xuất file (CSV hoặc Excel)."],
-            ["Tải lên TuTin", "Tab Nhập dữ liệu: chọn sàn, chọn loại file, kéo thả. AI tự nhận ra các cột, bạn xem trước rồi lưu."],
-            ["Xem & hỏi Trợ lý AI", "Doanh thu, phí, lãi từng sàn hiện ở Tổng quan. Thêm giá vốn, tồn kho để có lãi gộp và gợi ý nhập hàng."],
-          ].map(([t, x], i) => (
-            <li key={t} className="flex gap-3 rounded-2xl bg-cream p-4">
-              <b className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand text-sm text-white">{i + 1}</b>
-              <span>
-                <b className="text-sm">{t}</b>
-                <span className="mt-0.5 block text-xs text-ink-soft">{x}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" className="btn-primary" onClick={goImport}>
-            <FileUp size={16} aria-hidden /> Nhập dữ liệu ngay
-          </button>
-          <p className="self-center text-xs text-ink-mute">Muốn xem thử trước? Đăng xuất rồi bấm “Dùng thử ngay với shop mẫu”.</p>
-        </div>
-      </section>
-    );
+  if (!d.has_data) return <Onboarding goImport={goImport} />;
   const o = d.overview;
   const c = o.current;
   return (
     <div className="space-y-5">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (q2.trim()) ask(q2.trim());
-        }}
-        className="card flex flex-wrap items-center gap-3 border border-brand/20 bg-gradient-to-r from-brand-soft to-white p-4"
-      >
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand text-white">
-          <Sparkles size={20} aria-hidden />
-        </span>
-        <div className="min-w-[220px] flex-1">
-          <label htmlFor="quick-ask" className="text-sm font-bold">
-            Hỏi Trợ lý AI người bán
-          </label>
-          <input id="quick-ask" className="input mt-1" value={q2} onChange={(e) => setQ2(e.target.value)} placeholder="VD: Sàn nào đang kéo doanh thu xuống? Tuần sau cần nhập gì, bao nhiêu?" />
-        </div>
-        <button className="btn-primary self-end">
-          <Send size={16} aria-hidden /> Hỏi
-        </button>
-      </form>
-      <AlertsPanel ask={ask} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold">Kết quả {days} ngày gần nhất · gộp {o.channels.length} sàn</h2>
         <div className="flex gap-1 rounded-full bg-white p-1 text-xs font-semibold shadow-sm" role="group" aria-label="Chọn kỳ">
@@ -257,7 +469,12 @@ function Overview({ ask, goImport }: { ask: (q: string) => void; goImport: () =>
           )}
         </section>
         <section className="card p-5">
-          <h3 className="mb-3 font-bold">Bán chạy nhất</h3>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h3 className="font-bold">Bán chạy nhất</h3>
+            <button type="button" className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline" onClick={goProducts}>
+              Xem tất cả sản phẩm <ArrowRight size={14} aria-hidden />
+            </button>
+          </div>
           <ul className="divide-y divide-line text-sm">
             {d.top_products.map((p) => (
               <li key={p.sku} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
@@ -288,7 +505,7 @@ function Products() {
   return (
     <section className="card overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 p-5 pb-3">
-        <h2 className="mr-auto font-bold">Hiệu quả sản phẩm</h2>
+        <h2 className="mr-auto font-bold">Hiệu quả sản phẩm theo sàn</h2>
         <select className="input !w-auto !py-1.5 text-xs" aria-label="Lọc sàn" value={channel} onChange={(e) => setChannel(e.target.value)}>
           {CH_FILTER.map(([k, l]) => (
             <option key={k} value={k}>

@@ -4,6 +4,7 @@ import type { ban_hang_channel_fees, ban_hang_imports, ban_hang_listings } from 
 import type { inventoryForecast, overview, productPerformance } from "./analytics";
 import type { AllocPlan } from "./allocation";
 import type { Account } from "./auth";
+import type { productCatalog } from "./catalog";
 import type { Card } from "./ai/tools";
 import type { ListingDraft } from "./listing";
 import type { MomoPaymentView } from "./momo-qr";
@@ -19,6 +20,8 @@ export type ProductsRes = Jsonify<ReturnType<typeof productPerformance>>;
 export type ProductItem = ProductsRes["items"][number];
 export type InventoryRes = Jsonify<ReturnType<typeof inventoryForecast>>;
 export type InventoryItem = InventoryRes["items"][number];
+export type CatalogRes = Jsonify<Awaited<ReturnType<typeof productCatalog>>>;
+export type CatalogItem = CatalogRes["items"][number];
 export type ImportRow = Jsonify<typeof ban_hang_imports.$inferSelect>;
 export type FeeRow = Jsonify<typeof ban_hang_channel_fees.$inferSelect>;
 
