@@ -7,6 +7,7 @@ import type { Db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import type { LlmClient } from "@/lib/llm";
 import { SAMPLE_NEN_MUA } from "@/lib/schema/fixtures";
+import { adminRow } from "./admin";
 import { getCheckEvidence, rememberEvidence } from "./evidence";
 import { dbRepo, EVIDENCE_MS, type CheckRepo } from "./repo";
 import { startCheck } from "./service";
@@ -140,5 +141,14 @@ describe("startCheck + DB", () => {
     await s2.done;
     expect(fresh.view(s1.record.id)?.status).toBe("done");
     expect((await repo.load(s1.record.id))?.answer).toBe("Redmi Buds 6 Play");
+  });
+});
+
+describe("trang quản trị (SAA-49)", () => {
+  it("lượt đang chạy (đã lưu lúc bắt đầu, chưa có trace / số vòng) không bị gắn nhãn cache", () => {
+    const base = { id: "x", input: "", verdict: null, duration_ms: null, tokens_in: null, tokens_out: null, created_at: new Date() };
+    expect(adminRow({ ...base, status: "running", rounds: null, trace: null }).cached).toBe(false);
+    expect(adminRow({ ...base, status: "done", rounds: null, trace: null }).cached).toBe(true);
+    expect(adminRow({ ...base, status: "done", rounds: 2, trace: ["vòng 1"] }).cached).toBe(false);
   });
 });

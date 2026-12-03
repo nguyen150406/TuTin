@@ -34,7 +34,12 @@ export async function listRecent(limit = 50): Promise<AdminRow[] | undefined> {
   const db = getDb();
   if (!db) return undefined;
   const rows = await db.select(cols).from(checks).orderBy(desc(checks.created_at)).limit(limit);
-  return rows.map(({ trace, ...r }) => ({ ...r, cached: !trace?.length && r.rounds === null }));
+  return rows.map(adminRow);
+}
+
+/** Lượt đang chạy cũng được lưu (lúc bắt đầu, chưa có trace / số vòng) → chỉ gắn nhãn cache cho lượt đã dừng. */
+export function adminRow({ trace, ...r }: Omit<AdminRow, "cached"> & { trace: string[] | null }): AdminRow {
+  return { ...r, cached: r.status !== "running" && !trace?.length && r.rounds === null };
 }
 
 export async function loadDetail(id: string) {
