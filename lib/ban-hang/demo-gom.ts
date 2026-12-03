@@ -10,7 +10,7 @@ import { generateDemoMomoOrders } from "./demo-lai";
 // - Cốc hỏa biến bán chạy đang lấy ở lò Giang Cao: báo giá rẻ, nhưng thực tế vỡ ~12% (hứa 4%) → lò Hạ Lam thực ra rẻ hơn mỗi món bán được.
 // - Bát cơm men lam: xưởng Nam Sách (Hải Dương) rẻ hơn ~15% nhưng giao chậm (hứa 14, thực tế ~18 ngày) – tồn còn nhiều nên vẫn đáng chuyển.
 // - Hộp quà Tết đang lên mạnh, có một đơn đặt hàng đang chờ về. Xưởng Hạ Lam vừa tăng giá bộ ấm men lam ~8%.
-// - Chậu cây men xanh lục bảo tồn nhiều, bán chậm.
+// - Chậu cây gốm men kem tồn nhiều, bán chậm.
 
 const DAY = 86_400_000;
 const img = (sku: string) => `/ban-hang/demo/gom/${sku.toLowerCase()}.jpg`;
@@ -20,7 +20,7 @@ export const GOM_PRODUCTS: DemoProduct[] = [
   { sku: "BT-AMRAN", name: "Bộ ấm trà men rạn cổ 6 chén", category: "Bộ ấm chén", cost: 310_000, price: 550_000, stock: 30, base: { shopee: 0.8, tiktok: 0.5, lazada: 0.3, tiki: 0.3 } },
   { sku: "BT-AMHB", name: "Bộ ấm chén men hỏa biến", category: "Bộ ấm chén", cost: 380_000, price: 690_000, stock: 18, base: { shopee: 0.5, tiktok: 0.6, lazada: 0.2, tiki: 0.1 }, trend: { tiktok: 1.8 } },
   { sku: "BT-BINHSEN", name: "Bình hoa men lam vẽ sen 30cm", category: "Bình hoa", cost: 210_000, price: 390_000, stock: 24, base: { shopee: 0.7, tiktok: 0.4, lazada: 0.3, tiki: 0.2 } },
-  { sku: "BT-LUCBINH", name: "Đôi lục bình men rạn đắp nổi 60cm", category: "Bình hoa", cost: 1_650_000, price: 2_900_000, stock: 6, base: { shopee: 0.08, tiktok: 0.05, lazada: 0.03, tiki: 0.04 } },
+  { sku: "BT-LUCBINH", name: "Đôi lục bình men ngọc vẽ hoa 60cm", category: "Bình hoa", cost: 1_650_000, price: 2_900_000, stock: 6, base: { shopee: 0.08, tiktok: 0.05, lazada: 0.03, tiki: 0.04 } },
   { sku: "BT-BINHTRON", name: "Bình hoa dáng tròn men mát xanh ngọc", category: "Bình hoa", cost: 145_000, price: 279_000, stock: 0, base: { shopee: 1.1, tiktok: 1.3, lazada: 0.4, tiki: 0.2 } },
   { sku: "BT-BATLAM", name: "Bộ 10 bát cơm men lam", category: "Bát đĩa", cost: 180_000, price: 329_000, stock: 96, base: { shopee: 1.2, tiktok: 0.5, lazada: 0.5, tiki: 0.4 } },
   { sku: "BT-DIATRON", name: "Bộ 6 đĩa tròn men kem 27cm", category: "Bát đĩa", cost: 230_000, price: 419_000, stock: 40, base: { shopee: 0.8, tiktok: 0.3, lazada: 0.3, tiki: 0.3 } },
@@ -29,10 +29,10 @@ export const GOM_PRODUCTS: DemoProduct[] = [
   { sku: "BT-COCDOI", name: "Cặp cốc đôi men rạn khắc tên", category: "Cốc & ly", cost: 95_000, price: 219_000, stock: 85, base: { shopee: 1.0, tiktok: 1.2, lazada: 0.3, tiki: 0.1 } },
   { sku: "BT-LYTRA", name: "Bộ 6 ly trà men lam không quai", category: "Cốc & ly", cost: 85_000, price: 189_000, stock: 120, base: { shopee: 0.9, tiktok: 0.6, lazada: 0.4, tiki: 0.2 } },
   { sku: "BT-DIATT", name: "Đĩa sứ trang trí vẽ phong cảnh 35cm", category: "Đồ trang trí", cost: 190_000, price: 380_000, stock: 22, base: { shopee: 0.3, tiktok: 0.2, lazada: 0.1, tiki: 0.15 } },
-  { sku: "BT-TUONGDI", name: "Tượng Di Lặc men vàng 25cm", category: "Đồ trang trí", cost: 260_000, price: 520_000, stock: 16, base: { shopee: 0.3, tiktok: 0.25, lazada: 0.1, tiki: 0.1 } },
-  { sku: "BT-CHAUCAY", name: "Chậu cây men xanh lục bảo 20cm", category: "Đồ trang trí", cost: 75_000, price: 165_000, stock: 260, base: { shopee: 0.35, tiktok: 0.15, lazada: 0.1, tiki: 0.05 }, trend: { shopee: 0.7 } },
+  { sku: "BT-TUONGDI", name: "Tượng Di Lặc men trắng ngà 25cm", category: "Đồ trang trí", cost: 260_000, price: 520_000, stock: 16, base: { shopee: 0.3, tiktok: 0.25, lazada: 0.1, tiki: 0.1 } },
+  { sku: "BT-CHAUCAY", name: "Chậu cây gốm men kem 20cm", category: "Đồ trang trí", cost: 75_000, price: 165_000, stock: 260, base: { shopee: 0.35, tiktok: 0.15, lazada: 0.1, tiki: 0.05 }, trend: { shopee: 0.7 } },
   { sku: "BT-HUGAO", name: "Hũ đựng gạo men lam 10kg", category: "Đồ trang trí", cost: 240_000, price: 450_000, stock: 20, base: { shopee: 0.35, tiktok: 0.15, lazada: 0.15, tiki: 0.1 } },
-  { sku: "BT-DENXONG", name: "Đèn xông tinh dầu gốm men rạn", category: "Quà tặng", cost: 90_000, price: 199_000, stock: 95, base: { shopee: 0.8, tiktok: 0.9, lazada: 0.3, tiki: 0.2 } },
+  { sku: "BT-DENXONG", name: "Đèn xông tinh dầu gốm vẽ hoa", category: "Quà tặng", cost: 90_000, price: 199_000, stock: 95, base: { shopee: 0.8, tiktok: 0.9, lazada: 0.3, tiki: 0.2 } },
   { sku: "BT-HOPQUA", name: "Hộp quà Tết bộ ấm chén kèm trà", category: "Quà tặng", cost: 420_000, price: 790_000, stock: 35, base: { shopee: 0.4, tiktok: 0.3, lazada: 0.15, tiki: 0.2 }, trend: { shopee: 2.6, tiktok: 3.2, tiki: 2.2 } },
 ].map((p) => ({ ...p, image: img(p.sku) }));
 

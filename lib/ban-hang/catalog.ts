@@ -14,10 +14,12 @@ export const isHttpsImage = (s: string) => /^https:\/\/[^\s"'<>]{4,1000}$/.test(
 /** Ảnh có sẵn của shop mẫu (public/ban-hang/demo/...). */
 export const isDemoImage = (s: string) => /^\/ban-hang\/demo\/[a-z0-9/_-]{1,120}\.(jpg|png|webp)$/.test(s);
 
-export async function productCatalog(db: Db, accountId: string, opts: { days?: number; now?: Date } = {}) {
-  const days = opts.days ?? 30;
-  const [data, imgRows, listingRows] = await Promise.all([
-    loadShopData(db, accountId, { days: Math.max(61, days + 1), now: opts.now }),
+type ImgSrc = { has: boolean; updated_at: Date };
+const imageUrl = (sku: string, src: ImgSrc | null) => (src ? `/api/ban-hang/san-pham/anh?sku=${encodeURIComponent(sku)}&v=${new Date(src.updated_at).getTime()}` : null);
+
+/** Nguồn ảnh theo SKU: ảnh riêng của sản phẩm và ảnh của bản niêm yết (dùng khi chưa có ảnh riêng). */
+async function imageSources(db: Db, accountId: string) {
+  const [imgRows, listingRows] = await Promise.all([
     db
       .select({ sku: ban_hang_products.sku, has: sql<boolean>`${ban_hang_products.image_url} is not null`, updated_at: ban_hang_products.updated_at })
       .from(ban_hang_products)
@@ -27,16 +29,38 @@ export async function productCatalog(db: Db, accountId: string, opts: { days?: n
       .from(ban_hang_listings)
       .where(eq(ban_hang_listings.account_id, accountId)),
   ]);
-  const perf = new Map(productPerformance(data, { days, limit: 100_000 }).items.map((p) => [p.sku, p]));
-  const inv = new Map(inventoryForecast(data).items.map((i) => [i.sku, i]));
   const own = new Map(imgRows.map((r) => [r.sku, r]));
   const listed = new Map(listingRows.map((r) => [r.sku, r]));
+  const pick = (sku: string): ImgSrc | null => {
+    const o = own.get(sku);
+    const l = listed.get(sku);
+    return o?.has ? o : l?.has ? l : null;
+  };
+  return { own, listed, pick };
+}
+
+/** sku → link ảnh nhỏ (chỉ những SKU có ảnh), để các bảng tổng quan / tồn kho hiện ảnh kèm tên. */
+export async function productImageUrls(db: Db, accountId: string): Promise<Record<string, string>> {
+  const { own, listed, pick } = await imageSources(db, accountId);
+  const out: Record<string, string> = {};
+  for (const sku of new Set([...own.keys(), ...listed.keys()])) {
+    const url = imageUrl(sku, pick(sku));
+    if (url) out[sku] = url;
+  }
+  return out;
+}
+
+export async function productCatalog(db: Db, accountId: string, opts: { days?: number; now?: Date } = {}) {
+  const days = opts.days ?? 30;
+  const [data, { own, listed, pick }] = await Promise.all([loadShopData(db, accountId, { days: Math.max(61, days + 1), now: opts.now }), imageSources(db, accountId)]);
+  const perf = new Map(productPerformance(data, { days, limit: 100_000 }).items.map((p) => [p.sku, p]));
+  const inv = new Map(inventoryForecast(data).items.map((i) => [i.sku, i]));
   const items = data.products.map((p) => {
     const s = perf.get(p.sku);
     const i = inv.get(p.sku);
     const o = own.get(p.sku);
     const l = listed.get(p.sku);
-    const src = o?.has ? o : l?.has ? l : null;
+    const src = pick(p.sku);
     return {
       sku: p.sku,
       name: p.name,
@@ -44,7 +68,7 @@ export async function productCatalog(db: Db, accountId: string, opts: { days?: n
       price_vnd: p.price_vnd,
       cost_vnd: p.cost_vnd,
       stock: p.stock,
-      image: src ? `/api/ban-hang/san-pham/anh?sku=${encodeURIComponent(p.sku)}&v=${new Date(src.updated_at).getTime()}` : null,
+      image: imageUrl(p.sku, src),
       /** Ảnh riêng của sản phẩm (xóa được); false = chưa có hoặc chỉ mượn ảnh từ bản niêm yết. */
       own_image: Boolean(o?.has),
       has_listing: Boolean(l),

@@ -7,6 +7,8 @@
 // Cần GEMINI_API_KEY (đọc từ .env.local nếu chưa có trong môi trường) và tài khoản Gemini ĐÃ BẬT THANH TOÁN:
 // khóa miễn phí trả lỗi 429 với model tạo ảnh. Đổi model bằng GEMINI_IMAGE_MODEL (mặc định gemini-2.5-flash-image).
 // Ảnh do AI tạo minh họa cho dữ liệu mẫu, không phải ảnh sản phẩm của xưởng thật nào.
+// Hiện thư mục đã có sẵn ảnh thật giấy phép mở (xem public/ban-hang/demo/gom/NGUON-ANH.md); không có --force thì script bỏ qua ảnh đã có.
+// Nếu dùng --force để thay bằng ảnh AI, nhớ cập nhật lại NGUON-ANH.md.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";

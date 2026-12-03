@@ -18,9 +18,11 @@ import type { listDocs, stockCard } from "./warehouse";
 export type Jsonify<T> = T extends Date ? string : T extends (infer U)[] ? Jsonify<U>[] : T extends object ? { [K in keyof T]: Jsonify<T[K]> } : T;
 
 export type OverviewData = Jsonify<ReturnType<typeof overview>>;
-export type ProductsRes = Jsonify<ReturnType<typeof productPerformance>>;
+/** sku → link ảnh nhỏ của sản phẩm (chỉ SKU có ảnh). */
+export type ImageMap = Record<string, string>;
+export type ProductsRes = Jsonify<ReturnType<typeof productPerformance>> & { images: ImageMap };
 export type ProductItem = ProductsRes["items"][number];
-export type InventoryRes = Jsonify<ReturnType<typeof inventoryForecast>>;
+export type InventoryRes = Jsonify<ReturnType<typeof inventoryForecast>> & { images: ImageMap };
 export type InventoryItem = InventoryRes["items"][number];
 export type CatalogRes = Jsonify<Awaited<ReturnType<typeof productCatalog>>>;
 export type CatalogItem = CatalogRes["items"][number];
@@ -34,6 +36,7 @@ export type OverviewRes = {
   inventory: { items: InventoryItem[]; totals: InventoryRes["totals"] };
   top_products: ProductItem[];
   last_import: ImportRow | null;
+  images: ImageMap;
 };
 export type ImportsRes = { imports: ImportRow[]; fees: FeeRow[] };
 
