@@ -226,6 +226,40 @@ describe("hồ sơ (giới tính) khi câu hỏi quần áo / giày không nói 
   });
 });
 
+describe("model trả hơi sai mẫu (dài quá, chọn 4 món) vẫn dùng được", () => {
+  const PHONES = [
+    item("11", "Tai nghe Bluetooth Soundcore R50i", 399_000, 4.8, 3000),
+    item("12", "Tai nghe Bluetooth QCY T13", 199_000, 4.7, 5000),
+    item("13", "Tai nghe Bluetooth Redmi Buds 6 Play", 299_000, 4.8, 2500),
+    item("15", "Tai nghe Bluetooth Soundpeats Air4", 790_000, 4.7, 700),
+  ];
+
+  it("tóm tắt dài hơn 140 ký tự, 4 giả định → cắt bớt, không bỏ cả câu trả lời của model", async () => {
+    const llm = fakeLlm({
+      understand_need: { search_query: "tai nghe bluetooth chống ồn", need_summary: `Tai nghe bluetooth chống ồn ${"rất ".repeat(40)}tốt`, assumptions: ["a", "b", "c", "d"] },
+      pick_options: { picks: [3, 2, 1, 0] },
+    });
+    const out = await runAdvice("cần mua tai nghe bluetooth", () => {}, { llm, tools: toolsFor(PHONES) }, { answers: ["Chưa có ngân sách"] });
+    expect(out.trace.join("\n")).not.toContain("code tự đọc");
+    expect(out.advice!.need_summary.startsWith("Tai nghe bluetooth chống ồn")).toBe(true);
+    expect(out.advice!.need_summary.length).toBeLessThanOrEqual(140);
+    // Model chọn 4 món (số thứ tự trong danh sách xếp theo điểm: QCY, R50i, Redmi, Soundpeats): lấy 3 món đầu model chọn.
+    expect(out.trace.join("\n")).not.toContain("model không chọn");
+    expect(out.advice!.options.map((o) => o.product.name).sort()).toEqual([PHONES[0].name, PHONES[2].name, PHONES[3].name].sort());
+  });
+
+  it("câu hỏi lại có lựa chọn dài hơn 60 ký tự vẫn hỏi được", async () => {
+    const events: CheckEvent[] = [];
+    const clarify = { question: "Bạn dùng tai nghe chủ yếu để làm gì?", options: ["Chạy bộ, tập thể thao ngoài trời mỗi sáng sớm và cuối tuần cùng bạn bè", "Nghe gọi"] };
+    const llm = fakeLlm({ understand_need: { search_query: "tai nghe bluetooth", need_summary: "Tai nghe bluetooth", assumptions: [], clarify }, pick_options: { picks: [0] } });
+    const out = await runAdvice("tai nghe bluetooth dưới 1 triệu nên mua loại nào", (e) => events.push(e), { llm, tools: toolsFor(PHONES) });
+    expect(out.status).toBe("ask");
+    const ask = events.find((e): e is Extract<CheckEvent, { event: "ask" }> => e.event === "ask")!;
+    expect(ask.data.kind).toBe("nhu_cau");
+    expect(ask.data.quick_replies.every((r) => r.length <= 60)).toBe(true);
+  });
+});
+
 describe("không ghi chữ người dùng gõ vào trace (trace vào log check_done và DB)", () => {
   it("câu tìm / tìm rộng không có trong trace", async () => {
     const tools = toolsFor([item("1", "Que thử thai Quickstick", 25_000, 4.8, 900)]);
