@@ -90,6 +90,7 @@ export const tikiProductTool = tool({
       seller: p.seller?.name,
       // Tier 3 cần điểm + số đánh giá của SHOP (docs/02 mục 7.2); API Tiki chỉ cho số của sản phẩm → chưa xếp tier 3.
       tier: p.seller?.official ? 1 : 4,
+      authentic: p.authentic,
       source: "tiki",
     });
     deps.ledger.addImages(p.url, p.images);
