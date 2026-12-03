@@ -119,7 +119,7 @@ Mỗi lượt chạy nền trên server. Đóng tab hay mất mạng thì lượ
 Sàn mô phỏng, ghi rõ trên mọi trang: hàng là dữ liệu thật lấy từ Tiki (781 món, có ghi nguồn), shop hư cấu, không trừ tiền, không giao hàng. Sàn thật không cho bên thứ ba đặt đơn hay gửi trả hàng thay người mua, nên Chợ Mẫu có API riêng để giám khảo thấy trọn luồng: soạn giỏ → đặt → theo dõi → trả hàng. Khi có đối tác, TuTin nối vào API của sàn đó.
 
 **23. Soạn giỏ có tốn nhiều token không? Model có làm sai tổng tiền không?**
-21 mẫu nhu cầu thường gặp (cắm trại, vào lớp 1, nuôi mèo, đau lưng, chống muỗi, đi làm…) và quà tặng theo người nhận chạy bằng luật, 0 token. Nhu cầu chưa có mẫu mới gọi model lớn (≈3.300 token) và model chỉ lập danh sách "cần gì". Chọn món, cộng tiền, tối ưu cho vừa ngân sách đều do code (quy hoạch động), nên tổng không bao giờ sai và không vượt ngân sách. Trên 42 câu thử: 95% câu 0 token, trung bình ≈99 token mỗi câu.
+23 mẫu nhu cầu thường gặp (cắm trại, vào lớp 1, nuôi mèo, đau lưng, chống muỗi, đi đám cưới…) và quà tặng theo người nhận chạy bằng luật, 0 token. Nhu cầu chưa có mẫu mới gọi model lớn (≈3.300 token) và model chỉ lập danh sách "cần gì". Chọn món, cộng tiền, tối ưu cho vừa ngân sách đều do code (quy hoạch động), nên tổng không bao giờ sai và không vượt ngân sách. Trên 42 câu thử: 98% câu 0 token, trung bình ≈19 token mỗi câu. Bộ 42 câu là bộ cố định dùng khi phát triển, nên câu lạ ngoài đời sẽ gọi model nhiều hơn; chi phí vẫn bị chặn bởi bộ nhớ đệm và trần chi phí mỗi ngày.
 
 **24. TuTin có tự đặt hàng, tự chuyển tiền không?**
 Không. Việc hoàn tác được (tìm, bỏ vào giỏ, mở trang) TuTin làm luôn. Đặt đơn, gửi trả hàng, chuyển tiền luôn dừng ở một phiếu soạn sẵn để người dùng bấm.

@@ -52,7 +52,7 @@ Chạy trong Chợ Mẫu – sàn mô phỏng 781 món (ảnh, giá từ Tiki 03
 
 "Soạn giỏ đi cắm trại 2 người dưới 1,5 triệu" → 6 món · 1.211.000đ, kèm phương án rẻ hơn và tốt hơn.
 
-1. **Lên kế hoạch:** 21 mẫu nhu cầu và quà tặng chạy bằng luật; nhu cầu lạ mới gọi model, chỉ được chọn món sàn có thật.
+1. **Lên kế hoạch:** 23 mẫu nhu cầu và quà tặng chạy bằng luật; nhu cầu lạ mới gọi model, chỉ được chọn món sàn có thật.
 2. **Lọc ứng viên:** 8 món mỗi chỗ trong giỏ, chấm độ khớp × chất lượng, loại phụ kiện lạc đề.
 3. **Tối ưu bằng code:** bài toán cái túi, không vượt ngân sách, món "cần có" được ưu tiên.
 4. **Nói thật:** món nào sàn chưa bán thì ghi "chưa có", không thay bừa.
@@ -92,9 +92,9 @@ Hồ sơ và ngân sách ở trên máy người dùng; máy chủ không lưu. 
 
 | Tầng | Tỉ lệ câu (42 câu thử) | Chi phí | Thời gian |
 |---|---|---|---|
-| Luật | 95% | 0 token | trung vị 36 ms |
-| Model nhỏ (gpt-oss-20b) | ≈2% | ≈800 token | ≈0,7 giây |
-| Model lớn (gpt-oss-120b) | ≈2% | ≈3.300 token | ≈3,2 giây, thêm một vòng sửa bằng tên món thật |
+| Luật | 98% | 0 token | trung vị ≈50 ms |
+| Model nhỏ (gpt-oss-20b) | ≈2% | ≈800 token | ≈0,6 giây |
+| Model lớn (gpt-oss-120b) | 0/42 (chỉ khi nhu cầu chưa có mẫu) | ≈3.300 token | ≈3,2 giây, thêm một vòng sửa bằng tên món thật |
 
 Model không viết con số: giá, tổng tiền, phí giao do code tính. Bộ nhớ đệm 6 giờ, model dự phòng khi quá tải, trần chi phí mỗi ngày.
 
@@ -110,11 +110,11 @@ Không tự trả tiền · Không bịa con số · Nói thật khi thiếu · 
 
 | Chỉ số | Kết quả |
 |---|---|
-| Câu xử lý bằng luật, 0 token | 95% (40/42) |
-| Token trung bình mỗi câu | ≈99 |
+| Câu xử lý bằng luật, 0 token | 98% (41/42) |
+| Token trung bình mỗi câu | ≈19 |
 | Giỏ soạn ra nằm trong ngân sách | 14/14 |
-| Thời gian trung vị | 36 ms (luật), 0,7–3,2 giây (khi cần model) |
-| Kiểm thử tự động | 516, tất cả đạt |
+| Thời gian trung vị | ≈50 ms (luật), 0,6–3,2 giây (khi cần model) |
+| Kiểm thử tự động | 521, tất cả đạt |
 | Bước thử như người dùng thật (điện thoại + máy tính) | 44/44, 0 lỗi JS |
 
 9 loại việc: tìm hàng, soạn giỏ, hỏi đáp, đơn hàng, ngân sách, size, chuyển tiền, ra lệnh, trò chuyện.
@@ -124,7 +124,7 @@ Không tự trả tiền · Không bịa con số · Nói thật khi thiếu · 
 **Trợ lý đứng ngay trước bước trả tiền**
 
 - **Hoa hồng từ sàn đối tác** qua chương trình liên kết; xếp hạng món không dùng dữ liệu hoa hồng.
-- **Chi phí chạy thấp:** 95% câu không tốn token, bộ nhớ đệm, trần chi phí mỗi ngày.
+- **Chi phí chạy thấp:** 98% câu không tốn token, bộ nhớ đệm, trần chi phí mỗi ngày.
 - **Hợp với ví điện tử:** TuTin chạy ngay trước bước thanh toán.
 
 | Đã có | Tiếp theo | Sau đó |
