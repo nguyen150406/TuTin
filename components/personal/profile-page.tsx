@@ -5,6 +5,7 @@ import { useState, useSyncExternalStore } from "react";
 import { INTERESTS, profileSummary, type Profile } from "@/lib/personal/profile";
 import { sizeForProduct } from "@/lib/personal/size";
 import { clearBudgetData } from "@/lib/ui/budget";
+import { STORAGE_BLOCKED } from "@/lib/ui/local-store";
 import { clearProfile, saveProfile, setPersonalize, usePersonalize, useProfile } from "@/lib/ui/profile";
 import { AppHeader } from "../app-header";
 import { IconUser, IconWallet } from "../icons";
@@ -60,8 +61,8 @@ function ProfileForm({ p }: { p?: Profile }) {
         e.preventDefault();
         const v = draft();
         if (typeof v === "string") return setMsg({ ok: false, text: v });
-        saveProfile(Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined)) as Profile);
-        setMsg({ ok: true, text: "Đã lưu trên máy này." });
+        const ok = saveProfile(Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined)) as Profile);
+        setMsg(ok ? { ok: true, text: "Đã lưu trên máy này." } : { ok: false, text: STORAGE_BLOCKED });
       }}
     >
       <fieldset className="flex flex-col gap-2">

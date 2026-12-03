@@ -6,6 +6,7 @@ import { fitText, parseMoney, priceFit, vnd, vnMonth, type Budget, type Level, t
 import type { Profile } from "@/lib/personal/profile";
 import { sizeForProduct } from "@/lib/personal/size";
 import { addPurchase, removePurchase, useBudget, usePurchases } from "@/lib/ui/budget";
+import { STORAGE_BLOCKED } from "@/lib/ui/local-store";
 import { useProfile } from "@/lib/ui/profile";
 import { IconCheckCircle, IconTag, IconUser, IconWallet } from "../icons";
 import { btn, cardFlat, field } from "../ui";
@@ -82,7 +83,7 @@ export function ForYouView({ name, price, category, checkId, url, budget, purcha
                 e.preventDefault();
                 const v = parseMoney(raw);
                 if (!v || v < 1_000) return setErr("Ghi giá bạn đã trả, như 297.000 hoặc 300k.");
-                addPurchase({ name: name.slice(0, 200), price_vnd: v, check_id: checkId, url });
+                if (!addPurchase({ name: name.slice(0, 200), price_vnd: v, check_id: checkId, url })) return setErr(STORAGE_BLOCKED);
                 setOpen(false);
                 setErr(undefined);
               }}

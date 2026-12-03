@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { budgetState, budgetTips, monthLabel, parseMoney, prevMonth, spendingOf, vnd, vnMonth, type Budget, type Level, type Purchase } from "@/lib/personal/budget";
 import { addPurchase, removePurchase, saveBudget, useBudget, usePurchases } from "@/lib/ui/budget";
+import { STORAGE_BLOCKED } from "@/lib/ui/local-store";
 import { AppHeader } from "../app-header";
 import { IconPlus, IconTrash, IconWallet } from "../icons";
 import { btn, card, field, Shell } from "../ui";
@@ -142,12 +143,11 @@ function LimitForm({ budget }: { budget: Budget | undefined }) {
       onSubmit={(e) => {
         e.preventDefault();
         if (!raw.trim()) {
-          saveBudget(undefined);
-          return setMsg({ ok: true, text: "Đã bỏ hạn mức." });
+          return setMsg(saveBudget(undefined) ? { ok: true, text: "Đã bỏ hạn mức." } : { ok: false, text: STORAGE_BLOCKED });
         }
         const v = parseMoney(raw);
         if (!v || v < 10_000) return setMsg({ ok: false, text: "Ghi số tiền như 3.000.000, 3tr hoặc 500k." });
-        saveBudget({ monthly: v, warn_pct: warn });
+        if (!saveBudget({ monthly: v, warn_pct: warn })) return setMsg({ ok: false, text: STORAGE_BLOCKED });
         setRaw(v.toLocaleString("de-DE"));
         setMsg({ ok: true, text: "Đã lưu trên máy này." });
       }}
@@ -195,7 +195,7 @@ function AddForm({ now }: { now: Date }) {
         const v = parseMoney(price);
         if (!name.trim()) return setErr("Ghi tên món đã mua.");
         if (!v || v < 1_000) return setErr("Ghi giá như 297.000 hoặc 300k.");
-        addPurchase({ name: name.trim().slice(0, 200), price_vnd: v, at: day ? isoOfDay(day) : undefined });
+        if (!addPurchase({ name: name.trim().slice(0, 200), price_vnd: v, at: day ? isoOfDay(day) : undefined })) return setErr(STORAGE_BLOCKED);
         setName("");
         setPrice("");
         setErr(undefined);

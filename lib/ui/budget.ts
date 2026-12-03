@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { BudgetSchema, PurchaseSchema, trimPurchases, type Budget, type Purchase } from "@/lib/personal/budget";
+import { lsGet, lsRemove, lsSet } from "./local-store";
 
 // Ngân sách và khoản đã mua trên máy (localStorage). Không có ở máy chủ, không gắn tài khoản (spec cá nhân hóa 03/12).
 
@@ -23,7 +24,7 @@ function parse<T>(raw: string | null, fn: (x: unknown) => T, fallback: T): T {
 
 export function readBudget(): Budget | undefined {
   if (typeof window === "undefined") return undefined;
-  const raw = localStorage.getItem(KEY_BUDGET);
+  const raw = lsGet(KEY_BUDGET);
   if (raw !== budgetCache.raw) {
     const v = parse(raw, (x) => BudgetSchema.safeParse(x), undefined);
     budgetCache = { raw, v: v?.success && v.data.monthly ? v.data : undefined };
@@ -33,7 +34,7 @@ export function readBudget(): Budget | undefined {
 
 export function readPurchases(): Purchase[] {
   if (typeof window === "undefined") return NONE;
-  const raw = localStorage.getItem(KEY_BUY);
+  const raw = lsGet(KEY_BUY);
   if (raw !== buyCache.raw) {
     const list = parse(raw, (x) => (Array.isArray(x) ? x : []), [] as unknown[]);
     buyCache = { raw, v: list.flatMap((x) => (PurchaseSchema.safeParse(x).success ? [x as Purchase] : [])) };
@@ -43,32 +44,33 @@ export function readPurchases(): Purchase[] {
 
 const changed = () => window.dispatchEvent(new Event(EVENT));
 
-export function saveBudget(b: Budget | undefined): void {
-  if (b?.monthly) localStorage.setItem(KEY_BUDGET, JSON.stringify(BudgetSchema.parse(b)));
-  else localStorage.removeItem(KEY_BUDGET);
+/** false = trình duyệt không cho lưu (chặn lưu trữ / đầy bộ nhớ). */
+export function saveBudget(b: Budget | undefined): boolean {
+  const ok = b?.monthly ? lsSet(KEY_BUDGET, JSON.stringify(BudgetSchema.parse(b))) : lsRemove(KEY_BUDGET);
   changed();
+  return ok;
 }
 
-function writePurchases(list: Purchase[]): void {
-  if (list.length) localStorage.setItem(KEY_BUY, JSON.stringify(trimPurchases(list, new Date())));
-  else localStorage.removeItem(KEY_BUY);
+function writePurchases(list: Purchase[]): boolean {
+  const ok = list.length ? lsSet(KEY_BUY, JSON.stringify(trimPurchases(list, new Date()))) : lsRemove(KEY_BUY);
   changed();
+  return ok;
 }
 
-export function addPurchase(p: Omit<Purchase, "id" | "at"> & { at?: string }): Purchase {
+/** Khoản vừa ghi; undefined = trình duyệt không cho lưu. */
+export function addPurchase(p: Omit<Purchase, "id" | "at"> & { at?: string }): Purchase | undefined {
   const item = PurchaseSchema.parse({ ...p, id: crypto.randomUUID(), at: p.at ?? new Date().toISOString() });
-  writePurchases([item, ...readPurchases()]);
-  return item;
+  return writePurchases([item, ...readPurchases()]) ? item : undefined;
 }
 
-export function removePurchase(id: string): void {
-  writePurchases(readPurchases().filter((p) => p.id !== id));
+export function removePurchase(id: string): boolean {
+  return writePurchases(readPurchases().filter((p) => p.id !== id));
 }
 
 /** Xóa sạch ngân sách và khoản đã mua trên máy. */
 export function clearBudgetData(): void {
-  localStorage.removeItem(KEY_BUDGET);
-  localStorage.removeItem(KEY_BUY);
+  lsRemove(KEY_BUDGET);
+  lsRemove(KEY_BUY);
   changed();
 }
 
