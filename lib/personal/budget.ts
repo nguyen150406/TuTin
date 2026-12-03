@@ -121,7 +121,8 @@ export function budgetState(b: Budget | undefined, s: Spending, now: Date): Budg
     spent: s.total,
     remaining,
     pct,
-    level: levelOf(pct, b.warn_pct ?? 80),
+    // % làm tròn: chi 100,4% hiện 100% nhưng đã âm tiền – vẫn là vượt.
+    level: remaining < 0 ? "over" : levelOf(pct, b.warn_pct ?? 80),
     daysLeft,
     perDay: daysLeft > 0 && remaining > 0 ? Math.floor(remaining / daysLeft / 1000) * 1000 : undefined,
     projected,

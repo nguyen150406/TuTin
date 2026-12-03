@@ -42,6 +42,14 @@ describe("budgetState", () => {
     expect(budgetState({ monthly: 800_000 }, s, NOW).level).toBe("over");
     expect(budgetState({ monthly: 1_000_000, warn_pct: 95 }, s, NOW).level).toBe("ok");
   });
+
+  it("vượt chút ít (100,4% làm tròn thành 100%) vẫn là vượt, không nói \"còn -4.000 đ\"", () => {
+    const s2 = spendingOf([buy("a", 1_004_000, "2026-12-02T03:00:00.000Z")], "2026-12");
+    const st = budgetState({ monthly: 1_000_000 }, s2, NOW);
+    expect(st.level).toBe("over");
+    expect(budgetTips(st, s2)[0]).toBe("Đã vượt ngân sách 4.000 đ.");
+    expect(budgetTips(st, s2).join(" ")).not.toContain("-");
+  });
 });
 
 describe("priceFit + fitText", () => {
