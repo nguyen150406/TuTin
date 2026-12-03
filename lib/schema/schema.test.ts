@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AnyResult, CheckResult, limitViolations } from "./check";
+import { AfterSalesSummary, AnyResult, CheckResult, limitViolations } from "./check";
 import { CheckEvent, encodeEvent, parseEvents } from "./events";
 import { SAMPLE_CHUA_DU, SAMPLE_DUNG_MUA, SAMPLE_EVENTS, SAMPLE_NEN_MUA } from "./fixtures";
 
@@ -41,5 +41,24 @@ describe("SSE", () => {
 
   it("mọi sự kiện mẫu đúng schema", () => {
     for (const e of SAMPLE_EVENTS) expect(CheckEvent.safeParse(e).success).toBe(true);
+  });
+});
+
+describe("phiếu sau mua cũ (còn dữ liệu đơn Chợ Mẫu)", () => {
+  it("vẫn đọc được và bỏ phần đơn / yêu cầu trả hàng của Chợ Mẫu", () => {
+    const old = {
+      issue: "giao_sai",
+      differences: [],
+      checklist: [],
+      policy_notes: [],
+      order: { store: "cho_mau", id: "cm12345", code: "CM12345", product: "Áo thun", shop: "Shop Mẫu", variant: [["Màu", "Đỏ"]], delivered_at: "2026-12-01", return_until: "2026-12-08" },
+      return_request: { reason: "giao_sai", reason_label: "Giao sai", resolution: "doi_hang" },
+      existing_return: { id: "r1", code: "TR1", status_label: "Chờ shop" },
+    };
+    const r = AfterSalesSummary.safeParse(old);
+    expect(r.success).toBe(true);
+    expect("order" in r.data!).toBe(false);
+    expect("return_request" in r.data!).toBe(false);
+    expect("existing_return" in r.data!).toBe(false);
   });
 });

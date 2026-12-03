@@ -135,10 +135,7 @@ export const family_alerts = pgTable(
 export type CheckRow = typeof checks.$inferSelect;
 export type NewCheckRow = typeof checks.$inferInsert;
 
-/**
- * Yêu cầu trả hàng trên Chợ Mẫu – sàn MÔ PHỎNG (lib/cho-mau). Mỗi máy (khóa thiết bị, chỉ lưu HMAC) có bộ đơn mẫu riêng.
- * Trạng thái (đã gửi → shop xem → shop đồng ý) tính theo thời gian từ created_at, không cần cron.
- */
+/** Không còn dùng (đã bỏ Chợ Mẫu 03/12/2026). Giữ định nghĩa để migration sau không sinh lệnh DROP. */
 export const cho_mau_returns = pgTable(
   "cho_mau_returns",
   {
@@ -159,7 +156,7 @@ export const cho_mau_returns = pgTable(
   (t) => [index("cho_mau_returns_buyer_idx").on(t.buyer_hash, t.order_id)],
 );
 
-/** Đơn người dùng tự đặt trên Chợ Mẫu (sàn mô phỏng, không thanh toán thật). Hàng lấy từ data/cho-mau/products.json. */
+/** Không còn dùng (đã bỏ Chợ Mẫu 03/12/2026). Giữ định nghĩa để migration sau không sinh lệnh DROP. */
 export const cho_mau_orders = pgTable(
   "cho_mau_orders",
   {

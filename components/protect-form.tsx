@@ -1,12 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ddmm, fetchOrders, type OrderView } from "@/lib/ui/cho-mau";
+import { useState } from "react";
 import { getFamilyKey } from "@/lib/ui/family-key";
 import { decodeQrFile } from "@/lib/ui/qr-decode";
 import type { CaseExtra } from "@/lib/ui/use-check";
-import { IconArrowRight, IconBasket, IconCheck, IconQr, IconShield } from "./icons";
-import { ProductImg } from "./cho-mau/product-img";
+import { IconArrowRight, IconCheck, IconQr, IconShield } from "./icons";
 import { btn, field } from "./ui";
 
 // Form chế độ bảo vệ: Chuyển tiền (tin nhắn + mã QR) và Đổi trả (đặt gì / nhận gì).
@@ -162,91 +160,11 @@ const PLATFORMS = [
   ["khac", "Nơi khác"],
 ] as const;
 
-/** Chọn đơn trên Chợ Mẫu (sàn mô phỏng có API): TuTin đọc phân loại, ngày giao, hạn trả từ đơn và gửi yêu cầu thay bạn. */
-function OrderPicker({ selected, onSelect, autoOpen }: { selected?: OrderView; onSelect: (o: OrderView | undefined) => void; autoOpen?: string }) {
-  const [orders, setOrders] = useState<OrderView[] | undefined>();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-
-  const load = async (pick?: string) => {
-    setLoading(true);
-    setError(undefined);
-    try {
-      const list = await fetchOrders();
-      setOrders(list);
-      const o = pick ? list.find((x) => x.id === pick) : undefined;
-      if (o) onSelect(o);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Không tải được đơn");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (autoOpen) void load(autoOpen);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoOpen]);
-
-  if (selected) {
-    return (
-      <div className="flex items-center gap-3 rounded-2xl border-2 border-[#9fd6cc] bg-[#f1faf8] p-3">
-        <ProductImg path={selected.image} alt="" size={200} className="size-14 shrink-0 rounded-xl" />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-extrabold text-[#0b5f56]">Chợ Mẫu · đơn {selected.code}</p>
-          <p className="line-clamp-2 text-base font-bold leading-snug text-ink">{selected.product}</p>
-          {selected.variant.length > 0 && <p className="text-base text-ink-3">{selected.variant.map(([k, v]) => `${k}: ${v}`).join(" · ")}</p>}
-        </div>
-        <button type="button" onClick={() => onSelect(undefined)} className="min-h-12 shrink-0 rounded-full px-3 text-base font-bold text-brand-ink underline underline-offset-4">
-          Bỏ chọn
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-2 rounded-2xl bg-[#f1faf8] p-4">
-      <p className="flex items-center gap-2 text-base font-bold text-[#0b5f56]">
-        <IconBasket className="size-5" /> Mua trên Chợ Mẫu (sàn mô phỏng)?
-      </p>
-      {!orders ? (
-        <>
-          <p className="text-base leading-relaxed text-ink-2">Chọn đơn để TuTin tự đọc đơn, tính hạn và gửi yêu cầu trả hàng giúp bạn.</p>
-          <button type="button" onClick={() => void load()} disabled={loading} className={`${btn.secondary} self-start bg-white px-5 text-base`}>
-            {loading ? "Đang tải đơn…" : "Chọn đơn từ Chợ Mẫu"}
-          </button>
-        </>
-      ) : (
-        <ul className="flex flex-col gap-2" aria-label="Đơn trên Chợ Mẫu">
-          {orders.map((o) => {
-            return (
-              <li key={o.id}>
-                <button type="button" onClick={() => onSelect(o)} className="flex w-full items-center gap-3 rounded-xl bg-white p-2.5 text-left shadow-card transition-colors hover:bg-surface-alt">
-                  <ProductImg path={o.image} alt="" size={200} className="size-12 shrink-0 rounded-lg" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-base font-bold text-ink">{o.product}</span>
-                    <span className="block text-sm text-ink-3">
-                      {o.code} · giao {ddmm(o.delivered_at)} · {o.return && o.return.status !== "da_huy" ? `đã có yêu cầu ${o.return.code}` : o.returnable ? `trả hàng đến ${ddmm(o.return_until)}` : "hết hạn trả hàng"}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {error && <p className="text-base text-stop">{error}</p>}
-    </div>
-  );
-}
-
-export function AfterSalesForm({ onSubmit, initialOrder }: { onSubmit: Submit; initialOrder?: string }) {
+export function AfterSalesForm({ onSubmit }: { onSubmit: Submit }) {
   const [text, setText] = useState("");
   const [platform, setPlatform] = useState<(typeof PLATFORMS)[number][0] | undefined>();
   const [received, setReceived] = useState("");
   const [days, setDays] = useState("");
-  const [order, setOrder] = useState<OrderView | undefined>();
   const today = vnToday();
   const ready = text.trim().length >= 8;
   const nDays = Number(days);
@@ -258,23 +176,19 @@ export function AfterSalesForm({ onSubmit, initialOrder }: { onSubmit: Submit; i
         e.preventDefault();
         if (!ready) return;
         onSubmit(text.trim(), {
-          hints: order
-            ? { task: "sau_mua", cho_mau_order: order.id, family_owner: getFamilyKey(true) }
-            : {
-                task: "sau_mua",
-                platform,
-                received_at: received || undefined,
-                return_days: Number.isInteger(nDays) && nDays >= 1 && nDays <= 365 ? nDays : undefined,
-                family_owner: getFamilyKey(),
-              },
+          hints: {
+            task: "sau_mua",
+            platform,
+            received_at: received || undefined,
+            return_days: Number.isInteger(nDays) && nDays >= 1 && nDays <= 365 ? nDays : undefined,
+            family_owner: getFamilyKey(),
+          },
         });
       }}
     >
-      <OrderPicker selected={order} onSelect={setOrder} autoOpen={initialOrder} />
-
       <div className="flex flex-col gap-2">
         <label htmlFor="as-text" className="text-base font-bold text-ink">
-          {order ? "Bạn nhận được gì, có vấn đề gì?" : "Bạn đã đặt gì và nhận được gì?"}
+          Bạn đã đặt gì và nhận được gì?
         </label>
         <textarea
           id="as-text"
@@ -282,15 +196,11 @@ export function AfterSalesForm({ onSubmit, initialOrder }: { onSubmit: Submit; i
           onChange={(e) => setText(e.target.value)}
           rows={4}
           maxLength={4000}
-          placeholder={order ? "Ví dụ: Nhận áo màu trắng size M, có quay video mở hộp." : "Ví dụ: Đặt áo màu đen size L nhưng nhận áo trắng size M, có quay video mở hộp."}
+          placeholder="Ví dụ: Đặt áo màu đen size L nhưng nhận áo trắng size M, có quay video mở hộp."
           className={`${field} resize-none py-3 leading-relaxed`}
         />
       </div>
 
-      {order ? (
-        <p className="text-base leading-relaxed text-ink-2">TuTin đọc phân loại đã đặt, ngày giao và hạn trả hàng từ đơn {order.code}, bạn không cần nhập.</p>
-      ) : (
-      <>
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-base font-bold text-ink-2">Mua ở đâu?</legend>
           <div className="flex flex-wrap gap-2">
@@ -318,8 +228,6 @@ export function AfterSalesForm({ onSubmit, initialOrder }: { onSubmit: Submit; i
             <input type="number" inputMode="numeric" min={1} max={365} value={days} onChange={(e) => setDays(e.target.value)} placeholder="Ví dụ: 15" className={`${field} min-h-13`} />
           </label>
         </div>
-      </>
-      )}
 
       <PrivacyNote />
       <button type="submit" disabled={!ready} className={btn.primary}>
