@@ -132,3 +132,9 @@ describe("ResultCard", () => {
     expect(html(base)).not.toContain("Hỏi thêm về món này");
   });
 });
+
+describe("đích nhảy của nhãn nguồn [n] (03/12)", () => {
+  it("chừa chỗ cho dải menu dính trên điện thoại (scroll-margin), để nguồn 1 không bị che", () => {
+    expect(html(base)).toMatch(/<li[^>]*id="nguon-1"[^>]*class="[^"]*scroll-mt-28[^"]*lg:scroll-mt-6|<li[^>]*class="[^"]*scroll-mt-28[^"]*lg:scroll-mt-6[^"]*"[^>]*id="nguon-1"/);
+  });
+});
