@@ -220,7 +220,8 @@ export function sellerMediaAi(): AiProvider {
   if (g.__banHangAiOverride) return g.__banHangAiOverride;
   if (!g.__banHangMediaAiBeta) {
     const e = env();
-    const keys = [...(e.GEMINI_API_KEY ? [e.GEMINI_API_KEY] : []), ...e.GEMINI_API_KEYS];
+    // Khóa riêng của video (GEMINI_MEDIA_API_KEYS) đứng trước; hết lượt thì xoay sang khóa chung.
+    const keys = [...new Set([...e.GEMINI_MEDIA_API_KEYS, ...(e.GEMINI_API_KEY ? [e.GEMINI_API_KEY] : []), ...e.GEMINI_API_KEYS])];
     // Giọng đọc (speechConfig) và tạo ảnh chỉ có ở API v1beta.
     g.__banHangMediaAiBeta = new KeyPoolProvider(keys, e.GEMINI_MODEL, (key, retryQuota) => new GeminiProvider(key, e.GEMINI_MODEL, { retryQuota, apiVersion: "v1beta" }));
   }

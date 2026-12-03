@@ -52,7 +52,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function quotaError(e: AiError) {
   if (!e.opts.permanent) return new AiError("het_han_muc", "Gemini đang giới hạn số câu đọc mỗi phút. Đợi khoảng 1 phút rồi bấm dựng lại.", { ...e.opts });
   const h = e.opts.retryAfterMs ? Math.ceil(e.opts.retryAfterMs / 3_600_000) : null;
-  return new AiError("het_han_muc", `Đã hết lượt lồng tiếng miễn phí của Gemini hôm nay (gói miễn phí chỉ khoảng 10 câu/ngày).${h ? ` Khoảng ${h} giờ nữa mới có lượt lại.` : ""} Dùng khóa Gemini đã bật thanh toán để lồng tiếng không giới hạn.`, { ...e.opts });
+  return new AiError("het_han_muc", `Đã hết lượt lồng tiếng miễn phí của Gemini hôm nay (gói miễn phí chỉ khoảng 10 câu/ngày).${h ? ` Khoảng ${h} giờ nữa mới có lượt lại.` : ""} Thêm khóa Gemini riêng cho video (ở dự án Google khác hoặc đã bật thanh toán) để lồng tiếng tiếp.`, { ...e.opts });
 }
 
 /** Đọc một câu lời thoại tiếng Việt → WAV. */

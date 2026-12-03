@@ -658,7 +658,34 @@ export async function mixAudio(total: number, music: AudioBuffer | null, voices:
     src.connect(g).connect(out);
     src.start(v.at);
   }
-  return oc.startRendering();
+  return loudnessUp(await oc.startRendering());
+}
+
+/**
+ * Nâng âm lượng bản ghép cho đủ nghe trên loa điện thoại / laptop: nhạc tự soạn (nhất là "Nhẹ nhàng", sóng sine)
+ * chỉ khoảng -33 dB, gần như im. Kéo độ to trung bình lên ~-16 dB nhưng không để đỉnh vượt -1 dB (không rè). Chỉ tăng, không giảm.
+ */
+export function loudnessUp(buf: AudioBuffer, targetRmsDb = -16, ceilingDb = -1): AudioBuffer {
+  let sum = 0;
+  let peak = 0;
+  let n = 0;
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < d.length; i++) {
+      sum += d[i] * d[i];
+      if (Math.abs(d[i]) > peak) peak = Math.abs(d[i]);
+    }
+    n += d.length;
+  }
+  const rms = Math.sqrt(sum / Math.max(1, n));
+  if (!peak || !rms) return buf;
+  const gain = Math.min(10 ** (targetRmsDb / 20) / rms, 10 ** (ceilingDb / 20) / peak);
+  if (gain <= 1.01) return buf;
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < d.length; i++) d[i] *= gain;
+  }
+  return buf;
 }
 
 // ---------------------------------------------------------------- chuẩn bị tài nguyên (gọi AI)

@@ -105,17 +105,20 @@ const FEATURES = [
   { Icon: Scale, title: "Nhập hàng & tồn kho", text: "Dự báo theo tốc độ bán gộp mọi sàn: món nào sắp hết, nhập bao nhiêu, tiền vốn cần chuẩn bị." },
 ];
 
-// Chỉ giới thiệu một shop mẫu (đủ mọi tính năng) cho ban giám khảo vào xem. Dữ liệu Minh Châu vẫn còn trong lib/ban-hang/demo.ts nhưng không hiện ở đây.
+// Shop mẫu chính (đủ mọi tính năng) hiện thành thẻ lớn cho ban giám khảo vào xem.
 const DEMO_SHOPS = [
   { key: "gom", name: "Gốm Lam Hà – Bát Tràng", Icon: Warehouse, text: "Chuyên gốm sứ: 18 sản phẩm có ảnh, đơn hàng 4 sàn + QR MoMo, kho xuất nhập, 5 xưởng / lò cung cấp để trợ lý so sánh giá nhập, đối soát tiền sàn, lãi thật." },
 ] as const;
+// Tài khoản mẫu khác: chỉ là một dòng nhỏ bên dưới, ai muốn xem thêm ngành khác thì bấm vào.
+const OTHER_DEMOS = [{ key: "minh_chau", name: "Minh Châu Home", note: "đồ gia dụng" }] as const;
+type DemoKey = (typeof DEMO_SHOPS)[number]["key"] | (typeof OTHER_DEMOS)[number]["key"];
 
 function Welcome({ onAuthed }: { onAuthed: (a: Account) => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [form, setForm] = useState({ email: "", password: "", shop_name: "" });
-  const [busy, setBusy] = useState<"gom" | "form" | null>(null);
+  const [busy, setBusy] = useState<DemoKey | "form" | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const demo = async (shop: "gom") => {
+  const demo = async (shop: DemoKey) => {
     setBusy(shop);
     setErr(null);
     try {
@@ -160,6 +163,14 @@ function Welcome({ onAuthed }: { onAuthed: (a: Account) => void }) {
                     <Play size={12} aria-hidden /> Vào shop này
                   </span>
                 </span>
+              </button>
+            ))}
+          </div>
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs text-white/85">
+            <span>Tài khoản mẫu khác:</span>
+            {OTHER_DEMOS.map((d) => (
+              <button key={d.key} type="button" onClick={() => demo(d.key)} disabled={busy !== null} className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 font-semibold text-white transition hover:bg-white/25 disabled:opacity-60">
+                {busy === d.key ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Store size={12} aria-hidden />} {d.name} <span className="font-normal text-white/75">· {d.note}</span>
               </button>
             ))}
           </div>
