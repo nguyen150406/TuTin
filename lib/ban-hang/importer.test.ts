@@ -65,6 +65,22 @@ describe("đọc file đơn hàng", () => {
     expect(p.sample[0]).toMatchObject({ order_code: "2611010001", gross: 350000, status: "hoan_thanh", quantity: 1 });
   });
 
+  it("chỉ bỏ dòng tổng thật; sản phẩm tên \"Công tắc…\", \"Cổng…\", \"Tổng đài…\" không bị bỏ mất", async () => {
+    const products = [
+      "Tên sản phẩm,SKU,Giá vốn,Giá bán,Tồn kho",
+      "Công tắc thông minh wifi,CT-01,120.000,219.000,40",
+      "Cổng chuyển USB-C 7 in 1,UC-01,150.000,299.000,25",
+      "Tổng đài điện thoại mini,TD-01,300.000,590.000,5",
+      "Total Care bàn chải,TC-01,20.000,45.000,100",
+      "Tổng cộng,,590.000,,170",
+      "Tổng: 4 sản phẩm,,,,",
+      "Total,,,,170",
+    ].join("\n");
+    const p = await analyzeFile("san_pham", csv(products, "san-pham.csv"), noAi);
+    expect(p.total_rows).toBe(4);
+    expect(p.sample.map((r) => r.sku)).toEqual(["CT-01", "UC-01", "TD-01", "TC-01"]);
+  });
+
   it("đọc được file Excel", async () => {
     const grid = ORDERS_CSV.split("\n").map((l) => l.match(/("[^"]*"|[^,]*)(,|$)/g)!.map((c) => c.replace(/,$/, "").replace(/^"|"$/g, "")));
     const ws = XLSX.utils.aoa_to_sheet(grid);
