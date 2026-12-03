@@ -60,7 +60,8 @@ export function decodeQrPayload(payload: string): DecodedQr {
   if (/^(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]\S*)?$/i.test(s)) return { kind: "url", url: `https://${s}` };
   if (!/^000201/.test(s)) return { kind: "text", text: s.slice(0, 500) };
   const tlv = parseTlv(s);
-  if (!tlv) return { kind: "text", text: s.slice(0, 500) };
+  // Bắt đầu như mã thanh toán EMVCo nhưng sai cấu trúc: mã bị cắt / hỏng / sửa – không phải "mã chỉ chứa chữ".
+  if (!tlv) return { kind: "emv_other", crc_ok: false, note: "Mã QR thanh toán bị hỏng hoặc không đọc đủ – không kiểm được người nhận và số tiền" };
   const crcTag = tlv.get("63");
   const crc_ok = Boolean(crcTag && s.endsWith(crcTag) && crc16(s.slice(0, s.length - 4)) === crcTag.toUpperCase());
   const mai = tlv.get("38");

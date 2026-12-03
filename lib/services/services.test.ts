@@ -101,6 +101,13 @@ describe("VietQR", () => {
     expect(decodeQrPayload("hello").kind).toBe("text");
   });
 
+  it("mã QR thanh toán bị cắt / hỏng không bị coi là mã chỉ chứa chữ", () => {
+    const broken = payload.slice(0, 40);
+    const q = decodeQrPayload(broken);
+    expect(q.kind).toBe("emv_other");
+    expect(q.kind === "emv_other" && q.note).toMatch(/hỏng|không đọc đủ/);
+  });
+
   it("QR chứa link không có https:// vẫn là link; số có dấu chấm không phải link", () => {
     expect(decodeQrPayload("shopee-hoantien.xyz/nhan-tien")).toEqual({ kind: "url", url: "https://shopee-hoantien.xyz/nhan-tien" });
     expect(decodeQrPayload("www.vietcombank.com.vn")).toEqual({ kind: "url", url: "https://www.vietcombank.com.vn" });
