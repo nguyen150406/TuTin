@@ -93,7 +93,14 @@ export type CaseRequest = { raw: string; qrs: string[]; hints: CaseHints; route:
 
 export type CaseDeps = RunDeps & { services: AgentServices };
 
-const clip = (s: string, n: number) => ([...s].length > n ? `${[...s].slice(0, n - 1).join("").trimEnd()}…` : s);
+/** Cắt chuỗi dài ở ranh giới từ (không để "trang c…"); từ đầu quá dài thì mới cắt giữa từ. */
+const clip = (s: string, n: number) => {
+  const chars = [...s];
+  if (chars.length <= n) return s;
+  const head = chars.slice(0, n - 1).join(""); // chừa 1 ký tự cho "…"
+  const cut = chars[n - 1] === " " ? head.length : head.lastIndexOf(" ");
+  return `${(cut > n * 0.6 ? head.slice(0, cut) : head).replace(/[\s,;:–-]+$/u, "")}…`;
+};
 const lowerFirst = (s: string) => (s ? s[0].toLowerCase() + s.slice(1) : s);
 
 function headlineFor(verdict: CaseVerdict, findings: Finding[], diff?: string): string {

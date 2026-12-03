@@ -452,6 +452,16 @@ describe("kịch bản demo", () => {
     for (const value of ["NGUYEN MAU A", "TRAN MAU B", "buyer@example.invalid", "3344"]) expect(serialized).not.toContain(value);
   });
 
+  it("tiêu đề phiếu dài được cắt ở ranh giới từ, không cụt chữ", async () => {
+    const { result } = await run("Bạn nhận được hoàn tiền 500.000đ, bấm vào link https://shopee-refund.top/claim để nhận", { hints: { task: "thanh_toan" } });
+    const top = result.findings[0];
+    const full = `Dấu hiệu chính: ${top.text[0].toLowerCase()}${top.text.slice(1)}`;
+    expect(result.headline.endsWith("…")).toBe(true);
+    const kept = result.headline.slice(0, -1);
+    expect(full.startsWith(kept)).toBe(true);
+    expect(full[kept.length]).toBe(" ");
+  });
+
   it("link giả trang sàn → dấu hiệu nặng (không mở link)", async () => {
     const { result } = await run("Bấm vào shopee-hoantien.xyz/nhan-tien để nhận lại tiền đơn hàng");
     expect(result.findings.find((f) => f.code === "suspicious_link")?.severity).toBe("nang");
