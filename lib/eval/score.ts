@@ -37,7 +37,7 @@ export const EvalSet = z.array(EvalCase).superRefine((cases, ctx) => {
 
 export type CaseRun = {
   id: string;
-  status: "result" | "ask" | "error";
+  status: "result" | "ask" | "error" | "advise";
   result?: CheckResult;
   error?: string;
   ms: number;

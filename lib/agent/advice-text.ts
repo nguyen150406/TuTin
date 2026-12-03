@@ -40,10 +40,13 @@ export function parseBudget(text: string): Budget | undefined {
 // Ranh giới từ cho tiếng Việt: \b của JS chỉ hiểu chữ ASCII ("gợi ý", "ốp" sẽ trượt).
 const ADVICE_RE = /(?<![\p{L}\d])(cần mua|muốn mua|định mua|nên mua (gì|loại|cái|hãng|mẫu|máy|con)|nên chọn|tư vấn|gợi ý|loại nào|hãng nào|mẫu nào|cái nào|máy nào|nào tốt|nào đáng mua|nào ngon)(?![\p{L}\d])/iu;
 
+/** "mua áo nam", "tìm áo khoác nữ": bắt đầu bằng động từ mua / tìm rồi tới loại hàng (không phải "mua 1 tặng 1"). */
+const VERB_START_RE = /^(?:mua|tìm mua|tìm|kiếm|săn)\s+\p{L}/iu;
+
 /** Câu hỏi tư vấn (không có link): có ngân sách bằng tiền, hoặc hỏi "nên mua loại nào / tư vấn". */
 export function isAdviceRequest(text: string): boolean {
   if (/https?:\/\/|\b[a-z0-9-]+\.(vn|com|net)\//i.test(text)) return false;
   const t = text.trim();
   if (t.length < 8 || t.length > 300) return false;
-  return ADVICE_RE.test(t) || Boolean(parseBudget(t));
+  return ADVICE_RE.test(t) || VERB_START_RE.test(t) || Boolean(parseBudget(t));
 }

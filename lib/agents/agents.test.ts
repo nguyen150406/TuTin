@@ -66,6 +66,19 @@ describe("định tuyến (Orchestrator, rules-first)", () => {
     expect(routeByRules("cần mua máy lọc không khí khoảng 3 triệu").kind).toBe("advice");
     expect(routeByRules("Tai nghe Redmi Buds 6 Play").kind).toBe("product");
   });
+  it("\"đơn hàng bị lỗi hệ thống\" là kịch bản lừa, không phải hàng lỗi → không soạn khiếu nại đổi trả", () => {
+    const r = routeByRules("Chào chị, đơn hàng của chị bị lỗi hệ thống. Chị chuyển khoản 300k phí xác minh vào STK 0123456789 để em hoàn tiền nhé.");
+    expect(r.kind === "case" && r.agents).toEqual(["payment_scam"]);
+    const real = routeByRules("Tôi nhận hàng bị lỗi, nồi chiên không lên nguồn");
+    expect(real.kind === "case" && real.agents).toContain("after_sales");
+  });
+  it("tin lừa \"lỗi hệ thống … hoàn tiền\" từ tab Chuyển tiền: không kèm phần đổi trả (bằng chứng mở hộp, khiếu nại)", async () => {
+    const { result } = await run("Chào chị, đơn hàng của chị bị lỗi hệ thống. Chị chuyển khoản 300k phí xác minh vào STK 0123456789 Vietcombank để em hoàn tiền nhé.", { hints: { task: "thanh_toan" } });
+    expect(result.findings.map((f) => f.code)).toContain("refund_fee");
+    expect(result.agents).not.toContain("after_sales");
+    expect(result.after_sales).toBeUndefined();
+    expect(result.actions.some((a) => a.type === "copy_complaint")).toBe(false);
+  });
   it("tin nhắn đòi cọc + link sản phẩm → Payment + Shopping song song", () => {
     const r = routeByRules("Shop bảo chuyển khoản trước 500k cọc ngoài sàn https://shopee.vn/abc-i.123.456");
     expect(r).toMatchObject({ kind: "case", task: "thanh_toan" });

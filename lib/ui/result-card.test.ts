@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ResultCard } from "@/components/result-card";
+import { ResultCard, showPersonal } from "@/components/result-card";
 import type { CheckResult } from "@/lib/schema/check";
 
 const AT = "2026-12-01T00:00:00.000Z";
@@ -30,6 +30,24 @@ describe("ResultCard", () => {
     const out = html(r);
     expect(out).toContain("Mua ở Điện Máy Xanh");
     expect(count(out, "Gửi người thân xem")).toBe(1);
+  });
+  it("Chưa đủ dữ liệu (chưa biết món nào): không có thẻ Cho bạn / Tôi đã mua, không có ô đánh giá trống (ảnh 03/12)", () => {
+    const vague: CheckResult = {
+      ...base,
+      product: { name: "Mua áo thun nam", platform: "khac", category: "quan_ao" },
+      verdict: "chua_du_du_lieu",
+      headline: "Vui lòng nhập tên cụ thể",
+      reasons: [],
+      sources: [],
+      review_insight: { checked: "TuTin chưa đọc được đánh giá của người mua cho món này.", source_ids: [] },
+    };
+    expect(showPersonal(vague)).toBe(false);
+    expect(showPersonal({ ...base, verdict: "dung_mua" })).toBe(false);
+    expect(showPersonal(base)).toBe(true);
+    expect(showPersonal({ ...base, verdict: "can_nhac" })).toBe(true);
+    expect(html(vague)).not.toContain("Đánh giá của người mua");
+    // Đã đọc được đánh giá thì vẫn hiện, kể cả khi chưa kết luận
+    expect(html({ ...vague, review_insight: { checked: "Mới đọc được 3 đánh giá trên Tiki", read: 3, source_ids: [] } })).toContain("Đánh giá của người mua");
   });
   it("hiện phần Món này thế nào", () => {
     const out = html({ ...base, insight: { pros: [{ text: "Chạy êm", source_ids: ["s1"] }], cons: [{ text: "Hút lông mèo yếu", source_ids: ["s1"] }], best_for: "Phòng ngủ 25 m²" } });
